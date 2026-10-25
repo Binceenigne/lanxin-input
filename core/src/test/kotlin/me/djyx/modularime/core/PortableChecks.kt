@@ -129,6 +129,15 @@ object PortableChecks {
             listOf("v","va","vu","vnihao","love","nvv").forEach {check(PreeditMapping.hasInvalidUmlautInput(it))}
             listOf("nv","lv","nve","lve","jv","qv","xv","yv","nvhai","nihaolv").forEach {check(!PreeditMapping.hasInvalidUmlautInput(it))}
         }
+        test("adjacent order waves stay on swapped letters and preserve exact segmentation"){
+            fun frame(raw:String,display:String,reading:String)=EngineFrame(raw=raw,preedit=display,selectionEnd=display.length,candidates=listOf(Candidate("词",reading)))
+            eq(listOf(1..2),PreeditMapping.correctedRanges(frame("znemele","zne'me'le","zen'me'le")))
+            eq(listOf(1..2),PreeditMapping.correctedRanges(frame("zne'me'le","zne'me'le","zen'me'le")))
+            eq(listOf(2..3),PreeditMapping.correctedRanges(frame("shnegqi","shneg'qi","sheng'qi")))
+            eq(listOf(3..3),PreeditMapping.correctedRanges(frame("shebgqi","shebg'qi","sheng'qi")))
+            eq(emptyList<IntRange>(),PreeditMapping.correctedRanges(frame("shia","shi'a","shi'a")))
+            eq(emptyList<IntRange>(),PreeditMapping.correctedRanges(frame("z'ne'me'le","z'ne'me'le","zi'ne'me'le")))
+        }
         println("RESULT: $count checks passed")
         return count
     }

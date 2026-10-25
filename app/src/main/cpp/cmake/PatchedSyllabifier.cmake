@@ -10,15 +10,15 @@ function(modular_patch_rime_syllabifier target source_root)
   file(READ "${upstream}" original)
   string(REPLACE "#include \"syllabifier.h\"" "#include \"rime_adjacent_correction.h\"" patched "${original}")
   string(REPLACE "  size_t farthest = 0;"
-    "  modular_ime::AdjacentEdges adjacent_edges;\n  size_t farthest = 0;" patched "${patched}")
+    "  modular_ime::AdjacentEdges adjacent_edges, transposed_edges;\n  size_t farthest = 0;" patched "${patched}")
   string(REPLACE "    if (corrector_) {"
-    "    std::set<std::pair<int, size_t>> adjacent_matches;\n    if (corrector_) {" patched "${patched}")
+    "    std::set<std::pair<int, size_t>> adjacent_matches, transposed_matches;\n    if (corrector_) {" patched "${patched}")
   string(REPLACE "      Corrections corrections;"
-    "      for (const auto& m : modular_ime::AdjacentFullSyllables(current_input, prism)) {\n        matches.push_back(m); adjacent_matches.insert({m.value, m.length});\n      }\n      Corrections corrections;" patched "${patched}")
+    "      for (const auto& m : modular_ime::AdjacentFullSyllables(current_input, prism, &transposed_matches)) {\n        matches.push_back(m); adjacent_matches.insert({m.value, m.length});\n      }\n      Corrections corrections;" patched "${patched}")
   string(REPLACE "              props.credibility = kCorrectionCredibility;"
-    "              props.credibility = kCorrectionCredibility;\n              if (adjacent_matches.count({m.value, m.length})) {\n                adjacent_edges.insert({current_pos, end_pos, syllable_id});\n                props.tips = modular_ime::kAdjacentCorrectionTag;\n              }" patched "${patched}")
+    "              props.credibility = kCorrectionCredibility;\n              if (adjacent_matches.count({m.value, m.length})) {\n                adjacent_edges.insert({current_pos, end_pos, syllable_id});\n                if (transposed_matches.count({m.value, m.length})) {\n                  transposed_edges.insert({current_pos, end_pos, syllable_id});\n                  props.tips = modular_ime::kTranspositionCorrectionTag;\n                } else {\n                  props.tips = modular_ime::kAdjacentCorrectionTag;\n                }\n              }" patched "${patched}")
   string(REPLACE "  Transpose(graph);"
-    "  modular_ime::PreferMinimumAbbreviations(input, delimiters_, graph, adjacent_edges);\n  Transpose(graph);"
+    "  modular_ime::PreferMinimumAbbreviations(input, delimiters_, graph, adjacent_edges, transposed_edges);\n  Transpose(graph);"
     patched "${patched}")
   if(patched STREQUAL original)
     message(FATAL_ERROR "Rime syllabifier patch anchors unavailable")

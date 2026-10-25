@@ -13,6 +13,8 @@
 namespace modular_ime {
 // Runtime edge metadata only; not persisted, displayed, or copied into input logs.
 inline const std::string kAdjacentCorrectionTag = "modular-ime:single-adjacent";
+inline const std::string kTranspositionCorrectionTag =
+    "modular-ime:single-transposition";
 // Staggered QWERTY centers. No word, phrase, or user text chooses these neighbors.
 inline std::vector<char> QwertyNeighbors(char key) {
   const std::string rows[] = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
@@ -40,9 +42,12 @@ inline std::vector<char> QwertyNeighbors(char key) {
   return result;
 }
 inline std::vector<rime::Prism::Match>
-AdjacentFullSyllables(std::string_view input, rime::Prism &prism) {
-  // One substitution, one genuine complete 3–6-letter syllable. Preserve pure
-  // consonant shorthand and never cross an explicit delimiter or a numeric key.
+AdjacentFullSyllables(
+    std::string_view input, rime::Prism &prism,
+    std::set<std::pair<int, size_t>> *transpositions = nullptr) {
+  // One neighbor substitution OR one adjacent-letter transposition, inside one
+  // genuine complete 3–6-letter syllable. Preserve pure consonant shorthand and
+  // never cross an explicit delimiter or a numeric key.
   size_t length = 0;
   while (length < input.size() && length < 6 && input[length] >= 'a' &&
          input[length] <= 'z')
@@ -59,29 +64,43 @@ AdjacentFullSyllables(std::string_view input, rime::Prism &prism) {
         full_lengths.insert(match.length);
         break;
       }
-  // A valid exact syllable at the same length wins before neighbor expansion.
+  // A valid exact syllable at the same length wins before either expansion.
   std::map<std::pair<int, size_t>, rime::Prism::Match> found;
+  auto collect = [&](const std::string &trial, size_t changed_end,
+                     bool transposed) {
+    std::vector<rime::Prism::Match> matches;
+    prism.CommonPrefixSearch(trial, &matches);
+    for (const auto &match : matches) {
+      if (match.length < 3 || full_lengths.count(match.length) ||
+          changed_end > match.length ||
+          input.substr(0, match.length).find_first_of("aeiouv") ==
+              std::string::npos)
+        continue;
+      for (auto a = prism.QuerySpelling(match.value); !a.exhausted(); a.Next())
+        if (a.properties().type == rime::kNormalSpelling &&
+            !a.properties().is_correction) {
+          found[{match.value, match.length}] = match;
+          if (transposed && transpositions)
+            transpositions->insert({match.value, match.length});
+          break;
+        }
+    }
+  };
   for (size_t changed = 0; changed < length; ++changed)
     for (char replacement : QwertyNeighbors(input[changed])) {
       std::string trial(input.substr(0, length));
       trial[changed] = replacement;
-      std::vector<rime::Prism::Match> matches;
-      prism.CommonPrefixSearch(trial, &matches);
-      for (const auto &match : matches) {
-        if (match.length < 3 || full_lengths.count(match.length) ||
-            changed >= match.length ||
-            input.substr(0, match.length).find_first_of("aeiouv") ==
-                std::string::npos)
-          continue;
-        for (auto a = prism.QuerySpelling(match.value); !a.exhausted();
-             a.Next())
-          if (a.properties().type == rime::kNormalSpelling &&
-              !a.properties().is_correction) {
-            found[{match.value, match.length}] = match;
-            break;
-          }
-      }
+      collect(trial, changed + 1, false);
     }
+  // At most five extra prism lookups per vertex; no insertion, deletion, second
+  // edit, cross-syllable swap, or replacement-plus-swap is generated here.
+  for (size_t changed = 0; changed + 1 < length; ++changed) {
+    if (input[changed] == input[changed + 1])
+      continue;
+    std::string trial(input.substr(0, length));
+    std::swap(trial[changed], trial[changed + 1]);
+    collect(trial, changed + 2, true);
+  }
   std::vector<rime::Prism::Match> result;
   for (const auto &item : found)
     result.push_back(item.second);
@@ -111,7 +130,8 @@ inline bool HasSingleAdjacentCorrection(const rime::SyllableGraph &graph,
             continue;
           const auto &properties = found->second;
           size_t extra = properties.is_correction ? 1 : 0;
-          if (extra && properties.tips != kAdjacentCorrectionTag)
+          if (extra && properties.tips != kAdjacentCorrectionTag &&
+              properties.tips != kTranspositionCorrectionTag)
             continue;
           if (corrections + extra < 2 &&
               visit(depth + 1, finish.first, corrections + extra))

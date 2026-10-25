@@ -15,32 +15,46 @@ import me.djyx.modularime.settings.MainActivity
 /** Requires fetched dictionary and compiled JNI. This test is not a fake word-table test. */
 @RunWith(AndroidJUnit4::class)
 class RimeIntegrationTest {
-    @Test fun adjacentKeyMistapUsesARealWordAndMarksOnlyTheWrongLetter(){
+    @Test fun singleNeighborOrLetterTranspositionUsesARealWordAndExactWave(){
         val engine=RimeEngine(InstrumentationRegistry.getInstrumentation().targetContext);var revision=0L;var epoch=520L
         fun command(op:Int,value:Int=0)=await {engine.command(SessionStamp(epoch,++revision),op,value,it)}
         try {
             for(learn in listOf(false,true)){
                 epoch++;revision=0
                 await {engine.start(SessionStamp(epoch,0),InputMode.ZH26,learn,result=it)}
-                for(raw in listOf("shebgqi","shebg'qi","shehgqi")){
+                for((raw,wanted,wave) in listOf(
+                    Triple("shebgqi","生气",3..3),Triple("shebg'qi","生气",3..3),Triple("shehgqi","生气",3..3),
+                    Triple("shnegqi","生气",2..3),Triple("shneg'qi","生气",2..3),
+                    Triple("znemele","怎么了",1..2),Triple("zne'me'le","怎么了",1..2))){
                     command(4);raw.forEach {command(1,it.code)}
                     val frame=command(0)
-                    assertEquals("A single adjacent-key mistap must reach the existing word", "生气",frame.candidates.first().text)
+                    assertEquals("Single bounded correction for $raw / learning=$learn",wanted,frame.candidates.first().text)
                     val plain=raw.replace("'","")
-                    assertEquals(plain.take(5)+"'"+plain.drop(5),frame.preedit)
-                    assertEquals(listOf(3..3),PreeditMapping.correctedRanges(frame))
+                    assertEquals(if(wanted=="怎么了")"zne'me'le" else plain.take(5)+"'"+plain.drop(5),frame.preedit)
+                    assertEquals(listOf(wave),PreeditMapping.correctedRanges(frame))
                     assertEquals(raw,command(7).commit)
+                    raw.forEach {command(1,it.code)}
+                    assertEquals(wanted,command(2,0).commit)
                 }
-                for((raw,wanted) in listOf("shengqi" to "生气","shenqi" to "神奇","nhao" to "你好")){
+                for((raw,wanted) in listOf("shengqi" to "生气","shenqi" to "神奇","nhao" to "你好","zenmele" to "怎么了")){
                     command(4);raw.forEach {command(1,it.code)};val frame=command(0)
                     assertEquals(wanted,frame.candidates.first().text)
                     assertTrue(PreeditMapping.correctedRanges(frame).isEmpty())
                     assertEquals(raw,command(7).commit)
                 }
-                for(raw in listOf("b","n","nb","zhg","shengq","nv","nve","lve")){
+                for(raw in listOf("b","n","nb","zhg","shengq","nv","lv","nve","lve","z'ne'me'le","zh'ne")){
                     command(4);raw.forEach {command(1,it.code)};val frame=command(0)
                     assertTrue(frame.candidates.isNotEmpty())
                     assertTrue("Legitimate shorthand/umlaut/completion must not get a wave",PreeditMapping.correctedRanges(frame).isEmpty())
+                    if(raw=="z'ne'me'le")assertFalse("Correction must not cross an explicit boundary",frame.candidates.any {it.text=="怎么了"})
+                    assertEquals(raw,command(7).commit)
+                }
+                for((raw,display) in listOf("shia" to "shi'a","shian" to "shi'an")){
+                    command(4);raw.forEach {command(1,it.code)};val frame=command(0)
+                    assertEquals("An exact full-syllable path must win over a cross-joint swap",display,frame.preedit)
+                    assertTrue(frame.candidates.isNotEmpty())
+                    assertFalse("A legal exact path must not be replaced by 晒",frame.candidates.first().text=="晒")
+                    assertTrue(PreeditMapping.correctedRanges(frame).isEmpty())
                     assertEquals(raw,command(7).commit)
                 }
             }

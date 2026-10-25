@@ -1092,7 +1092,10 @@ class ModularImeService:InputMethodService() {
         if(!lexicalReady){ui.panel("表情","emoji").addView(ui.label(if(lexicalFailed)"表情词库暂时不可用"else"正在载入表情词库…",14f));return}
         val all=emojiItems
         val items=when(emojiCategory){
-            "常用"->paletteUsage("expressionUsage").ranked(listOf("😊","😂","🤣","🥰","😍","👍","❤️","🎉","🙏")).filter {it in expressionValues}
+            // Filter old tone variants before the top-N limit, so they cannot crowd
+            // valid default Emoji or kaomoji out of the frequently-used page.
+            "常用"->paletteUsage("expressionUsage").apply {retainKeys(expressionValues)}
+                .ranked(listOf("😊","😂","🤣","🥰","😍","👍","❤️","🎉","🙏"))
             "花样"->all.filter {it.contains("\u200d")}
             "手势"->all.filter {it.codePointAt(0) in 0x1f440..0x1f450 || it.codePointAt(0) in 0x1f590..0x1f596 || it.codePointAt(0) in 0x1f90c..0x1f90f || it.codePointAt(0) in 0x1faf0..0x1faff}
             "心形"->all.filter {it.codePointAt(0) in 0x1f493..0x1f49f || it.codePointAt(0) in listOf(0x2764,0x2763,0x1f90d,0x1f90e,0x1f9e1,0x1fa75,0x1fa76,0x1fa77)}

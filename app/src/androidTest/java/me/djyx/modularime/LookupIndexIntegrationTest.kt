@@ -29,10 +29,13 @@ class LookupIndexIntegrationTest {
             assertTrue("Real English recall/order changed",reference(query,counts)==engine.suggest(query,counts))
         }
     }
-    @Test fun realEmojiIndexMatchesPreviousAlgorithmAcrossChinesePinyinSubstringsAndLimits(){
+    @Test fun realEmojiIndexMatchesPreviousAlgorithmForDefaultToneCorpus(){
         val lines=InstrumentationRegistry.getInstrumentation().targetContext.assets.open("emoji.tsv").bufferedReader().use {it.readLines()}
-        val entries=lines.mapNotNull {line->val parts=line.split('\t',limit=2);if(parts.size!=2)null else EmojiLexicon.Entry(parts[0],parts[1].split('|').map(EmojiLexicon::normalize).filter {it.isNotEmpty()}.distinct())}
+        val entries=lines.mapNotNull {line->val parts=line.split('\t',limit=2);if(parts.size!=2||parts[0].codePoints().anyMatch {it in 0x1f3fb..0x1f3ff})null else EmojiLexicon.Entry(parts[0],parts[1].split('|').map(EmojiLexicon::normalize).filter {it.isNotEmpty()}.distinct())}
         val lexicon=EmojiLexicon(lines)
+        assertTrue("Bundled corpus must exercise skin-tone filtering",entries.size<lines.size)
+        assertTrue("Skin-tone variants leaked into category data",lexicon.all().all {emoji->emoji.codePoints().noneMatch {it in 0x1f3fb..0x1f3ff}})
+        assertTrue("Default yellow gesture disappeared",lexicon.all().contains("👍"))
         val queries=listOf("he","hel","hello","helo","teh","smile","xiaolian","thumbsup","zhongguo","qwerty","can't","work","笑","笑脸","开心","心","太阳","手","家","中国","花","猫","xiao'lian","dianzan","hongxin","thumbs_up","mile","ing","ha","sun","not-a-match")
         for(query in queries){
             val q=EmojiLexicon.normalize(query);val han=q.any {it in '\u3400'..'\u9fff'}

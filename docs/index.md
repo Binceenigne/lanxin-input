@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+Emoji 默认黄皮：`core/EmojiLexicon`在建立查询索引前过滤肤色修饰符，`all/search`共用同一语料；服务常用页在排序截断前按当前表情/颜文字集合筛选旧使用记录。`EmojiSkinToneTest`覆盖五种修饰符、复杂组合和非肤色的颜色保留。
+
 候选渲染性能：`KeyboardRoot`复用候选行/文字View并拒绝按下后已换绑定的点击；`CompositionOverlay`缓存可见状态和纠错范围，避免辅助候选返回时重复拼写排版。独立诊断入口`tools/typing_performance.py`显式运行固定合成数据，不记录真实输入；详见[性能测量](verification/performance/README.md)。
 
 右上AI建议学习：`core/AiWordHistory`以有界个人词和聚合曝光/采用次数记录学习；`data/AiWordMemory`接入本地频率存储、实际读音检索、备份和清除。`CommitController`将宿主提交与可验证采纳分开，只有确认写入的建议才进入记忆。隐私或关闭学习时不写入也不提供个人候选。
@@ -14,7 +16,7 @@
 
 剪贴板/常用语的操作底栏仅在长按复选时出现；`PhraseStore.addAll/setPinned/removeAll`一次持久化批量动作。系统数据复制/保存前再次检查有效性与敏感标记。普通常用语面板使用顶部加号新增。
 
-拼写分节：`cpp/cmake/PatchedSyllabifier.cmake`校验上游源码SHA后生成本地编译副本，`rime_min_abbreviation.h`保护完整音节并减少无谓拆分，`rime_adjacent_correction.h`提供有界QWERTY邻键纠错与完整词优先；不修改依赖缓存。`PreeditMapping`将真实读音差异对齐回实际错字母，简拼和合法音节不凭候选读音画线。
+拼写分节：`cpp/cmake/PatchedSyllabifier.cmake`校验上游源码SHA后生成本地编译副本；`rime_adjacent_correction.h`提供有界QWERTY邻键替换/相邻字母换位，`rime_min_abbreviation.h`以三态路径保留原有简拼与一次换位备选，并保护完整音节分节。两种纠错共享一次预算，不修改依赖缓存。`PreeditMapping`保留最小差异对齐；对应core、真实Rime仪器测试及host-native smoke覆盖精确错字符、原文回车与合法输入。见[输入纠错验证范围](verification/typing-corrections.md)。
 
 离线语法：`third_party/grammar.lock.json`固定万象LTS模型；`tools/prepare.py`准备模型、署名及PACK；`cpp/CMakeLists.txt`静态编入Octagram对象，`rime_jni.cpp`显式加载模块。四个全拼/九键schema保留各自学习策略并共享语法评分；`RimeEngine.installAssets`沿用清单校验与原子部署。独立AI业务不受其接管。见[语法模型验收](verification/grammar.md)。
 

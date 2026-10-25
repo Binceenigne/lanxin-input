@@ -5,7 +5,10 @@ class EmojiLexicon(lines:List<String>) {
     data class Entry(val emoji:String,val aliases:List<String>)
     private val entries=lines.mapNotNull { line ->
         val p=line.split('\t',limit=2)
-        if(p.size!=2) null else Entry(p[0],p[1].split('|').map(::normalize).filter {it.isNotEmpty()}.distinct())
+        // Keep the official default (yellow) presentation. Do not synthesize a new
+        // ZWJ sequence by stripping modifiers from a skin-tone variant.
+        if(p.size!=2 || p[0].codePoints().anyMatch {it in 0x1f3fb..0x1f3ff}) null
+        else Entry(p[0],p[1].split('|').map(::normalize).filter {it.isNotEmpty()}.distinct())
     }
     private val aliases:Map<String,IntArray>
     private val prefixes:List<String>
