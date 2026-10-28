@@ -1,10 +1,10 @@
-# Modular IME · 0.1.0-alpha01
+# 甲鱼输入法alpha · 0.1.0-alpha01
 
-基于已审定 v0.3 布局的 **Kotlin 原生 Android 输入法源码初版**。不是 WebView 包装，也不是静态网页候选演示。
+基于已审定 v0.3 布局的 **Kotlin 原生 Android 输入法 alpha demo**。保留 InputMethodService、Rime JNI、裸键、独立拼音/AI 区域和固定候选槽。
 
-> **交付状态必须先读：本包没有 APK。** 本次环境没有 Android SDK/NDK，且容器无法下载外部依赖，因此没有完成 Android 编译、JNI 链接、模拟器或真机测试。已运行的是纯 Kotlin 核心测试和静态检查。这里交付可继续构建的工程源码、依赖锁定脚本和 CI 配置，**不声称已经构建成功或达到日用质量**。
+> **2026-10-28：已在本地 Windows 独立环境构建 Debug APK 与测试 APK。** `core:test` 的 39 项检查、73 项静态断言、两个 ABI 的 Android/NDK 编译及 `lintDebug` 均通过；Lint 保留 26 项警告。APK 签名和 16KB 静态对齐检查通过。**未进行模拟器、真机安装、真实 Rime 候选或语音/手写模型测试，不宣称达到日用质量。**
 >
-> 初版代码不是全部产品设计的完成版；实际范围见 `docs/STATUS.md`。构建也仍可能暴露需修复的问题。
+> 交付：`dist/jiayu-ime-alpha-0.1.0-alpha01-debug.apk`；附 `SHA256SUMS.txt` 与 `BUILD-INFO.json`。本地环境、激活与打包方式见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)，实际能力边界见 [docs/STATUS.md](docs/STATUS.md)。本目录已初始化本地 Git 仓库，没有配置远端上传。
 
 ## 1. 这次实现的工程内容
 
@@ -22,7 +22,9 @@
 
 ## 2. 明确没有交付的部分
 
-**没有 APK、没有真机截图、没有已验证的中文准确率/输入延迟。** 没有打包 ONNX 手写权重、Sherpa-ONNX 语音模型、全屏手写、完整 T9 读音锁定 UI、成熟英文大词典、任意脚本插件、模型微调或“永久自学习大模型”。
+**没有真机截图、没有已验证的中文准确率/输入延迟。** 没有打包 ONNX 手写权重、Sherpa-ONNX 语音模型、全屏手写、完整 T9 读音锁定 UI、成熟英文大词典、任意脚本插件、模型微调或“永久自学习大模型”。
+
+白霜四组中文词库和现有英文词典随包。ML Kit 手写官方仅支持安装后动态下载语言模型；系统语音模型由设备管理。本 demo 按现有引擎范围打包，未额外接入新模型引擎。
 
 AI 当前只适配 **Chat Completions SSE**；不是所有声称兼容 OpenAI 的接口都支持同样字段。不支持 Responses/WebSocket/本地 LLM。中文九键代码是 Rime 数字映射棱镜的初始方案，必须先跑实际 Rime 测试，不能当成成熟商业九键。
 
@@ -44,14 +46,14 @@ AI 当前只适配 **Chat Completions SSE**；不是所有声称兼容 OpenAI �
 
 ### Windows / Android Studio
 
-1. 安装 JDK 17、Python 3.10+，在 Android Studio SDK Manager 中安装上表组件。
-2. 解压到较短且最好不含空格的路径，例如 `D:\work\modular-ime`。
-3. 在该目录运行：
+1. 安装 Python 3.10+ 与 Android SDK command-line tools。
+2. 在项目目录运行下方命令。初始化器将 JDK、SDK/NDK/CMake 与缓存隔离在本目录；不会修改全局 PATH。已安装的本机 SDK 仅作为 command-line tools 和已接受 licenses 的复制来源。
 
 ```powershell
-$env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
-$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+python tools\setup_windows.py
+. .\tools\dev.ps1
 python tools\build.py
+python tools\package_demo.py
 ```
 
 也可分开执行，再用 Android Studio 打开工程：
@@ -77,7 +79,7 @@ python3 tools/build.py
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-上面是**预期构建产物路径**，不是本次已生成的文件。Debug APK 使用开发签名，不能替代正式发布签名。
+以上主 APK 本次已实际生成；`package_demo.py` 验证随包词库/原生库后复制到 `dist/`。Debug APK 使用项目内开发签名，不能替代正式发布签名。SDK、缓存、下载的词库、APK 与签名私钥均被 Git 忽略。
 
 `gradlew` / `gradlew.bat` 在本工程是显式 Python 引导器，**不是伪造的官方 wrapper.jar**。它使用已安装的固定版本 Gradle，或下载官方分发与 SHA256 校验；没有已缓存的 Gradle/依赖时不支持离线构建。你也可直接用自己的 Gradle 8.11.1。
 
@@ -87,7 +89,7 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## 4. 安装与首轮验收
 
-构建成功后安装 Debug APK，打开应用，依次点击“打开系统输入法设置”“选择 Modular IME”。保留原输入法作为回退，不要直接替换成唯一输入法。
+安装 Debug APK，打开“甲鱼输入法alpha”，依次点击“打开系统输入法设置”“选择甲鱼输入法alpha”。保留原输入法作为回退，不要直接替换成唯一输入法。
 
 先在应用自带测试框输入 `nihao`、选择“你好”，再试空格、删除、中英切换与上滑 `Q → 1`。中文初次部署可能较慢，界面不应因网络请求阻塞；引擎失败应显示错误，而不是返回演示词。
 
@@ -107,8 +109,8 @@ app/build/outputs/apk/debug/app-debug.apk
 
 交付时的实际日志在 `docs/verification/`：
 
-- 已执行：39 项 Kotlin 核心检查；Kotlin PSI 语法检查；工程静态一致性检查。
-- 未执行：Gradle Android 编译、NDK/CMake 链接、实际 Rime 部署/候选测试、设备仪器测试、云端 API 调用、ML Kit 模型下载、麦克风测试、APK 安装。
+- 已执行：Gradle 运行 39 项 Kotlin 核心检查；73 项工程静态断言；七个源码归档 SHA256；Android/NDK 两个 ABI 编译链接；主 APK/测试 APK 构建；Lint（0 错误、26 警告）；APK 签名与 ZIP/ELF 16KB 静态对齐检查。
+- 未执行：实际 Rime 部署/候选测试、设备仪器测试、云端 API 调用、ML Kit 语言模型下载、麦克风测试、模拟器/真机安装。历史 `kotlin-syntax.log` 仅记录源码初版的 PSI 检查。
 
 ```bash
 # 不依赖 Android SDK；需要 Kotlin CLI + JDK

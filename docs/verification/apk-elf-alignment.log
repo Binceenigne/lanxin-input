@@ -1,0 +1,6 @@
+lib/arm64-v8a/libandroidx.graphics.path.so machine=183 LOAD align=[16384]
+lib/arm64-v8a/libdigitalink.so machine=183 LOAD align=[16384]
+lib/arm64-v8a/libmodular_rime.so machine=183 LOAD align=[16384]
+lib/x86_64/libandroidx.graphics.path.so machine=62 LOAD align=[16384]
+lib/x86_64/libdigitalink.so machine=62 LOAD align=[16384]
+lib/x86_64/libmodular_rime.so machine=62 LOAD align=[16384]

@@ -21,12 +21,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import me.djyx.modularime.BuildConfig
+import me.djyx.modularime.R
 import me.djyx.modularime.ai.CompletionClient
 import me.djyx.modularime.core.*
 import me.djyx.modularime.data.*
@@ -76,8 +78,8 @@ class MainActivity:ComponentActivity() {
     @Composable private fun SettingsScreen(){
         var page by remember {mutableIntStateOf(0)}
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            Text("Modular IME",style=MaterialTheme.typography.headlineMedium,modifier=Modifier.padding(20.dp,16.dp,20.dp,2.dp))
-            Text("0.1.0-alpha01 · 原生开发初版",style=MaterialTheme.typography.labelLarge,modifier=Modifier.padding(horizontal=20.dp))
+            Text(stringResource(R.string.app_name),style=MaterialTheme.typography.headlineMedium,modifier=Modifier.padding(20.dp,16.dp,20.dp,2.dp))
+            Text("${BuildConfig.VERSION_NAME} · 原生开发初版",style=MaterialTheme.typography.labelLarge,modifier=Modifier.padding(horizontal=20.dp))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(12.dp,8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 listOf("开始","外观","工具","AI","手写 / 语音","隐私").forEachIndexed {i,label->FilterChip(selected=page==i,onClick={page=i},label={Text(label)})}
             }
@@ -109,7 +111,7 @@ class MainActivity:ComponentActivity() {
     @Composable private fun Welcome(){
         Heading("先启用，再选择","这不是网页键盘。系统会显示输入法的标准隐私警告，请按自己的意愿启用。云端 AI 默认关闭。")
         Button(onClick={startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text("1 · 打开系统输入法设置")}
-        OutlinedButton(onClick={getSystemService(InputMethodManager::class.java).showInputMethodPicker()},modifier=Modifier.fillMaxWidth()){Text("2 · 选择 Modular IME")}
+        OutlinedButton(onClick={getSystemService(InputMethodManager::class.java).showInputMethodPicker()},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.select_ime))}
         Text("3 · 在这里测试真实输入",style=MaterialTheme.typography.titleMedium)
         AndroidView(factory={context->EditText(context).apply {hint="输入 nihao，试试中文候选与上滑数字";minLines=3;setTextColor(android.graphics.Color.DKGRAY);setBackgroundColor(0xffeef2f8.toInt());setPadding(24,20,24,20)}},modifier=Modifier.fillMaxWidth().height(140.dp))
         Choice("mode","默认输入模式",listOf("ZH26" to "中文26","ZH9" to "中文9（实验）","EN26" to "英文26"),"ZH26")

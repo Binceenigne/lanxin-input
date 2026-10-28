@@ -17,7 +17,7 @@
 原生归档锁值的公开参考清单：
 https://raw.githubusercontent.com/feelime/feelime/main/third_party/manifest.json
 
-这里只采用上游归档的版本/哈希元数据作为锁定参考，**没有复制 Feelime 应用源码、adapter、APK 或已编译数据**。本机未成功下载这些归档，故没有把其公开构建证据冒充为本项目构建证据；本脚本下载时逐包验证，不匹配立即停止。
+这里只采用上游归档的版本/哈希元数据作为锁定参考，**没有复制 Feelime 应用源码、adapter、APK 或已编译数据**。2026-10-28 已在本工程下载全部七个归档并逐包匹配 lock 中的 SHA256；哈希未更改，也未跳过校验。下载和离线重校验记录在 `.dev/prepare.log` 与 `.dev/prepare-offline.log`。
 
 原始上游：
 https://github.com/rime/librime
@@ -34,4 +34,6 @@ https://developer.android.com/reference/android/speech/SpeechRecognizer
 https://developers.google.com/ml-kit/vision/digital-ink-recognition/android
 https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create
 
-prepare 会复制可找到的顶层 LICENSE/COPYING 到 assets/licenses。**顶层复制并不等于完整的传递依赖许可审查**；正式发布需要继续覆盖 librime/OpenCC bundled headers、AndroidX/ML Kit/模型条款及对应源码提供义务。原始应用实现 GPL-3.0-or-later，不授予任何第三方模型额外权利。本包不宣称所有组合许可已完成审查。
+prepare 会复制可找到的顶层 LICENSE/COPYING（包括 Marisa 的 `COPYING.md`）到 assets/licenses。**顶层复制并不等于完整的传递依赖许可审查**；正式发布需要继续覆盖 librime/OpenCC bundled headers、AndroidX/ML Kit/模型条款及对应源码提供义务。原始应用实现 GPL-3.0-or-later，不授予任何第三方模型额外权利。本包不宣称所有组合许可已完成审查。
+
+现有 ML Kit 手写模型[仅支持动态下载](https://developers.google.com/ml-kit/tips/installation-paths)，不通过复制设备缓存绕过官方管理接口；系统语音模型由设备维护。随包离线资源为经校验的白霜四组词库与现有英文起步词典，范围见 `DEVELOPMENT.md`。

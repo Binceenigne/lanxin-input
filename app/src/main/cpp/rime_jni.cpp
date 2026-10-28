@@ -71,7 +71,7 @@ Java_me_djyx_modularime_engine_RimeNative_initialize(JNIEnv* env,jobject,jstring
     api=rime_get_api();
     RIME_STRUCT(RimeTraits,traits);
     traits.shared_data_dir=shared_dir.c_str();traits.user_data_dir=user_dir.c_str();
-    traits.distribution_name="Modular IME";traits.distribution_code_name="modular-ime";
+    traits.distribution_name="Jiayu IME alpha";traits.distribution_code_name="modular-ime";
     traits.distribution_version="0.1.0";traits.app_name="rime.modularime";
     traits.min_log_level=3;traits.log_dir="";
     api->setup(&traits);api->initialize(&traits);initialized=true;

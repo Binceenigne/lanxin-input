@@ -2,23 +2,28 @@
 
 ## 本次执行记录
 
-已实际编译并执行纯 Kotlin 核心测试：**39 项通过**。包括会话过期、密码/数字/私密/白名单、26键与9键布局、上滑映射、SSE 多行/BOM/事件上限/逐字节 UTF-8、Unicode 截断、英语纠错与主题色值。
+2026-10-28 在本目录的 Windows 独立环境实际编译并执行核心测试：**39 项检查通过**（由一个 JUnit `portableSuite` 承载）。包括会话过期、密码/数字/私密/白名单、26键与9键布局、上滑映射、SSE 多行/BOM/事件上限/逐字节 UTF-8、Unicode 截断、英语纠错与主题色值。此次使用 Gradle 8.11.1、Kotlin 2.1.20、JDK 17.0.17。
 
-Kotlin PSI 检查仅证明源码可解析；静态 Python/Manifest/XML 检查只证明结构一致。日志在 `verification/`。**这些都不是 Android 编译成功、native 引擎成功、界面截图比对或性能达标的证据。**
+Android 主代码、测试代码、arm64-v8a/x86_64 的 Rime/JNI 已实际编译链接，主 APK 与测试 APK 已生成。Lint 通过，0 错误、26 警告（依赖更新建议、绘制分配、View 构造、KTX 建议、RTL 硬编码）；没有禁用规则或添加基线。旧 `kotlin-syntax.log` 是源码初版的历史 PSI 检查；本次编译不能替代设备运行、候选准确率、界面截图比对或性能验收。
 
 | 验证 | 当前结果 |
 | --- | --- |
-| Kotlin core 编译+执行 | 已运行，通过39项 |
-| Kotlin/Gradle脚本 PSI 语法 | 已运行，见日志 |
-| Python/XML/manifest/source lock 静态一致性 | 已运行，见日志 |
-| 真实外部依赖下载与归档哈希 | 未完成，容器网络受限 |
-| Android Gradle / NDK 编译 | 未运行，缺 SDK/NDK/依赖 |
-| 本机 Rime host smoke | 未运行，native sources 未下载 |
-| Android 仪器测试 | 仅提供源码，未运行 |
-| 云端模型 / ASR / 手写模型 | 未调用、未下载，未测 |
+| Kotlin core 编译+执行 | Gradle 实际运行，通过39项检查 |
+| Kotlin/Gradle脚本 PSI 语法 | 初版历史记录；此次已运行真实 Android 编译 |
+| Python/XML/manifest/source lock 静态一致性 | 73 项通过 |
+| 真实外部依赖下载与归档哈希 | 七个归档下载后 SHA256 全部匹配原 lock |
+| Android Gradle / NDK 编译 | 两个 ABI 编译链接；主 APK、测试 APK 构建通过 |
+| Android Lint | 0 错误、26 警告，检查通过 |
+| APK 签名 / 对齐 | apksigner 通过；ZIP 与全部六个原生库 ELF 16KB 对齐检查通过 |
+| 本机 Rime host smoke | 未运行；当前环境为 Windows，脚本针对 Linux/macOS |
+| Android 仪器测试 | 测试 APK 已编译；无连接设备，未执行 |
+| 中文 / 英文词库 | 已下载装配中文四组词库；与英文起步词典随 APK 打包 |
+| 云端模型 / ASR / ML Kit 手写语言模型 | 未调用、未下载，未测；手写保留主动下载入口 |
 | OEM / 帧率 / 首段延迟 | 未测，不提供虚构数字 |
 
 ## 首次具备构建环境后的顺序
+
+本次已执行到 `lintDebug`；接通设备后从 `connectedDebugAndroidTest` 继续。完整环境见 `DEVELOPMENT.md`。
 
 ```bash
 python3 tools/prepare.py

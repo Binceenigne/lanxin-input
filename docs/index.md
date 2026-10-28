@@ -36,4 +36,6 @@
 
 ## 开发约束
 
+本地环境与 APK 打包入口见 [DEVELOPMENT.md](DEVELOPMENT.md)。`tools/setup_windows.py` 准备目录内工具链，`tools/dev.ps1` 激活会话，`tools/package_demo.py` 验证并复制真实 APK 到 `dist/`。应用与系统输入法显示名统一为“甲鱼输入法alpha”；包名和 JNI 路径保持 `me.djyx.modularime`。
+
 新增宿主写入必须进入 CommitController。新增联网必须进入隐私与授权门禁。不得复用当前真实输入作为默认连接测试内容。新增工具必须有实际动作；未接通 Provider 用状态说明，不用随机结果冒充成功。

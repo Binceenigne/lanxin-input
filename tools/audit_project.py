@@ -21,22 +21,22 @@ def main():
     app=manifest.find('application');check(app.attrib[NS+'usesCleartextTraffic']=='false','Manifest rejects cleartext traffic');check(app.attrib[NS+'allowBackup']=='false','Backup disabled')
     for node in list(app.findall('activity'))+list(app.findall('service')):
         name=node.attrib[NS+'name'].removeprefix('.');check((ROOT/'app/src/main/java/me/djyx/modularime'/Path(name.replace('.','/')+'.kt')).is_file(),'Manifest class '+name)
-    lock=json.loads((ROOT/'third_party/dependencies.lock.json').read_text())
+    lock=json.loads((ROOT/'third_party/dependencies.lock.json').read_text(encoding='utf-8'))
     check(len(lock['archives'])==7,'Seven pinned source archives')
     for dep in lock['archives']:
         check(bool(re.fullmatch(r'[a-f0-9]{64}',dep['sha256'])) and dep['url'].startswith('https://'),'Pinned HTTPS SHA256 '+dep['name'])
     schemas=ROOT/'app/src/main/assets/rime'
     for name in ['modular_zh','modular_t9']:
-        ordinary=(schemas/(name+'.schema.yaml')).read_text();private=(schemas/(name+'_private.schema.yaml')).read_text()
+        ordinary=(schemas/(name+'.schema.yaml')).read_text(encoding='utf-8');private=(schemas/(name+'_private.schema.yaml')).read_text(encoding='utf-8')
         check('enable_user_dict: true' in ordinary,'Learning schema '+name)
         check('enable_user_dict: false' in private,'Private schema disables user dict '+name)
     java=ROOT/'app/src/main/java/me/djyx/modularime'
-    ai=(java/'ai/CompletionClient.kt').read_text()
+    ai=(java/'ai/CompletionClient.kt').read_text(encoding='utf-8')
     check('followRedirects(false)' in ai and 'followSslRedirects(false)' in ai,'AI refuses cross-host redirects')
     check('BoundedLines(stream)' in ai,'SSE line memory cap used in production')
-    service=(java/'ime/ModularImeService.kt').read_text()
+    service=(java/'ime/ModularImeService.kt').read_text(encoding='utf-8')
     check('!viewVisible' in service and 'gate.accepts(s)' in service,'AI visibility and revision guards present')
-    root=(java/'ui/KeyboardRoot.kt').read_text();check('dp(42)' in root,'Candidate slot explicitly fixed at 42dp')
+    root=(java/'ui/KeyboardRoot.kt').read_text(encoding='utf-8');check('dp(42)' in root,'Candidate slot explicitly fixed at 42dp')
     check('assets/english.txt' not in service and 'assets.open("english.txt")' in service,'Real bundled English lexicon read')
     for f in (ROOT/'app/src/main').rglob('*'):
         if f.is_file() and f.suffix in ('.kt','.xml','.yaml','.cpp'):

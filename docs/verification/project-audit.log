@@ -1,7 +1,9 @@
 PASS Python syntax audit_project.py
 PASS Python syntax build.py
 PASS Python syntax gradle.py
+PASS Python syntax package_demo.py
 PASS Python syntax prepare.py
+PASS Python syntax setup_windows.py
 PASS Python syntax test_core.py
 PASS Python syntax test_native.py
 PASS XML app/src/main/AndroidManifest.xml
@@ -35,34 +37,38 @@ PASS AI visibility and revision guards present
 PASS Candidate slot explicitly fixed at 42dp
 PASS Real bundled English lexicon read
 PASS No embedded API key AndroidManifest.xml
-PASS No embedded API key rime_smoke.cpp
 PASS No embedded API key rime_jni.cpp
-PASS No embedded API key KeyboardRoot.kt
-PASS No embedded API key Feedback.kt
-PASS No embedded API key InkCanvas.kt
-PASS No embedded API key KeyView.kt
-PASS No embedded API key LineIcons.kt
-PASS No embedded API key RimeEngine.kt
-PASS No embedded API key RimeNative.kt
-PASS No embedded API key MicrophonePermissionActivity.kt
-PASS No embedded API key SystemSpeech.kt
-PASS No embedded API key CompletionClient.kt
-PASS No embedded API key SecretStore.kt
-PASS No embedded API key LocalStore.kt
-PASS No embedded API key AppPrefs.kt
-PASS No embedded API key CommitController.kt
-PASS No embedded API key ModularImeService.kt
-PASS No embedded API key InkProvider.kt
-PASS No embedded API key MainActivity.kt
-PASS No embedded API key modular_zh.schema.yaml
-PASS No embedded API key modular_zh.dict.yaml
+PASS No embedded API key rime_smoke.cpp
 PASS No embedded API key default.yaml
 PASS No embedded API key modular_t9.schema.yaml
-PASS No embedded API key modular_zh_private.schema.yaml
 PASS No embedded API key modular_t9_private.schema.yaml
+PASS No embedded API key modular_zh.dict.yaml
+PASS No embedded API key modular_zh.schema.yaml
+PASS No embedded API key modular_zh_private.schema.yaml
+PASS No embedded API key 8105.dict.yaml
+PASS No embedded API key base.dict.yaml
+PASS No embedded API key ext.dict.yaml
+PASS No embedded API key others.dict.yaml
+PASS No embedded API key CompletionClient.kt
+PASS No embedded API key AppPrefs.kt
+PASS No embedded API key LocalStore.kt
+PASS No embedded API key SecretStore.kt
+PASS No embedded API key RimeEngine.kt
+PASS No embedded API key RimeNative.kt
+PASS No embedded API key InkProvider.kt
+PASS No embedded API key CommitController.kt
+PASS No embedded API key ModularImeService.kt
+PASS No embedded API key MainActivity.kt
+PASS No embedded API key MicrophonePermissionActivity.kt
+PASS No embedded API key SystemSpeech.kt
+PASS No embedded API key Feedback.kt
+PASS No embedded API key InkCanvas.kt
+PASS No embedded API key KeyboardRoot.kt
+PASS No embedded API key KeyView.kt
+PASS No embedded API key LineIcons.kt
 PASS No embedded API key ic_launcher.xml
-PASS No embedded API key styles.xml
 PASS No embedded API key strings.xml
+PASS No embedded API key styles.xml
 PASS No embedded API key data_extraction_rules.xml
 PASS No embedded API key input_method.xml
-RESULT: 67 static assertions passed. Android build and runtime NOT checked.
+RESULT: 73 static assertions passed. Android build and runtime NOT checked.

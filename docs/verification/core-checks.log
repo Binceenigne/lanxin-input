@@ -1,3 +1,4 @@
+2026-10-28 Windows; Gradle 8.11.1; Kotlin 2.1.20; JDK 17.0.17; target JVM 17
 PASS session stale revision rejected
 PASS session changed editor rejects prior commits
 PASS privacy default denies network
@@ -38,4 +39,3 @@ PASS theme eight presets and blue default
 PASS theme accepts RGB ARGB
 PASS theme invalid hex rejected
 RESULT: 39 checks passed
-Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8

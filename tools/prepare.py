@@ -65,7 +65,7 @@ def extract(archive,dest):
 
 def main():
     ap=argparse.ArgumentParser(); ap.add_argument('--offline',action='store_true'); args=ap.parse_args()
-    lock=json.loads((ROOT/'third_party/dependencies.lock.json').read_text())
+    lock=json.loads((ROOT/'third_party/dependencies.lock.json').read_text(encoding='utf-8'))
     archives=ROOT/'third_party/archives'; src=ROOT/'third_party/src'
     archives.mkdir(parents=True,exist_ok=True); src.mkdir(parents=True,exist_ok=True)
     for d in lock['archives']:
@@ -88,10 +88,10 @@ def main():
         dest=rime/'cn_dicts'/source.name; shutil.copyfile(source,dest); copied['cn_dicts/'+source.name]=sha(dest)
     license_dir=assets/'licenses'; license_dir.mkdir(exist_ok=True)
     for d in lock['archives']:
-        for name in ['LICENSE','LICENSE.txt','LICENSE.md','COPYING','COPYING.txt','LICENSE_1_0.txt']:
+        for name in ['LICENSE','LICENSE.txt','LICENSE.md','COPYING','COPYING.txt','COPYING.md','LICENSE_1_0.txt']:
             p=src/d['name']/name
             if p.is_file(): shutil.copyfile(p,license_dir/(d['name']+'-'+name))
-    (rime/'PACK.json').write_text(json.dumps({'version':1,'dictionary':'rime-frost','revision':'96278d8','license':'GPL-3.0','files':copied},ensure_ascii=False,indent=2))
+    (rime/'PACK.json').write_text(json.dumps({'version':1,'dictionary':'rime-frost','revision':'96278d8','license':'GPL-3.0','files':copied},ensure_ascii=False,indent=2),encoding='utf-8')
     print('Sources and dictionary ready. No Android build has been run by prepare.py.')
 if __name__=='__main__':
     try: main()

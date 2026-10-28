@@ -1,0 +1,53 @@
+2026-10-28 / Asia/Shanghai / Windows / 甲鱼输入法alpha 0.1.0-alpha01
+
+Environment: project-local .venv, .dev/jdk-17, .dev/android-sdk,
+.dev/gradle-user-home, .dev/android-user-home; activation: tools/dev.ps1.
+No remote repository configured. SDKs, caches, generated dictionaries,
+APKs, debug signing keys and local configuration are ignored by Git.
+
+ACTUALLY EXECUTED:
+python tools/prepare.py
+  Seven pinned archives downloaded and SHA256 matched unchanged lock.
+python tools/prepare.py --offline
+  Sources and four dictionary assets prepared from the verified cache.
+Explicit archive SHA256 recheck: 7/7 matched; see source-checksums.log.
+python tools/audit_project.py
+  RESULT: 73 static assertions passed.
+python tools/gradle.py --no-daemon --console=plain --info :core:test
+  BUILD SUCCESSFUL in 2m 8s. One JUnit harness, 39 checks passed.
+python tools/gradle.py --no-daemon --max-workers=6 --console=plain :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+  BUILD SUCCESSFUL in 9m 49s; 82 actionable tasks.
+  Android main and instrumentation test code compiled.
+  arm64-v8a and x86_64 Rime/JNI libraries compiled and linked.
+  Main APK and test APK generated.
+  Lint: 0 errors, 26 warnings. No rules disabled and no lint baseline added.
+
+The first Android compile failed because ML Kit 19 moved public API classes
+to com.google.mlkit.vision.digitalink.recognition. Import corrected and the
+same full build command passed. Failed log: .dev/android-build-1.log;
+successful log: .dev/android-build-2.log and android-build.log here.
+
+APK VERIFICATION:
+apksigner verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk
+  Exit 0. Android Debug certificate, APK v2 signature verifies.
+zipalign -c -P 16 -v 4 app/build/outputs/apk/debug/app-debug.apk
+  Exit 0. Verification succesful.
+aapt dump badging app/build/outputs/apk/debug/app-debug.apk
+  Name: 甲鱼输入法alpha. Package: me.djyx.modularime.
+  Min SDK 28; target SDK 35; ABIs arm64-v8a and x86_64.
+ELF headers read directly from APK:
+  All six shared libraries have LOAD alignment 16384. See apk-elf-alignment.log.
+APK size: 79796477 bytes.
+APK SHA256: dd4cd6366f3140aefafffccefa2d1a2896e1ed7a1e357a2c71c69cbe5ea0d703
+
+NOT EXECUTED:
+adb devices -l: no devices attached. No installation, connected instrumentation,
+OEM lifecycle replay, real Rime decoding, microphone, handwriting language model
+download, model inference, real cloud API or emulator test was performed.
+Compiled tests and static alignment checks do not establish device compatibility.
+
+OFFLINE RESOURCE SCOPE:
+Frost 8105/base/ext/others and the existing English lexicon are bundled.
+ML Kit language models require post-install explicit download through its SDK.
+SpeechRecognizer models are managed by the device. No new engine or local LLM.
+Final deliverable metadata/checksum are in dist/BUILD-INFO.json and SHA256SUMS.txt.
