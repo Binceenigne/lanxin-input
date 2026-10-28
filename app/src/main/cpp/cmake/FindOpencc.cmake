@@ -1,0 +1,5 @@
+set(Opencc_FOUND TRUE)
+set(Opencc_INCLUDE_PATH "${DEPS}/opencc/src")
+set(Opencc_LIBRARY libopencc)
+set(Opencc_STATIC TRUE)
+list(APPEND Opencc_INCLUDE_PATH "${CMAKE_BINARY_DIR}/opencc-include")

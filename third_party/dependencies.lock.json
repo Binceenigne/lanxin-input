@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "checksumReference": "https://github.com/feelime/feelime/blob/main/third_party/manifest.json",
+  "note": "Checksums transcribed from the upstream manifest, not locally downloaded or verified in the authoring environment. prepare.py fails closed on mismatch. No Feelime application code is used.",
+  "archives": [
+    {
+      "name": "librime",
+      "repo": "rime/librime",
+      "revision": "417db2385f732cb0fa194b497042c42abb897d99",
+      "sha256": "479cfdccae4caeb2a54867fc1ce9b2f02891c41e2b3bc7faff3e5be84dc70c54",
+      "url": "https://codeload.github.com/rime/librime/tar.gz/417db2385f732cb0fa194b497042c42abb897d99"
+    },
+    {
+      "name": "yaml-cpp",
+      "repo": "jbeder/yaml-cpp",
+      "revision": "2f86d13775d119edbb69af52e5f566fd65c6953b",
+      "sha256": "923b2298148581b14ef21d9ce29d83eca102ff671a547dfdbd227245a199bcd8",
+      "url": "https://codeload.github.com/jbeder/yaml-cpp/tar.gz/2f86d13775d119edbb69af52e5f566fd65c6953b"
+    },
+    {
+      "name": "leveldb",
+      "repo": "google/leveldb",
+      "revision": "99b3c03b3284f5886f9ef9a4ef703d57373e61be",
+      "sha256": "bc87b9bbc5674c91246a89813355e78401759761342cc049e1c3d56350a8a9d1",
+      "url": "https://codeload.github.com/google/leveldb/tar.gz/99b3c03b3284f5886f9ef9a4ef703d57373e61be"
+    },
+    {
+      "name": "marisa",
+      "repo": "s-yata/marisa-trie",
+      "revision": "3e87d53b78e15f2f43783d5e376561a8c9722051",
+      "sha256": "c24516edc43be8049ef4e23e50a574d4670036fe3595c49c0f01d4d87ce58f57",
+      "url": "https://codeload.github.com/s-yata/marisa-trie/tar.gz/3e87d53b78e15f2f43783d5e376561a8c9722051"
+    },
+    {
+      "name": "opencc",
+      "repo": "BYVoid/OpenCC",
+      "revision": "e9f3bb3fa1d058fe2fd4f096503222854bdc31ab",
+      "sha256": "903c03e92c18c3573b72431e16af3e641e87911236e9fbe4a562e6fde469e215",
+      "url": "https://codeload.github.com/BYVoid/OpenCC/tar.gz/e9f3bb3fa1d058fe2fd4f096503222854bdc31ab"
+    },
+    {
+      "name": "frost",
+      "repo": "gaboolic/rime-frost",
+      "revision": "96278d8",
+      "sha256": "ee4d2438bef22896dbad1d1027970370c53e3ffee3dd82a03f6615838036efbb",
+      "url": "https://codeload.github.com/gaboolic/rime-frost/tar.gz/96278d8"
+    },
+    {
+      "name": "boost",
+      "repo": "boostorg/boost",
+      "revision": "boost-1.89.0",
+      "sha256": "67acec02d0d118b5de9eb441f5fb707b3a1cdd884be00ca24b9a73c995511f74",
+      "url": "https://github.com/boostorg/boost/releases/download/boost-1.89.0/boost-1.89.0-cmake.tar.xz"
+    }
+  ]
+}

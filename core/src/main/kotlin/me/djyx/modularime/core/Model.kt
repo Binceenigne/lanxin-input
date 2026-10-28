@@ -1,0 +1,67 @@
+package me.djyx.modularime.core
+
+enum class InputMode(val label: String) { ZH26("中文 26 键"), ZH9("中文九键"), EN26("English"), NUMBERS("数字"), SYMBOLS("符号") }
+data class Candidate(val text: String, val comment: String = "", val index: Int = 0)
+data class EngineFrame(
+    val raw: String = "", val preedit: String = "", val preview: String = "",
+    val candidates: List<Candidate> = emptyList(), val commit: String = "",
+    val hasNext: Boolean = false, val page: Int = 0, val handled: Boolean = true
+)
+data class SessionStamp(val epoch: Long, val revision: Long)
+/** Main-thread owned. Captured stamps never survive focus, cursor, or privacy changes. */
+class SessionGate {
+    var epoch: Long = 0; private set
+    var revision: Long = 0; private set
+    fun newSession(): SessionStamp { epoch++; revision=0; return stamp() }
+    fun edit(): SessionStamp { revision++; return stamp() }
+    fun stamp() = SessionStamp(epoch, revision)
+    fun accepts(stamp: SessionStamp) = stamp == stamp()
+    fun sameEditor(stamp: SessionStamp) = stamp.epoch == epoch
+}
+data class PrivacyDecision(val sensitive: Boolean, val network: Boolean, val learn: Boolean)
+object PrivacyPolicy {
+    // Android InputType/EditorInfo wire constants, deliberately Android-free for JVM tests.
+    fun evaluate(type: Int, options: Int, privateMode: Boolean, aiConsent: Boolean, packageAllowed: Boolean): PrivacyDecision {
+        val cls=type and 0xf; val variation=type and 0xff0
+        val secret=(cls==1 && variation in setOf(0x80,0x90,0xe0)) || (cls==2 && variation==0x10)
+        val noLearning=(options and 0x1000000)!=0
+        // Treat all numeric/phone fields as potentially OTP. More conservative than Android metadata alone.
+        val restricted=privateMode || secret || noLearning || cls in setOf(0,2,3)
+        return PrivacyDecision(restricted, !restricted && aiConsent && packageAllowed, !restricted)
+    }
+}
+data class KeySpec(val label: String, val action: String, val hint: String="", val weight: Float=1f, val icon: String="")
+object Layouts {
+    val hints = "1234567890~!@/%\"'*?()-_:;\\"
+    val letters = "qwertyuiopasdfghjklzxcvbnm"
+    val actions = linkedMapOf("menu" to "更多", "clipboard" to "剪贴板", "emoji" to "表情", "edit" to "文字编辑", "voice" to "语音", "hide" to "收起", "layout" to "输入方式", "ink" to "手写", "ai" to "AI 补全", "settings" to "设置", "theme" to "主题", "private" to "私密", "ime" to "系统输入法", "left" to "光标左", "right" to "光标右", "phrases" to "常用语")
+    val defaultToolbar=listOf("menu","clipboard","emoji","edit","voice","hide")
+    fun hints(custom: String): Map<Char,String> {
+        val map=letters.mapIndexed { i,c -> c to hints[i].toString() }.toMap().toMutableMap()
+        custom.lineSequence().forEach { line -> val p=line.split('=',limit=2); if(p.size==2 && p[0].trim().length==1 && p[0].trim()[0] in letters && p[1].length in 1..8) map[p[0].trim()[0]]=p[1] }
+        return map
+    }
+    fun rows(mode: InputMode, shift: Boolean, enter: String, hintMap: Map<Char,String> = hints("")): List<List<KeySpec>> {
+        fun keys(s:String)=s.map { KeySpec(if(mode==InputMode.EN26 && !shift) it.toString() else it.uppercase(), it.toString(),hintMap[it].orEmpty()) }
+        val actionRow=listOf(KeySpec("符","symbols",weight=.85f),KeySpec("123","numbers",weight=1.05f),KeySpec("，","comma",weight=.7f),KeySpec("","space",weight=3.1f,icon="space"),KeySpec("。","period",weight=.7f),KeySpec(if(mode==InputMode.EN26) "英/中" else "中/英","language",weight=1.25f),KeySpec(enter,"enter",weight=1.35f))
+        return when(mode) {
+            InputMode.ZH9 -> listOf(
+                listOf(KeySpec("分词","apostrophe",weight=.65f),KeySpec("1","apostrophe"),KeySpec("2","2","ABC"),KeySpec("3","3","DEF"),KeySpec("","backspace",weight=.65f,icon="backspace")),
+                listOf(KeySpec("，","comma",weight=.65f),KeySpec("4","4","GHI"),KeySpec("5","5","JKL"),KeySpec("6","6","MNO"),KeySpec("清空","clear",weight=.65f)),
+                listOf(KeySpec("。","period",weight=.65f),KeySpec("7","7","PQRS"),KeySpec("8","8","TUV"),KeySpec("9","9","WXYZ"),KeySpec("全键","zh26",weight=.65f)), actionRow)
+            InputMode.NUMBERS -> listOf("123","456","789").mapIndexed { i,s -> s.map { KeySpec(it.toString(),"literal:$it") }+KeySpec(listOf("⌫","-",".")[i],listOf("backspace","literal:-","literal:.")[i]) } + listOf(listOf(KeySpec("返回","return"),KeySpec("0","literal:0"),KeySpec("空格","space"),KeySpec(enter,"enter")))
+            InputMode.SYMBOLS -> listOf("，。？！：；、…","（）【】《》“”","+-=*/@#%_").map { s -> s.map { KeySpec(it.toString(),"literal:$it") } } + listOf(listOf(KeySpec("返回","return"),KeySpec("123","numbers"),KeySpec("空格","space",weight=3f),KeySpec("","backspace",icon="backspace"),KeySpec(enter,"enter")))
+            else -> listOf(keys("qwertyuiop"), listOf(KeySpec("","spacer",weight=.5f))+keys("asdfghjkl")+KeySpec("","spacer",weight=.5f),
+                listOf(KeySpec(if(mode==InputMode.EN26) (if(shift) "⇧" else "⇧") else "分词",if(mode==InputMode.EN26) "shift" else "apostrophe",weight=1.5f))+keys("zxcvbnm")+KeySpec("","backspace",weight=1.5f,icon="backspace"),actionRow)
+        }
+    }
+}
+enum class TouchResult { TAP, FLICK_UP, CANCEL }
+object GestureRules {
+    fun classify(dx:Float, dy:Float, threshold:Float, hasHint:Boolean):TouchResult = when {
+        hasHint && dy < -threshold && -dy > kotlin.math.abs(dx)*1.25f -> TouchResult.FLICK_UP
+        kotlin.math.abs(dx) > threshold*3 || kotlin.math.abs(dy)>threshold*3 -> TouchResult.CANCEL
+        else -> TouchResult.TAP
+    }
+    fun t9(text:String):String = text.lowercase().map { c -> when(c) { in 'a'..'c' -> '2'; in 'd'..'f' -> '3'; in 'g'..'i' -> '4'; in 'j'..'l' -> '5'; in 'm'..'o' -> '6'; in 'p'..'s' -> '7'; in 't'..'v' -> '8'; in 'w'..'z' -> '9'; else -> c } }.joinToString("")
+}

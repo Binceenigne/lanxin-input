@@ -1,0 +1,29 @@
+schema:
+  schema_id: modular_t9_private
+  name: Modular 九键 · 私密
+  version: "0.1.0"
+switches:
+  - name: ascii_mode
+    reset: 0
+engine:
+  processors: [speller, key_binder, navigator, express_editor]
+  segmentors: [abc_segmentor, fallback_segmentor]
+  translators: [script_translator]
+  filters: [uniquifier]
+menu:
+  page_size: 8
+speller:
+  alphabet: "23456789"
+  delimiter: "'"
+  algebra:
+    - xlit/abcdefghijklmnopqrstuvwxyz/22233344455566677778889999/
+translator:
+  dictionary: modular_zh
+  prism: modular_t9_private
+  user_dict: modular_zh
+  enable_user_dict: false
+  enable_sentence: true
+  enable_completion: true
+  enable_correction: false
+  spelling_hints: 8
+  always_show_comments: true

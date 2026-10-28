@@ -1,0 +1,2 @@
+-keep class me.djyx.modularime.engine.RimeNative { *; }
+-keep class me.djyx.modularime.engine.NativeFrame { *; }

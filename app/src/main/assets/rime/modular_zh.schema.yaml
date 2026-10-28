@@ -1,0 +1,30 @@
+schema:
+  schema_id: modular_zh
+  name: Modular 全拼
+  version: "0.1.0"
+switches:
+  - name: ascii_mode
+    reset: 0
+engine:
+  processors: [speller, key_binder, navigator, express_editor]
+  segmentors: [abc_segmentor, fallback_segmentor]
+  translators: [script_translator]
+  filters: [uniquifier]
+menu:
+  page_size: 8
+speller:
+  alphabet: "abcdefghijklmnopqrstuvwxyz"
+  delimiter: "'"
+  algebra:
+    - abbrev/^([a-z]).+$/$1/
+    - abbrev/^([zcs]h).+$/$1/
+translator:
+  dictionary: modular_zh
+  prism: modular_zh
+  user_dict: modular_zh
+  enable_user_dict: true
+  enable_sentence: true
+  enable_completion: true
+  enable_correction: true
+  spelling_hints: 8
+  always_show_comments: true

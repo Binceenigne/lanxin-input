@@ -1,0 +1,5 @@
+set(YamlCpp_FOUND TRUE)
+set(YamlCpp_INCLUDE_PATH "${DEPS}/yaml-cpp/include")
+set(YamlCpp_LIBRARY yaml-cpp)
+set(YamlCpp_STATIC TRUE)
+set(YamlCpp_NEW_API TRUE)

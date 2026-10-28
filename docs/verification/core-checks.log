@@ -1,0 +1,41 @@
+PASS session stale revision rejected
+PASS session changed editor rejects prior commits
+PASS privacy default denies network
+PASS privacy explicit whitelist only
+PASS privacy text password variants
+PASS privacy numeric password
+PASS privacy potential OTP numeric fields
+PASS privacy no personalized learning
+PASS privacy private mode
+PASS 26 key geometry no duplicates
+PASS all modes four rows and valid weights
+PASS T9 digit keys 2 through 9
+PASS T9 pinyin mapping
+PASS hint mapping covers 26 letters
+PASS top row flicks ASCII digits
+PASS hint override rejects unknown keys
+PASS English shift changes labels only
+PASS flick requires dominant upward direction
+PASS flick requires hint
+PASS horizontal swipe cancellation
+PASS toolbar ids registered
+PASS SSE multiline event framing
+PASS SSE BOM and optional space
+PASS SSE flush incomplete final event
+PASS SSE event memory cap
+PASS bounded line LF CR CRLF
+PASS bounded line rejects oversized input
+PASS UTF8 single-byte network fragmentation
+PASS unicode context limit preserves codepoints
+PASS partial surrogate withheld
+PASS partial ZWJ withheld
+PASS secret detector common tokens
+PASS control characters removed
+PASS English adjacent typo
+PASS English preserves raw and offers correction
+PASS English learns explicit custom words
+PASS theme eight presets and blue default
+PASS theme accepts RGB ARGB
+PASS theme invalid hex rejected
+RESULT: 39 checks passed
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8

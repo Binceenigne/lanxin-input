@@ -1,0 +1,18 @@
+{
+  "android_build": "NOT RUN",
+  "apk_generated": false,
+  "native_link": "NOT RUN",
+  "device_tests": "NOT RUN",
+  "real_model_api_test": "NOT RUN",
+  "handwriting_model_download": "NOT RUN",
+  "sdk_detected": false,
+  "core_tests": {
+    "checks": 39,
+    "passed": 39,
+    "compiler": "local Kotlin CLI 1.9.0; JDK 21; target JVM 17"
+  },
+  "static_assertions": 67,
+  "kotlin_syntax": "see kotlin-syntax.log; NOT Android type checking",
+  "host": "Linux",
+  "explanation": "Android SDK/NDK absent and external dependency downloads unavailable in delivery container. Native source archives are not bundled."
+}
