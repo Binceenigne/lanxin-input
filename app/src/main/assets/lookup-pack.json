@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "sources": "third_party/lookup.lock.json",
+  "englishWords": 48212,
+  "emoji": 4178,
+  "files": {
+    "english.txt": "ae4d1611920eabb75b60a606b39872a07b63ecc80329be6c57b338cadb3e1fb9",
+    "emoji.tsv": "cacbcf85e1e38f98c05ee529371a779d1b9331bec6f4dc3c77c4df082117031c"
+  }
+}

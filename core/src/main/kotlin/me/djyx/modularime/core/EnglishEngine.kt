@@ -3,9 +3,10 @@ package me.djyx.modularime.core
 /** Conservative suggestions only. Does not silently rewrite the user's text. */
 class EnglishEngine(words:List<String>) {
     private val words=words.map { it.trim().lowercase() }.filter { it.matches(Regex("[a-z']{1,32}")) }.distinct()
+    private val byInitial=this.words.groupBy {it.first()}
     fun suggest(raw:String, learned:Map<String,Int> = emptyMap()):List<String> {
         if(raw.isBlank()) return emptyList()
-        val q=raw.lowercase(); val dictionary=(words+learned.keys).distinct()
+        val q=raw.lowercase(); val dictionary=(byInitial[q.first()].orEmpty()+learned.keys).distinct()
         val exact=dictionary.filter { it.startsWith(q) }.sortedWith(compareByDescending<String>{learned[it]?:0}.thenBy { it.length })
         val corrections=if(q.length>=3) dictionary.filter { kotlin.math.abs(it.length-q.length)<=1 && distance(q,it)<=1 }.sortedByDescending { learned[it]?:0 } else emptyList()
         return (listOf(raw)+exact+corrections).distinctBy { it.lowercase() }.take(12).map { if(raw.first().isUpperCase()) it.replaceFirstChar(Char::uppercaseChar) else it }

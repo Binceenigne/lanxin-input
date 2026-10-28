@@ -1,0 +1,12 @@
+SenseVoice-MODEL_LICENSE.txt
+https://raw.githubusercontent.com/modelscope/FunASR/940b0d2463141a2e9ace8a9fd965b4aea93f2db5/MODEL_LICENSE
+SHA256 7dba975a2069691db4992b0592d70828b330d2f8a30a71450f4e152a554e84f8
+
+sherpa-onnx-LICENSE.txt
+https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/af2d8d81dbfa61c4cea4c568da78f3982edca005/LICENSE
+SHA256 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+
+onnxruntime-LICENSE.txt
+https://raw.githubusercontent.com/microsoft/onnxruntime/2d924974ef147392ced8409d36bd6d2e7fcc8a74/LICENSE
+SHA256 2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c
+

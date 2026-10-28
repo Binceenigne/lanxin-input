@@ -1,0 +1,11 @@
+{
+  "source": "Rime Frost 96278d8",
+  "sourceFiles": {
+    "cn_dicts/8105.dict.yaml": "5a6bb545d07140406208728aeed70706e84279daeee132f10b069cd6387a042a",
+    "cn_dicts/base.dict.yaml": "9067f23b4505e57f5e380b154e22fb2fbbf2111ab0611f8bc6e8b82efa90b891",
+    "cn_dicts/ext.dict.yaml": "44b78e4feb8a3b302298844061626aa4e2194901b8ed4ee6acec84261b6aa90d",
+    "cn_dicts/others.dict.yaml": "c0c7cbb38cc8893dfec5e149a4ba1542dd415d6958db887127f01fd91a40f07f"
+  },
+  "sha256": "724a773d215befd5488f03ce428e5db217108ae75b3f1958c3e25df723ef29e6",
+  "prefixes": 60000
+}

@@ -1,0 +1,542 @@
+{
+  "date": "2026-10-28",
+  "device": "V2509A",
+  "android": "16",
+  "resolution": [
+    1216,
+    2640
+  ],
+  "densityDpi": 560,
+  "reference": "讯飞输入法小米版 8.1.8168",
+  "host": "甲鱼输入法 alpha01 测试框",
+  "source": "ADB 实机截图；手写与语音由用户协助",
+  "groups": [
+    {
+      "step": 1,
+      "title": "26 键与候选上屏",
+      "health": "已验证",
+      "summary": "拼音组合、展开候选、选词与联想关闭形成完整回路。布局稳定，预编辑与候选不挤占字母行。",
+      "shots": [
+        {
+          "file": "screenshots/01-reference-idle.png",
+          "note": "初始参考键盘：六个工具图标、四排裸键、独立底部切换/收起栏。当前皮肤和字体与用户提供的纯色截图不同。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "f458e649437b39be3fa9ff5620eefef3ebeedba648d978b588fb06d47aaed53c"
+        },
+        {
+          "file": "screenshots/02-pinyin-composing.png",
+          "note": "通过真实虚拟键位输入 nihao：左侧预编辑为 ni'hao，宿主尚未写入拼音。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "f156ee635f626bd881a317ed4141156eac613e4c02c533b48ad9d70438eb38a4"
+        },
+        {
+          "file": "screenshots/03-candidates-expanded.png",
+          "note": "候选右箭头展开网格，左侧为读音/分段区；展开内容替换键区。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "456edc1f8e41251d497f06d42c906b50ef276e8def1aecb57d9b073090ef39a2"
+        },
+        {
+          "file": "screenshots/04-candidate-committed.png",
+          "note": "点“你好”后写入宿主，候选栏转为联想；没有把预编辑残留到宿主。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "a47909b8db8aea88c326a33ee4340688e23ec722ef36bd0de7570e8045729347"
+        },
+        {
+          "file": "screenshots/05-association-dismissed.png",
+          "note": "关闭联想恢复原工具栏，已写入的文本保留。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "cf62a565807b1a4b0550485c62287b21cd60ab64e3077d9103772ac67186241c"
+        }
+      ]
+    },
+    {
+      "step": 2,
+      "title": "文字编辑与选择",
+      "health": "已验证",
+      "summary": "方向盘的“选择”可进入选择模式；箭头扩展宿主选择范围，左侧提供常见编辑动作。",
+      "shots": [
+        {
+          "file": "screenshots/06-editor-panel.png",
+          "note": "文字编辑面板：全选、复制、粘贴、剪切；中央方向盘；右侧删除和回车。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "aa2c9e1fb97f081e32516cc68aaff493e3c4562810b33daa430cd70cce369956"
+        },
+        {
+          "file": "screenshots/07-editor-selection.png",
+          "note": "点击“选择”再向左，宿主最后一个字被选中。复制路径随后生成了剪贴板测试项。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "e2177b3b76ae0b5aa6181fa2308afc1ad0b44518f62bf8201cb975ccfe0438ba"
+        }
+      ]
+    },
+    {
+      "step": 3,
+      "title": "剪贴板列表、条目与设置",
+      "health": "主要路径已验证",
+      "summary": "点击条目上屏并返回键盘，长按打开条目菜单；齿轮打开独立设置对话框。未执行批量删除。原图含私人历史，仅保留本地。",
+      "shots": [
+        {
+          "file": "screenshots/08-clipboard.png",
+          "note": "剪贴板列表：标题和容量、设置/返回、可滚动条目。报告不转录既有私人条目内容。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "5b30d2b24292bd1abddd1a7ca32eed5b2905115f1f634c23cdbbda87e807f6e3"
+        },
+        {
+          "file": "screenshots/09-clipboard-actions.png",
+          "note": "长按测试项的菜单为“拆词 / 添加到常用语 / 删除”。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "547ef3e9fad66585e6b4afd5320318e1a27e46ff6f5e9d029ea8e512b46b15ba"
+        },
+        {
+          "file": "screenshots/65-clipboard-settings.png",
+          "note": "齿轮的模态设置包含候选栏复制内容展示、过滤、翻译和管理；本轮取消退出，未改动选项。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "d50e6e9ff6c0e735ae4720b9f7d1fd660c6fd958894641fa61f22bac1e64098b"
+        }
+      ]
+    },
+    {
+      "step": 4,
+      "title": "语音上屏、静默与失败重试",
+      "health": "部分证据",
+      "summary": "首次说话后点击“说完了”，文本已进入宿主并返回键盘。用户确认录音中上屏、似乎实时修订、静默退出；未捕获修订中间帧，未测静默阈值。",
+      "shots": [
+        {
+          "file": "screenshots/10-voice-listening.png",
+          "note": "语音主面板：语言、设置、返回、波形、“说完了”以及固定底栏。进入前一次剪贴板点击已将测试项上屏。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "bc590496518da284d46cb2043a198ec035b71fd951ef7eb01a2204c8a2a22409"
+        },
+        {
+          "file": "screenshots/11-voice-committed.png",
+          "note": "用户说话并点击“说完了”后：宿主有识别文字，直接返回键盘。不能据此推断完整指定句识别正确。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "fe90625d9d76abe06474794a3cd2b47c257f997de5f9ef4ae7b807e23c79cd95"
+        },
+        {
+          "file": "screenshots/57-voice-second-start.png",
+          "note": "第二次启动录音，主面板显示波形。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "0a2c48842e814f741ec9f917967ce83f87924577b6a8faae6c2fea9ccdff14c2"
+        },
+        {
+          "file": "screenshots/58-voice-auto-stop.png",
+          "note": "第二轮抓图时已是“没听清 / 重新开始”，宿主无新增识别结果。此图只证明失败恢复状态。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "7708c9b7bbc9e4b67d82b96a3d41e47a37f7bd06ebe888433d278b942a9868dc"
+        },
+        {
+          "file": "screenshots/61-space-cursor.png",
+          "note": "约 350ms 的空格横滑试验触发快捷语音识别浮层；未证明当前配置支持空格横滑移动光标。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "9be616a2d3b47d6e6c7c591b4495466735ac67c82ad4453c59b3eabfe4466fcd"
+        }
+      ]
+    },
+    {
+      "step": 5,
+      "title": "Emoji 与颜文字",
+      "health": "主要路径已验证",
+      "summary": "Emoji 立即写入且保持面板；删除整枚表情后可切换颜文字。搜索、收藏和在线富媒体内容未验证。",
+      "shots": [
+        {
+          "file": "screenshots/12-emoji-panel.png",
+          "note": "顶部大类 + 次级分类 + 表情网格，删除位于网格右侧；底栏固定。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "1230616b86ac1d0535256cd88880f67c492453a460edf778e84690be578889cc"
+        },
+        {
+          "file": "screenshots/13-emoji-committed.png",
+          "note": "点击表情立即进入宿主，面板仍保持打开。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "445e69db0c8d0bf52f34a70ba83b52098ec4b3bbf8b54113259a17f95d563b83"
+        },
+        {
+          "file": "screenshots/14-kaomoji.png",
+          "note": "删除后切到颜文字，分类下为文字表情网格。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "0c1050e8e3a72ce15b1d8ac9899c9f852aa09d073fb78efbef9b0377d2683cfb"
+        }
+      ]
+    },
+    {
+      "step": 6,
+      "title": "工具菜单与九键切换",
+      "health": "主要路径已验证",
+      "summary": "菜单为四列滚动网格，输入方式进入布局选择页。九键组合期间将左侧标点列替换为读音消歧列。",
+      "shots": [
+        {
+          "file": "screenshots/15-tools-menu.png",
+          "note": "工具菜单上部：输入方式、皮肤、字体、词库、常用语等入口。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "0c885f50888b81d77dafa51c9e5dc0082631eeb186b764d401694e6b4295c7d2"
+        },
+        {
+          "file": "screenshots/16-layout-picker.png",
+          "note": "布局选择含九键拼音、26 键拼音、26 键英文、双键拼音、半屏/全屏手写、笔画等。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "4d384eba672ec48002c03be4d38eab210efa9d96168239330a496061198cc4cd"
+        },
+        {
+          "file": "screenshots/17-t9-layout.png",
+          "note": "九键布局：中心 3×3、侧边标点/删除清除、底行工具。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "257fbdb2dd84690dc548a4aa6e48567f4941f06d3bee2379ed2193af80a730a8"
+        },
+        {
+          "file": "screenshots/18-t9-disambiguation.png",
+          "note": "真实点击 64426，得到 ni'hao 与中文候选；左侧出现 mi/ni/m/n。未覆盖多音消歧全部选择路径。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "3f3f6382b3147baa76e43c0e06b17b93370542f190aa9a5dc90d7f9089e542fd"
+        }
+      ]
+    },
+    {
+      "step": 7,
+      "title": "半屏手写：预览、替换、连续写",
+      "health": "已验证",
+      "summary": "手写结果并非全部追加。首选先进入宿主组合态，候选可替换当前字；写下一字时前字定稿。",
+      "shots": [
+        {
+          "file": "screenshots/19-handwriting-empty.png",
+          "note": "半屏画板比普通 26 键更高，右侧删除/标点，底行有半/全屏切换。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "badaa74c284ce443b460f04937fb0d001338c59fb991312c51c4848ec60259f5"
+        },
+        {
+          "file": "screenshots/20-handwriting-pause.png",
+          "note": "用户写“甲”停笔、不点候选：宿主出现带下划线的“甲”，候选仍可选择。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "54ab672a80a69ca7499f329bbc251fb6622064a35fcf8646665ee5f10a8f144f"
+        },
+        {
+          "file": "screenshots/21-handwriting-replacement.png",
+          "note": "点击第二候选“申”：替换原“甲”，而非追加；下划线消失，候选变联想。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "d6e631cf762f167d97ceb29a96cca698b5c0cc0aba0151aa1dc7ae4dc2e0a794"
+        },
+        {
+          "file": "screenshots/22-handwriting-continuous.png",
+          "note": "用户连续写“甲”“鱼”：前字保留，最后“鱼”仍有下划线，说明当前字仍可替换。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "51c36e1a81217349733b49f17d0716eff6b80763341e478761555bf3a6ab05e2"
+        }
+      ]
+    },
+    {
+      "step": 8,
+      "title": "全屏手写及退出",
+      "health": "已验证",
+      "summary": "全屏是在宿主可见区域覆盖书写层，底部仍有工具和操作带。退出会结束当前手写组合。",
+      "shots": [
+        {
+          "file": "screenshots/23-handwriting-fullscreen.png",
+          "note": "切换全屏后宿主变暗，书写覆盖区扩大，底部操作带变矮。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "f7ab75dd88dc9c7b6374b61457fdf9ba25c8e3db0b5b33376a19d42d524c69fb"
+        },
+        {
+          "file": "screenshots/24-fullscreen-handwriting-result.png",
+          "note": "用户在屏幕上半部写“中”：宿主显示带下划线的“中”并出现对应候选。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "b6fa87fa6c0f660c1aaf8f26baaeee72c8c9353bfa3c14d63a2963fff5164d54"
+        },
+        {
+          "file": "screenshots/25-return-half.png",
+          "note": "退出全屏回半屏，宿主“中”下划线消失，普通工具栏恢复。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "f43e0fbbe7ae475a4f18a837df924504569c4b63f3e439c9a2fb8f49c1157352"
+        }
+      ]
+    },
+    {
+      "step": 9,
+      "title": "键盘高度、宽度、移动与保存",
+      "health": "已验证；存在边缘冲突",
+      "summary": "高度、宽度和横向位置都有可操作把手，底栏不缩放。一次靠近屏幕左缘的拖动导致收起，从把手内部重试后成功。恢复默认后又调回初始高度。",
+      "shots": [
+        {
+          "file": "screenshots/31-tools-lower.png",
+          "note": "滚动工具菜单找到键盘调节、音效与振动、字号、工具栏定制。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "959da335e1cec30ec2eac75ce082d650924c85ba1ceedd81f931ca1fd7ae57a4"
+        },
+        {
+          "file": "screenshots/32-resize-overlay.png",
+          "note": "调节层：顶部高低把手、左右宽度把手、中部移动、默认和完成。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "2f0484fc2a99f4da8186bde045499140c3794ca146d066eefa4c3d45a8e47787"
+        },
+        {
+          "file": "screenshots/33-resize-taller.png",
+          "note": "顶部上拖后整体变高，字母行距随之变化，底栏位置不动。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "596caea12d303f32793c0677e13e35a91c4d6ce8aef5d51f024e24ee03dbf4f5"
+        },
+        {
+          "file": "screenshots/34-resize-narrow.png",
+          "note": "贴近左边缘拖动后的收起状态；可能与系统返回手势冲突，不能当作正常完成动作。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "60808b31b2c3651eef576200edfb3ecbf98e2fc388e125d2c9981269087c1b15"
+        },
+        {
+          "file": "screenshots/35-height-persisted.png",
+          "note": "重新打开后高度仍保留，说明本次变化已生效。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "7cb681e87caf60e86e2617aab137aead02a685dc93481536e6fd7cf758d6f26a"
+        },
+        {
+          "file": "screenshots/39-width-inset.png",
+          "note": "从左把手内部拖动成功缩窄键区，左侧出现留白。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "b623b5bae0c36dab295b67ee14acce6510c0b2d50efbd49925d3b5f7020dee7e"
+        },
+        {
+          "file": "screenshots/40-resize-move.png",
+          "note": "中央把手左拖，缩窄的键区整体横移；该次上移分量未改变顶边，不能证明任意悬浮移动。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "d6a5261deab235c51788681d1a1369e4b4618e7addc18fceacfac38765353849"
+        },
+        {
+          "file": "screenshots/41-resize-default.png",
+          "note": "默认按钮立即恢复全宽及默认高度，并退出调节。默认高度比起始状态稍矮。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "fa1c6d5ed0653ea9f3259cd5a73780cfbcdc90cb19124e88d5f3e6e4c43457dd"
+        },
+        {
+          "file": "screenshots/75-resize-done.png",
+          "note": "再次调节并点击完成，恢复到初始高度及全宽中文 26 键。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "6f6a34dbc92746012d56cf74eadc0cf61b05706085280bdbd947a6565bfa5517"
+        }
+      ]
+    },
+    {
+      "step": 10,
+      "title": "振动与声音控制",
+      "health": "界面已验证，勿扰待测",
+      "summary": "已查看总开关及跟随系统/自定义，自定义显示强度区域。已恢复跟随系统；未改变全局勿扰或测量马达。",
+      "shots": [
+        {
+          "file": "screenshots/43-vibration-controls.png",
+          "note": "进入音效与振动：按键振动总开关，跟随系统/自定义，声音设置区域。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "5e7a35eef8940eff55529eba5421aece0161d41d25fc874d8d9e34669259b321"
+        },
+        {
+          "file": "screenshots/44-vibration-custom.png",
+          "note": "选择自定义后出现强度控制区。项目新增“始终/跟随勿扰”不能仅由此界面推断。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "669ef7fc244d69442c9ad41a396e8e3a13d7faf59c34fd05e5af59916de84de1"
+        }
+      ]
+    },
+    {
+      "step": 11,
+      "title": "工具栏排序及菜单编辑",
+      "health": "排序已验证",
+      "summary": "工具栏定制与菜单项增删为两个编辑界面；已实测拖动交换图标，并交换回来。",
+      "shots": [
+        {
+          "file": "screenshots/46-toolbar-customization.png",
+          "note": "工具栏定制全屏页：顶栏可移除动作，下方四列候选工具，底部恢复默认/完成。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "90f7df0d54422c61bae19a8d50506af1128abe48986200b00aeef9d63c679fa0"
+        },
+        {
+          "file": "screenshots/47-toolbar-reordered.png",
+          "note": "拖动后 Emoji 与剪贴板交换位置；后续原顺序已恢复。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "948644636c9717b2c8125b6fdbe31edee231811674033353d4054d7775260d3e"
+        },
+        {
+          "file": "screenshots/48-menu-editor.png",
+          "note": "菜单面板编辑页：各工具有移除按钮，另有取消/保存。未删除菜单项。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "b861d95cc68f403eb841e4fe57a1d6128c660c2cd0d0f859d036895fce3c5e2b"
+        }
+      ]
+    },
+    {
+      "step": 12,
+      "title": "英文切换、长按与滑动副字符",
+      "health": "当前配置已验证",
+      "summary": "中/英切换改变字母大小写与底行。当前设备英文逐字直接上屏，无英文候选；长按 Q 出 1，上滑 Q 本轮得到 q。",
+      "shots": [
+        {
+          "file": "screenshots/50-english-layout.png",
+          "note": "切换英文：分词变 Shift，字母小写，标点提示和底行内容变化。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "8e608ff6535ce0a78cc15bea5d934ca7ec8394ff2376b56a35e61ebc7bedf283"
+        },
+        {
+          "file": "screenshots/51-english-composing.png",
+          "note": "实际点出 hello，宿主直接出现文字；未展示组合下划线或英文候选。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "10e01323b0003730d9335c9e0ae3df3617603c79b6c22fa6bbd9cca20c6346f4"
+        },
+        {
+          "file": "screenshots/52-flick-number.png",
+          "note": "Q 上滑本轮得到 q；不能把已有项目上滑行为称作参考配置实测一致。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "5bea63070c044c62f511cdc2981fea2c44dcfed76f989b8a50371eaaca464df5"
+        },
+        {
+          "file": "screenshots/53-longpress-number.png",
+          "note": "长按 Q 约 700ms 后得到 1。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "b9a6ec0f246d038efb1338a03ea451a0f85e3ea66f7bb5cc29e5d20ffd362234"
+        }
+      ]
+    },
+    {
+      "step": 13,
+      "title": "数字、符号和成对括号",
+      "health": "已验证",
+      "summary": "数字点击直接上屏；符号面板有类别与锁定入口。未锁定时选符号回到来源数字布局，成对括号把光标放在内部。",
+      "shots": [
+        {
+          "file": "screenshots/54-number-panel.png",
+          "note": "数字面板 1–9 + 0，侧边运算符、删除和回车。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "32aa4fdde4d9e1749d6fe96e9ee1221a97a89d1e2f30a58b4e7eebff08bef424"
+        },
+        {
+          "file": "screenshots/55-symbol-panel.png",
+          "note": "英文符号页：中文/英文/网址类别、锁定、返回，包含成对括号。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "9bbc9966e9de4315dc45b84f185ea9a966e479bbe9013614fbb9b4eb1f0a9e39"
+        },
+        {
+          "file": "screenshots/56-symbol-pair.png",
+          "note": "点击括号后回数字键盘，宿主插入 () 且光标在中间。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "3ec790b573385393d0a5c878e25ff955a59826ce21b4a3f2f42465e1e46cbcd0"
+        }
+      ]
+    },
+    {
+      "step": 14,
+      "title": "常用语新增与放弃",
+      "health": "部分验证",
+      "summary": "已检查空状态、分组入口、新建对话框、长度计数与放弃确认；未保存常用语或验证快捷回复。",
+      "shots": [
+        {
+          "file": "screenshots/67-common-phrases.png",
+          "note": "常用语空状态：默认分组、分组加号、管理齿轮、新增、快捷回复标签。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "618c48fa6d2daf4b390a920c7beb47228236fc34bb1c568d9e4e09bdd73ba6b7"
+        },
+        {
+          "file": "screenshots/69-phrase-cancel.png",
+          "note": "编辑对话框最大 500 字；一个测试字符使保存按钮可用。文件名沿用操作尝试名，图中实际仍为编辑态。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "81bf5d3dd5f97b0475de9c017eb55df191ca21301ceba7f7a5677447c070d933"
+        },
+        {
+          "file": "screenshots/70-phrase-cancelled.png",
+          "note": "取消非空编辑后出现“放弃/保存”确认。本次选放弃，没有新增条目。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "67c20014996d310c92688f241c0b5b650fe2ea7a71adbea3265434a75ac50aa2"
+        }
+      ]
+    },
+    {
+      "step": 15,
+      "title": "系统输入法切换",
+      "health": "已验证",
+      "summary": "底栏地球打开系统输入法列表，在同一宿主切到甲鱼，再切回讯飞。",
+      "shots": [
+        {
+          "file": "screenshots/76-system-ime-picker.png",
+          "note": "系统输入法列表，当前讯飞选中，可选择甲鱼。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "17dbd9beb6ec4ce50e4fdbf79e2ecd2b76b5947d98d2ad7f33eb47ea3f2b0b60"
+        },
+        {
+          "file": "screenshots/78-reference-restored.png",
+          "note": "本轮结束时已回到讯飞中文 26 键，原高度、全宽和工具顺序恢复。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "a0ac33ec7ee9cb31c5460dcadfad400eb21b1158a21bd41712c80e8518ba268b"
+        }
+      ]
+    },
+    {
+      "step": 16,
+      "title": "甲鱼 alpha01 穿模复现",
+      "health": "问题已复现，待修复",
+      "summary": "系统地球/收起图标覆盖底行“符”和回车区域，字母字号也比参考更大。源码中固定字号与未独立处理底部留位是修复检查点，不是已证实的唯一根因。",
+      "shots": [
+        {
+          "file": "screenshots/77-jiayu-alpha01-overlap.png",
+          "note": "同一宿主、同一屏幕、已安装 alpha01：底行与系统输入法导航图标发生覆盖。本轮没有构建或安装修复包。",
+          "width": 1216,
+          "height": 2640,
+          "sha256": "c14230004700fc98683fb3a85e3c4bba144c1a1a303350426b67d6fd070c6f65"
+        }
+      ]
+    },
+    {
+      "step": 17,
+      "title": "范围与后续验收",
+      "health": "明确保留未验证项",
+      "summary": "在线翻译、账号业务、皮肤商城、跨屏、浮动/单手、双拼/笔画、全部表情、常用语完整 CRUD、TalkBack、横屏、实际触感、语音修订中间态及精确静默阈值尚未验证。后续先核心/静态检查，再完整 Android/NDK 构建，最后新 APK 逐项设备验收。",
+      "shots": []
+    }
+  ]
+}

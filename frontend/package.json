@@ -1,0 +1,26 @@
+{
+  "name": "jiayu-settings",
+  "version": "0.1.0-alpha02",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "check:assets": "node scripts/check-assets.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "qa": "node scripts/serve-qa.mjs",
+    "build:demo": "vue-tsc --noEmit && vite build --config vite.demo.config.ts && node scripts/package-demo.mjs",
+    "serve:demo": "node scripts/serve-demo.mjs"
+  },
+  "dependencies": {
+    "@lucide/vue": "1.63.0",
+    "vue": "3.5.44"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "6.0.10",
+    "typescript": "5.9.3",
+    "vite": "8.3.5",
+    "vue-tsc": "3.1.5"
+  }
+}

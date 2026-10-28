@@ -26,6 +26,22 @@ def main():
                 raise ValueError('Empty native Rime library: ' + abi)
         if not package.read('assets/english.txt').strip():
             raise ValueError('Missing English lexicon')
+        if not package.read('assets/emoji.tsv').strip():
+            raise ValueError('Missing Emoji alias index')
+        lookup = json.loads(package.read('assets/lookup-pack.json'))
+        for name, expected in lookup['files'].items():
+            if hashlib.sha256(package.read('assets/' + name)).hexdigest() != expected:
+                raise ValueError('Bundled lookup checksum mismatch: ' + name)
+        associations = json.loads(package.read('assets/association-pack.json'))
+        if hashlib.sha256(package.read('assets/associations.tsv')).hexdigest() != associations['sha256']:
+            raise ValueError('Bundled association checksum mismatch')
+        speech = json.loads(package.read('assets/speech/PACK.json'))
+        for name, expected in speech['files'].items():
+            if hashlib.sha256(package.read('assets/speech/' + name)).hexdigest() != expected:
+                raise ValueError('Bundled speech checksum mismatch: ' + name)
+        for name in ['Lucide.txt', 'SCOWL.txt', 'Unicode-CLDR.txt']:
+            if not package.read('assets/licenses/' + name).strip():
+                raise ValueError('Missing lookup/icon license: ' + name)
         if 'assets/licenses/marisa-COPYING.md' not in package.namelist():
             raise ValueError('Missing Marisa license')
     destination = ROOT / 'dist'
@@ -37,12 +53,14 @@ def main():
     (destination / 'SHA256SUMS.txt').write_text(f'{digest}  {filename}\n', encoding='utf-8')
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     dirty = bool(subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT, text=True).strip())
-    info = {'applicationId': metadata['applicationId'], 'displayName': '甲鱼输入法alpha',
+    info = {'applicationId': metadata['applicationId'], 'displayName': '蓝心输入法',
             'versionName': version, 'sourceCommit': revision, 'sourceDirty': dirty, 'apkSha256': digest,
             'sizeBytes': output.stat().st_size, 'abis': ['arm64-v8a', 'x86_64'],
-            'bundled': ['Rime Frost 8105/base/ext/others', 'English starter lexicon'],
+            'bundled': ['Rime Frost 8105/base/ext/others', 'SCOWL English lexicon',
+                        'CLDR Emoji Chinese/English/pinyin aliases', 'Rime-derived local phrase continuations', 'SenseVoice int8 ONNX',
+                        'sherpa-onnx 2.0.1', 'Vue settings + AgentWeb', 'Lucide native icons'],
             'notBundled': ['ML Kit handwriting: official dynamic download only',
-                           'System speech: device-managed', 'Remote AI: user-configured service'],
+                           'Remote AI: user-configured service'],
             'dictionaryPack': pack}
     (destination / 'BUILD-INFO.json').write_text(
         json.dumps(info, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')

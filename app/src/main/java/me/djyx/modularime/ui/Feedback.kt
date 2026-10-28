@@ -10,6 +10,9 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import me.djyx.modularime.data.AppPrefs
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.*
 
 class Feedback(private val context:Context,private val prefs:AppPrefs) {
     private val audio=context.getSystemService(AudioManager::class.java)
@@ -19,9 +22,33 @@ class Feedback(private val context:Context,private val prefs:AppPrefs) {
     private var soundId=0
     private var loaded=false
     private var last=0L
+    companion object {
+        val presets=linkedMapOf("system" to "系统", "soft" to "轻触", "crisp" to "清脆", "wood" to "木质", "glass" to "玻璃", "custom" to "自定义")
+    }
+    /** Original synthesized transients, no extracted/proprietary keyboard samples. */
+    private fun presetFile(name:String):File {
+        val file=File(context.cacheDir,"key-preset-v1-$name.wav");if(file.isFile)return file
+        val rate=22050;val count=1764;val data=ByteBuffer.allocate(44+count*2).order(ByteOrder.LITTLE_ENDIAN)
+        data.put("RIFF".toByteArray());data.putInt(36+count*2);data.put("WAVEfmt ".toByteArray());data.putInt(16);data.putShort(1);data.putShort(1);data.putInt(rate);data.putInt(rate*2);data.putShort(2);data.putShort(16);data.put("data".toByteArray());data.putInt(count*2)
+        var seed=271828
+        for(i in 0 until count){
+            val t=i.toDouble()/rate;seed=1664525*seed+1013904223;val noise=((seed ushr 8)/16777215.0)*2-1
+            val attack=min(1.0,t/.001)
+            val wave=when(name){
+                "crisp"->(.65*noise+.35*sin(2*PI*2300*t))*exp(-t*160)
+                "wood"->(sin(2*PI*610*t)+.35*sin(2*PI*1120*t))*exp(-t*95)
+                "glass"->(sin(2*PI*1850*t)+.3*sin(2*PI*2930*t))*exp(-t*65)
+                else->(.3*noise+.7*sin(2*PI*920*t))*exp(-t*150)
+            }
+            data.putShort((wave*attack*10500).toInt().coerceIn(-32768,32767).toShort())
+        }
+        file.writeBytes(data.array());return file
+    }
     fun reload(){
         pool?.release();pool=null;loaded=false;soundId=0
-        val file=File(context.filesDir,"key-sound")
+        val custom=File(context.filesDir,"key-sound")
+        val preset=prefs.text("soundPreset",if(custom.isFile)"custom"else"system")
+        val file=if(preset in setOf("soft","crisp","wood","glass"))presetFile(preset)else if(preset=="custom")custom else File(context.cacheDir,"missing-system-sound")
         if(file.isFile && prefs.flag("sound")) {
             val p=SoundPool.Builder().setMaxStreams(3).setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
             pool=p;p.setOnLoadCompleteListener {_,id,status->if(id==soundId)loaded=status==0};soundId=p.load(file.absolutePath,1)
@@ -30,10 +57,14 @@ class Feedback(private val context:Context,private val prefs:AppPrefs) {
     fun tap(view:View,kind:String="key") {
         val now=SystemClock.uptimeMillis();if(now-last<22)return;last=now
         val quiet=audio.ringerMode!=AudioManager.RINGER_MODE_NORMAL || notifications.currentInterruptionFilter!=NotificationManager.INTERRUPTION_FILTER_ALL
-        if(prefs.flag("haptic",true) && !quiet && Settings.System.getInt(context.contentResolver,Settings.System.HAPTIC_FEEDBACK_ENABLED,1)!=0) {
+        val always=prefs.text("vibrationPolicy","follow_dnd")=="always"
+        val dnd=notifications.currentInterruptionFilter!=NotificationManager.INTERRUPTION_FILTER_ALL
+        if(prefs.flag("haptic",true) && (always || !dnd)) {
             val duration=prefs.number("vibrationMs",0).coerceIn(0,40)
-            if(duration==0)view.performHapticFeedback(if(kind=="flick")HapticFeedbackConstants.CLOCK_TICK else HapticFeedbackConstants.KEYBOARD_TAP)
-            else if(vibrator.hasVibrator())vibrator.vibrate(VibrationEffect.createOneShot(duration.toLong(),if(vibrator.hasAmplitudeControl())prefs.number("amplitude",80).coerceIn(1,255)else VibrationEffect.DEFAULT_AMPLITUDE))
+            // Sonification usage is subject to DND; accessibility usage is an explicit user's override.
+            // Android/OEM battery and hardware policy can still suppress vibration.
+            if(vibrator.hasVibrator())vibrator.vibrate(VibrationEffect.createOneShot((if(duration==0)8 else duration).toLong(),if(vibrator.hasAmplitudeControl())prefs.number("amplitude",80).coerceIn(1,255)else VibrationEffect.DEFAULT_AMPLITUDE),
+                AudioAttributes.Builder().setUsage(if(always)AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY else AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).build())
         }
         if(prefs.flag("sound") && !quiet) {
             val volume=prefs.number("volume",25).coerceIn(0,100)/100f

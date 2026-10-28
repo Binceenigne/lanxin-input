@@ -20,6 +20,13 @@ class InkProvider {
     fun ready(lang:String,callback:(Boolean)->Unit) {
         RemoteModelManager.getInstance().isModelDownloaded(model(lang)).addOnSuccessListener {callback(it)}.addOnFailureListener {callback(false)}
     }
+    /** Load only an already-downloaded model; never start a background download. */
+    fun prewarm(lang:String){
+        val ticket=generation
+        ready(lang){available->if(available && ticket==generation && (language!=lang || recognizer==null)){
+            recognizer?.close();language=lang;recognizer=DigitalInkRecognition.getClient(DigitalInkRecognizerOptions.builder(model(lang)).build())
+        }}
+    }
     fun cancel(){generation++}
     fun recognize(strokes:List<List<Point>>,lang:String,callback:(List<String>,String?)->Unit) {
         val ticket=++generation
@@ -32,7 +39,7 @@ class InkProvider {
             strokes.take(100).forEach {points ->
                 if(points.isNotEmpty()){val stroke=Ink.Stroke.builder();points.take(4096).forEach {stroke.addPoint(Ink.Point.create(it.x,it.y,it.t))};builder.addStroke(stroke.build())}
             }
-            recognizer!!.recognize(builder.build()).addOnSuccessListener {result -> if(ticket==generation)callback(result.candidates.take(8).map {it.text},null)}
+            recognizer!!.recognize(builder.build()).addOnSuccessListener {result -> if(ticket==generation)callback(result.candidates.map {it.text},null)}
                 .addOnFailureListener {if(ticket==generation)callback(emptyList(),"手写识别失败")}
         }
     }

@@ -1,5 +1,15 @@
 # 组件与页面索引
 
+最新修正：文字编辑恢复原布局。`tools/generate_mode_icons.py`维护输入方式图标，输出`app/src/main/assets/mode-icons/*.svg`和同源原生VectorDrawable；`KeyboardRoot.inputModes`处理角标、方形目标及当前模式强调色。下方“文字编辑动作复用顶部栏”为已撤销的上一批设计。
+
+最新面板修订：`ui/VoicePanel.kt`管理语音待机/录音、顶部语言选择及内嵌列表；`KeyboardRoot.tabHeader/centerHeader/inputModes`复用固定顶部栏和方形模式入口；`ModularImeService.showClipboard`改为剪贴板/常用语Tab。表情搜索移除粘贴/清空按钮；此前双栏方案已被替换。详细行为见[设计约定](design.md)。
+
+2026-10-29：蓝心输入法。`KeyboardAdjustView`保留拖动View实时调节；`KeyboardRoot.candidateBoard`增量跨格列表、`emojiBoard`局部查询；`ModularImeService`双栏剪贴板/固定常用语与语音语言选择；`SpeechModel`语言缓存与预热；`Feedback`原创合成预设；`CompositionOverlay`真实纠错波浪线；`settings/PhraseEditorActivity`独立常用语输入页，避免IME内部弹窗无法键入。
+
+alpha02 主控实现与设备结果见 [实机记录](verification/alpha02/README.md)；Vue/AgentWeb 首轮见 [交接](APP-REBUILD-HANDOFF.md)，应用后续由用户接手的会话调优。
+
+2026-10-28 实机参考走查与 alpha01 穿模复现见 [图文报告](device-audit/2026-10-28/report.html) 和 [实现约束/验收清单](device-audit/2026-10-28/README.md)。此报告不表示 alpha02 源码已通过构建或设备验收。
+
 本索引反映当前源码，不反映全部设计愿望。表中应用包路径相对 `app/src/main/java/me/djyx/modularime/`，core 路径相对 `core/src/main/kotlin/me/djyx/modularime/core/`。
 
 | 路径 | 职责 |
@@ -7,24 +17,30 @@
 | `core/Model.kt` | 模式、候选、输入快照、会话代次、隐私判定、键位、手势分类 |
 | `core/SseDecoder.kt` / `BoundedLines.kt` | SSE 事件边界、长度上限、Unicode/秘密字符串防御 |
 | `core/EnglishEngine.kt` | 小型英文词典/编辑距离建议 |
+| `core/AssociationLexicon.kt` / `engine/AssociationEngine.kt` | 实际词库前缀续词、SHA校验、异步本地联想 |
+| `core/PreeditMapping.kt` / `ui/CompositionOverlay.kt` | Rime音节caret映射、两侧内容测宽、范围高亮、展开滚动与精确触控 |
+| `core/PaletteUsage.kt` | 常用符号/表情的长期次数与6小时衰减热度排序、稳定同分、有界聚合统计 |
 | `core/Theme.kt` | 八主题与 HEX 校验 |
 | `ime/ModularImeService.kt` | Android 生命周期、输入协调、面板动作与 AI 采用校验 |
-| `ime/CommitController.kt` | 唯一宿主文本写入点、组合输入、回车、字素退格 |
+| `ime/CommitController.kt` | 唯一宿主文本写入点、组合输入、回车、字素退格、固定锚点选区移动 |
+| `ime/HandwritingSession.kt` | 手写当前字预览/定稿/候选选择/整字退格，结束识别与撤销生命周期 |
 | `engine/RimeEngine.kt` | 串行 JNI 调用、资产校验部署、会话、userdb 重置 |
 | `engine/RimeNative.kt` / `cpp/rime_jni.cpp` | Rime C API 桥接，UTF-8 与 JNI String 转换 |
-| `ui/KeyboardRoot.kt` | 固定三层结构、本地候选/工具栏、公用工具面板与下栏 |
+| `ui/KeyboardRoot.kt` | 固定三层结构、可见AI精确触控区域、候选/工具栏、独立滚动符号侧栏与固定锁/删除、Emoji和颜文字单层分类、编辑选择状态与下栏 |
 | `ui/KeyView.kt` | 原生单键绘制、触摸仲裁、上滑、长按、删除、空间光标 |
-| `ui/LineIcons.kt` | 原创 Canvas 线图标；不依赖图标字体 |
+| `ui/LucideIcons.kt`、`res/drawable/lucide_*` | 官方 Lucide SVG 独立资源与系统 VectorDrawable；原件与哈希随包 |
 | `ui/Feedback.kt` | 触觉、系统/自定义声音、静音/勿扰门禁 |
-| `ui/InkCanvas.kt` | 笔迹采集、撤销、清屏 |
+| `ui/InkCanvas.kt` | 笔迹采集、撤销、清屏、书写中暂停全部渐出、50ms后按笔数分配660ms总窗口 |
 | `ai/CompletionClient.kt` | 真实 HTTPS SSE，严格取消、限长和错误隔离 |
-| `speech/SystemSpeech.kt` | Android 系统端侧/默认语音服务 |
+| `speech/OfflineSpeech.kt` | 随包 SenseVoice ONNX，独立录音/推理、当前片段修订与静默结束 |
 | `speech/MicrophonePermissionActivity.kt` | 明确权限提示，不在后台申请录音 |
 | `handwriting/InkProvider.kt` | ML Kit 模型状态/下载与向量笔迹识别 |
 | `data/AppPrefs.kt` | 轻量偏好、动作顺序、主题/隐私配置 |
 | `data/SecretStore.kt` | Keystore AES-GCM 密钥及剪贴板密文 |
 | `data/LocalStore.kt` | 主动剪贴板历史、英文词条计数 |
-| `settings/MainActivity.kt` | Compose 设置六页、系统启用、真实测试 EditText |
+| `settings/MainActivity.kt` / `SettingsWebContainer.kt` | Vue静态设置资源与AgentWeb原生桥接、系统启用和权限入口 |
+| `settings/ResourcePreparation.kt` | 引导资源准备与真实部署状态 |
+| `frontend/` | 用户接手会话维护的Vue设置前端，构建到assets/settings |
 
 ## 设置页面
 
@@ -32,10 +48,12 @@
 
 ## 工具面板
 
-四列功能菜单；候选展开/分页；输入方式选择；Emoji 网格；剪贴板；常用语；文字编辑；语音预览；键盘手写 / 加高画板。
+四列功能菜单；候选展开/分页；输入方式选择；Emoji/颜文字单层分类与混合常用网格；剪贴板；常用语；文字编辑；语音预览；键盘手写 / 加高画板。
 
 ## 开发约束
 
 本地环境与 APK 打包入口见 [DEVELOPMENT.md](DEVELOPMENT.md)。`tools/setup_windows.py` 准备目录内工具链，`tools/dev.ps1` 激活会话，`tools/package_demo.py` 验证并复制真实 APK 到 `dist/`。应用与系统输入法显示名统一为“甲鱼输入法alpha”；包名和 JNI 路径保持 `me.djyx.modularime`。
+
+`tools/emulator.ps1` 启动D盘独立Android 15虚拟机；`tools/emulator_test.py` 仅接受显式模拟器序列号，检查虚拟设备属性后安装和运行真实Android测试。环境与截图结果见[验收记录](verification/alpha02/README.md)。
 
 新增宿主写入必须进入 CommitController。新增联网必须进入隐私与授权门禁。不得复用当前真实输入作为默认连接测试内容。新增工具必须有实际动作；未接通 Provider 用状态说明，不用随机结果冒充成功。

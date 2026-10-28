@@ -1,0 +1,36 @@
+package me.djyx.modularime.ui
+
+import android.view.Gravity
+import android.view.View
+import android.widget.*
+
+/** Recording and language selection share one stable panel; completion never navigates away. */
+class VoicePanel(private val ui:KeyboardRoot,private val language:()->String,private val choose:(String)->Unit,private val start:()->Unit,private val stop:()->Unit,private val pause:()->Unit={}){
+    private val box=ui.panel("","voice")
+    private val content=LinearLayout(ui.context).apply {orientation=LinearLayout.VERTICAL}
+    private val status=ui.label("点击开始录音",13f).apply {gravity=Gravity.CENTER}
+    private val wave=VoiceWaveView(ui.context,ui.theme.label.toInt())
+    private val control=ui.button("开始录音"){if(recording){controlStop()}else start()}
+    var recording=false;private set
+    private val languages=linkedMapOf("keyboard" to "随键盘","auto" to "自动","zh" to "普通话","en" to "English")
+    init {box.addView(content,LinearLayout.LayoutParams(-1,-1));showContent()}
+    private fun header(){ui.centerHeader(languages[language()].orEmpty()){showLanguages()}}
+    private fun showContent(){
+        content.removeAllViews();content.addView(status,LinearLayout.LayoutParams(-1,ui.dp(32)))
+        content.addView(wave,LinearLayout.LayoutParams(-1,0,1f));content.addView(control,LinearLayout.LayoutParams(-1,ui.dp(48)));header()
+    }
+    private fun showLanguages(){
+        // Changing language is deliberate and must not restart the microphone.
+        if(recording){pause();ended();status.text="点击开始录音"}
+        content.removeAllViews()
+        ui.centerHeader("选择语言",expanded=true){showContent()}
+        val scroll=ScrollView(ui.context);val list=LinearLayout(ui.context).apply {orientation=LinearLayout.VERTICAL}
+        scroll.addView(list);content.addView(scroll,LinearLayout.LayoutParams(-1,-1))
+        languages.forEach {(id,label)->list.addView(ui.button(label){choose(id);showContent()}.apply {isSelected=id==language();if(isSelected)setTextColor(ui.theme.accent2.toInt())},LinearLayout.LayoutParams(-1,ui.dp(52)))}
+    }
+    private fun controlStop(){control.isEnabled=false;control.text="正在完成…";stop()}
+    fun began(){recording=true;control.isEnabled=true;control.text="说完了";status.text="准备识别"}
+    fun ended(){recording=false;wave.level(0f);control.isEnabled=true;control.text="开始录音"}
+    fun status(text:String){status.text=text}
+    fun level(value:Float){wave.level(value)}
+}

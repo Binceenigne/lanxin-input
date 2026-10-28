@@ -9,6 +9,8 @@ import org.junit.runner.RunWith
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import android.content.Intent
+import me.djyx.modularime.settings.MainActivity
 
 /** Requires fetched dictionary and compiled JNI. This test is not a fake word-table test. */
 @RunWith(AndroidJUnit4::class)
@@ -19,8 +21,43 @@ class RimeIntegrationTest {
         assertTrue("Native deployment/command timed out",latch.await(180,TimeUnit.SECONDS))
         return answer.get().getOrThrow()
     }
+    @Test fun iteratorLoadsBeyondFirstMenuAndSelectsAbsoluteIndex(){
+        val engine=RimeEngine(InstrumentationRegistry.getInstrumentation().targetContext);var revision=0L
+        fun command(op:Int,value:Int=0)=await {engine.command(SessionStamp(105,++revision),op,value,it)}
+        try {
+            await {engine.start(SessionStamp(105,0),InputMode.ZH26,false,result=it)}
+            "shi".forEach {command(1,it.code)}
+            val first=command(10,0)
+            assertEquals(64,first.candidates.size);assertTrue(first.hasNext)
+            val second=command(10,64)
+            assertTrue(second.candidates.isNotEmpty());assertEquals(64,second.candidates.first().index)
+            val selected=second.candidates.first()
+            val committed=command(11,selected.index)
+            assertEquals(selected.text,committed.commit)
+        } finally {engine.close()}
+    }
+    @Test fun realPartialSelectionAdvancesSyllablesAndCaretEdits(){
+        val engine=RimeEngine(InstrumentationRegistry.getInstrumentation().targetContext);var revision=0L
+        fun command(op:Int,value:Int=0)=await {engine.command(SessionStamp(101,++revision),op,value,it)}
+        try{
+            await {engine.start(SessionStamp(101,0),InputMode.ZH26,false,result=it)}
+            "nihaozhongguo".forEach {command(1,it.code)}
+            val edited=command(8,5);assertEquals(5,edited.rawCaret)
+            val index=edited.candidates.indexOfFirst {it.text=="你好"};assertTrue("No real prefix candidate",index>=0)
+            val next=command(2,index)
+            assertTrue("Selection did not advance to 中国",next.candidates.any {it.text=="中国"})
+            assertTrue("Confirmed prefix not exposed",next.selectionStart>0)
+            assertTrue(next.preedit.startsWith("你好"));assertTrue(next.preedit.contains("zhong"))
+            val done=command(2,next.candidates.indexOfFirst {it.text=="中国"})
+            assertEquals("你好中国",done.commit);assertTrue(done.raw.isEmpty())
+        }finally{engine.close()}
+    }
     @Test fun realChineseAndT9(){
-        val engine=RimeEngine(InstrumentationRegistry.getInstrumentation().targetContext)
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        // Keep the actual application visible while deploying: OEMs may freeze a background
+        // instrumented process during native dictionary maintenance.
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand("am start -W -n me.djyx.modularime/.settings.MainActivity")).use {it.readBytes()}
+        val engine=RimeEngine(instrumentation.targetContext)
         try {
             for((epoch,mode,text) in listOf(Triple(1L,InputMode.ZH26,"nihao"),Triple(2L,InputMode.ZH9,"64426"))) {
                 val stamp=SessionStamp(epoch,0)
@@ -31,6 +68,20 @@ class RimeIntegrationTest {
                 assertTrue("Real Rime did not produce 你好 for $mode",hello>=0)
                 val committed=await {engine.command(SessionStamp(epoch,20),2,hello,it)}
                 assertEquals("你好",committed.commit)
+                if(mode==InputMode.ZH26){
+                    for((input,expected) in listOf("nv" to "女","lv" to "绿","nve" to "虐","lve" to "略")){
+                        await {engine.command(SessionStamp(epoch,21),4,0,it)}
+                        var umlaut=EngineFrame()
+                        input.forEach {char->umlaut=await {engine.command(SessionStamp(epoch,22),1,char.code,it)}}
+                        assertTrue("Missing ü candidate for $input",umlaut.candidates.any {it.text==expected})
+                        assertTrue("Preedit does not display ü",umlaut.preedit.contains("ü"))
+                    }
+                    await {engine.command(SessionStamp(epoch,23),4,0,it)}
+                }
+                "hello".forEachIndexed {i,c->await {engine.command(SessionStamp(epoch,30L+i),1,c.code,it)}}
+                val raw=await {engine.command(SessionStamp(epoch,40),7,0,it)}
+                assertEquals(if(mode==InputMode.ZH26)"hello"else"",raw.commit)
+                assertTrue(raw.raw.isEmpty())
             }
         }finally{engine.close()}
     }

@@ -1,0 +1,111 @@
+package me.djyx.modularime.ui
+
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Rect
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.TextUtils
+import android.text.StaticLayout
+import android.text.method.LinkMovementMethod
+import android.text.style.ClickableSpan
+import android.text.style.ForegroundColorSpan
+import android.text.style.UnderlineSpan
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ScrollView
+import android.widget.TextView
+import me.djyx.modularime.R
+import me.djyx.modularime.core.*
+
+/** Edge-attached, content-sized native composition. Only visible controls consume host touches. */
+class CompositionOverlay(context:Context,private val action:(String)->Unit):FrameLayout(context) {
+    val preedit=object:androidx.appcompat.widget.AppCompatTextView(context){
+        private val wave=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {color=0xffffb4ab.toInt();style=android.graphics.Paint.Style.STROKE}
+        override fun onDraw(canvas:android.graphics.Canvas){
+            super.onDraw(canvas)
+            val lines=layout?:return
+            val density=resources.displayMetrics.density;wave.strokeWidth=density
+            canvas.save();canvas.translate(totalPaddingLeft.toFloat(),extendedPaddingTop.toFloat())
+            for(range in PreeditMapping.correctedRanges(frame)){
+                val first=lines.getLineForOffset(range.first);val last=lines.getLineForOffset(range.last)
+                for(line in first..last){
+                    val from=maxOf(range.first,lines.getLineStart(line));val until=minOf(range.last+1,lines.getLineEnd(line))
+                    val x1=lines.getPrimaryHorizontal(from);val x2=lines.getPrimaryHorizontal(until)
+                    val base=lines.getLineBaseline(line)+3*density;val path=android.graphics.Path();path.moveTo(x1,base)
+                    var x=x1;var up=true
+                    while(x<x2){val next=minOf(x+2*density,x2);path.lineTo(next,base+if(up)density else -density);up=!up;x=next}
+                    canvas.drawPath(path,wave)
+                }
+            }
+            canvas.restore()
+        }
+    }
+    val ai=TextView(context)
+    private val left=ScrollView(context)
+    private val right=ScrollView(context)
+    private val collapse=ImageButton(context)
+    private var frame=EngineFrame()
+    private var expanded=0
+    private var suggestion=""
+    private var ready=false
+    var fullscreenMode=false
+    private fun dp(n:Int)=(n*resources.displayMetrics.density+.5f).toInt()
+    init {
+        for(t in listOf(preedit,ai)){t.setTextColor(Color.WHITE);t.gravity=Gravity.CENTER_VERTICAL;t.setPadding(dp(10),0,dp(10),0);t.includeFontPadding=false}
+        left.isVerticalScrollBarEnabled=false;right.isVerticalScrollBarEnabled=false
+        left.addView(preedit,FrameLayout.LayoutParams(-1,-2));right.addView(ai,FrameLayout.LayoutParams(-1,-2))
+        left.setBackgroundColor(0x88808080.toInt());right.setBackgroundColor(0x88808080.toInt())
+        preedit.contentDescription="拼音预编辑，点按展开编辑"
+        preedit.setOnClickListener {if(expanded!=1){expanded=1;render()}}
+        ai.setOnClickListener {if(ready)action("accept_ai")}
+        ai.setOnLongClickListener {expanded=2;render();true}
+        collapse.setImageResource(R.drawable.lucide_circle_minus);collapse.setColorFilter(Color.WHITE);collapse.setBackgroundColor(Color.TRANSPARENT)
+        collapse.contentDescription="收起拼写或联想详情";collapse.setOnClickListener {expanded=0;render()}
+        reset()
+    }
+    fun reset(){fullscreenMode=false;expanded=0;removeAllViews();addView(left);addView(right);addView(collapse);render()}
+    fun frame(value:EngineFrame){frame=value;if(value.preedit.isEmpty() && expanded==1)expanded=0;render()}
+    fun aiText(text:String,done:Boolean){suggestion=text;ready=done&&text.isNotEmpty();if(text.isEmpty()&&expanded==2)expanded=0;render()}
+    override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){super.onSizeChanged(w,h,oldw,oldh);if(!fullscreenMode)render()}
+    fun touchRects():List<Rect> = listOf(left,right,collapse).filter {
+        it.visibility==VISIBLE && (it!==right || ready)
+    }.map {Rect(it.left,it.top,it.right,it.bottom)}
+    private fun render(){
+        if(fullscreenMode)return
+        val w=if(width>0)width else resources.displayMetrics.widthPixels
+        left.visibility=if(frame.preedit.isNotEmpty()&&expanded!=2)VISIBLE else INVISIBLE
+        right.visibility=if(suggestion.isNotEmpty()&&expanded!=1)VISIBLE else INVISIBLE
+        preedit.visibility=left.visibility;ai.visibility=right.visibility;ai.isEnabled=ready
+        preedit.textSize=if(expanded==1)27f else 18f;ai.textSize=if(expanded==2)25f else 17f
+        preedit.maxLines=if(expanded==1)Int.MAX_VALUE else 1;preedit.ellipsize=if(expanded==1)null else TextUtils.TruncateAt.START
+        ai.maxLines=if(expanded==2)Int.MAX_VALUE else 2;ai.ellipsize=if(expanded==2)null else TextUtils.TruncateAt.END
+        preedit.minHeight=dp(if(expanded==1)52 else 32);ai.minHeight=dp(36)
+        val styled=SpannableString(frame.preedit)
+        val start=frame.selectionStart.coerceIn(0,styled.length)
+        val selectionEnd=frame.selectionEnd.coerceIn(start,styled.length)
+        // Rime can retain a segment past the edit caret; only its active prefix is highlighted.
+        val end=if(frame.caret>start)minOf(selectionEnd,frame.caret)else selectionEnd
+        if(start>0)styled.setSpan(UnderlineSpan(),0,start,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        if(end>start)styled.setSpan(ForegroundColorSpan(0xffffd78a.toInt()),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        if(expanded==1)for((range,caret) in PreeditMapping.syllables(frame))styled.setSpan(object:ClickableSpan(){
+            override fun onClick(widget:View){action("preedit_caret:$caret")}
+            override fun updateDrawState(ds:android.text.TextPaint){ds.isUnderlineText=false}
+        },range.first,range.last+1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        preedit.movementMethod=if(expanded==1)LinkMovementMethod.getInstance()else null;preedit.text=styled
+        ai.text=suggestion;ai.contentDescription=if(ready)"采用 AI 补全，长按展开详情"else"AI 正在生成"
+        val detail=if(expanded==1)preedit else ai
+        val height=if(expanded==0)dp(40)else (StaticLayout.Builder.obtain(detail.text,0,detail.text.length,detail.paint,(w-dp(46)).coerceAtLeast(1)).setIncludePad(false).build().height+dp(16)).coerceIn(dp(52),dp(150))
+        layoutParams?.let {if(it.height!=height){it.height=height;layoutParams=it}}
+        val rightWidth=if(right.visibility!=VISIBLE)0 else if(expanded==2)w else (ai.paint.measureText(suggestion)+dp(20)).toInt().coerceIn(dp(52),w/2)
+        val leftMax=if(rightWidth>0)w-rightWidth-dp(8) else w
+        val leftWidth=if(expanded==1)w else (preedit.paint.measureText(frame.preedit)+dp(20)).toInt().coerceIn(dp(36),leftMax.coerceAtLeast(dp(36)))
+        left.layoutParams=LayoutParams(leftWidth,if(expanded==1)height else dp(32),Gravity.LEFT or Gravity.BOTTOM)
+        right.layoutParams=LayoutParams(rightWidth.coerceAtLeast(1),if(expanded==2)height else dp(40),Gravity.RIGHT or Gravity.BOTTOM)
+        collapse.visibility=if(expanded==0)GONE else VISIBLE
+        collapse.layoutParams=LayoutParams(dp(32),dp(32),Gravity.RIGHT or Gravity.TOP)
+        preedit.setPadding(dp(10),0,dp(if(expanded==1)36 else 10),0);ai.setPadding(dp(10),0,dp(if(expanded==2)36 else 10),0)
+    }
+}

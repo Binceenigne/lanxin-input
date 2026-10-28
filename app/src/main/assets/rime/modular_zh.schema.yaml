@@ -1,7 +1,7 @@
 schema:
   schema_id: modular_zh
   name: Modular 全拼
-  version: "0.1.0"
+  version: "0.1.2"
 switches:
   - name: ascii_mode
     reset: 0
@@ -16,10 +16,16 @@ speller:
   alphabet: "abcdefghijklmnopqrstuvwxyz"
   delimiter: "'"
   algebra:
+    - derive/^([jqxy])u/$1v/
+    - derive/^([nl])ve$/$1ue/
     - abbrev/^([a-z]).+$/$1/
     - abbrev/^([zcs]h).+$/$1/
 translator:
   dictionary: modular_zh
+  preedit_format:
+    - xform/([nljqxy])v/$1ü/
+  comment_format:
+    - xform/([nljqxy])v/$1ü/
   prism: modular_zh
   user_dict: modular_zh
   enable_user_dict: true

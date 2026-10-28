@@ -7,6 +7,7 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.widget.*
 import me.djyx.modularime.core.*
 import me.djyx.modularime.data.AppPrefs
@@ -16,9 +17,9 @@ import java.io.File
 class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val action:(String)->Unit):LinearLayout(context) {
     val d=resources.displayMetrics.density
     var theme=prefs.theme();private set
-    private val ghosts=FrameLayout(context)
-    val preedit=TextView(context)
-    val ai=TextView(context)
+    private val ghosts=CompositionOverlay(context,action)
+    val preedit get()=ghosts.preedit
+    val ai get()=ghosts.ai
     private val slot=FrameLayout(context)
     private val body=FrameLayout(context)
     private val accessory=LinearLayout(context)
@@ -33,26 +34,42 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     var panel="";private set
     var lastFrame=EngineFrame();private set
     private var mode=InputMode.ZH26;private var shift=false;private var enter="完成"
+    private var navigationInset=0
+    private val tabOffsets=mutableMapOf<String,Int>()
+    private var symbolScroll=0
+    private var fullInk=false
+    private var selectionButton:TextView?=null
+    fun touchRegion():android.graphics.Region {
+        val region=android.graphics.Region(0,solidTop,width,height)
+        if(fullInk)region.op(0,0,width,solidTop,android.graphics.Region.Op.UNION)
+        else ghosts.touchRects().forEach {rect->rect.offset(ghosts.left,ghosts.top);region.op(rect,android.graphics.Region.Op.UNION)}
+        return region
+    }
+    val solidTop:Int get()=ghosts.bottom
+    fun rowHeight()=prefs.number("rowHeight",54).coerceIn(40,76)
+    fun keyboardHeight()=minOf(rowHeight()*4,maxOf(140,(resources.displayMetrics.heightPixels/d).toInt()-190))
     fun dp(n:Int)=(n*d+.5f).toInt()
     init {
         orientation=VERTICAL;setBackgroundColor(Color.TRANSPARENT)
         ghosts.setBackgroundColor(Color.TRANSPARENT)
-        for(t in listOf(preedit,ai)){t.gravity=Gravity.CENTER_VERTICAL;t.textSize=16f;t.setTextColor(Color.WHITE);t.setPadding(dp(8),0,dp(6),0);t.maxLines=1;t.ellipsize=android.text.TextUtils.TruncateAt.END;t.setBackgroundColor(0x66808088)}
-        preedit.contentDescription="拼音预编辑";ai.contentDescription="AI 补全";ai.setOnClickListener {action("accept_ai")};ai.setOnLongClickListener {action("dismiss_ai");true}
-        ghosts.addView(preedit,FrameLayout.LayoutParams(1,dp(36),Gravity.LEFT or Gravity.BOTTOM))
-        ghosts.addView(ai,FrameLayout.LayoutParams(1,dp(36),Gravity.RIGHT or Gravity.BOTTOM))
         addView(ghosts,LayoutParams(-1,dp(40)));addView(slot,LayoutParams(-1,dp(42)));addView(body,LayoutParams(-1,dp(248)));addView(accessory,LayoutParams(-1,dp(36)))
-        preedit.visibility=INVISIBLE;ai.visibility=INVISIBLE
-        ghosts.addOnLayoutChangeListener {_,l,_,r,_,_,_,_,_->
-            val width=r-l
-            if(width>0){val left=(width*.25f).toInt();val right=(width*.36f).toInt();if(preedit.layoutParams.width!=left){preedit.layoutParams=(preedit.layoutParams as FrameLayout.LayoutParams).apply {this.width=left;leftMargin=dp(8)}};if(ai.layoutParams.width!=right){ai.layoutParams=(ai.layoutParams as FrameLayout.LayoutParams).apply {this.width=right;rightMargin=dp(8)}}}
-        }
         refreshTheme()
+        setOnApplyWindowInsetsListener {_,insets->
+            val bottom=if(android.os.Build.VERSION.SDK_INT>=30)insets.getInsets(WindowInsets.Type.navigationBars()).bottom else insets.systemWindowInsetBottom
+            if(bottom!=navigationInset){navigationInset=bottom;renderAccessory()};insets
+        }
     }
     fun refreshTheme(){theme=prefs.theme();slot.setBackgroundColor(theme.candidate.toInt());body.setBackgroundColor(theme.canvas.toInt());accessory.setBackgroundColor(theme.canvas.toInt());renderAccessory()}
     fun renderAccessory(){
         accessory.removeAllViews();accessory.orientation=HORIZONTAL;accessory.gravity=Gravity.CENTER_VERTICAL
-        if(prefs.text("bottomMode","system")=="system"){accessory.visibility=GONE;return};accessory.visibility=VISIBLE
+        // The system may draw IME navigation INSIDE our window on edge-to-edge OEMs.
+        // Reserve its own strip even when no custom accessories are selected.
+        accessory.visibility=VISIBLE
+        val systemHeight=maxOf(dp(42),navigationInset)
+        val custom=prefs.text("bottomMode","system")!="system"
+        accessory.setPadding(0,0,0,if(custom)systemHeight else 0)
+        accessory.layoutParams=LayoutParams(-1,systemHeight+if(custom)dp(36)else 0)
+        if(prefs.text("bottomMode","system")=="system")return
         val actions=prefs.actionList("bottomActions",listOf("ime","hide"),6)
         actions.forEachIndexed {i,id ->
             if(actions.size==2 && i==1)accessory.addView(Space(context),LayoutParams(0,1,1f))
@@ -61,8 +78,9 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     }
     fun keyboard(mode:InputMode,shift:Boolean=false,enter:String="完成") {
         panel="";this.mode=mode;this.shift=shift;this.enter=enter
-        body.removeAllViews();val rows=LinearLayout(context).apply {orientation=VERTICAL;isMotionEventSplittingEnabled=true}
-        val height=minOf(prefs.number("keyHeight",60).coerceIn(42,78)*4,maxOf(140,(resources.displayMetrics.heightPixels/d).toInt()-160))
+        resetGhosts()
+        body.removeAllViews();val rows=LinearLayout(context).apply {orientation=VERTICAL;isMotionEventSplittingEnabled=true;setPadding(dp(2),0,dp(2),0)}
+        val height=keyboardHeight()
         body.layoutParams=LayoutParams(-1,dp(height));body.addView(rows,FrameLayout.LayoutParams(-1,-1));canvas=rows
         val image=File(context.filesDir,"keyboard-background")
         val ticket=++imageTicket
@@ -75,23 +93,35 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
                 main.post {if(!disposed && ticket==imageTicket && bitmap!=null){imageCache=bitmap;imageStamp=stamp;applyImage(bitmap)}}
             }
         }
-        Layouts.rows(mode,shift,enter,Layouts.hints(prefs.text("flickMap"))).forEach {specs->
+        Layouts.rows(mode,shift,enter,Layouts.hints(prefs.text(if(mode==InputMode.EN26)"flickMapEnglish"else"flickMap"),mode)).forEach {specs->
             val row=LinearLayout(context).apply {orientation=HORIZONTAL;isMotionEventSplittingEnabled=true}
-            specs.forEach {row.addView(KeyView(context,it,theme,prefs,feedback,action),LayoutParams(0,-1,it.weight))}
+            specs.forEach {spec->row.addView(KeyView(context,spec,theme,prefs,feedback,action).apply {
+                isSelected=(spec.action=="shift"&&shift)||(spec.action=="english_word"&&prefs.flag("englishWordMode"))
+                if(spec.action=="shift")contentDescription=if(shift)"Shift，大写已开启"else"Shift，小写"
+                if(spec.action=="english_word")contentDescription=if(isSelected)"单词模式，已开启"else"单词模式，已关闭"
+            },LayoutParams(0,-1,spec.weight))}
             rows.addView(row,LayoutParams(-1,0,1f))
-        };frame(lastFrame)
+        };applyWidth();frame(lastFrame)
     }
-    fun frame(value:EngineFrame) {
-        lastFrame=value;preedit.text=value.preedit;preedit.visibility=if(value.preedit.isBlank())INVISIBLE else VISIBLE
-        if(panel.isNotEmpty())return
+    override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){super.onSizeChanged(w,h,oldw,oldh);applyWidth()}
+    private fun applyWidth(){
+        if(width==0)return
+        val available=(width*(100-prefs.number("keyboardWidth",100).coerceIn(65,100))/100f).toInt()
+        val left=available*prefs.number("keyboardOffset",50).coerceIn(0,100)/100
+        for(view in listOf(slot,body)){val p=view.layoutParams as LayoutParams;if(p.leftMargin!=left||p.rightMargin!=available-left){p.leftMargin=left;p.rightMargin=available-left;view.layoutParams=p}}
+    }
+    fun frame(value:EngineFrame,holdCandidates:Boolean=false) {
+        lastFrame=value;ghosts.frame(value)
+        if(panel.isNotEmpty()||holdCandidates)return
         slot.removeAllViews()
         if(value.candidates.isEmpty())toolbar()
         else candidates(value.candidates,value.hasNext)
     }
-    fun candidateOnly(items:List<String>,choose:(String)->Unit) {
+    fun candidateOnly(items:List<String>,close:Boolean=false,choose:(String)->Unit) {
         slot.removeAllViews();val row=LinearLayout(context).apply {orientation=HORIZONTAL}
         val scroll=HorizontalScrollView(context).apply {isHorizontalScrollBarEnabled=false;addView(row)}
-        items.forEach {word->row.addView(label(word,21f).apply {setPadding(dp(14),0,dp(14),0);setOnClickListener {choose(word)}},LayoutParams(-2,-1))};slot.addView(scroll,FrameLayout.LayoutParams(-1,-1))
+        items.forEach {word->row.addView(label(word,21f).apply {setPadding(dp(14),0,dp(14),0);setOnClickListener {feedback.tap(this,"candidate");choose(word)}},LayoutParams(-2,-1))};slot.addView(scroll,FrameLayout.LayoutParams(-1,-1).apply {if(close)rightMargin=dp(38)})
+        if(close)slot.addView(actionKey("关闭联想","close_associations","close_associations"),FrameLayout.LayoutParams(dp(38),-1,Gravity.RIGHT))
     }
     private fun toolbar(){
         val row=LinearLayout(context);val items=prefs.actionList("toolbar",Layouts.defaultToolbar,6).toMutableList()
@@ -105,27 +135,231 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         slot.addView(scroll,FrameLayout.LayoutParams(-1,-1).apply {rightMargin=dp(38)})
         slot.addView(KeyView(context,KeySpec("","candidates",icon="right"),theme,prefs,feedback,action),FrameLayout.LayoutParams(dp(38),-1,Gravity.RIGHT))
     }
-    fun aiText(text:String,done:Boolean){ai.text=if(text.isEmpty())"" else "✦ $text"+(if(done)" ↗"else"▏");ai.isEnabled=done;ai.visibility=if(text.isEmpty())INVISIBLE else VISIBLE;ai.contentDescription=if(done)"采用 AI 补全：$text"else"AI 正在生成"}
+    fun aiText(text:String,done:Boolean){ghosts.aiText(text,done);requestLayout()}
     fun clearAi(){aiText("",false)}
     fun label(text:String,size:Float=17f)=TextView(context).apply {this.text=text;textSize=size;setTextColor(theme.label.toInt());gravity=Gravity.CENTER_VERTICAL;setPadding(dp(12),0,dp(12),0)}
-    fun button(text:String,click:()->Unit)=label(text).apply {gravity=Gravity.CENTER;isClickable=true;isFocusable=true;minHeight=dp(44);setOnClickListener {feedback.tap(this);click()};background=GradientDrawable().apply {setColor((theme.label.toInt() and 0xffffff) or 0x18000000);cornerRadius=dp(8).toFloat()}}
-    fun panel(title:String,id:String,heightDp:Int=248):LinearLayout {
-        panel=id;slot.removeAllViews();body.removeAllViews();body.layoutParams=LayoutParams(-1,dp(minOf(heightDp.coerceIn(180,540),maxOf(140,(resources.displayMetrics.heightPixels/d).toInt()-130))))
+    fun button(text:String,click:()->Unit)=label(text).apply {gravity=Gravity.CENTER;isClickable=true;isFocusable=true;minHeight=dp(40);setOnClickListener {feedback.tap(this);click()};background=android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((theme.label.toInt() and 0xffffff) or 0x26000000),null,android.graphics.drawable.ColorDrawable(Color.WHITE))}
+    fun panel(title:String,id:String,heightDp:Int=keyboardHeight()):LinearLayout {
+        val entering=panel!=id
+        panel=id;slot.removeAllViews();body.removeAllViews();body.layoutParams=LayoutParams(-1,dp(minOf(heightDp.coerceIn(if(id=="ink")88 else 180,540),maxOf(140,(resources.displayMetrics.heightPixels/d).toInt()-130))))
         val bar=LinearLayout(context)
-        bar.addView(label(title),LayoutParams(0,-1,1f));bar.addView(KeyView(context,KeySpec("返回","back_panel",icon="enter"),theme,prefs,feedback,action),LayoutParams(dp(52),-1));slot.addView(bar,FrameLayout.LayoutParams(-1,-1))
-        val box=LinearLayout(context).apply {orientation=VERTICAL;setPadding(dp(8),dp(4),dp(8),dp(4))};body.addView(box,FrameLayout.LayoutParams(-1,-1))
-        if(prefs.flag("animations",true) && android.animation.ValueAnimator.areAnimatorsEnabled()){box.alpha=.6f;box.translationY=dp(6).toFloat();box.animate().alpha(1f).translationY(0f).setDuration(160).start()}
+        bar.addView(label(title),LayoutParams(0,-1,1f));bar.addView(KeyView(context,KeySpec("返回","back_panel",icon="return"),theme,prefs,feedback,action),LayoutParams(dp(52),-1));slot.addView(bar,FrameLayout.LayoutParams(-1,-1))
+        val box=LinearLayout(context).apply {orientation=VERTICAL;setPadding(dp(6),dp(4),dp(6),dp(4))};body.addView(box,FrameLayout.LayoutParams(-1,-1));applyWidth()
+        if(entering && prefs.flag("animations",true) && android.animation.ValueAnimator.areAnimatorsEnabled()){box.alpha=.6f;box.translationY=dp(6).toFloat();box.animate().alpha(1f).translationY(0f).setDuration(160).start()}
         return box
     }
+    /** Reuse the fixed top slot for navigation, rather than adding a second heading row. */
+    fun tabHeader(items:List<String>,selected:String,choose:(String)->Unit){
+        val bar=LinearLayout(context);slot.removeAllViews();slot.addView(bar,FrameLayout.LayoutParams(-1,-1))
+        tabs(bar,items,selected,choose=choose)
+        bar.addView(actionKey("返回","back_panel","return"),LayoutParams(dp(48),-1))
+    }
+    fun centerHeader(text:String,expanded:Boolean=false,choose:()->Unit){
+        val bar=FrameLayout(context);slot.removeAllViews();slot.addView(bar,FrameLayout.LayoutParams(-1,-1))
+        bar.addView(button(text){}.apply {textSize=15f;val arrow=context.getDrawable(if(expanded)me.djyx.modularime.R.drawable.lucide_chevron_up else me.djyx.modularime.R.drawable.lucide_chevron_down)!!.mutate();arrow.setTint(theme.label.toInt());arrow.setBounds(0,0,dp(16),dp(16));setCompoundDrawables(null,null,arrow,null);compoundDrawablePadding=dp(4);setOnClickListener {feedback.tap(this);choose()}},FrameLayout.LayoutParams(-2,-1,Gravity.CENTER).apply {leftMargin=dp(50);rightMargin=dp(50)})
+        bar.addView(actionKey("返回","back_panel","return"),FrameLayout.LayoutParams(dp(48),-1,Gravity.RIGHT))
+    }
+    fun surface(view:View,radius:Int=6){
+        view.background=android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((theme.label.toInt() and 0xffffff) or 0x26000000),GradientDrawable().apply {cornerRadius=dp(radius).toFloat();setColor((theme.label.toInt() and 0xffffff) or 0x16000000)},null)
+    }
+    fun inputModes(selected:String="mode:${mode.name}"){
+        val box=panel("输入方式","layout")
+        val scroll=ScrollView(context);val grid=LinearLayout(context).apply {orientation=VERTICAL;gravity=Gravity.CENTER}
+        scroll.addView(grid);box.addView(scroll,LayoutParams(-1,-1))
+        val modes=listOf(listOf("拼","9","9键拼音","mode:ZH9"),listOf("拼","26","26键拼音","mode:ZH26"),listOf("EN","26","26键英文","mode:EN26"),listOf("ink","半","半屏手写","ink_half"),listOf("ink","全","全屏手写","ink_full"))
+        listOf(modes.take(3),modes.drop(3)).forEach {chunk->
+            val row=LinearLayout(context)
+            chunk.forEach {item->
+                val tile=object:LinearLayout(context){override fun onMeasure(w:Int,h:Int){super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(View.MeasureSpec.getSize(w),View.MeasureSpec.EXACTLY))}}.apply {
+                    orientation=VERTICAL;gravity=Gravity.CENTER;isClickable=true;isFocusable=true;contentDescription=item[2]
+                    background=android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((theme.label.toInt() and 0xffffff) or 0x26000000),null,android.graphics.drawable.ColorDrawable(Color.WHITE))
+                    setOnClickListener {feedback.tap(this);action(item[3])}
+                }
+                val active=item[3]==selected
+                tile.isSelected=active
+                val color=if(active)theme.accent2.toInt()else theme.label.toInt()
+                val resource=when(item[3]){
+                    "mode:ZH9"->me.djyx.modularime.R.drawable.mode_pinyin_9
+                    "mode:ZH26"->me.djyx.modularime.R.drawable.mode_pinyin_26
+                    "mode:EN26"->me.djyx.modularime.R.drawable.mode_english_26
+                    "ink_half"->me.djyx.modularime.R.drawable.mode_ink_half
+                    else->me.djyx.modularime.R.drawable.mode_ink_full
+                }
+                val icon=FrameLayout(context)
+                icon.addView(ImageView(context).apply {setImageResource(resource);setColorFilter(color);importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO},FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+                icon.addView(label(item[1],10f).apply {
+                    gravity=Gravity.CENTER;setPadding(0,0,0,0);setTextColor(color)
+                    background=GradientDrawable().apply {cornerRadius=dp(5).toFloat();setColor(theme.canvas.toInt());setStroke(dp(1),color)}
+                },FrameLayout.LayoutParams(dp(22),dp(16),Gravity.RIGHT or Gravity.BOTTOM))
+                tile.addView(icon,LayoutParams(dp(54),dp(50)))
+                tile.addView(label(item[2],12f).apply {gravity=Gravity.CENTER;setPadding(0,0,0,0);maxLines=1;setTextColor(color)},LayoutParams(-1,dp(24)))
+                row.addView(tile,LayoutParams(0,-2,1f))
+            };repeat(4-chunk.size){row.addView(Space(context),LayoutParams(0,1,1f))};grid.addView(row,LayoutParams(-1,-2))
+        }
+    }
     fun grid(title:String,id:String,items:List<Pair<String,String>>,columns:Int=4,large:Boolean=false) {
-        val box=panel(title,id,if(large)(resources.displayMetrics.heightPixels/d*.57f).toInt().coerceIn(260,540)else prefs.number("keyHeight",60)*4)
+        val box=panel(title,id,if(large)(resources.displayMetrics.heightPixels/d*.57f).toInt().coerceIn(260,540)else keyboardHeight())
         val scroll=ScrollView(context);val grid=LinearLayout(context).apply {orientation=VERTICAL};scroll.addView(grid);box.addView(scroll,LayoutParams(-1,-1))
         items.chunked(columns).forEach {chunk->val row=LinearLayout(context);chunk.forEach {(text,act)->
             val tile=LinearLayout(context).apply {orientation=VERTICAL;gravity=Gravity.CENTER;setPadding(dp(3),dp(4),dp(3),dp(4));isClickable=true;isFocusable=true;contentDescription=text;setOnClickListener {feedback.tap(this);action(act)}}
             if(act in Layouts.actions){tile.addView(KeyView(context,KeySpec("",act,icon=act),theme,prefs,feedback,action),LayoutParams(-1,dp(34)))}
-            tile.addView(label(text,if(id=="emoji")27f else 15f).apply {gravity=Gravity.CENTER},LayoutParams(-1,dp(36)))
+            tile.addView(label(text,if(id=="emoji")27f else 15f).apply {gravity=Gravity.CENTER;setPadding(0,0,0,0);if(id!="emoji"){maxLines=1;setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP)}},LayoutParams(-1,dp(36)))
             row.addView(tile,LayoutParams(0,dp(if(id=="emoji")55 else 82),1f).apply {setMargins(dp(2),dp(2),dp(2),dp(2))})
         };repeat(columns-chunk.size){row.addView(Space(context),LayoutParams(0,dp(60),1f))};grid.addView(row)}
     }
+    private var candidateList:ListView?=null
+    /** Incremental real-engine results with recycled, variable-span rows. */
+    fun candidateBoard(value:EngineFrame){
+        val old=if(panel=="candidates")candidateList else null
+        val position=old?.firstVisiblePosition?:0;val top=old?.getChildAt(0)?.top?:0
+        val box=panel("候选词 · ${value.candidates.size}","candidates")
+        val rows=mutableListOf<List<Pair<Candidate,Int>>>()
+        var row=mutableListOf<Pair<Candidate,Int>>();var used=0
+        value.candidates.forEach {candidate->
+            val size=candidate.text.codePointCount(0,candidate.text.length)
+            val span=when {size>8->4;size>5->3;size>3->2;else->1}
+            if(used+span>4){rows.add(row);row=mutableListOf();used=0}
+            row.add(candidate to span);used+=span
+        };if(row.isNotEmpty())rows.add(row)
+        val list=ListView(context).apply {divider=null;dividerHeight=0;setSelector(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))}
+        candidateList=list
+        list.adapter=object:BaseAdapter(){
+            override fun getCount()=rows.size
+            override fun getItem(position:Int)=rows[position]
+            override fun getItemId(position:Int)=position.toLong()
+            override fun getView(position:Int,convertView:View?,parent:android.view.ViewGroup):View {
+                val line=(convertView as? LinearLayout)?:LinearLayout(context);line.removeAllViews()
+                line.layoutParams=AbsListView.LayoutParams(-1,dp(46));var filled=0
+                rows[position].forEach {(candidate,span)->
+                    filled+=span
+                    line.addView(button(candidate.text){action("candidate:${candidate.index}")}.apply {
+                        textSize=20f;maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END
+                        contentDescription=candidate.text+" "+candidate.comment
+                        setOnLongClickListener {Toast.makeText(context,candidate.text,Toast.LENGTH_SHORT).show();true}
+                    },LayoutParams(0,-1,span.toFloat()))
+                };if(filled<4)line.addView(Space(context),LayoutParams(0,1,(4-filled).toFloat()))
+                return line
+            }
+        }
+        var requested=false
+        fun more(){if(value.hasNext&&!requested){requested=true;action("candidate_load")}}
+        list.setOnScrollListener(object:AbsListView.OnScrollListener{
+            override fun onScrollStateChanged(view:AbsListView?,state:Int){}
+            override fun onScroll(view:AbsListView?,first:Int,visible:Int,total:Int){if(total>0&&first+visible>=total)more()}
+        })
+        box.addView(list,LayoutParams(-1,0,1f));list.setSelectionFromTop(position,top)
+        box.addView(button(if(value.hasNext)"继续加载 · 向下滑动"else"已显示全部候选"){more()}.apply {isEnabled=value.hasNext;textSize=13f;alpha=if(value.hasNext)1f else .55f},LayoutParams(-1,dp(36)))
+    }
+    fun editPad(selecting:Boolean){
+        if(panel=="edit" && selectionButton!=null){updateSelection(selecting);return}
+        val box=panel("文字编辑","edit");val row=LinearLayout(context);box.addView(row,LayoutParams(-1,-1))
+        val left=LinearLayout(context).apply {orientation=VERTICAL};row.addView(left,LayoutParams(dp(56),-1))
+        listOf("全选" to "select_all","复制" to "copy","粘贴" to "paste","剪切" to "cut").forEach {(label,id)->left.addView(actionKey(label,id),LayoutParams(-1,0,1f))}
+        val pad=object:FrameLayout(context){override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int){
+            val size=minOf(width,height)*.92f
+            getChildAt(0).layout(((width-size)/2).toInt(),((height-size)/2).toInt(),((width+size)/2).toInt(),((height+size)/2).toInt())
+            for(i in 1 until childCount){val child=getChildAt(i);val position=child.tag as Pair<*,*>;val x=width*(position.first as Float);val y=height*(position.second as Float);val w=dp(if(i==5)64 else 48);val h=dp(48);child.layout((x-w/2).toInt(),(y-h/2).toInt(),(x+w/2).toInt(),(y+h/2).toInt())}
+        }}
+        row.addView(pad,LayoutParams(0,-1,1f))
+        pad.addView(View(context).apply {background=GradientDrawable().apply {shape=GradientDrawable.OVAL;setColor(Color.TRANSPARENT);setStroke(dp(1),(theme.label.toInt() and 0xffffff) or 0x22000000)}},FrameLayout.LayoutParams(-1,-1))
+        listOf(Triple("up",.5f,.16f),Triple("down",.5f,.84f),Triple("left",.12f,.5f),Triple("right",.88f,.5f)).forEach {(id,x,y)->pad.addView(actionKey("",id,id).apply {tag=x to y},FrameLayout.LayoutParams(dp(48),dp(48)))}
+        selectionButton=button("选择"){action("select")}.apply {tag=.5f to .5f}
+        pad.addView(selectionButton,FrameLayout.LayoutParams(dp(64),dp(48)));updateSelection(selecting)
+        val right=LinearLayout(context).apply {orientation=VERTICAL};row.addView(right,LayoutParams(dp(48),-1))
+        right.addView(actionKey("删除","backspace","backspace"),LayoutParams(-1,0,1f));right.addView(actionKey("回车","enter","enter"),LayoutParams(-1,0,1f))
+    }
+    fun updateSelection(selected:Boolean){selectionButton?.apply {text=if(selected)"选中"else"选择";isSelected=selected;setTextColor(if(selected)theme.accent2.toInt()else theme.label.toInt());contentDescription=if(selected)"选择模式已开启"else"选择模式已关闭"}}
+    fun inkToolbar(){slot.removeAllViews();toolbar()}
+    fun actionKey(label:String,id:String,icon:String="")=KeyView(context,KeySpec(label,id,icon=icon),theme,prefs,feedback,action)
+    fun tabs(box:LinearLayout,items:List<String>,selected:String,reset:Boolean=false,choose:(String)->Unit){
+        val key=panel+items.joinToString();val offset=if(reset)0 else tabOffsets[key]?:0
+        val row=LinearLayout(context);val scroll=HorizontalScrollView(context).apply {isHorizontalScrollBarEnabled=false;addView(row);setOnScrollChangeListener {_,x,_,_,_->tabOffsets[key]=x}}
+        scroll.post {scroll.scrollTo(if(reset && selected!=items.firstOrNull())row.getChildAt(items.indexOf(selected).coerceAtLeast(0)).left else offset,0)}
+        items.forEach {name->row.addView(button(name){choose(name)}.apply {textSize=15f;setTextColor(if(name==selected)theme.accent2.toInt()else theme.label.toInt());isSelected=name==selected},LayoutParams(-2,dp(40)))}
+        box.addView(scroll,LayoutParams(0,-1,1f))
+    }
+    fun symbolBoard(category:String,locked:Boolean,categories:List<String>,items:List<Pair<String,String>>){
+        if(panel!="symbols")symbolScroll=0
+        val box=panel(if(locked)"符号 · 连续输入"else"符号","symbols");val row=LinearLayout(context);box.addView(row,LayoutParams(-1,-1))
+        val side=LinearLayout(context).apply {orientation=VERTICAL};row.addView(side,LayoutParams(dp(52),-1))
+        val savedScroll=symbolScroll
+        val categoryList=LinearLayout(context).apply {orientation=VERTICAL}
+        val categoryScroll=ScrollView(context).apply {isVerticalScrollBarEnabled=false;addView(categoryList);setOnScrollChangeListener {_,_,y,_,_->symbolScroll=y}}
+        side.addView(categoryScroll,LayoutParams(-1,0,3f))
+        categories.forEach {name->categoryList.addView(button(name){action("symbol_tab:$name")}.apply {setPadding(0,0,0,0);setTextColor(if(name==category)theme.accent2.toInt()else theme.label.toInt())},LayoutParams(-1,dp(keyboardHeight()/5)))}
+        categoryScroll.post {categoryScroll.scrollTo(0,savedScroll)}
+        side.addView(actionKey(if(locked)"删除"else"锁定",if(locked)"panel_delete"else"symbol_lock",if(locked)"backspace"else"lock").apply {contentDescription=if(locked)"连续输入中，删除"else"锁定符号面板，连续输入"},LayoutParams(-1,0,1f))
+        side.addView(actionKey("返回","back_panel","return"),LayoutParams(-1,0,1f))
+        val scroll=ScrollView(context);val grid=LinearLayout(context).apply {orientation=VERTICAL};scroll.addView(grid);row.addView(scroll,LayoutParams(0,-1,1f))
+        items.chunked(4).forEach {chunk->val line=LinearLayout(context);chunk.forEach {(label,id)->line.addView(actionKey(label,id),LayoutParams(0,dp(44),1f))};repeat(4-chunk.size){line.addView(Space(context),LayoutParams(0,1,1f))};grid.addView(line)}
+    }
+    fun emojiBoard(category:String,categories:List<String>,items:List<String>,kaomoji:Set<String>,choose:(String)->Unit,change:(String)->Unit,search:(String)->List<String> = {emptyList()}){
+        val reset=panel!="emoji"
+        val box=panel("表情","emoji")
+        val header=LinearLayout(context);slot.removeAllViews();slot.addView(header,FrameLayout.LayoutParams(-1,-1))
+        tabs(header,categories,category,reset,change)
+        header.addView(actionKey("删除","panel_delete","backspace"),LayoutParams(dp(42),-1));header.addView(actionKey("返回","back_panel","return"),LayoutParams(dp(42),-1))
+        // One ordered palette; long kaomoji occupy three Emoji cells, including in Common.
+        val searchRow=LinearLayout(context)
+        val field=button("搜索表情 · 拼音 / English"){}
+        surface(field);field.textSize=13f;field.gravity=Gravity.CENTER_VERTICAL;field.contentDescription="搜索表情关键词"
+        searchRow.addView(field,LayoutParams(0,dp(36),1f));box.addView(searchRow)
+        val rows=mutableListOf<List<String>>()
+        fun populate(values:List<String>){
+            rows.clear();var row=mutableListOf<String>();var used=0
+            values.forEach {item->val span=if(item in kaomoji)3 else 1
+                if(used+span>9){rows.add(row);row=mutableListOf();used=0}
+                row.add(item);used+=span
+            };if(row.isNotEmpty())rows.add(row)
+        };populate(items)
+        val grid=ListView(context).apply {divider=null;dividerHeight=0;setSelector(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))}
+        grid.adapter=object:BaseAdapter(){
+            override fun getCount()=rows.size
+            override fun getItem(position:Int)=rows[position]
+            override fun getItemId(position:Int)=position.toLong()
+            override fun getView(position:Int,convertView:View?,parent:android.view.ViewGroup):View {
+                val line=(convertView as? LinearLayout)?:LinearLayout(context)
+                line.removeAllViews();line.layoutParams=AbsListView.LayoutParams(-1,dp(42));var filled=0
+                rows[position].forEach {item->val wide=item in kaomoji;val span=if(wide)3 else 1;filled+=span
+                    line.addView(button(item){choose(item)}.apply {contentDescription=item;setPadding(dp(2),0,dp(2),0);textSize=if(wide)13f else 25f;maxLines=1
+                        if(wide)setAutoSizeTextTypeUniformWithConfiguration(9,13,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+                    },LayoutParams(0,-1,span.toFloat()))
+                }
+                if(filled<9)line.addView(Space(context),LayoutParams(0,1,(9-filled).toFloat()))
+                return line
+            }
+        };box.addView(grid,LayoutParams(-1,0,1f))
+        // A local keypad edits only the query; it never redirects the host InputConnection.
+        val keypad=LinearLayout(context).apply {orientation=VERTICAL;visibility=GONE}
+        box.addView(keypad,LayoutParams(-1,dp(96)))
+        var query=""
+        fun update(value:String){
+            query=value.take(80);field.text=if(query.isEmpty())"搜索表情 · 拼音 / English"else query
+            populate(if(query.isBlank())items else search(query));(grid.adapter as BaseAdapter).notifyDataSetChanged()
+            field.contentDescription=if(rows.isEmpty())"搜索表情：无匹配结果"else"搜索表情关键词：$query"
+        }
+        field.setOnClickListener {keypad.visibility=if(keypad.visibility==VISIBLE)GONE else VISIBLE}
+        listOf("qwertyuiop","asdfghjkl","zxcvbnm").forEachIndexed {index,letters->
+            val line=LinearLayout(context)
+            letters.forEach {c->line.addView(button(c.toString()){update(query+c)}.apply {setPadding(0,0,0,0);minHeight=0;textSize=14f},LayoutParams(0,-1,1f))}
+            if(index==2){line.addView(button("⌫"){update(query.dropLast(1))}.apply {setPadding(0,0,0,0);minHeight=0;textSize=14f},LayoutParams(0,-1,1f));line.addView(button("完成"){keypad.visibility=GONE}.apply {setPadding(0,0,0,0);minHeight=0;textSize=12f},LayoutParams(0,-1,1.3f))}
+            keypad.addView(line,LayoutParams(-1,0,1f))
+        }
+    }
+    fun adjustKeyboard(){
+        keyboard(mode,shift,enter);panel="resize"
+        body.addView(KeyboardAdjustView(context,theme,{kind,value->
+            when(kind){"height"->prefs.put("rowHeight",value);"width"->prefs.put("keyboardWidth",value);"offset"->prefs.put("keyboardOffset",value)}
+            body.layoutParams=LayoutParams(-1,dp(keyboardHeight()));applyWidth();body.requestLayout()
+        },{prefs.put("rowHeight",54);prefs.put("keyboardWidth",100);prefs.put("keyboardOffset",50);keyboard(mode,shift,enter)}, {keyboard(mode,shift,enter)},prefs),FrameLayout.LayoutParams(-1,-1))
+    }
+    /** Host stays resized to the bottom controls; the transparent native ink layer is touchable. */
+    fun fullscreenInk(ink:InkCanvas){
+        fullInk=true;ghosts.fullscreenMode=true
+        preedit.visibility=INVISIBLE;ai.visibility=INVISIBLE
+        ghosts.removeAllViews();ghosts.layoutParams=LayoutParams(-1,maxOf(dp(160),resources.displayMetrics.heightPixels-body.layoutParams.height-dp(42)-maxOf(dp(42),navigationInset)-dp(28)))
+        ghosts.setBackgroundColor(0x26000000);ghosts.addView(ink,FrameLayout.LayoutParams(-1,-1))
+    }
+    fun resetGhosts(){fullInk=false;ghosts.setBackgroundColor(Color.TRANSPARENT);ghosts.reset();ghosts.layoutParams=LayoutParams(-1,dp(40))}
     fun notice(message:String){Toast.makeText(context,message,Toast.LENGTH_SHORT).show()}
 }

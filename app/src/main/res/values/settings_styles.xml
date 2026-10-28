@@ -1,0 +1,10 @@
+<resources>
+    <!-- AgentWeb's native fallback UI requires an AppCompat theme. IME themes stay independent. -->
+    <style name="SettingsTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">#eff1f5</item>
+        <item name="colorAccent">#456b51</item>
+    </style>
+</resources>

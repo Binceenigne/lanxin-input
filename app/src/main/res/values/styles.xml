@@ -5,6 +5,7 @@
     </style>
     <style name="ImeTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowIsFloating">false</item>
         <item name="android:colorAccent">#FFFFFF</item>
     </style>

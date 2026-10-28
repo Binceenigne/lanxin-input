@@ -1,0 +1,46 @@
+{
+  "date": "2026-10-28",
+  "scope": "Vue build/browser evidence only; QA screenshots use an isolated synthetic bridge, not device proof",
+  "files": [
+    {
+      "file": "app/src/main/assets/settings/index.html",
+      "bytes": 747,
+      "sha256": "36b3fe54821b09530837435063a4692f9b6fad2538e871f83c47873df7052bfd"
+    },
+    {
+      "file": "app/src/main/assets/settings/app.js",
+      "bytes": 145340,
+      "sha256": "ca4d0459ae069393a6e9283f9ca8d1ef6873d49f16e94914c78d1839ee159025"
+    },
+    {
+      "file": "app/src/main/assets/settings/app.css",
+      "bytes": 26611,
+      "sha256": "1478d8f187bba06daad31c59eb693adc3fc17c96319495f4ed86ec4f9e4898b5"
+    },
+    {
+      "file": "docs/app-rebuild/home-latte-desktop.jpg",
+      "bytes": 52410,
+      "sha256": "0e1d68a65aa0d4caf54b549c4e81630a9a753ecd64cb95fa633256846f2eea52"
+    },
+    {
+      "file": "docs/app-rebuild/home-latte-mobile.jpg",
+      "bytes": 32828,
+      "sha256": "475350a12eca2a81704572a220469b8c0811ee3d5d3fd83c8a4283a7a2740b7d"
+    },
+    {
+      "file": "docs/app-rebuild/home-onedark-mobile.jpg",
+      "bytes": 34651,
+      "sha256": "0ec989e38163f4cfef79d14abd90514631e3ee387bf23b2043290c26f29652ca"
+    },
+    {
+      "file": "docs/app-rebuild/qa-keyboard-narrow.jpg",
+      "bytes": 73618,
+      "sha256": "489be41eefbc5431ffb52cb88c83a8ce6533e39b06d60234def0fc563ff3db12"
+    },
+    {
+      "file": "docs/app-rebuild/qa-resource-error.jpg",
+      "bytes": 49928,
+      "sha256": "bc08672d68a6b3a4d2c3d8d81cf57c00a189c24b81bf60390d6de7a98f0811e4"
+    }
+  ]
+}

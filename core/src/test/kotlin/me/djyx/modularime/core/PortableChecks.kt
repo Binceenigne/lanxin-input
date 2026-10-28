@@ -54,6 +54,65 @@ object PortableChecks {
         test("theme eight presets and blue default"){eq(8,ThemeTokens.presets.size);eq("blue",ThemeTokens.get("unknown").id);eq(0xff066cf7L,ThemeTokens.get("blue").canvas)}
         test("theme accepts RGB ARGB"){eq(0xff112233L,ThemeTokens.color("#112233"));eq(0x66112233L,ThemeTokens.color("66112233"));eq(0xffffffffL,ThemeTokens.color("#FFFFFF"))}
         test("theme invalid hex rejected"){for(v in listOf("#12345","#123456789","#GGHHII","-12345","","0x1234","123456;"))eq(null,ThemeTokens.color(v))}
+        test("Emoji aliases match English Chinese and pinyin"){
+            val lexicon=EmojiLexicon(listOf("😊\tsmile|xiaolian|笑脸","👍\tthumbs up|dianzan"))
+            eq(listOf("😊"),lexicon.search("smile"));eq(listOf("😊"),lexicon.search("xiao'lian"));eq(listOf("😊"),lexicon.search("笑脸"))
+            eq(listOf("👍"),lexicon.search("thumbs_up"));eq(emptyList<String>(),lexicon.search("no-such-match"));eq(emptyList<String>(),lexicon.search(""))
+        }
+        test("Chinese Enter is a real icon and bottom row stays bounded"){
+            val row=Layouts.rows(InputMode.ZH26,false,"↵").last()
+            eq("enter",row.last().icon);eq("enter",row.last().action);check(row.sumOf {it.weight.toDouble()} in 9.9..10.1)
+        }
+        test("palette common ranks repeated use and persists Unicode"){
+            val usage=PaletteUsage();repeat(3){usage.record("😊",true)};usage.record("(｡･ω･｡)",true);repeat(2){usage.record("（）",true)}
+            eq(listOf("😊","（）","(｡･ω･｡)","#"),PaletteUsage(usage.serialize()).ranked(listOf("#","😊")))
+        }
+        test("palette learning gate preserves counts and stable ties"){
+            val usage=PaletteUsage();usage.record("a",true);usage.record("b",true);val before=usage.serialize()
+            repeat(5){check(!usage.record("b",false))};eq(before,usage.serialize());eq(listOf("a","b"),usage.ranked(emptyList()))
+            check(!usage.record("input\ntext",true))
+        }
+        test("palette bounded storage and corrupt records"){
+            val usage=PaletteUsage("bad\ttext\n-1\tno\n2\t6.0\t0\t😊",2,now={0L});usage.record("!",true);usage.record("?",true)
+            eq(listOf("😊","?"),usage.ranked(emptyList()));eq(2,usage.serialize().lines().size)
+        }
+        test("palette short burst rises then decays back to long-term habit"){
+            var time=0L;val usage=PaletteUsage(now={time});repeat(100){usage.record("习惯",true)}
+            time=7*24*60*60*1000L;repeat(2){usage.record("临时",true)}
+            eq("临时",usage.ranked(emptyList()).first())
+            time+=24*60*60*1000L
+            eq("习惯",PaletteUsage(usage.serialize(),now={time}).ranked(emptyList()).first())
+        }
+        test("palette clock rollback finite heat and invalid serialized heat"){
+            val usage=PaletteUsage("5\t6.0\t100\t😊\n3\tNaN\t0\tbad",now={0L});usage.record("😊",true)
+            eq(listOf("😊"),usage.ranked(emptyList()));check(!usage.serialize().contains("NaN"))
+        }
+        test("reference Chinese and English flick punctuation"){
+            eq("~!@#%\"\"*?","asdfghjkl".map {Layouts.hints("")[it]}.joinToString(""))
+            eq("~!@#%\\&*?","asdfghjkl".map {Layouts.hints("",InputMode.EN26)[it]}.joinToString(""))
+            eq("()-_:;/","zxcvbnm".map {Layouts.hints("")[it]}.joinToString(""))
+            val row=Layouts.rows(InputMode.EN26,false,"↵").last();eq("english_word",row[2].action);eq(".",row[4].label);eq(",",row[4].hint)
+        }
+        test("preedit caret maps converted prefix and umlaut"){
+            eq(listOf(3..4 to 7),PreeditMapping.syllables(EngineFrame(raw="nihaolv",preedit="你好'lü" )))
+            eq(listOf(3..7 to 10,9..11 to 13),PreeditMapping.syllables(EngineFrame(raw="nihaozhongguo",preedit="你好'zhong'guo" )).map { (range,offset)->range to offset })
+        }
+        test("association prefers longer real prefix and does not fabricate"){
+            val lexicon=AssociationLexicon(sequenceOf("中国\t人\t话","国\t家\t人","你好\t吗"))
+            eq(listOf("人","话","家"),lexicon.suggest("我爱中国"));eq(listOf("吗"),lexicon.suggest("你好"));eq(emptyList<String>(),lexicon.suggest("没有匹配"))
+        }
+        test("correction markers use real reading differences, excluding abbreviations and umlaut aliases"){
+            fun frame(input:String,reading:String)=EngineFrame(preedit=input,selectionEnd=input.length,candidates=listOf(Candidate("词",reading)))
+            eq(listOf(0..3),PreeditMapping.correctedRanges(frame("zhon","zong")))
+            eq(emptyList<IntRange>(),PreeditMapping.correctedRanges(frame("zh","zhong")))
+            eq(emptyList<IntRange>(),PreeditMapping.correctedRanges(frame("nüe","nue")))
+            eq(emptyList<IntRange>(),PreeditMapping.correctedRanges(frame("ni'hao","")))
+            eq(emptyList<IntRange>(),PreeditMapping.correctedRanges(frame("ni'hao","ni hao")))
+        }
+        test("v is restricted to compatible pinyin initials"){
+            listOf("v","va","vu","vnihao","love","nvv").forEach {check(PreeditMapping.hasInvalidUmlautInput(it))}
+            listOf("nv","lv","nve","lve","jv","qv","xv","yv","nvhai","nihaolv").forEach {check(!PreeditMapping.hasInvalidUmlautInput(it))}
+        }
         println("RESULT: $count checks passed")
         return count
     }

@@ -11,6 +11,7 @@ import me.djyx.modularime.data.AppPrefs
 class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,private val prefs:AppPrefs,
               private val feedback:Feedback,private val action:(String)->Unit):View(context) {
     private val p=Paint(Paint.ANTI_ALIAS_FLAG)
+    private val regularTypeface=Typeface.create("sans-serif",Typeface.NORMAL)
     private val h=Handler(Looper.getMainLooper())
     private val density=resources.displayMetrics.density
     private var downX=0f;private var downY=0f;private var cursorX=0f
@@ -18,13 +19,15 @@ class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,pri
     private var held=false;private var visual=0f
     private val repeat=object:Runnable {override fun run(){if(pointer<0)return;repeated=true;action("backspace");feedback.tap(this@KeyView);h.postDelayed(this,65)}}
     private val hold=Runnable {if(pointer>=0 && !flick && !movedCursor && spec.hint.isNotEmpty()){held=true;flick=true;feedback.tap(this,"flick");invalidate()}}
+    private val voiceHold=Runnable {if(pointer>=0 && !movedCursor && !flick){held=true;feedback.tap(this,"flick");action("voice")}}
     init {
         isClickable=spec.action!="spacer";isFocusable=isClickable
-        contentDescription=when {spec.icon.isNotEmpty()->Layouts.actions[spec.icon]?:when(spec.icon){"space"->"空格";"backspace"->"删除";else->spec.icon};else->spec.label}
+        contentDescription=when {spec.icon.isNotEmpty()->Layouts.actions[spec.icon]?:when(spec.icon){"space"->"空格，长按离线语音";"backspace"->"删除";"enter"->"回车，组合时上屏原文";"return"->"返回字母键盘";"up"->"向上";"down"->"向下";else->spec.icon};else->spec.label}
         if(spec.hint.isNotEmpty())contentDescription="$contentDescription，上滑输入 ${spec.hint}"
         importantForAccessibility=if(isClickable)IMPORTANT_FOR_ACCESSIBILITY_YES else IMPORTANT_FOR_ACCESSIBILITY_NO
     }
-    override fun onInitializeAccessibilityNodeInfo(info:AccessibilityNodeInfo){super.onInitializeAccessibilityNodeInfo(info);info.className="android.widget.Button"}
+    override fun onInitializeAccessibilityNodeInfo(info:AccessibilityNodeInfo){super.onInitializeAccessibilityNodeInfo(info);info.className="android.widget.Button";if(spec.action in setOf("shift","english_word")){info.isCheckable=true;info.isChecked=isSelected}}
+    override fun setSelected(selected:Boolean){super.setSelected(selected);invalidate()}
     private fun transition(value:Float){
         animate().cancel()
         visual=value
@@ -37,26 +40,38 @@ class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,pri
         val d=density;val gap=prefs.number("gapDp",2).coerceIn(0,8)*d
         val rect=RectF(gap,gap,width-gap,height-gap)
         val radius=prefs.number("radiusDp",8).coerceIn(0,24)*d
-        val style=prefs.text("keyStyle","bare")
         p.style=Paint.Style.FILL
-        if(style=="filled" || visual>0){p.color=if(visual>0)((theme.label.toInt() and 0xffffff) or 0x26000000)else theme.fill.toInt();c.drawRoundRect(rect,radius,radius,p)}
-        if((style=="outline" || style=="filled") && prefs.number("borderDp",0)>0) {p.style=Paint.Style.STROKE;p.strokeWidth=prefs.number("borderDp",1).coerceIn(1,3)*d;p.color=theme.border.toInt();c.drawRoundRect(rect,radius,radius,p);p.style=Paint.Style.FILL}
-        p.textAlign=Paint.Align.CENTER;p.typeface=Typeface.create("sans-serif",Typeface.NORMAL)
-        p.color=if(spec.action=="enter")theme.accent.toInt()else theme.label.toInt()
-        if(spec.icon.isNotEmpty())LineIcons.draw(c,p,spec.icon,width/2f,height*.57f,if(spec.icon=="space")38*d else 25*d)
-        else {
-            p.textSize=when {spec.label.length==1->25*d;spec.label.length<=3->18*d;else->15*d}
-            val label=if(flick)spec.hint else spec.label
-            c.drawText(label,width/2f,height*.60f-(p.ascent()+p.descent())/2,p)
+        if(visual>0){p.color=(theme.label.toInt() and 0xffffff) or 0x26000000;c.drawRoundRect(rect,radius,radius,p)}
+        p.textAlign=Paint.Align.CENTER;p.typeface=regularTypeface;p.textSkewX=0f;p.isFakeBoldText=false
+        p.color=if(spec.action=="enter" || isSelected)theme.accent.toInt()else theme.label.toInt()
+        val center=if(spec.hint.isNotEmpty())height*.60f else height*.53f
+        if(spec.action=="language"){
+            val english=spec.label.startsWith("英");val sizes=floatArrayOf(if(english)13f else 20f,12f,if(english)20f else 13f)
+            val labels=listOf("中","/","英");val widths=labels.mapIndexed {i,s->p.textSize=sizes[i]*d;p.measureText(s)}
+            var x=(width-widths.sum())/2f;p.textAlign=Paint.Align.LEFT
+            labels.forEachIndexed {i,s->p.textSize=sizes[i]*d;p.color=theme.label.toInt();p.alpha=if(i==1 || (i==0&&english) || (i==2&&!english))110 else 255;c.drawText(s,x,center+7*d,p);x+=widths[i]}
+            p.alpha=255;p.textAlign=Paint.Align.CENTER
         }
-        if(spec.hint.isNotEmpty() && !flick){p.textSize=10*d;p.color=theme.muted.toInt();c.drawText(spec.hint,width/2f,height*.22f,p)}
+        else if(spec.icon.isNotEmpty()){
+            if(spec.action in setOf("shift","english_word") && !isSelected)p.alpha=145
+            LucideIcons.draw(context,c,p,spec.icon,width/2f,center,minOf(if(spec.icon=="space")34*d else 24*d,width*.72f,height*.57f));p.alpha=255
+            if(isSelected && spec.action in setOf("shift","english_word")){p.strokeWidth=2*d;c.drawLine(width/2f-6*d,height*.83f,width/2f+6*d,height*.83f,p)}
+        }
+        else {
+            val label=if(flick)spec.hint else spec.label
+            p.textSize=when {spec.action.length==1 && spec.action[0].isLetter()->prefs.number("keyFontSize",20).coerceIn(14,25)*d;spec.label.length==1->19*d;else->16*d}
+            val measured=p.measureText(label);if(measured>width*.88f)p.textSize*=width*.88f/measured
+            c.drawText(label,width/2f,center-(p.ascent()+p.descent())/2,p)
+        }
+        if(spec.hint.isNotEmpty() && !flick){p.textSize=9*d;p.color=theme.muted.toInt();c.drawText(spec.hint,width/2f,height*.28f,p)}
+        if(spec.action=="space"){p.color=theme.muted.toInt();LucideIcons.draw(context,c,p,"voice",width/2f,height*.24f,12*d)}
         if(flick){p.color=theme.accent2.toInt();p.textSize=12*d;c.drawText("↑",width/2f,height*.20f,p)}
     }
     override fun onTouchEvent(e:MotionEvent):Boolean {
         if(!isClickable)return false
         when(e.actionMasked) {
             MotionEvent.ACTION_DOWN->{pointer=e.getPointerId(0);downX=e.x;downY=e.y;cursorX=e.x;flick=false;held=false;repeated=false;movedCursor=false;transition(1f);feedback.tap(this);parent.requestDisallowInterceptTouchEvent(true)
-                if(spec.action=="backspace")h.postDelayed(repeat,360)else if(spec.hint.isNotEmpty() && prefs.flag("longPressHints",true))h.postDelayed(hold,420);return true}
+                if(spec.action=="backspace")h.postDelayed(repeat,360)else if(spec.action=="space")h.postDelayed(voiceHold,450)else if(spec.hint.isNotEmpty() && prefs.flag("longPressHints",true))h.postDelayed(hold,420);return true}
             MotionEvent.ACTION_POINTER_DOWN->{/* Second fingers do not change this key's ownership. */return true}
             MotionEvent.ACTION_MOVE->{val i=e.findPointerIndex(pointer);if(i<0)return true;val x=e.getX(i);val y=e.getY(i)
                 if(spec.action=="backspace" && (kotlin.math.abs(x-downX)>50*density || kotlin.math.abs(y-downY)>50*density))h.removeCallbacks(repeat)
@@ -69,6 +84,7 @@ class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,pri
             MotionEvent.ACTION_POINTER_UP->{if(e.getPointerId(e.actionIndex)==pointer){h.removeCallbacksAndMessages(null);pointer=-1;flick=false;transition(0f)};return true}
             MotionEvent.ACTION_UP->{if(pointer<0)return true;val dx=e.x-downX;val dy=e.y-downY;h.removeCallbacksAndMessages(null);pointer=-1;transition(0f)
                 if(!repeated && !movedCursor) {
+                    if(held && spec.action=="space")return true
                     if(flick || held)action("literal:"+spec.hint)
                     else if(GestureRules.classify(dx,dy,prefs.number("flickDp",16)*density,false)!=TouchResult.CANCEL)performClick()
                 };flick=false;return true}
