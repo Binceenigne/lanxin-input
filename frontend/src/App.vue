@@ -4,10 +4,11 @@ import { ArrowRight, ArrowUpRight, ArrowLeft, ChevronRight, Check, ShieldCheck, 
 import Control from './components/SettingControl.vue'
 import ResourceStatus from './components/ResourceStatus.vue'
 import ToolOrder from './components/ToolOrder.vue'
+import AiSettings from './components/AiSettings.vue'
+import BackupSettings from './components/BackupSettings.vue'
 import { prefs, state, native, connecting, send, setPref, notice, allResourcesReady, previewTheme } from './state'
 
 const page = ref('home'), guideStep = ref(0), reviewGuide = ref(false)
-const apiKey = ref(''), showKey = ref(false)
 const confirmation = ref<HTMLDialogElement | null>(null)
 const confirmTitle = ref(''), confirmBody = ref(''), confirmAction = ref('')
 const title = ref<HTMLElement | null>(null)
@@ -26,13 +27,14 @@ const routes: Record<string, { title: string; description: string; parent?: stri
   resources: { title: '离线，也能好好表达。', description: '查看本机资源的真实准备状态。', parent: 'more' },
   privacy: { title: '边界，由你决定。', description: '输入与学习，都留在你的掌控之中。', parent: 'more' },
   ai: { title: '给灵感，留一点余地。', description: '连接自己的服务，按应用授权使用。', parent: 'more' },
+  backup: { title: '熟悉的习惯，随身带走。', description: '选择需要保留的设置与本机数据。', parent: 'more' },
   about: { title: '你好，我是蓝心。', description: '一方安静的键盘，接住每一个想法。', parent: 'more' },
 }
 const nav = [
   { id: 'home', title: '开始', icon: Turtle }, { id: 'keyboard', title: '键盘', icon: Keyboard },
   { id: 'tools', title: '工具', icon: Grid2X2 }, { id: 'more', title: '更多', icon: Ellipsis },
 ]
-const selectedNav = computed(() => ['appearance', 'feedback'].includes(page.value) ? 'keyboard' : ['resources', 'privacy', 'ai', 'about'].includes(page.value) ? 'more' : page.value)
+const selectedNav = computed(() => ['appearance', 'feedback'].includes(page.value) ? 'keyboard' : ['resources', 'privacy', 'ai', 'backup', 'about'].includes(page.value) ? 'more' : page.value)
 function go(id: string) { page.value = id; window.scrollTo({ top: 0, behavior: 'instant' }); nextTick(() => title.value?.focus({ preventScroll: true })) }
 function back() {
   if (showGuide.value && guideStep.value > 0) guideStep.value--
@@ -52,8 +54,15 @@ watch(reduceMotion, value => { document.documentElement.dataset.reduceMotion = S
 watch(guideStep, () => window.scrollTo({ top: 0, behavior: 'instant' }))
 watch(showGuide, () => window.scrollTo({ top: 0, behavior: 'instant' }))
 watch(native, value => { if (value && !state.value?.onboarded) guideStep.value = 0 })
-watch(() => state.value?.onboarded, (value, previous) => { if (value && previous === false) { reviewGuide.value = false; page.value = 'home' } })
+watch(() => state.value?.onboarded, (value, previous) => {
+  if (value && previous === false) {
+    reviewGuide.value = false
+    const requested = state.value?.navigation?.page
+    go(requested && requested in routes ? requested : 'home')
+  }
+})
 onMounted(() => { if (window.Jiayu) send('ready') })
+watch(() => state.value?.navigation?.id, () => { const requested = state.value?.navigation?.page; if (requested && requested in routes) go(requested) })
 function finishGuide() {
   if (allResourcesReady.value && state.value?.enabled && state.value?.selected && send('finishOnboarding')) reviewGuide.value = false
 }
@@ -61,15 +70,7 @@ function confirm(action: string, heading: string, body: string) {
   confirmAction.value = action; confirmTitle.value = heading; confirmBody.value = body
   confirmation.value?.showModal()
 }
-function saveKey() { if (send('saveKey', { value: apiKey.value })) apiKey.value = '' }
-function addSourceApp() {
-  const pkg = state.value?.editorPackage
-  if (pkg) setPref('aiApps', [...new Set([...String(prefs.aiApps).split('\n').filter(Boolean), pkg])].join('\n'))
-}
 const modeName = computed(() => ({ ZH26: '中文 26 键', ZH9: '中文九键', EN26: '英文 26 键', NUMBERS: '数字', SYMBOLS: '符号' })[String(prefs.mode)] ?? '中文 26 键')
-const canTestAi = computed(() => native.value && prefs.aiConsent && !prefs.private &&
-  String(prefs.aiApps).split('\n').map(v => v.trim()).includes('me.djyx.modularime') &&
-  !String(prefs.excludedApps).split('\n').map(v => v.trim()).includes('me.djyx.modularime'))
 const themes = computed(() => state.value?.themes ?? [
   { id: 'blue', title: '原色蓝', colors: { canvas: '#066cf7', label: '#ffffff' } },
   { id: 'light', title: '云白', colors: { canvas: '#f5f7fb', label: '#243347' } },
@@ -157,6 +158,7 @@ const previewStyle = computed(() => ({ '--preview-background': selectedTheme.val
 
             <template v-else-if="page === 'more'">
               <div class="section-heading"><h2>能力与边界</h2></div><div class="surface"><button class="link-row" @click="go('resources')"><BookOpen class="row-icon"/><span class="row-copy"><strong>离线资源</strong><small>词库、语音与手写模型</small></span><ChevronRight/></button><button class="link-row" @click="go('privacy')"><ShieldCheck class="row-icon"/><span class="row-copy"><strong>隐私与学习</strong><small>本地学习、剪贴板与应用排除</small></span><ChevronRight/></button><button class="link-row" @click="go('ai')"><Sparkles class="row-icon"/><span class="row-copy"><strong>AI 输入增强</strong><small>默认关闭 · 连接自己的服务</small></span><ChevronRight/></button></div>
+              <div class="section-heading"><h2>数据迁移</h2></div><div class="surface"><button class="link-row" @click="go('backup')"><BookOpen class="row-icon"/><span class="row-copy"><strong>备份与恢复</strong><small>按分组导出或恢复 .bset 文件</small></span><ChevronRight/></button></div>
               <div class="section-heading"><h2>设置页外观</h2></div><div class="surface"><Control name="appTheme" label="应用主题" kind="select" :options="[['system','跟随系统'],['light','Catppuccin Latte · 浅色'],['dark','OneDark · 深色']]"/></div>
               <div class="section-heading"><h2>关于蓝心</h2></div><div class="surface"><button class="link-row" @click="go('about')"><Info class="row-icon"/><span class="row-copy"><strong>版本与开源许可</strong><small>{{ state?.version ?? '在应用中查看版本' }}</small></span><ChevronRight/></button><button class="link-row" :disabled="!native" @click="beginGuide()"><Turtle class="row-icon"/><span class="row-copy"><strong>重新查看初次引导</strong></span><ChevronRight/></button></div>
             </template>
@@ -173,12 +175,8 @@ const previewStyle = computed(() => ({ '--preview-background': selectedTheme.val
               <div class="section-heading"><h2>本机数据</h2></div><div class="surface"><button class="link-row" :disabled="!native" @click="confirm('clearClips','清空剪贴板历史？','删除蓝心保存在本机的历史条目，不影响系统当前剪贴板。此操作不可撤销。')"><span class="row-copy"><strong>清空剪贴板历史</strong><small>删除应用保存的历史条目</small></span><ChevronRight/></button><button class="link-row" :disabled="!native" @click="confirm('resetLearning','重置个人词频？','删除英文计数，并在下次中文会话安全重建 Rime 个人词频。原始词库会保留，此操作不可撤销。')"><span class="row-copy"><strong>重置个人词频</strong><small>下次中文会话生效</small></span><ChevronRight/></button></div><p class="footnote">API 密钥与剪贴板通过 Android Keystore 加密；Rime 用户词库保存在应用私有目录。没有后台输入、按键或音频日志。</p>
             </template>
 
-            <template v-else-if="page === 'ai'">
-              <div class="privacy-banner"><LockKeyhole/><p>只有开启授权并列入白名单的应用，才会发送光标前最多 80 个字符和当前短语。敏感字段始终拦截。</p></div>
-              <div class="section-heading"><h2>先决定使用范围</h2></div><div class="surface"><Control name="aiConsent" label="允许云端 AI 补全" detail="服务商可能留存请求，请确认你所选服务的政策。"/><Control name="aiApps" label="允许的应用包名" kind="area" detail="每行一个精确包名，不支持通配符；留空不允许任何应用。" placeholder="me.djyx.modularime"/><div v-if="state?.editorPackage" class="setting-field"><button class="text-button" :disabled="!native" @click="addSourceApp">允许当前来源应用<ArrowRight/></button><p class="setting-detail source-package">{{ state.editorPackage }}</p></div></div>
-              <div class="section-heading"><h2>连接自己的服务</h2><span>Chat Completions SSE</span></div><div class="surface"><Control name="apiBase" label="HTTPS Base URL" kind="text" placeholder="https://example.com/v1" detail="需 HTTPS，不含账号、查询参数或片段。"/><Control name="model" label="模型名称" kind="text" placeholder="填写服务商提供的模型名称"/><div class="setting-field"><div class="field-heading"><label for="api-key">API Key</label><span class="key-status">{{ state?.apiKeyConfigured ? '已加密保存' : '尚未配置' }}</span></div><div class="key-input"><input id="api-key" v-model="apiKey" :type="showKey ? 'text' : 'password'" :disabled="!native" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8192" placeholder="输入新密钥，留空保存可清除"><button class="text-button" :disabled="!native" @click="showKey = !showKey">{{ showKey ? '隐藏' : '显示' }}</button></div><p class="setting-detail">仅写入 Android Keystore 加密存储，已保存的密钥不会回传页面。</p><button class="button secondary" :disabled="!native" @click="saveKey"><LockKeyhole/>加密保存</button></div><Control name="aiDelay" label="停顿后请求" kind="range" :min="200" :max="1500" unit="ms"/></div>
-              <div class="section-heading"><h2>连接测试</h2></div><div class="surface"><div class="setting-field"><p class="setting-detail">点击后，向所配置服务发送固定测试句“你好，今天”。需先开启云端授权并允许本应用，不会读取测试框内容。</p><div class="button-row"><button class="button secondary" :disabled="!canTestAi" @click="send('testAi')">测试连接<ExternalLink/></button><button class="text-button" :disabled="!native" @click="send('cancelAi')">取消请求</button></div></div></div>
-            </template>
+            <template v-else-if="page === 'ai'"><AiSettings/></template>
+            <template v-else-if="page === 'backup'"><BackupSettings/></template>
 
             <template v-else-if="page === 'about'">
               <div class="about-mark"><Turtle/></div><div class="about-version">蓝心输入法<span>{{ state?.version ?? '版本信息请在 Android 应用中查看' }}</span></div>

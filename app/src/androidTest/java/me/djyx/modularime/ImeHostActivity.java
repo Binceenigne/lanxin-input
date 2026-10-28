@@ -28,9 +28,13 @@ public class ImeHostActivity extends Activity {
         note.setText("测试专用输入框 · 不保存文字");note.setTextSize(13);
         note.setPadding(0,(int)(8*d),0,(int)(16*d));root.addView(note);
         EditText editor=new EditText(this);
+        editor.setId(android.R.id.edit);
         editor.setHint("在这里测试拼音、原文、Emoji、语音和手写");
         editor.setTextSize(20);editor.setGravity(Gravity.TOP);
         editor.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        if(getIntent().getBooleanExtra("password",false))editor.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        String seed=getIntent().getStringExtra("seed");
+        if(seed!=null){editor.setText(seed);editor.setSelection(editor.length());}
         editor.setImeOptions(EditorInfo.IME_FLAG_NO_ENTER_ACTION|EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         editor.setBackgroundColor(0xffeff1f5);
         editor.setPadding((int)(12*d),(int)(12*d),(int)(12*d),(int)(12*d));

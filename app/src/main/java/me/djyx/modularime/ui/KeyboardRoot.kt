@@ -131,12 +131,25 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     private fun candidates(items:List<Candidate>,more:Boolean) {
         val row=LinearLayout(context).apply {orientation=HORIZONTAL}
         val scroll=HorizontalScrollView(context).apply {isHorizontalScrollBarEnabled=false;addView(row)}
-        items.forEach {word->row.addView(label(word.text,21f).apply {if(word.index==0)setTextColor(theme.accent.toInt());setPadding(dp(12),0,dp(12),0);contentDescription=word.text+" "+word.comment;setOnClickListener {feedback.tap(this,"candidate");action("candidate:${word.index}")};setOnLongClickListener {Toast.makeText(context,word.comment.ifEmpty {word.text},Toast.LENGTH_SHORT).show();true}},LayoutParams(-2,-1))}
+        items.forEach {word->row.addView(label(word.text,21f).apply {if(word.index==0)setTextColor(theme.accent.toInt());if(word.index==-10000){setTextColor(theme.accent2.toInt());val icon=context.getDrawable(me.djyx.modularime.R.drawable.lucide_sparkles)!!.mutate();icon.setTint(theme.accent2.toInt());icon.setBounds(0,0,dp(20),dp(20));setCompoundDrawables(icon,null,null,null);compoundDrawablePadding=dp(4)};setPadding(dp(12),0,dp(12),0);contentDescription=word.text+" "+word.comment;setOnClickListener {feedback.tap(this,"candidate");action("candidate:${word.index}")};setOnLongClickListener {Toast.makeText(context,word.comment.ifEmpty {word.text},Toast.LENGTH_SHORT).show();true}},LayoutParams(-2,-1))}
         slot.addView(scroll,FrameLayout.LayoutParams(-1,-1).apply {rightMargin=dp(38)})
         slot.addView(KeyView(context,KeySpec("","candidates",icon="right"),theme,prefs,feedback,action),FrameLayout.LayoutParams(dp(38),-1,Gravity.RIGHT))
     }
     fun aiText(text:String,done:Boolean){ghosts.aiText(text,done);requestLayout()}
     fun clearAi(){aiText("",false)}
+    fun promptControls(text:String){
+        ghosts.promptText("指令 · "+text.ifBlank {"输入要求"});requestLayout()
+        if(panel.isNotEmpty() || lastFrame.candidates.isNotEmpty())return
+        slot.removeAllViews();val row=LinearLayout(context)
+        listOf("取消" to "ai_prompt_cancel","语音" to "voice","手写" to "ink","生成 ↵" to "ai_prompt_send").forEach {(label,id)->row.addView(button(label){action(id)}.apply {textSize=14f},LayoutParams(0,-1,1f))}
+        slot.addView(row,FrameLayout.LayoutParams(-1,-1))
+    }
+    fun ghostControls(){
+        if(panel.isNotEmpty()||lastFrame.candidates.isNotEmpty())return
+        slot.removeAllViews();val row=LinearLayout(context)
+        listOf("回车采用" to "accept_ai","换一个" to "ai_refresh","退格舍弃" to "dismiss_ai").forEach {(text,id)->row.addView(button(text){action(id)}.apply {textSize=14f},LayoutParams(0,-1,1f))}
+        slot.addView(row,FrameLayout.LayoutParams(-1,-1))
+    }
     fun label(text:String,size:Float=17f)=TextView(context).apply {this.text=text;textSize=size;setTextColor(theme.label.toInt());gravity=Gravity.CENTER_VERTICAL;setPadding(dp(12),0,dp(12),0)}
     fun button(text:String,click:()->Unit)=label(text).apply {gravity=Gravity.CENTER;isClickable=true;isFocusable=true;minHeight=dp(40);setOnClickListener {feedback.tap(this);click()};background=android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((theme.label.toInt() and 0xffffff) or 0x26000000),null,android.graphics.drawable.ColorDrawable(Color.WHITE))}
     fun panel(title:String,id:String,heightDp:Int=keyboardHeight()):LinearLayout {

@@ -25,20 +25,34 @@ import me.djyx.modularime.R
 import me.djyx.modularime.ai.CompletionClient
 import me.djyx.modularime.core.*
 import me.djyx.modularime.data.*
+import me.djyx.modularime.engine.RimeEngine
 import me.djyx.modularime.speech.MicrophonePermissionActivity
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Settings only. The IME is a separate native InputMethodService, never a WebView. */
 class MainActivity:ComponentActivity() {
+    private companion object {
+        // A document transfer can outlive an Activity recreation or a native dictionary callback.
+        val bundleWorker=Executors.newSingleThreadExecutor()
+        val bundleOperation=AtomicBoolean(false)
+    }
     private lateinit var prefs:AppPrefs
     private lateinit var secrets:SecretStore
     private lateinit var container:SettingsWebContainer
     private val testClient=CompletionClient()
     private val io=Executors.newSingleThreadExecutor()
     private var destroyed=false
+    private var navigationVersion=1
+    private var installedApps=JSONArray()
+    private var appsLoading=false
+    private var appsError=""
+    private var bundleBusy=false
+    private var bundlePickerPending=false
+    private var bundleSelection=setOf<String>()
     private var inputMethodReceiverRegistered=false
     private val resourceListener:()->Unit={publish()}
     private val preferenceListener=SharedPreferences.OnSharedPreferenceChangeListener {_,_->publish()}
@@ -47,14 +61,18 @@ class MainActivity:ComponentActivity() {
     }
     private val imagePicker=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)importAsset(uri,true)}
     private val audioPicker=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)importAsset(uri,false)}
-    private val flags=mapOf("animations" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"private" to false,"learning" to true,"clipboardHistory" to false)
-    private val ranges=mapOf("rowHeight" to Triple(40,76,54),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,1500,350))
-    private val choices=mapOf("appTheme" to listOf("system","light","dark"),"colorMode" to listOf("custom","system","light","dark"),"theme" to ThemeTokens.presets.map {it.id},"keyStyle" to listOf("bare","outline","filled"),"bottomMode" to listOf("accessory","system"),"vibrationPolicy" to listOf("follow_dnd","always"),"mode" to InputMode.values().map {it.name})
-    private val texts=mapOf("appTheme" to "system","colorMode" to "custom","theme" to "blue","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","phrases" to "你好\n谢谢\n稍后回复你","apiBase" to "","model" to "","aiApps" to "","excludedApps" to "")
+    private val bundleExport=registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")){uri->bundlePickerPending=false;if(uri!=null)transferBundle(uri,true)else {bundleBusy=false;publish()}}
+    private val bundleImport=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->bundlePickerPending=false;if(uri!=null)transferBundle(uri,false)else {bundleBusy=false;publish()}}
+    private val flags=mapOf("animations" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"private" to false,"learning" to true,"clipboardHistory" to false)
+    private val ranges=mapOf("rowHeight" to Triple(40,76,54),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3))
+    private val choices=mapOf("appTheme" to listOf("system","light","dark"),"colorMode" to listOf("custom","system","light","dark"),"theme" to ThemeTokens.presets.map {it.id},"keyStyle" to listOf("bare","outline","filled"),"bottomMode" to listOf("accessory","system"),"vibrationPolicy" to listOf("follow_dnd","always"),"mode" to InputMode.values().map {it.name},"aiThinking" to listOf("disabled","low","medium","high"))
+    private val texts=mapOf("appTheme" to "system","colorMode" to "custom","theme" to "blue","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","phrases" to "你好\n谢谢\n稍后回复你","apiBase" to "https://nl.easyclin.cn/v1","model" to "deepseek-flash","aiApps" to "","aiScenarios" to "{}","aiWakeWord" to "小蓝","aiThinking" to "low","excludedApps" to "")
 
     override fun onCreate(state:Bundle?) {
         setTheme(R.style.SettingsTheme)
         super.onCreate(state);prefs=AppPrefs(this);secrets=SecretStore(this)
+        bundleSelection=state?.getStringArrayList("bundleSelection")?.filter {it in PreferenceBundle.groups}?.toSet().orEmpty()
+        bundlePickerPending=state?.getBoolean("bundlePickerPending",false)?:false;bundleBusy=bundlePickerPending
         if(!prefs.raw.contains("rowHeight") && prefs.raw.contains("keyHeight"))prefs.put("rowHeight",prefs.number("keyHeight",54).coerceIn(40,76))
         container=SettingsWebContainer(this,::publish,{payload->
             runOnUiThread {if(!destroyed)runCatching {command(JSONObject(payload))}.onFailure {
@@ -71,8 +89,11 @@ class MainActivity:ComponentActivity() {
         inputMethodReceiverRegistered=true
         ResourcePreparation.start(this)
         ResourcePreparation.checkInk()
+        loadApps()
         updateAppearance()
     }
+    override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);navigationVersion++;publish()}
+    override fun onSaveInstanceState(outState:Bundle){outState.putStringArrayList("bundleSelection",ArrayList(bundleSelection));outState.putBoolean("bundlePickerPending",bundlePickerPending);super.onSaveInstanceState(outState)}
     override fun onResume(){super.onResume();if(::container.isInitialized){container.resume();publish();ResourcePreparation.checkInk()}}
     override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus&&::prefs.isInitialized&&::container.isInitialized)publish()}
     override fun onPause(){testClient.cancel();if(::container.isInitialized)container.pause();super.onPause()}
@@ -83,7 +104,7 @@ class MainActivity:ComponentActivity() {
         container.appearance(dark)
     }
     private fun snapshot():JSONObject {
-        val p=JSONObject();flags.forEach {(k,v)->p.put(k,prefs.flag(k,v))};ranges.forEach {(k,v)->p.put(k,prefs.number(k,v.third))};texts.forEach {(k,v)->p.put(k,prefs.text(k,v))}
+        val p=JSONObject();flags.forEach {(k,v)->p.put(k,prefs.flag(k,v))};ranges.forEach {(k,v)->p.put(k,prefs.number(k,v.third))};texts.forEach {(k,v)->p.put(k,prefs.text(k,v))};p.put("model","deepseek-flash")
         ThemeTokens.presets.forEach {theme->for(key in listOf("canvas","candidate","label","muted","accent","accent2","fill","border"))p.put("color.${theme.id}.$key",prefs.text("color.${theme.id}.$key"))}
         val imm=getSystemService(InputMethodManager::class.java)
         val enabled=imm.enabledInputMethodList.any {it.packageName==packageName}
@@ -104,6 +125,9 @@ class MainActivity:ComponentActivity() {
             .put("backgroundConfigured",File(filesDir,"keyboard-background").isFile).put("soundConfigured",File(filesDir,"key-sound").isFile)
             .put("themes",themes).put("actions",JSONObject(Layouts.actions))
             .put("editorPackage",intent.getStringExtra("editorPackage").orEmpty())
+            .put("installedApps",installedApps).put("appsLoading",appsLoading).put("appsError",appsError)
+            .put("bundleBusy",bundleBusy)
+            .put("navigation",JSONObject().put("id",navigationVersion).put("page",intent.getStringExtra("page").orEmpty().let {if(it in setOf("ai","backup"))it else ""}))
     }
     private fun publish(){if(!destroyed&&::container.isInitialized){updateAppearance();container.evaluate("window.onNativeState?.(${snapshot()})")}}
     private fun notifyUser(message:String){if(!destroyed&&::container.isInitialized)container.evaluate("window.onNativeNotice?.(${JSONObject.quote(message)})")}
@@ -115,7 +139,7 @@ class MainActivity:ComponentActivity() {
                 when {
                     k in flags->prefs.put(k,data.getBoolean("value"))
                     k in ranges->{val r=ranges.getValue(k);prefs.put(k,data.getInt("value").coerceIn(r.first,r.second))}
-                    k in texts->{val v=data.getString("value");require(v.length<=8192);if(k in choices)require(v in choices.getValue(k));if(k=="toolbar"||k=="bottomActions"){val items=v.split(',');require(items.size in 1..6 && items.distinct().size==items.size && items.all {it in Layouts.actions})};prefs.put(k,v)}
+                    k in texts->{val v=data.getString("value");require(v.length<=8192);if(k in choices)require(v in choices.getValue(k));if(k=="toolbar"||k=="bottomActions"){val items=v.split(',');require(items.size in 1..6 && items.distinct().size==items.size && items.all {it in Layouts.actions})};if(k=="aiScenarios")PreferenceBundle.validateScenarios(v);if(k=="aiApps")require(v.lineSequence().all {it.isBlank() || PreferenceBundle.validPackage(it.trim())});if(k=="aiWakeWord")require(v.isNotBlank() && v.length<=24 && v.none {it.isISOControl()});prefs.put(k,v)}
                     k.matches(Regex("color\\.(blue|light|mint|lavender|coral|cream|dark|amber)\\.(canvas|candidate|label|muted|accent|accent2|fill|border)"))->{val v=data.getString("value");require(v.isEmpty() || ThemeTokens.color(v)!=null);prefs.put(k,v)}
                     else->error("Unknown preference")
                 }
@@ -152,11 +176,17 @@ class MainActivity:ComponentActivity() {
                     notifyUser("请先开启云端授权、允许本应用并关闭私密输入，再发起连接测试");return
                 }
                 notifyUser("正在测试固定句子的流式连接…")
-                testClient.request(CompletionClient.Config(prefs.text("apiBase"),secrets.get("apiKey"),prefs.text("model")),CompletionClient.Query(SessionStamp(0,0),"你好，今天","","zh")){event->
+                testClient.request(CompletionClient.Config(prefs.text("apiBase",texts.getValue("apiBase")),secrets.get("apiKey"),"deepseek-flash"),CompletionClient.Query(SessionStamp(0,0),"你好，今天","","zh")){event->
                     when(event){is CompletionClient.Event.Text->if(event.done)notifyUser("流式连接成功");is CompletionClient.Event.Error->notifyUser(event.message)}
                 }
             }
             "cancelAi"->testClient.cancel()
+            "refreshApps"->loadApps()
+            "exportBundle","importBundle"->{
+                check(!bundleBusy && !bundleOperation.get());bundleSelection=PreferenceBundle.selection(data.getJSONArray("groups"));bundleBusy=true;bundlePickerPending=true;publish()
+                try{if(data.getString("action")=="exportBundle")bundleExport.launch("蓝心输入法-${java.time.LocalDate.now()}.bset")else bundleImport.launch(arrayOf("application/zip","application/octet-stream","*/*"))}
+                catch(error:Exception){bundleBusy=false;bundlePickerPending=false;throw error}
+            }
             "importImage"->imagePicker.launch(arrayOf("image/*"))
             "importAudio"->audioPicker.launch(arrayOf("audio/*"))
             "removeImage"->{val file=File(filesDir,"keyboard-background");check(!file.exists()||file.delete());notifyUser("已移除背景");publish()}
@@ -167,6 +197,67 @@ class MainActivity:ComponentActivity() {
             "close"->finish()
             else->error("Unknown action")
         }
+    }
+    private fun loadApps(){
+        if(appsLoading)return
+        appsLoading=true;appsError="";publish()
+        io.execute {
+            val result=runCatching {
+                val launcher=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                @Suppress("DEPRECATION")
+                val apps=packageManager.queryIntentActivities(launcher,0).distinctBy {it.activityInfo.packageName}
+                    .map {it.activityInfo.packageName to it.loadLabel(packageManager).toString().take(128)}
+                    .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER){it.second})
+                JSONArray(apps.map {(pkg,label)->JSONObject().put("packageName",pkg).put("label",label)})
+            }
+            runOnUiThread {installedApps=result.getOrDefault(JSONArray());appsLoading=false;appsError=if(result.isFailure)"无法读取可启动应用，请重试或使用包名授权。"else "";publish()}
+        }
+    }
+    private fun transferBundle(uri:Uri,export:Boolean){
+        val selected=bundleSelection.toSet()
+        if(selected.isEmpty()){bundleBusy=false;notifyUser("请重新选择要处理的备份分组");publish();return}
+        if(!bundleOperation.compareAndSet(false,true)){bundleBusy=false;notifyUser("已有备份任务正在处理，请稍后重试");publish();return}
+        notifyUser(if(export)"正在生成所选分组的备份…"else"正在检查备份格式与校验和…")
+        val context=applicationContext
+        bundleWorker.execute {
+            val prepared=runCatching {
+                if(export)PreferenceBundle.snapshot(context,selected)
+                else contentResolver.openInputStream(uri).use {PreferenceBundle.read(requireNotNull(it))}
+            }
+            runOnUiThread {
+                if(prepared.isFailure){finishBundle(export,Result.failure(prepared.exceptionOrNull()!!),false);return@runOnUiThread}
+                val contents=prepared.getOrThrow()
+                val dictionaries=if("dictionaries" in selected)contents.sections["dictionaries"]else null
+                fun save(){bundleWorker.execute {
+                    val result=runCatching {
+                        if(export){contentResolver.openOutputStream(uri,"wt").use {PreferenceBundle.write(contents,requireNotNull(it))};selected}
+                        else PreferenceBundle.restore(context,contents,selected)
+                    }
+                    runOnUiThread {finishBundle(export,result,dictionaries?.has("rimeUserDictionary")==true,if(export)null else "恢复写入未完整完成；部分词库或设置可能已恢复，请重试。")}
+                }}
+                if(dictionaries==null)save()
+                else if(export)RimeEngine.exportUserDictionary(context){outcome->
+                    outcome.onSuccess {text->dictionaries.put("rimeUserDictionary",text);save()}
+                        .onFailure {finishBundle(true,Result.failure(it),false)}
+                }
+                else if(dictionaries.has("rimeUserDictionary"))RimeEngine.importUserDictionary(context,dictionaries.getString("rimeUserDictionary")){outcome->
+                    outcome.onSuccess {
+                        // A reset requested before this import must not erase the just-imported dictionary.
+                        prefs.put("appliedLearningReset",prefs.number("resetLearning",0));save()
+                    }.onFailure {finishBundle(false,Result.failure(it),true,"中文词库导入失败；部分词条可能已合并。其他分组未恢复，请重试。")}
+                }
+                else save()
+            }
+        }
+    }
+    private fun finishBundle(export:Boolean,result:Result<Set<String>>,rime:Boolean,errorNotice:String?=null){
+        bundleOperation.set(false);bundleBusy=false
+        if(result.isSuccess){
+            if(!export)testClient.cancel()
+            val done=result.getOrThrow();val label=mapOf("settings" to "设置","phrases" to "常用语","usage" to "使用习惯","dictionaries" to if(rime)"中英文个人词库"else"英文个人词频")
+            notifyUser((if(export)"已导出："else"已恢复：")+done.joinToString("、"){label.getValue(it)}+if(!export && "settings" in done)"。云端与应用授权已关闭，请按需重新授权。"else if(!export)"。重新打开键盘生效。"else "。不含密钥或授权。")
+        }else notifyUser(errorNotice?:if(export)"备份失败，文件未完整写入，请重试。"else"导入未完成：请确认是有效的 .bset 文件（不超过 2 MB）、词库格式与校验和正确，且包含所选分组。")
+        publish()
     }
     private fun importAsset(uri:Uri,isImage:Boolean){
         notifyUser("正在验证文件…")

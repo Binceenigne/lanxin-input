@@ -1,5 +1,7 @@
 # alpha02 主控构建与实机记录
 
+最新AI会议功能、构建产物和验收证据见[AI交付报告](../ai/README.md)。下方保留此前各轮键盘修复结果；当前APK哈希以[STATUS](../../STATUS.md)首条为准。
+
 ## SVG模式图标与编辑布局恢复 · 2026-10-29
 
 用户要求不调整文字编辑布局：已恢复左侧操作/中央方向盘/右侧删除回车；只改变输入方式的图标与状态样式。新增`tools/generate_mode_icons.py`，同一组路径输出5份SVG及Android VectorDrawable；原生缩放/主题着色，不增加WebView或SVG运行时。数字、半/全角标单独排版。

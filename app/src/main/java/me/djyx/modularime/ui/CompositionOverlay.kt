@@ -51,6 +51,7 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
     private var expanded=0
     private var suggestion=""
     private var ready=false
+    private var prompt=false
     var fullscreenMode=false
     private fun dp(n:Int)=(n*resources.displayMetrics.density+.5f).toInt()
     init {
@@ -60,7 +61,7 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
         left.setBackgroundColor(0x88808080.toInt());right.setBackgroundColor(0x88808080.toInt())
         preedit.contentDescription="拼音预编辑，点按展开编辑"
         preedit.setOnClickListener {if(expanded!=1){expanded=1;render()}}
-        ai.setOnClickListener {if(ready)action("accept_ai")}
+        ai.setOnClickListener {if(prompt){expanded=if(expanded==2)0 else 2;render()}else if(ready)action("accept_ai")}
         ai.setOnLongClickListener {expanded=2;render();true}
         collapse.setImageResource(R.drawable.lucide_circle_minus);collapse.setColorFilter(Color.WHITE);collapse.setBackgroundColor(Color.TRANSPARENT)
         collapse.contentDescription="收起拼写或联想详情";collapse.setOnClickListener {expanded=0;render()}
@@ -68,18 +69,19 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
     }
     fun reset(){fullscreenMode=false;expanded=0;removeAllViews();addView(left);addView(right);addView(collapse);render()}
     fun frame(value:EngineFrame){frame=value;if(value.preedit.isEmpty() && expanded==1)expanded=0;render()}
-    fun aiText(text:String,done:Boolean){suggestion=text;ready=done&&text.isNotEmpty();if(text.isEmpty()&&expanded==2)expanded=0;render()}
+    fun aiText(text:String,done:Boolean){prompt=false;suggestion=text;ready=done&&text.isNotEmpty();if(text.isEmpty()&&expanded==2)expanded=0;render()}
+    fun promptText(text:String){suggestion=text;ready=false;prompt=true;render()}
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){super.onSizeChanged(w,h,oldw,oldh);if(!fullscreenMode)render()}
     fun touchRects():List<Rect> = listOf(left,right,collapse).filter {
-        it.visibility==VISIBLE && (it!==right || ready)
+        it.visibility==VISIBLE && (it!==right || ready || prompt)
     }.map {Rect(it.left,it.top,it.right,it.bottom)}
     private fun render(){
         if(fullscreenMode)return
         val w=if(width>0)width else resources.displayMetrics.widthPixels
         left.visibility=if(frame.preedit.isNotEmpty()&&expanded!=2)VISIBLE else INVISIBLE
         right.visibility=if(suggestion.isNotEmpty()&&expanded!=1)VISIBLE else INVISIBLE
-        preedit.visibility=left.visibility;ai.visibility=right.visibility;ai.isEnabled=ready
-        preedit.textSize=if(expanded==1)27f else 18f;ai.textSize=if(expanded==2)25f else 17f
+        preedit.visibility=left.visibility;ai.visibility=right.visibility;ai.isEnabled=ready||prompt
+        preedit.textSize=if(expanded==1)27f else 18f;ai.textSize=if(expanded==2)25f else 16f
         preedit.maxLines=if(expanded==1)Int.MAX_VALUE else 1;preedit.ellipsize=if(expanded==1)null else TextUtils.TruncateAt.START
         ai.maxLines=if(expanded==2)Int.MAX_VALUE else 2;ai.ellipsize=if(expanded==2)null else TextUtils.TruncateAt.END
         preedit.minHeight=dp(if(expanded==1)52 else 32);ai.minHeight=dp(36)
@@ -95,7 +97,7 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
             override fun updateDrawState(ds:android.text.TextPaint){ds.isUnderlineText=false}
         },range.first,range.last+1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         preedit.movementMethod=if(expanded==1)LinkMovementMethod.getInstance()else null;preedit.text=styled
-        ai.text=suggestion;ai.contentDescription=if(ready)"采用 AI 补全，长按展开详情"else"AI 正在生成"
+        ai.text=suggestion;ai.contentDescription=if(prompt)"写作指令，点按展开查看"else if(ready)"采用 AI 补全，长按展开详情"else"AI 正在生成"
         val detail=if(expanded==1)preedit else ai
         val height=if(expanded==0)dp(40)else (StaticLayout.Builder.obtain(detail.text,0,detail.text.length,detail.paint,(w-dp(46)).coerceAtLeast(1)).setIncludePad(false).build().height+dp(16)).coerceIn(dp(52),dp(150))
         layoutParams?.let {if(it.height!=height){it.height=height;layoutParams=it}}

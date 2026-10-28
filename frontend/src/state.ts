@@ -17,6 +17,11 @@ export interface NativeState {
   requiredInk: string[]
   apiKeyConfigured: boolean
   editorPackage: string
+  installedApps?: { packageName: string; label: string }[]
+  appsLoading?: boolean
+  appsError?: string
+  bundleBusy?: boolean
+  navigation?: { id: number; page: string }
   backgroundConfigured: boolean
   soundConfigured: boolean
   themes: { id: string; title: string; colors: Record<string, string> }[]
@@ -39,7 +44,9 @@ export const defaults: Record<string, PrefValue> = {
   gapDp: 2, imageOpacity: 60, haptic: true, vibrationPolicy: 'follow_dnd', vibrationMs: 0,
   amplitude: 80, sound: false, volume: 25, flick: true, longPressHints: true, flickDp: 16,
   animations: true, flickMap: '', phrases: '你好\n谢谢\n稍后回复你', aiConsent: false,
-  apiBase: '', model: '', aiApps: '', aiDelay: 350, excludedApps: '', private: false,
+  apiBase: 'https://nl.easyclin.cn/v1', model: 'deepseek-flash', aiApps: '', aiDelay: 500, excludedApps: '', private: false,
+  aiInline: false, aiInputMode: false, aiProofread: false, aiWake: false, aiWakeWord: '小蓝',
+  aiLength: 60, aiVariants: 3, aiThinking: 'low', aiScenarios: '{}',
   learning: true, clipboardHistory: false,
 }
 export const prefs = reactive<Record<string, PrefValue>>({ ...defaults })

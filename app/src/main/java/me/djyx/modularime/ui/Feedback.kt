@@ -61,9 +61,10 @@ class Feedback(private val context:Context,private val prefs:AppPrefs) {
         val dnd=notifications.currentInterruptionFilter!=NotificationManager.INTERRUPTION_FILTER_ALL
         if(prefs.flag("haptic",true) && (always || !dnd)) {
             val duration=prefs.number("vibrationMs",0).coerceIn(0,40)
+            val strength=when(kind){"ai_charge_1"->.35f;"ai_charge_2"->.65f;"ai_trigger"->1.3f;else->1f}
             // Sonification usage is subject to DND; accessibility usage is an explicit user's override.
             // Android/OEM battery and hardware policy can still suppress vibration.
-            if(vibrator.hasVibrator())vibrator.vibrate(VibrationEffect.createOneShot((if(duration==0)8 else duration).toLong(),if(vibrator.hasAmplitudeControl())prefs.number("amplitude",80).coerceIn(1,255)else VibrationEffect.DEFAULT_AMPLITUDE),
+            if(vibrator.hasVibrator())vibrator.vibrate(VibrationEffect.createOneShot((if(duration==0)8 else duration).toLong(),if(vibrator.hasAmplitudeControl())(prefs.number("amplitude",80)*strength).toInt().coerceIn(1,255)else VibrationEffect.DEFAULT_AMPLITUDE),
                 AudioAttributes.Builder().setUsage(if(always)AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY else AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).build())
         }
         if(prefs.flag("sound") && !quiet) {

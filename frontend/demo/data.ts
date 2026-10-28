@@ -22,10 +22,11 @@ export const demoThemes = palettes.map(([id, title, ...colors]) => ({
 export const ranges: Record<string, [number, number]> = {
   rowHeight:[40,76], keyboardWidth:[65,100], keyboardOffset:[0,100], keyFontSize:[14,25], radiusDp:[0,24],
   borderDp:[0,3], gapDp:[0,8], imageOpacity:[0,100], vibrationMs:[0,40], amplitude:[1,255],
-  volume:[0,100], flickDp:[12,32], aiDelay:[200,1500],
+  volume:[0,100], flickDp:[12,32], aiDelay:[200,2000], aiLength:[20,300], aiVariants:[1,3],
 }
 export const choices: Record<string, string[]> = {
   appTheme:['system','light','dark'], colorMode:['custom','system','light','dark'],
   theme:demoThemes.map(item => item.id), keyStyle:['bare','outline','filled'], bottomMode:['system','accessory'],
   vibrationPolicy:['follow_dnd','always'], mode:['ZH26','ZH9','EN26','NUMBERS','SYMBOLS'],
+  aiThinking:['disabled','low','medium','high'],
 }

@@ -10,7 +10,9 @@ const fixtureState = {
   enabled: false, selected: false, darkSystem: false, microphoneGranted: false, reduceMotion: false,
   resources: { phase: 'rime', rime: false, speech: false, error: '' },
   ink: { 'zh-Hans': false, 'en-US': false }, inkDownloading: [], inkErrors: {}, requiredInk: [],
-  apiKeyConfigured: false, editorPackage: '', backgroundConfigured: false, soundConfigured: false
+  apiKeyConfigured: false, editorPackage: '', backgroundConfigured: false, soundConfigured: false,
+  installedApps: [{ packageName: 'com.tencent.mm', label: '测试微信' }, { packageName: 'com.tencent.mobileqq', label: '测试 QQ' }, { packageName: 'com.example.editor', label: '测试写作应用' }, { packageName: 'me.djyx.modularime', label: '蓝心设置测试' }],
+  navigation: { id: 0, page: '' }, appsLoading: false, appsError: '', bundleBusy: false
 };
 let actions = [];
 function publishFixture() { window.onNativeState?.(structuredClone(fixtureState)); }
@@ -38,11 +40,12 @@ window.addEventListener('load', () => {
     if (action === 'error') fixtureState.resources = { phase: 'error', rime: true, speech: false, error: '测试错误：模型初始化未完成', failedStage: 'speech' };
     if (action === 'ink') { fixtureState.ink = { 'zh-Hans': true, 'en-US': true }; fixtureState.inkDownloading = []; }
     if (action === 'home') fixtureState.onboarded = true;
+    if (action === 'ai' || action === 'backup') { fixtureState.onboarded = true; fixtureState.navigation = { id: fixtureState.navigation.id + 1, page: action }; }
     publishFixture();
   }));
   publishFixture();
 });`
-const panel = `<aside style="position:relative;z-index:50;background:#20252b;color:#fff;font:11px system-ui;padding:9px;line-height:1.6"><strong>仅供浏览器 QA · 模拟原生桥接，不能证明设备能力</strong><div style="display:flex;gap:8px;flex-wrap:wrap"><button data-fixture="ready">词库语音就绪</button><button data-fixture="error">资源错误</button><button data-fixture="ink">手写就绪</button><button data-fixture="home">测试首页</button></div><output id="qa-log" style="display:block;overflow-wrap:anywhere">等待页面连接</output></aside>`
+const panel = `<aside style="position:relative;z-index:50;background:#20252b;color:#fff;font:11px system-ui;padding:9px;line-height:1.6"><strong>仅供浏览器 QA · 模拟原生桥接，不能证明设备能力</strong><div style="display:flex;gap:8px;flex-wrap:wrap"><button data-fixture="ready">词库语音就绪</button><button data-fixture="error">资源错误</button><button data-fixture="ink">手写就绪</button><button data-fixture="home">测试首页</button><button data-fixture="ai">测试 AI 设置</button><button data-fixture="backup">测试备份设置</button></div><output id="qa-log" style="display:block;overflow-wrap:anywhere">等待页面连接</output></aside>`
 createServer(async (request, response) => {
   try {
     const path = new URL(request.url, 'http://127.0.0.1').pathname
@@ -54,4 +57,4 @@ createServer(async (request, response) => {
     if (name === 'index.html') content = content.toString().replace('<body>', '<body>' + panel + '<script src="./qa-bridge.js"></script>')
     response.end(content)
   } catch { response.writeHead(500); response.end('QA server failed') }
-}).listen(4176, '127.0.0.1', () => console.log('Test fixture only: http://127.0.0.1:4176/'))
+}).listen(Number(process.env.JIAYU_QA_PORT ?? 4176), '127.0.0.1', () => console.log(`Test fixture only: http://127.0.0.1:${process.env.JIAYU_QA_PORT ?? 4176}/`))

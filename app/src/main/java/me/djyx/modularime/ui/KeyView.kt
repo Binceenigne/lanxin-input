@@ -17,12 +17,23 @@ class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,pri
     private var downX=0f;private var downY=0f;private var cursorX=0f
     private var pointer=-1;private var flick=false;private var repeated=false;private var movedCursor=false
     private var held=false;private var visual=0f
+    private var aiCharge=0f;private var aiDownAt=0L;private var aiPulse=0
+    private val aiHold=object:Runnable {override fun run(){
+        if(pointer<0||held)return
+        aiCharge=((android.os.SystemClock.uptimeMillis()-aiDownAt)/500f).coerceIn(0f,1f)
+        val step=if(aiCharge>=1f)3 else if(aiCharge>=.6f)2 else if(aiCharge>=.3f)1 else 0
+        if(step>aiPulse){aiPulse=step;feedback.tap(this@KeyView,if(step==3)"ai_trigger"else"ai_charge_$step")}
+        invalidate()
+        if(aiCharge>=1f){held=true;action("ai_key")}else h.postDelayed(this,16)
+    }}
     private val repeat=object:Runnable {override fun run(){if(pointer<0)return;repeated=true;action("backspace");feedback.tap(this@KeyView);h.postDelayed(this,65)}}
     private val hold=Runnable {if(pointer>=0 && !flick && !movedCursor && spec.hint.isNotEmpty()){held=true;flick=true;feedback.tap(this,"flick");invalidate()}}
     private val voiceHold=Runnable {if(pointer>=0 && !movedCursor && !flick){held=true;feedback.tap(this,"flick");action("voice")}}
     init {
         isClickable=spec.action!="spacer";isFocusable=isClickable
+        if(spec.action=="menu")setOnLongClickListener {feedback.tap(this,"ai_trigger");action("ai_key");true}
         contentDescription=when {spec.icon.isNotEmpty()->Layouts.actions[spec.icon]?:when(spec.icon){"space"->"空格，长按离线语音";"backspace"->"删除";"enter"->"回车，组合时上屏原文";"return"->"返回字母键盘";"up"->"向上";"down"->"向下";else->spec.icon};else->spec.label}
+        if(spec.action=="menu")contentDescription="更多，长按半秒启动 AI"
         if(spec.hint.isNotEmpty())contentDescription="$contentDescription，上滑输入 ${spec.hint}"
         importantForAccessibility=if(isClickable)IMPORTANT_FOR_ACCESSIBILITY_YES else IMPORTANT_FOR_ACCESSIBILITY_NO
     }
@@ -65,15 +76,17 @@ class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,pri
         }
         if(spec.hint.isNotEmpty() && !flick){p.textSize=9*d;p.color=theme.muted.toInt();c.drawText(spec.hint,width/2f,height*.28f,p)}
         if(spec.action=="space"){p.color=theme.muted.toInt();LucideIcons.draw(context,c,p,"voice",width/2f,height*.24f,12*d)}
+        if(spec.action=="menu" && aiCharge>0){p.style=Paint.Style.STROKE;p.strokeWidth=2.5f*d;p.color=theme.accent2.toInt();val size=minOf(width,height)*.78f;c.drawArc(RectF((width-size)/2,(height-size)/2,(width+size)/2,(height+size)/2),-90f,360f*aiCharge,false,p);p.style=Paint.Style.FILL}
         if(flick){p.color=theme.accent2.toInt();p.textSize=12*d;c.drawText("↑",width/2f,height*.20f,p)}
     }
     override fun onTouchEvent(e:MotionEvent):Boolean {
         if(!isClickable)return false
         when(e.actionMasked) {
-            MotionEvent.ACTION_DOWN->{pointer=e.getPointerId(0);downX=e.x;downY=e.y;cursorX=e.x;flick=false;held=false;repeated=false;movedCursor=false;transition(1f);feedback.tap(this);parent.requestDisallowInterceptTouchEvent(true)
-                if(spec.action=="backspace")h.postDelayed(repeat,360)else if(spec.action=="space")h.postDelayed(voiceHold,450)else if(spec.hint.isNotEmpty() && prefs.flag("longPressHints",true))h.postDelayed(hold,420);return true}
+            MotionEvent.ACTION_DOWN->{pointer=e.getPointerId(0);downX=e.x;downY=e.y;cursorX=e.x;flick=false;held=false;repeated=false;movedCursor=false;aiCharge=0f;aiPulse=0;aiDownAt=android.os.SystemClock.uptimeMillis();transition(1f);feedback.tap(this);parent.requestDisallowInterceptTouchEvent(true)
+                if(spec.action=="menu")h.post(aiHold)else if(spec.action=="backspace")h.postDelayed(repeat,360)else if(spec.action=="space")h.postDelayed(voiceHold,450)else if(spec.hint.isNotEmpty() && prefs.flag("longPressHints",true))h.postDelayed(hold,420);return true}
             MotionEvent.ACTION_POINTER_DOWN->{/* Second fingers do not change this key's ownership. */return true}
             MotionEvent.ACTION_MOVE->{val i=e.findPointerIndex(pointer);if(i<0)return true;val x=e.getX(i);val y=e.getY(i)
+                if(spec.action=="menu" && (kotlin.math.abs(x-downX)>18*density||kotlin.math.abs(y-downY)>18*density)){h.removeCallbacks(aiHold);aiCharge=0f;movedCursor=true;invalidate()}
                 if(spec.action=="backspace" && (kotlin.math.abs(x-downX)>50*density || kotlin.math.abs(y-downY)>50*density))h.removeCallbacks(repeat)
                 if(spec.action=="space" && kotlin.math.abs(x-downX)>12*density) {
                     movedCursor=true;h.removeCallbacks(hold)
@@ -81,14 +94,14 @@ class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,pri
                 }else if(spec.hint.isNotEmpty() && prefs.flag("flick",true) && GestureRules.classify(x-downX,y-downY,prefs.number("flickDp",16)*density,true)==TouchResult.FLICK_UP){
                     if(!flick){feedback.tap(this,"flick");flick=true;h.removeCallbacks(hold);invalidate()}
                 };return true}
-            MotionEvent.ACTION_POINTER_UP->{if(e.getPointerId(e.actionIndex)==pointer){h.removeCallbacksAndMessages(null);pointer=-1;flick=false;transition(0f)};return true}
-            MotionEvent.ACTION_UP->{if(pointer<0)return true;val dx=e.x-downX;val dy=e.y-downY;h.removeCallbacksAndMessages(null);pointer=-1;transition(0f)
+            MotionEvent.ACTION_POINTER_UP->{if(e.getPointerId(e.actionIndex)==pointer){h.removeCallbacksAndMessages(null);pointer=-1;aiCharge=0f;flick=false;transition(0f)};return true}
+            MotionEvent.ACTION_UP->{if(pointer<0)return true;val dx=e.x-downX;val dy=e.y-downY;h.removeCallbacksAndMessages(null);pointer=-1;aiCharge=0f;transition(0f)
                 if(!repeated && !movedCursor) {
-                    if(held && spec.action=="space")return true
+                    if(held && spec.action in setOf("space","menu"))return true
                     if(flick || held)action("literal:"+spec.hint)
                     else if(GestureRules.classify(dx,dy,prefs.number("flickDp",16)*density,false)!=TouchResult.CANCEL)performClick()
                 };flick=false;return true}
-            MotionEvent.ACTION_CANCEL->{h.removeCallbacksAndMessages(null);pointer=-1;flick=false;transition(0f);return true}
+            MotionEvent.ACTION_CANCEL->{h.removeCallbacksAndMessages(null);pointer=-1;aiCharge=0f;flick=false;transition(0f);return true}
         }
         return true
     }

@@ -3,6 +3,9 @@
 // Application-authored bridge. All librime calls are serialized; no input is logged.
 #include <jni.h>
 #include <rime_api.h>
+#include <rime_levers_api.h>
+#include <filesystem>
+#include <cstdint>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -39,6 +42,38 @@ void error(JNIEnv* env,const char* message) {
   if(!env->ExceptionCheck()) { jclass c=env->FindClass("java/lang/IllegalStateException");env->ThrowNew(c,message);env->DeleteLocalRef(c); }
 }
 std::string safe(const char* s) { return s?s:""; }
+constexpr std::uintmax_t kMaxUserDictionaryBytes=512*1024;
+RimeLeversApi* user_dictionary_api() {
+  if(!initialized || !RIME_API_AVAILABLE(api,find_module))throw std::runtime_error("Rime unavailable");
+  auto module=api->find_module("levers");
+  if(!RIME_PROVIDED(module,get_api))throw std::runtime_error("Levers unavailable");
+  auto levers=reinterpret_cast<RimeLeversApi*>(module->get_api());
+  if(!RIME_PROVIDED(levers,export_user_dict) || !RIME_PROVIDED(levers,import_user_dict) ||
+     !RIME_PROVIDED(levers,user_dict_iterator_init) || !RIME_PROVIDED(levers,next_user_dict) ||
+     !RIME_PROVIDED(levers,user_dict_iterator_destroy))throw std::runtime_error("Levers API unavailable");
+  return levers;
+}
+std::string private_transfer_file(JNIEnv* env,jstring file) {
+  auto value=fromJava(env,file);
+  if(value.empty() || value.find('\0')!=std::string::npos)throw std::runtime_error("Invalid transfer path");
+  namespace fs=std::filesystem;
+  const fs::path candidate(value);
+  const auto directory=fs::canonical(fs::path(user_dir)).parent_path()/"rime-transfer";
+  if(fs::is_symlink(candidate) || !fs::is_regular_file(candidate) ||
+     fs::canonical(candidate).parent_path()!=fs::canonical(directory) || candidate.extension()!=".tsv")
+    throw std::runtime_error("Transfer must remain private");
+  return value;
+}
+bool user_dictionary_exists(RimeLeversApi* levers) {
+  RimeUserDictIterator iterator{};
+  if(!levers->user_dict_iterator_init(&iterator))return false;
+  bool found=false;
+  while(const char* name=levers->next_user_dict(&iterator)) {
+    if(std::strcmp(name,"modular_zh")==0){found=true;break;}
+  }
+  levers->user_dict_iterator_destroy(&iterator);
+  return found;
+}
 int utf16pos(const std::string& s,int bytes) {
   int units=0;for(size_t i=0;i<s.size() && i<(size_t)std::max(0,bytes);) {
     unsigned char c=s[i];size_t n=c<0x80?1:c<0xe0?2:c<0xf0?3:4;
@@ -146,6 +181,36 @@ Java_me_djyx_modularime_engine_RimeNative_command(JNIEnv* env,jobject,jlong hand
 extern "C" JNIEXPORT void JNICALL
 Java_me_djyx_modularime_engine_RimeNative_destroySession(JNIEnv*,jobject,jlong handle) {
   std::lock_guard<std::mutex> guard(lock);if(initialized && handle)api->destroy_session((RimeSessionId)handle);
+}
+extern "C" JNIEXPORT jint JNICALL
+Java_me_djyx_modularime_engine_RimeNative_exportUserDictionary(JNIEnv* env,jobject,jstring file) {
+  std::lock_guard<std::mutex> guard(lock);
+  try {
+    // Kotlin has invalidated every handle before entering this call; release sessions even if
+    // a later API/path precondition fails, so no unreachable live session retains a database.
+    if(initialized)api->cleanup_all_sessions();
+    auto levers=user_dictionary_api();auto destination=private_transfer_file(env,file);
+    // No learned database is an honest empty export, not a fabricated starter dictionary.
+    if(!user_dictionary_exists(levers))return 0;
+    int count=levers->export_user_dict("modular_zh",destination.c_str());
+    if(count<0)throw std::runtime_error("Export failed");
+    if(std::filesystem::file_size(destination)>kMaxUserDictionaryBytes) {
+      error(env,"User dictionary exceeds 512 KiB export limit");return -1;
+    }
+    return count;
+  } catch (...) {error(env,"Rime user dictionary export failed");return -1;}
+}
+extern "C" JNIEXPORT jint JNICALL
+Java_me_djyx_modularime_engine_RimeNative_importUserDictionary(JNIEnv* env,jobject,jstring file) {
+  std::lock_guard<std::mutex> guard(lock);
+  try {
+    if(initialized)api->cleanup_all_sessions();
+    auto levers=user_dictionary_api();auto source=private_transfer_file(env,file);
+    if(std::filesystem::file_size(source)>kMaxUserDictionaryBytes)throw std::runtime_error("Import limit");
+    int count=levers->import_user_dict("modular_zh",source.c_str());
+    if(count<0)throw std::runtime_error("Import failed");
+    return count;
+  } catch (...) {error(env,"Rime user dictionary import failed");return -1;}
 }
 extern "C" JNIEXPORT void JNICALL
 Java_me_djyx_modularime_engine_RimeNative_shutdown(JNIEnv*,jobject) {

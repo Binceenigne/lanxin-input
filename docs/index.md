@@ -1,5 +1,10 @@
 # 组件与页面索引
 
+
+AI会议实现入口：`ime/ModularImeService.kt`协调原生场景/编辑版本/指令缓冲与采用；`ui/AiPanel.kt`提供稳定流式结果面板；`ime/AssistantDraft.kt`隔离指令；`ime/CommitController.kt`独占宿主写入与灰色预览；`ai/CompletionClient.kt`处理DeepSeek Flash有界SSE。`ai/ScreenCaptureBroker/Activity/Service`实现一次系统授权截图。`frontend/src/components/AiSettings.vue`管理能力和应用情景；`BackupSettings.vue`、`data/PreferenceBundle.kt`负责`.bset`分组转移。`core/AiContracts.kt`保存纯逻辑契约。完整验证另见[AI验收报告](verification/ai/README.md)。
+
+AI 设置与备份字段、恢复边界和浏览器测试见[专项记录](verification/alpha02/ai-settings-backup.md)；真实 Android / Rime / 提供商结果以 AI 验收报告为准。
+
 最新修正：文字编辑恢复原布局。`tools/generate_mode_icons.py`维护输入方式图标，输出`app/src/main/assets/mode-icons/*.svg`和同源原生VectorDrawable；`KeyboardRoot.inputModes`处理角标、方形目标及当前模式强调色。下方“文字编辑动作复用顶部栏”为已撤销的上一批设计。
 
 最新面板修订：`ui/VoicePanel.kt`管理语音待机/录音、顶部语言选择及内嵌列表；`KeyboardRoot.tabHeader/centerHeader/inputModes`复用固定顶部栏和方形模式入口；`ModularImeService.showClipboard`改为剪贴板/常用语Tab。表情搜索移除粘贴/清空按钮；此前双栏方案已被替换。详细行为见[设计约定](design.md)。
@@ -52,7 +57,7 @@ alpha02 主控实现与设备结果见 [实机记录](verification/alpha02/READM
 
 ## 开发约束
 
-本地环境与 APK 打包入口见 [DEVELOPMENT.md](DEVELOPMENT.md)。`tools/setup_windows.py` 准备目录内工具链，`tools/dev.ps1` 激活会话，`tools/package_demo.py` 验证并复制真实 APK 到 `dist/`。应用与系统输入法显示名统一为“甲鱼输入法alpha”；包名和 JNI 路径保持 `me.djyx.modularime`。
+本地环境与 APK 打包入口见 [DEVELOPMENT.md](DEVELOPMENT.md)。`tools/setup_windows.py` 准备目录内工具链，`tools/dev.ps1` 激活会话，`tools/package_demo.py` 验证并复制真实 APK 到 `dist/`。应用与系统输入法显示名统一为“蓝心输入法”；包名和 JNI 路径保持 `me.djyx.modularime`。
 
 `tools/emulator.ps1` 启动D盘独立Android 15虚拟机；`tools/emulator_test.py` 仅接受显式模拟器序列号，检查虚拟设备属性后安装和运行真实Android测试。环境与截图结果见[验收记录](verification/alpha02/README.md)。
 

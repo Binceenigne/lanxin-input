@@ -11,6 +11,7 @@ import android.view.inputmethod.*
 import android.widget.*
 import me.djyx.modularime.R
 import me.djyx.modularime.ai.CompletionClient
+import me.djyx.modularime.ai.ScreenCaptureBroker
 import me.djyx.modularime.core.*
 import me.djyx.modularime.data.*
 import me.djyx.modularime.engine.RimeEngine
@@ -37,6 +38,7 @@ class ModularImeService:InputMethodService() {
     private fun prewarmModels(){if(!privacy().sensitive){speech.prewarm(speechLanguage());ink.prewarm(if(mode==InputMode.EN26)"en-US"else"zh-Hans")}}
     private fun showAssociations(){
         val ui=root?:return
+        if(assistantDraft!=null){renderDraft();return}
         if(privacy().sensitive || frame.raw.isNotEmpty() || en.isNotEmpty() || ui.panel !in listOf("","ink","candidates"))return
         val anchor=writer.context(24);if(anchor.isEmpty() || anchor.last() !in '㐀'..'鿿'){if(ui.panel=="ink")ui.inkToolbar()else ui.frame(frame);return}
         val ticket=++associationRequest;val session=gate.stamp()
@@ -69,7 +71,15 @@ class ModularImeService:InputMethodService() {
     private var root:KeyboardRoot?=null
     private val main=Handler(Looper.getMainLooper())
     private val gate=SessionGate()
-    private val writer=CommitController {currentInputConnection}
+    private var assistantDraft:AssistantDraft?=null
+    private data class DraftHost(val owner:InputConnection,val before:String,val after:String,val selected:String,val start:Int,val end:Int)
+    private var draftHost:DraftHost?=null
+    private fun readDraftHost():DraftHost? {
+        val c=currentInputConnection?:return null
+        val value=c.getExtractedText(ExtractedTextRequest(),0)?:return null
+        return DraftHost(c,c.getTextBeforeCursor(1000,0)?.toString().orEmpty(),c.getTextAfterCursor(100,0)?.toString().orEmpty(),c.getSelectedText(0)?.toString().orEmpty(),value.startOffset+value.selectionStart,value.startOffset+value.selectionEnd)
+    }
+    private val writer=CommitController {assistantDraft?.connection?:currentInputConnection}
     private val completion=CompletionClient()
     private lateinit var speech:OfflineSpeech
     private val ink=InkProvider()
@@ -108,6 +118,162 @@ class ModularImeService:InputMethodService() {
     private lateinit var emojiItems:List<String>
     private lateinit var expressionValues:Set<String>
 
+    private var aiScenario="write"
+    private var aiPanel:AiPanel?=null
+    private val workClients=List(3){CompletionClient()}
+    private var workGeneration=0L
+    private var workStamp:SessionStamp?=null
+    private var workAnchor=""
+    private var workSelection=""
+    private var workStreaming=false
+    private var workResults=mutableListOf<String>()
+    private var workReady=mutableListOf<Boolean>()
+    private var workReplace=""
+    private var workReplaceSelected=false
+    private var aiProofreading=false
+    private var aiGhostShown=false
+    private var aiDismissedAnchor:String?=null
+    private data class CaptureEditor(val pkg:String,val field:Int,val inputType:Int,val anchor:String,val selected:String)
+    private var captureEditor:CaptureEditor?=null
+    private var captureToken:Long?=null
+    private var captureResumed=false
+    private fun aiConfig()=CompletionClient.Config(prefs.text("apiBase","https://nl.easyclin.cn/v1").ifBlank {"https://nl.easyclin.cn/v1"},runCatching {secrets.get("apiKey")}.getOrDefault(""),"deepseek-flash")
+    private fun aiSettings(){cancelAsync();startActivity(Intent(this,MainActivity::class.java).putExtra("page","ai").putExtra("editorPackage",pkg()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))}
+    private fun withAiConsent(next:()->Unit){
+        val ui=root?:return
+        if(privacy().sensitive){ui.notice("当前输入框处于隐私保护，AI 不可用");return}
+        if(!privacy().network){
+            val stamp=gate.stamp();val app=pkg();val box=ui.panel("AI 授权","ai_consent")
+            box.addView(ui.label("仅在你允许的应用使用 AI",20f))
+            box.addView(ui.label("当前应用：$app\n输入片段和主动截取的画面会发送到 ${aiConfig().baseUrl}。可随时在设置关闭。",13f).apply {setPadding(ui.dp(12),ui.dp(12),ui.dp(12),ui.dp(12))})
+            box.addView(ui.button("允许此应用使用 AI"){
+                if(active&&gate.accepts(stamp)&&pkg()==app&&!privacy().sensitive){prefs.put("aiApps",(prefs.text("aiApps").lines()+app).filter {it.isNotBlank()}.distinct().joinToString("\n"));prefs.put("aiConsent",true);withAiConsent(next)}
+            });box.addView(ui.button("配置 API 与授权"){aiSettings()});return
+        }
+        if(aiConfig().key.isBlank()){val box=ui.panel("连接 AI","ai_consent");box.addView(ui.label("请先在设置保存 API Key。密钥仅加密保存在本机。",15f));box.addView(ui.button("打开 AI 设置"){aiSettings()});return}
+        next()
+    }
+    private fun cancelCapture(){ScreenCaptureBroker.cancel();captureEditor=null;captureToken=null;captureResumed=false}
+    private fun cancelWork():Boolean {
+        workGeneration++;workClients.forEach {it.cancel()};workStamp=null;workStreaming=false;workResults.clear();workReady.clear();workReplace="";workSelection=""
+        return if(writer.hasGhost&&!aiGhostShown)writer.discardGhost()else true
+    }
+    private fun validWork(ticket:Long,stamp:SessionStamp)=active&&viewVisible&&privacy().network&&ticket==workGeneration&&gate.accepts(stamp)&&writer.context(1000)==workAnchor&&writer.selected()==workSelection
+    private fun showAi(scenario:String=aiScenario){
+        if(assistantDraft!=null)closeDraft()
+        cancelAi();cancelWork();if(writer.hasGhost){root?.notice("编辑器拒绝撤销，请先处理预览文字");return};speechRevision++;speech.close();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null;writer.finish()
+        aiScenario=scenario.takeIf {it in setOf("reply","write","proofread","translate")}?:"write"
+        aiPanel=AiPanel(root?:return,aiScenario,{showAi(it)},::act)
+    }
+    private fun aiKey(){withAiConsent {
+        val configured=runCatching {org.json.JSONObject(prefs.text("aiScenarios","{}")).optString(pkg())}.getOrDefault("")
+        val scenario=configured.ifBlank {AiContracts.defaultScenario(pkg()).name.lowercase()}
+        flushForAi {showAi(scenario);if(scenario=="reply")captureReply()else if(scenario=="write")beginDraft()else processText()}
+    }}
+    private fun captureReply(){withAiConsent {
+        if(writer.selected().isNotEmpty()){root?.notice("先取消文本选择再截屏回复");return@withAiConsent}
+        showAi("reply");aiPanel?.status("等待系统截图授权；仅本次画面")
+        val info=currentInputEditorInfo?:return@withAiConsent
+        captureEditor=CaptureEditor(pkg(),info.fieldId,info.inputType,writer.context(1000),writer.selected());captureResumed=false
+        val ui=root?:return@withAiConsent
+        captureToken=ScreenCaptureBroker.begin(this,ui.height){result->
+            val expected=captureEditor;captureToken=null;captureEditor=null;captureResumed=false
+            val bytes=result.getOrNull()
+            if(expected==null||!captureMatches(expected)){bytes?.fill(0);return@begin}
+            result.onSuccess {jpeg->
+                showAi("reply")
+                try {startWork(CompletionClient.Task.REPLY,"请根据画面中的对话给出一句合适的回复",jpeg)}finally {jpeg.fill(0)}
+            }.onFailure {showAi("reply");aiPanel?.status(it.message?:"截图失败，请重试")}
+        }
+        // Permission can resolve without restarting the IME window on some Android versions.
+        main.postDelayed(::resumeCapture,400)
+    }}
+    private fun captureMatches(value:CaptureEditor):Boolean=active&&viewVisible&&privacy().network&&pkg()==value.pkg&&currentInputEditorInfo?.fieldId==value.field&&currentInputEditorInfo?.inputType==value.inputType&&writer.context(1000)==value.anchor&&writer.selected()==value.selected
+    private fun resumeCapture(){
+        val token=captureToken?:return;val expected=captureEditor?:return
+        if(!ScreenCaptureBroker.isPending(token))return
+        if(captureMatches(expected)){if(ScreenCaptureBroker.consumeWhenReady(token))captureResumed=true else main.postDelayed(::resumeCapture,300)}
+        else if(viewVisible&&pkg()!=packageName)cancelCapture()
+    }
+    private fun beginDraft(){withAiConsent {
+        cancelAi();cancelWork();if(writer.hasGhost){root?.notice("编辑器拒绝撤销，请先处理预览文字");return@withAiConsent};clearAssociations();writer.finish();gate.newSession();engine.finish();frame=EngineFrame();en=""
+        draftHost=readDraftHost()
+        if(draftHost==null){beginEngine();root?.notice("此编辑器无法安全保存指令位置");return@withAiConsent}
+        assistantDraft=AssistantDraft(this);writer.forget();beginEngine();root?.keyboard(mode,shift,"生成");root?.frame(frame);renderDraft()
+    }}
+    private fun renderDraft(){assistantDraft?.let {root?.promptControls(TextSafety.tailCodePoints(it.text.toString(),90))}}
+    private fun closeDraft(restart:Boolean=true){
+        if(assistantDraft==null)return
+        gate.newSession();engine.finish();writer.compose("");writer.finish();assistantDraft=null;draftHost=null;writer.forget();frame=EngineFrame();en="";if(restart)beginEngine()
+    }
+    private fun submitDraft(){
+        if(assistantDraft==null)return
+        if(readDraftHost()!=draftHost){closeDraft();backPanel();root?.notice("原输入位置已变化，指令已取消");return}
+        flushForAi {
+            val prompt=assistantDraft?.text?.toString().orEmpty().trim()
+            if(prompt.isBlank()){root?.notice("先写下你的要求");return@flushForAi}
+            if(prompt.length>4000){root?.notice("指令过长，请缩短后再试");return@flushForAi}
+            closeDraft();showAi("write");startWork(CompletionClient.Task.WRITE,prompt,streamHost=true)
+        }
+    }
+    private fun processText(){withAiConsent {
+        flushForAi {
+            val selected=writer.selected();val source=selected.ifBlank {TextSafety.tailCodePoints(writer.context(1000),500)}
+            if(source.isBlank()){aiPanel?.status("先输入或选择需要处理的文字");return@flushForAi}
+            startWork(if(aiScenario=="translate")CompletionClient.Task.TRANSLATE else CompletionClient.Task.PROOFREAD,source,replace=source,replaceSelected=selected.isNotEmpty())
+        }
+    }}
+    private fun startWork(task:CompletionClient.Task,input:String,image:ByteArray?=null,streamHost:Boolean=false,replace:String="",replaceSelected:Boolean=false){
+        if(!privacy().network||!active||!viewVisible)return
+        val ui=root?:return
+        cancelAi();cancelWork()
+        if(writer.hasGhost){aiPanel?.status("编辑器拒绝撤销，请先处理预览文字");return}
+        if(streamHost&&writer.selected().isNotEmpty()){aiPanel?.status("请先取消选区，再生成写作内容");return}
+        val anchor=writer.context(1000);val selection=writer.selected()
+        if(TextSafety.looksSecret(anchor+input+selection)){aiPanel?.status("内容可能包含敏感凭据，未发送");return}
+        val ticket=workGeneration;val stamp=gate.stamp();workStamp=stamp;workAnchor=anchor;workSelection=selection;workStreaming=streamHost;workReplace=replace;workReplaceSelected=replaceSelected
+        val count=if(task==CompletionClient.Task.REPLY)prefs.number("aiVariants",3).coerceIn(1,3)else 1
+        workResults=MutableList(count){""};workReady=MutableList(count){false}
+        aiPanel?.prepare(count){adoptWork(it)};aiPanel?.status(if(streamHost)"正在写入 · 点击停止可撤销未完成内容"else"正在生成 · 完成后点选采用")
+        repeat(count){index->
+            val thinking=if(task==CompletionClient.Task.REPLY)when(index){0->"disabled";1->"low";else->"medium"}else prefs.text("aiThinking","low")
+            val limit=if(task==CompletionClient.Task.REPLY)160 else 1000
+            workClients[index].requestWork(aiConfig(),CompletionClient.Work(anchor,input,task,if(mode==InputMode.EN26)"en"else"zh",image,index,if(task==CompletionClient.Task.REPLY&&index==0)256 else 1800,thinking,limit)){event->
+                if(!validWork(ticket,stamp))return@requestWork
+                when(event){
+                    is CompletionClient.Event.Text->{
+                        workResults[index]=event.text;workReady[index]=event.done
+                        aiPanel?.result(index,event.text,event.done&&!streamHost)
+                        if(streamHost&&event.text.isNotEmpty()){
+                            if(!writer.ghost(event.text,0xff7d8594.toInt())){cancelWork();aiPanel?.status("编辑器不支持安全预览，已停止");return@requestWork}
+                            if(event.done){val accepted=writer.acceptGhost();workStreaming=false;workStamp=null;aiPanel?.status(if(accepted)"已写入，可继续编辑"else"编辑器拒绝定稿，请检查当前文字")}
+                        }else if(event.done)aiPanel?.status("点击一条写入输入框")
+                    }
+                    is CompletionClient.Event.Error->{
+                        val removed=if(streamHost)writer.discardGhost()else true
+                        if(streamHost){workStreaming=false;workStamp=null}
+                        aiPanel?.result(index,event.message,false);aiPanel?.status(if(removed)"生成未完成，可重试"else"编辑器拒绝撤销，请检查预览文字")
+                    }
+                }
+            }
+        }
+    }
+    private fun adoptWork(index:Int){
+        val stamp=workStamp?:return
+        if(!validWork(workGeneration,stamp)||workReady.getOrNull(index)!=true)return
+        val text=workResults[index];val original=workReplace;val selected=workReplaceSelected
+        val success=if(original.isNotEmpty())if(selected)writer.replaceSelected(original,text)else writer.replaceTail(original,text)else {writer.commit(text);true}
+        cancelWork();gate.edit()
+        if(success){backPanel();showAssociations()}else aiPanel?.status("原文已变化，未替换")
+    }
+    private fun wakePrompt(text:String):String? {
+        val keyword=prefs.text("aiWakeWord","小蓝").trim().take(24)
+        val custom=if(keyword.isNotEmpty()&&text.trimStart().startsWith(keyword))text.trimStart().removePrefix(keyword).trimStart {it.isWhitespace()||it in "，,。.!！?？:：、"}else null
+        return custom?:AiContracts.removeWakePrefix(text)
+    }
+    private fun wakeEnabled()=assistantDraft==null&&prefs.flag("aiWake")&&privacy().network
+    private fun wakeTail(text:String):String?=(AiContracts.wakeWords+prefs.text("aiWakeWord","小蓝")).filter {it.isNotEmpty()}.sortedByDescending {it.length}.firstOrNull {text.endsWith(it)}
+
     override fun onCreate(){setTheme(R.style.ImeTheme);super.onCreate()
         prefs=AppPrefs(this);feedback=Feedback(this,prefs);engine=RimeEngine(this);local=LocalStore(this);secrets=SecretStore(this);speech=OfflineSpeech(this)
         if(prefs.number("layoutRevision",0)<2){
@@ -134,7 +300,7 @@ class ModularImeService:InputMethodService() {
         val view=KeyboardRoot(this,prefs,feedback,::act);root=view;view.keyboard(mode,shift,enterLabel());view.frame(frame);return view
     }
     override fun onStartInput(attribute:EditorInfo?,restarting:Boolean){super.onStartInput(attribute,restarting)
-        active=true;cancelAsync();gate.newSession();writer.forget();frame=EngineFrame();en="";selecting=false;toolOriginInk=false;shift=false;lastEngineError=""
+        active=true;cancelAsync();aiDismissedAnchor=null;gate.newSession();writer.forget();frame=EngineFrame();en="";selecting=false;toolOriginInk=false;shift=false;lastEngineError=""
         val cls=(attribute?.inputType?:0) and InputType.TYPE_MASK_CLASS
         mode=when {
             cls==InputType.TYPE_CLASS_NUMBER || cls==InputType.TYPE_CLASS_PHONE || cls==InputType.TYPE_CLASS_DATETIME->InputMode.NUMBERS
@@ -149,10 +315,12 @@ class ModularImeService:InputMethodService() {
         val snapshot=prefs.text("excludedApps")+prefs.flag("private").toString()+prefs.flag("learning",true)+prefs.number("resetLearning",0)
         if(prefSnapshot.isNotEmpty() && prefSnapshot!=snapshot)restartInputState()
         prewarmModels()
+        if(chinese()&&engine.needsRestart())beginEngine()
         prefSnapshot=snapshot
         if(lastEngineError.isNotEmpty())root?.notice(lastEngineError)
-        updateNavigationBar()
+        updateNavigationBar();main.postDelayed(::resumeCapture,400)
     }
+    override fun onWindowShown(){super.onWindowShown();main.postDelayed(::resumeCapture,400)}
     private fun updateNavigationBar(){
         val color=root?.theme?.canvas?.toInt()?:return
         val light=androidx.core.graphics.ColorUtils.calculateLuminance(color)>.5
@@ -164,11 +332,18 @@ class ModularImeService:InputMethodService() {
     }
     override fun onFinishInputView(finishingInput:Boolean){viewVisible=false;cancelAsync();writer.finish();super.onFinishInputView(finishingInput)}
     override fun onFinishInput(){active=false;viewVisible=false;cancelAsync();gate.newSession();engine.finish();writer.forget();en="";frame=EngineFrame();super.onFinishInput()}
-    override fun onDestroy(){cancelAsync();associationEngine.close();speech.dispose();completion.close();engine.close();ink.close();feedback.close();root?.dispose();super.onDestroy()}
+    override fun onDestroy(){cancelAsync();associationEngine.close();speech.dispose();completion.close();workClients.forEach {it.close()};cancelCapture();engine.close();ink.close();feedback.close();root?.dispose();super.onDestroy()}
     override fun onUpdateSelection(oldStart:Int,oldEnd:Int,newStart:Int,newEnd:Int,candidatesStart:Int,candidatesEnd:Int){
         super.onUpdateSelection(oldStart,oldEnd,newStart,newEnd,candidatesStart,candidatesEnd)
         if(!active || (oldStart==newStart && oldEnd==newEnd))return
         writer.selectionChanged(newStart,newEnd)
+        if(writer.hasGhost && newStart==newEnd && newEnd==candidatesEnd &&
+            ((workStreaming&&writer.context(1000)==workAnchor)||(aiGhostShown&&TextSafety.tailCodePoints(writer.context(160),80)==aiQuery?.context)))return
+        if(assistantDraft!=null){
+            if(readDraftHost()==draftHost)return // Delayed acknowledgement of the flush that opened this draft.
+            closeDraft();root?.keyboard(mode,shift,enterLabel());root?.notice("光标已变化，指令已取消")
+        }
+        cancelWork();if(captureResumed)cancelCapture()
         if(root?.panel=="edit"){cancelAi();gate.edit();return}
         cancelAi();gate.edit()
         if((writer.composing.isNotEmpty() && (candidatesEnd<0 || newStart!=candidatesEnd || newEnd!=candidatesEnd)) || (chinese() && frame.raw.isNotEmpty() && oldStart==oldEnd && newStart!=oldStart)) {
@@ -197,7 +372,7 @@ class ModularImeService:InputMethodService() {
         }
     }
     private fun restartInputState(){cancelAsync();writer.finish();en="";frame=EngineFrame();gate.newSession();beginEngine();root?.keyboard(mode,shift,enterLabel());root?.frame(frame)}
-    private fun changed():SessionStamp {cancelAi();return gate.edit()}
+    private fun changed():SessionStamp {aiDismissedAnchor=null;cancelAi();cancelWork();if(captureToken!=null)cancelCapture();return gate.edit()}
     private fun command(op:Int,value:Int=0,after:((EngineFrame)->Unit)?=null) {
         if(!engineAvailable && !engine.busy){root?.notice(lastEngineError.ifEmpty {"中文引擎未就绪"});return}
         val s=changed();nativePending++
@@ -212,7 +387,7 @@ class ModularImeService:InputMethodService() {
         if(value.commit.isNotEmpty())writer.commit(value.commit)
         // Chinese preedit belongs to the transparent ghost, not to the host editor.
         frame=value.copy(commit="",candidates=mixedCandidates(value),preedit=if(PreeditMapping.hasInvalidUmlautInput(value.raw))value.raw else value.preedit);root?.frame(frame,holdCandidates=value.commit.isNotEmpty()&&value.raw.isEmpty()&&!privacy().sensitive)
-        if(gate.accepts(stamp)){scheduleAi();if(value.commit.isNotEmpty()&&value.raw.isEmpty())showAssociations()}
+        if(gate.accepts(stamp)){scheduleAi();if(value.commit.isNotEmpty()&&value.raw.isEmpty())showAssociations()};renderDraft()
     }
     private fun mixedCandidates(value:EngineFrame):List<Candidate>{
         if(value.raw.isBlank())return value.candidates
@@ -223,12 +398,13 @@ class ModularImeService:InputMethodService() {
         val emoji=emojis.search(query,3).map {it to "Emoji"}
         val extras=(words.take(1)+emoji.take(2)+words.drop(1)+emoji.drop(2))
             .distinctBy {it.first}.mapIndexed {i,p->Candidate(p.first,p.second,-1-i)}
-        return (native.take(2)+extras+native.drop(2)).distinctBy {it.text}
+        val wake=if(wakeEnabled()&&(AiContracts.isPinyinTrigger(value.raw)||native.any {wakePrompt(it.text)==""}))listOf(Candidate("小蓝 · 写作助手","将后续输入作为指令",-10000))else emptyList()
+        return (wake+native.take(2)+extras+native.drop(2)).distinctBy {it.text}
     }
     private fun updateEnglish(){
         writer.compose(en)
         frame=EngineFrame(raw=en,preedit="",preview=en,candidates=if(en.isBlank()||privacy().sensitive)emptyList()else (english.suggest(en,if(privacy().learn && prefs.flag("learning",true))local.englishCounts()else emptyMap()).take(6)+emojis.search(en,4)).mapIndexed {i,s->Candidate(s,index=i)})
-        root?.frame(frame);scheduleAi()
+        root?.frame(frame);scheduleAi();renderDraft()
     }
     private fun commitEnglish(text:String=en){if(text.isNotEmpty()){writer.commit(text);rememberExpression(text);if(privacy().learn && prefs.flag("learning",true))local.learnEnglish(text)};en="";frame=EngineFrame();root?.frame(frame)}
     private fun flushThen(callback:(String)->Unit) {
@@ -237,11 +413,15 @@ class ModularImeService:InputMethodService() {
             command(if(PreeditMapping.hasInvalidUmlautInput(frame.raw))7 else 3){callback(it.commit)}
         }else {changed();val text=en;commitEnglish();callback(text)}
     }
+    private fun flushForAi(callback:()->Unit){
+        val current=gate.stamp();val expected=current.copy(revision=current.revision+1)
+        flushThen {if(active&&viewVisible&&gate.accepts(expected))callback()}
+    }
     private fun insert(text:String){if(text.isEmpty())return;flushThen {writer.commit(text);scheduleAi()}}
     private fun setMode(new:InputMode){
         if(chinese() && !engineAvailable && !engine.busy){setModeWithoutEngine(new);return}
         flushThen {
-        cancelAsync();gate.newSession();mode=new;en="";frame=EngineFrame()
+        cancelAsync(keepDraft=assistantDraft!=null);gate.newSession();mode=new;en="";frame=EngineFrame()
         if(new in listOf(InputMode.ZH26,InputMode.ZH9,InputMode.EN26)){previous=new;prefs.mode=new}
         beginEngine();root?.keyboard(mode,shift,enterLabel());root?.frame(frame);prewarmModels()
     }}
@@ -251,11 +431,11 @@ class ModularImeService:InputMethodService() {
     private fun enterLabel():String=if(chinese())"↵"else when((currentInputEditorInfo?.imeOptions?:0) and EditorInfo.IME_MASK_ACTION){
         EditorInfo.IME_ACTION_SEARCH->"搜索";EditorInfo.IME_ACTION_SEND->"发送";EditorInfo.IME_ACTION_GO->"前往";EditorInfo.IME_ACTION_NEXT->"下一项";EditorInfo.IME_ACTION_DONE->"完成";else->"↵"
     }
-    private fun cancelAi(){aiTask?.let {main.removeCallbacks(it)};aiTask=null;completion.cancel();aiText="";aiReady=false;aiQuery=null;root?.clearAi()}
-    private fun cancelAsync(){clearAssociations();cancelAi();speechRevision++;speech.close();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null}
+    private fun cancelAi(){if(aiGhostShown){val cleared=writer.discardGhost();aiGhostShown=writer.hasGhost;if(!cleared)root?.notice("编辑器已变更或拒绝撤销，请检查预览文字")};aiProofreading=false;aiTask?.let {main.removeCallbacks(it)};aiTask=null;completion.cancel();aiText="";aiReady=false;aiQuery=null;root?.clearAi()}
+    private fun cancelAsync(keepDraft:Boolean=false){clearAssociations();cancelAi();cancelWork();if(captureResumed)cancelCapture();if(assistantDraft!=null&&!keepDraft)closeDraft(false);speechRevision++;speech.close();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null}
     private fun scheduleAi(force:Boolean=false) {
         aiTask?.let {main.removeCallbacks(it)}
-        if(!active || !viewVisible || !privacy().network || root?.panel?.isNotEmpty()==true)return
+        if(!active || !viewVisible || !privacy().network || assistantDraft!=null || workStreaming || root?.panel?.isNotEmpty()==true || (!force&&!prefs.flag("aiInline")&&!prefs.flag("aiInputMode")&&!prefs.flag("aiProofread")))return
         val s=gate.stamp()
         val task=Runnable {
             if(!gate.accepts(s)||!active||!viewVisible||!privacy().network)return@Runnable
@@ -263,38 +443,78 @@ class ModularImeService:InputMethodService() {
             if(chinese() && frame.raw.isNotEmpty() && base.isBlank())return@Runnable
             val context=TextSafety.tailCodePoints(writer.context(160),80)
             if(context.isBlank() && base.isBlank())return@Runnable
+            if(!force&&base.isEmpty()&&context==aiDismissedAnchor)return@Runnable
             if(TextSafety.looksSecret(context+base))return@Runnable
             val key=runCatching {secrets.get("apiKey")}.getOrDefault("")
             if(key.isBlank() && !force)return@Runnable
             val query=CompletionClient.Query(s,context,base,if(mode==InputMode.EN26)"en"else"zh");aiQuery=query
-            completion.request(CompletionClient.Config(prefs.text("apiBase"),key,prefs.text("model")),query){event ->
-                if(!gate.accepts(s)||!active||!viewVisible||!privacy().network)return@request
+            aiProofreading=prefs.flag("aiProofread")&&frame.raw.isNotBlank()&&base.isNotBlank()
+            val proof=aiProofreading
+            if(!proof&&!force&&!prefs.flag("aiInline")&&(!prefs.flag("aiInputMode")||base.isNotEmpty()))return@Runnable
+            val sourceLength=base.codePointCount(0,base.length)
+            if(proof&&sourceLength>1200){if(force)root?.notice("组合过长，请分段校对");return@Runnable}
+            val budget=if(proof)(sourceLength+maxOf(32,sourceLength/3)).coerceAtMost(2000)else prefs.number("aiLength",60).coerceIn(20,300)
+            val contextWithSpelling=if(proof)context+"\n当前拼音："+frame.raw else context
+            completion.requestWork(aiConfig(),CompletionClient.Work(contextWithSpelling,base,if(proof)CompletionClient.Task.PROOFREAD else CompletionClient.Task.COMPLETE,query.language,maxTokens=if(proof)4096 else 512,thinking="disabled",maxChars=budget)){event ->
+                if(!gate.accepts(s)||!active||!viewVisible||!privacy().network)return@requestWork
                 when(event){
-                    is CompletionClient.Event.Text->{aiText=event.text;aiReady=event.done;root?.aiText(aiText,aiReady)}
+                    is CompletionClient.Event.Text->{
+                        aiText=event.text;aiReady=event.done;root?.aiText(if(proof)"校对 · $aiText"else aiText,aiReady)
+                        if(event.done&&prefs.flag("aiInputMode")&&frame.raw.isEmpty()&&en.isEmpty()&&!proof){
+                            aiGhostShown=writer.ghost(aiText,0xff8a8f98.toInt());if(aiGhostShown)root?.ghostControls()
+                        }
+                    }
                     is CompletionClient.Event.Error->{root?.clearAi();aiReady=false;if(force)root?.notice(event.message)}
                 }
             }
-        };aiTask=task;main.postDelayed(task,if(force)0 else prefs.number("aiDelay",350).coerceIn(200,1500).toLong())
+        };aiTask=task;main.postDelayed(task,if(force)0 else prefs.number("aiDelay",500).coerceIn(200,2000).toLong())
     }
     private fun acceptAi(){
+        if(aiGhostShown&&writer.hasGhost){if(!writer.acceptGhost()){root?.notice("光标或预览已变化，未采用");return};aiGhostShown=false;cancelAi();gate.edit();root?.frame(frame);return}
         val q=aiQuery?:return
         if(!aiReady||!gate.accepts(q.stamp)||!privacy().network||nativePending>0)return
         val currentContext=TextSafety.tailCodePoints(writer.context(160),80)
         val currentBase=if(chinese())frame.preview else en
         if(currentContext!=q.context || currentBase!=q.base){cancelAi();root?.notice("输入内容已变化，补全已丢弃");return}
-        val suffix=aiText;cancelAi();val s=gate.edit()
+        val suffix=aiText;val proof=aiProofreading;cancelAi();val s=gate.edit()
         if(chinese() && frame.raw.isNotEmpty()) {
             engine.command(s,3){result -> if(active&&gate.sameEditor(s))result.onSuccess {value ->
                 val unchanged=gate.accepts(s) && viewVisible && privacy().network && TextSafety.tailCodePoints(writer.context(160),80)==q.context
                 applyFrame(value,s)
-                if(unchanged && value.commit==q.base){writer.commit(suffix);scheduleAi()}else root?.notice("输入已变化，补全未插入")
+                if(unchanged && value.commit==q.base){if(proof)writer.replaceTail(q.base,suffix)else writer.commit(suffix);scheduleAi()}else root?.notice("输入已变化，补全未插入")
             }}
-        }else {if(en.isNotEmpty())commitEnglish();writer.commit(suffix);scheduleAi()}
+        }else {if(proof&&en.isNotEmpty()){en="";frame=EngineFrame();writer.commit(suffix);root?.frame(frame)}else {if(en.isNotEmpty())commitEnglish();writer.commit(suffix)};scheduleAi()}
     }
-    private fun backPanel(){speechRevision++;speech.close();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null;writer.finish();selecting=false;writer.selectionMode(false)
+    private fun backPanel(){cancelWork();cancelCapture();if(writer.hasGhost){root?.notice("编辑器拒绝撤销，请先处理预览文字");return};speechRevision++;speech.close();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null;writer.finish();selecting=false;writer.selectionMode(false)
         if(toolOriginInk && root?.panel!="ink"){toolOriginInk=false;showInk();return}
-        toolOriginInk=false;root?.keyboard(mode,shift,enterLabel());root?.frame(frame);updateNavigationBar()}
-    private fun act(id:String) {
+        toolOriginInk=false;root?.keyboard(mode,shift,enterLabel());root?.frame(frame);updateNavigationBar();renderDraft()}
+    private fun act(id:String){
+        if(!active||!viewVisible)return
+        when(id){
+            "ai_key"->{aiKey();return}
+            "ai"->{withAiConsent {flushForAi {showAi()}};return}
+            "ai_settings"->{aiSettings();return}
+            "ai_capture"->{captureReply();return}
+            "ai_prompt"->{beginDraft();return}
+            "ai_process"->{processText();return}
+            "ai_stop"->{val removed=cancelWork();cancelCapture();aiPanel?.status(if(removed)"已停止，未完成的内容已撤销"else"编辑器拒绝撤销，请检查预览文字");return}
+            "ai_mode"->{withAiConsent {prefs.put("aiInputMode",!prefs.flag("aiInputMode"));backPanel();root?.notice(if(prefs.flag("aiInputMode"))"AI 输入已开启：回车采用，退格舍弃"else"AI 输入已关闭");scheduleAi()};return}
+            "ai_prompt_cancel"->{closeDraft();backPanel();return}
+            "ai_prompt_send"->{submitDraft();return}
+            "ai_refresh"->{aiDismissedAnchor=null;cancelAi();root?.frame(frame);scheduleAi(true);return}
+            "candidate:-10000"->{if(wakeEnabled()&&nativePending==0)beginDraft();return}
+        }
+        if(assistantDraft!=null&&id=="enter"){submitDraft();return}
+        if(writer.hasGhost&&aiGhostShown){
+            if(id=="enter"||id=="accept_ai"){acceptAi();return}
+            if(id=="backspace"||id=="dismiss_ai"){aiDismissedAnchor=TextSafety.tailCodePoints(writer.context(160),80);cancelAi();gate.edit();root?.frame(frame);return}
+            cancelAi();if(writer.hasGhost){root?.notice("请先处理当前预览文字");return}
+        }
+        if(workStamp!=null){cancelWork()}
+        if(writer.hasGhost){root?.notice("编辑器拒绝撤销，请先处理预览文字");return}
+        try {actInternal(id)}finally {renderDraft()}
+    }
+    private fun actInternal(id:String) {
         if(!active || !viewVisible)return
         val ui=root?:return
         if(id=="close_associations"){clearAssociations();if(ui.panel=="ink")ui.inkToolbar()else ui.frame(frame);return}
@@ -372,7 +592,7 @@ class ModularImeService:InputMethodService() {
             "private"->{prefs.put("private",!prefs.flag("private"));restartInputState();ui.notice(if(prefs.flag("private"))"已开启私密输入"else"已关闭私密输入")}
             "ai"->{backPanel();if(!privacy().network)ui.notice("先在设置中开启云端授权，并添加当前应用包名：${pkg()}")else scheduleAi(true)}
             "accept_ai"->acceptAi()
-            "dismiss_ai"->cancelAi()
+            "dismiss_ai"->{aiDismissedAnchor=TextSafety.tailCodePoints(writer.context(160),80);cancelAi()}
             "voice"->flushThen {showVoice()}
             "ink"->flushThen {showInk()}
             else -> if(id.length==1) {
@@ -517,17 +737,43 @@ class ModularImeService:InputMethodService() {
         speechRevision++;speech.close();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null;writer.finish();ui.resetGhosts()
         lateinit var voice:VoicePanel
         fun begin(){
-            val ticket=++speechRevision;val session=gate.stamp();val anchor=writer.context(160)
+            cancelWork();val ticket=++speechRevision;val session=gate.stamp();val anchor=writer.context(160)
+            var woke=false;var prompt=""
             fun valid()=active&&viewVisible&&gate.sameEditor(session)&&ticket==speechRevision&&ui.panel=="voice"&&!privacy().sensitive
             voice.began()
             speech.start({value,done->if(valid()){
                 if(writer.context(160)!=anchor){speechRevision++;speech.close();writer.finish();voice.ended();voice.status("光标已变化，点击开始重新录音");return@start}
-                if(value.isNotBlank())writer.compose(value)
-                if(done)writer.finish()
-            }},{msg->if(valid())voice.status(msg)},{level->if(valid())voice.level(level)},language=speechLanguage(),ended={if(valid()){writer.finish();voice.ended()}})
+                val invoked=if(wakeEnabled())wakePrompt(value)else null
+                if(invoked!=null){if(!woke){writer.compose("");woke=true};prompt=invoked}
+                if(woke){
+                    if(invoked==null)prompt=value
+                    ui.aiText("AI 指令 · $prompt",false)
+                    if(done){
+                        voice.ended();speechRevision++;speech.close();writer.finish()
+                        if(prompt.isBlank()){beginDraft()}else {showAi("write");startWork(CompletionClient.Task.WRITE,prompt,streamHost=true)}
+                    }
+                }else {
+                    if(value.isNotBlank())writer.compose(value)
+                    renderDraft()
+                    if(done){writer.finish();if(assistantDraft!=null){renderDraft()}else if(prefs.flag("aiProofread")&&privacy().network&&value.isNotBlank()){
+                        val expected=value;main.postDelayed({if(valid()&&writer.context(160)==TextSafety.tailCodePoints(anchor+expected,160))proofreadDictation(expected)},250)
+                    }}
+                }
+            }},{msg->if(valid())voice.status(msg)},{level->if(valid())voice.level(level)},language=speechLanguage(),ended={if(valid()){writer.finish();voice.ended();renderDraft()}})
         }
         voice=VoicePanel(ui,{prefs.text("speechLanguage","keyboard")},{id->prefs.put("speechLanguage",id);speech.prewarm(speechLanguage())},{begin()},{speech.stop()},{speechRevision++;speech.close();writer.finish()})
         begin()
+    }
+    private fun proofreadDictation(original:String){
+        if(!privacy().network||assistantDraft!=null||writer.selected().isNotEmpty())return
+        cancelWork();val stamp=gate.stamp();val ticket=workGeneration;val anchor=writer.context(1000)
+        if(!anchor.endsWith(original)||TextSafety.looksSecret(anchor))return
+        val length=original.codePointCount(0,original.length);if(length>1200)return
+        workStamp=stamp;workAnchor=anchor;workSelection=""
+        workClients[0].requestWork(aiConfig(),CompletionClient.Work(anchor.removeSuffix(original),original,CompletionClient.Task.PROOFREAD,if(mode==InputMode.EN26)"en"else"zh",maxTokens=4096,maxChars=(length+maxOf(32,length/3)).coerceAtMost(2000))){event->
+            if(!validWork(ticket,stamp))return@requestWork
+            if(event is CompletionClient.Event.Text&&event.done){writer.replaceTail(original,event.text);cancelWork()}
+        }
     }
     private fun showInk(){val ui=root?:return;cancelAi();speech.close();cancelInkRequest();inkCanvas?.clearSilently();val ticket=++inkRevision
         if(privacy().sensitive){ui.notice("私密输入中暂不启用手写学习以外的识别后端");return}
@@ -546,7 +792,12 @@ class ModularImeService:InputMethodService() {
                         if(active&&viewVisible&&gate.accepts(s)&&ticket==inkRevision&&request==inkRequest&&ui.panel=="ink") {
                             status.text=error?:"停笔预览 · 选词替换当前字"
                             if(words.isNotEmpty())inkInput?.preview(words.first())
-                            ui.candidateOnly(words){word->if(ticket==inkRevision && request==inkRequest){inkInput?.choose(word);changed();showAssociations()}}
+                            val wake=if(wakeEnabled())wakeTail(writer.context(160)+(words.firstOrNull()?:""))else null
+                            val display=if(wake!=null)listOf("小蓝 · 写作助手")+words else words
+                            ui.candidateOnly(display){word->if(ticket==inkRevision && request==inkRequest){
+                                if(word=="小蓝 · 写作助手"&&wake!=null){inkInput?.finishCurrent();if(writer.replaceTail(wake,""))beginDraft()else ui.notice("唤醒词位置已变化，请用 AI 键进入")}
+                                else {inkInput?.choose(word);changed();showAssociations();renderDraft()}
+                            }}
                         }
                     }
                 };inkTask=work;main.postDelayed(work,450)

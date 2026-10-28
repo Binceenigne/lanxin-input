@@ -16,9 +16,17 @@ def main():
         ET.parse(f);check(True,'XML '+f.relative_to(ROOT).as_posix())
     manifest=ET.parse(ROOT/'app/src/main/AndroidManifest.xml').getroot()
     perms={x.attrib[NS+'name'] for x in manifest.findall('uses-permission')}
-    check(perms=={'android.permission.INTERNET','android.permission.RECORD_AUDIO','android.permission.VIBRATE'},'Only declared opt-in network/microphone/haptics permissions')
-    service=manifest.find('application/service');check(service.attrib[NS+'permission']=='android.permission.BIND_INPUT_METHOD','IME protected by BIND_INPUT_METHOD')
+    check(perms=={'android.permission.INTERNET','android.permission.RECORD_AUDIO','android.permission.VIBRATE',
+        'android.permission.FOREGROUND_SERVICE','android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION'},
+        'Only declared opt-in network/microphone/haptics and one-shot media projection permissions')
+    service=next(x for x in manifest.findall('application/service') if x.attrib[NS+'name']=='.ime.ModularImeService')
+    check(service.attrib[NS+'permission']=='android.permission.BIND_INPUT_METHOD','IME protected by BIND_INPUT_METHOD')
     app=manifest.find('application');check(app.attrib[NS+'usesCleartextTraffic']=='false','Manifest rejects cleartext traffic');check(app.attrib[NS+'allowBackup']=='false','Backup disabled')
+    capture=next(x for x in app.findall('service') if x.attrib[NS+'name']=='.ai.ScreenCaptureService')
+    check(capture.attrib[NS+'exported']=='false' and capture.attrib[NS+'foregroundServiceType']=='mediaProjection',
+        'Capture service is private and restricted to media projection')
+    capture_activity=next(x for x in app.findall('activity') if x.attrib[NS+'name']=='.ai.ScreenCaptureActivity')
+    check(capture_activity.attrib[NS+'exported']=='false','Screen capture authorization activity is not exported')
     for node in list(app.findall('activity'))+list(app.findall('service')):
         name=node.attrib[NS+'name'].removeprefix('.');check((ROOT/'app/src/main/java/me/djyx/modularime'/Path(name.replace('.','/')+'.kt')).is_file(),'Manifest class '+name)
     lock=json.loads((ROOT/'third_party/dependencies.lock.json').read_text(encoding='utf-8'))
@@ -34,8 +42,21 @@ def main():
     ai=(java/'ai/CompletionClient.kt').read_text(encoding='utf-8')
     check('followRedirects(false)' in ai and 'followSslRedirects(false)' in ai,'AI refuses cross-host redirects')
     check('BoundedLines(stream)' in ai,'SSE line memory cap used in production')
+    check(bool(re.search(r'base\.scheme\s*!=\s*"https"',ai)),'AI validates HTTPS before issuing a request')
+    check('choice.optString("finish_reason") != "stop"' in ai and 'stopped && result != null' in ai,
+        'AI requires normal finish and a validated result before adoption')
+    check('if (current(job)) emit(event)' in ai and 'job.terminal' in ai,
+        'AI queued callbacks revalidate job ownership at delivery')
+    check('TextSafety.looksSecret(work.input)' in ai and 'TextSafety.looksSecret(work.context + work.input)' in ai,
+        'AI scans supplied text including the context/input boundary before network transmission')
+    check('AiContracts.boundedText(full.toString(), work.maxChars)' in ai,
+        'AI final text uses the shared Unicode and output-limit validator')
+    prefs=(java/'data/AppPrefs.kt').read_text(encoding='utf-8')
+    check('fun flag(key:String,default:Boolean=false)' in prefs and 'it==pkg && it.isNotEmpty()' in prefs,
+        'Network consent defaults off and application consent uses exact nonempty package names')
     service=(java/'ime/ModularImeService.kt').read_text(encoding='utf-8')
     check('!viewVisible' in service and 'gate.accepts(s)' in service,'AI visibility and revision guards present')
+    check('InputMethodService' in service and 'WebView' not in service,'IME remains a native InputMethodService')
     root=(java/'ui/KeyboardRoot.kt').read_text(encoding='utf-8');check('dp(42)' in root,'Candidate slot explicitly fixed at 42dp')
     check('assets/english.txt' not in service and 'assets.open("english.txt")' in service,'Real bundled English lexicon read')
     for f in (ROOT/'app/src/main').rglob('*'):

@@ -1,0 +1,260 @@
+package me.djyx.modularime.ai
+
+import me.djyx.modularime.core.SessionStamp
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import java.util.Collections
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+class CompletionClientTest {
+    private lateinit var server: MockWebServer
+    private val clients = mutableListOf<CompletionClient>()
+    // A local MockWebServer-only fixture, never a usable service credential.
+    private val config = CompletionClient.Config(key = "local-test-fixture")
+    private val work = CompletionClient.Work("请问会议几点开始？", "礼貌回复稍后确认", CompletionClient.Task.REPLY)
+
+    @Before fun setUp() { server = MockWebServer(); server.start() }
+    @After fun tearDown() { clients.forEach { it.close() }; server.shutdown() }
+
+    private fun client(callTimeoutMillis:Long=5000,dispatch: (() -> Unit) -> Unit = { it() }): CompletionClient {
+        val transport = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+            .readTimeout(3, TimeUnit.SECONDS).callTimeout(callTimeoutMillis, TimeUnit.MILLISECONDS)
+            .addInterceptor { chain ->
+                // Production HTTPS validation still runs; only this injected test transport uses loopback.
+                val original = chain.request()
+                check(original.url.isHttps)
+                chain.proceed(original.newBuilder().url(server.url(original.url.encodedPath)).build())
+            }.build()
+        return CompletionClient(transport, dispatch, { System.nanoTime() / 1_000_000 }).also { clients += it }
+    }
+
+    private fun frame(content: String? = null, finish: String? = null, reasoning: String? = null): String {
+        val delta = JSONObject()
+        content?.let { delta.put("content", it) }
+        reasoning?.let { delta.put("reasoning_content", it) }
+        val choice = JSONObject().put("index", 0).put("delta", delta).put("finish_reason", finish ?: JSONObject.NULL)
+        return "data: " + JSONObject().put("choices", JSONArray().put(choice)) + "\n\n"
+    }
+    private fun stream(body: String) = MockResponse().setHeader("Content-Type", "text/event-stream; charset=utf-8").setBody(body)
+    private fun success(text: String) = stream(frame(text) + frame(finish = "stop") + "data: [DONE]\n\n")
+
+    private class Recorder {
+        val events = Collections.synchronizedList(mutableListOf<CompletionClient.Event>())
+        private val ended = CountDownLatch(1)
+        fun emit(event: CompletionClient.Event) {
+            events += event
+            if (event is CompletionClient.Event.Error || event is CompletionClient.Event.Text && event.done) ended.countDown()
+        }
+        fun terminal(): CompletionClient.Event {
+            assertTrue("No terminal event within the test timeout", ended.await(6, TimeUnit.SECONDS))
+            return events.last()
+        }
+    }
+
+    @Test fun fragmentedUnicodeStreamsOnlyVisibleContent() {
+        val body=frame(reasoning = "private reasoning fixture") + frame("你好😀") + frame("，稍后确认。") +
+            frame(finish = "stop") + "data: [DONE]\n\n"
+        // One-byte HTTP chunks split the UTF-8 bytes without relying on sub-millisecond OS timers.
+        server.enqueue(stream("").setChunkedBody(body,1))
+        val events = Recorder()
+        client().requestWork(config, work, events::emit)
+        assertEquals(CompletionClient.Event.Text("你好😀，稍后确认。", true), events.terminal())
+        assertTrue(events.events.filterIsInstance<CompletionClient.Event.Text>().none { "reasoning" in it.text })
+        assertTrue(events.events.filterIsInstance<CompletionClient.Event.Text>().any { !it.done })
+    }
+
+    @Test fun callDeadlineReportsErrorInsteadOfSilentlyHanging() {
+        server.enqueue(success("不应到达").setBodyDelay(400,TimeUnit.MILLISECONDS))
+        val events=Recorder()
+        client(callTimeoutMillis=100).requestWork(config,work,events::emit)
+        assertTrue(events.terminal() is CompletionClient.Event.Error)
+        assertFalse(events.events.any {it is CompletionClient.Event.Text&&it.done})
+        assertEquals(1,events.events.count {it is CompletionClient.Event.Error})
+    }
+
+    @Test fun compatibilityRequestUsesConfiguredEndpointAndFastThinking() {
+        server.enqueue(success("天气很好。"))
+        val events = Recorder()
+        client().request(config, CompletionClient.Query(SessionStamp(1, 2), "你好今天", "", "zh"), events::emit)
+        assertTrue(events.terminal() is CompletionClient.Event.Text)
+        val request = server.takeRequest(2, TimeUnit.SECONDS)!!
+        assertEquals("/v1/chat/completions", request.path)
+        val body = JSONObject(request.body.readUtf8())
+        assertEquals("deepseek-flash", body.getString("model"))
+        assertTrue(body.getBoolean("stream"))
+        assertEquals("disabled", body.getJSONObject("thinking").getString("type"))
+        assertFalse(body.has("reasoning_effort"))
+    }
+
+    @Test fun completionPreservesModelWordBoundarySpaceInPartialAndFinalText() {
+        server.enqueue(stream(frame(" ")+frame("there")+frame(finish="stop")+"data: [DONE]\n\n"))
+        val engine=client()
+        val events=Recorder()
+        engine.requestWork(config,work.copy(context="hello",input="",task=CompletionClient.Task.COMPLETE),events::emit)
+        assertEquals(CompletionClient.Event.Text(" there",true),events.terminal())
+        assertTrue(events.events.any {it is CompletionClient.Event.Text&&!it.done&&it.text==" there"})
+        server.enqueue(success("lo"))
+        val wordTail=Recorder()
+        engine.requestWork(config,work.copy(context="",input="hel",task=CompletionClient.Task.COMPLETE),wordTail::emit)
+        assertEquals(CompletionClient.Event.Text("lo",true),wordTail.terminal())
+    }
+
+    @Test fun completionRejectsLineBreaksAndWhitespaceFloods() {
+        val engine=client()
+        for(answer in listOf(" there\nnext"," there\rnext","    there","a    b")) {
+            server.enqueue(success(answer))
+            val events=Recorder()
+            engine.requestWork(config,work.copy(task=CompletionClient.Task.COMPLETE),events::emit)
+            assertTrue(events.terminal() is CompletionClient.Event.Error)
+            assertFalse(events.events.any {it is CompletionClient.Event.Text&&it.done})
+        }
+    }
+
+    @Test fun imageAndEnabledEffortAreEncodedInProviderFormat() {
+        server.enqueue(success("好的。"))
+        val events = Recorder()
+        val fixture = byteArrayOf(0xff.toByte(), 0xd8.toByte(), 0xff.toByte(), 0xd9.toByte())
+        client().requestWork(config, work.copy(imageJpeg = fixture, thinking = "high", variant = 2), events::emit)
+        assertTrue(events.terminal() is CompletionClient.Event.Text)
+        val body = JSONObject(server.takeRequest(2, TimeUnit.SECONDS)!!.body.readUtf8())
+        assertEquals("enabled", body.getJSONObject("thinking").getString("type"))
+        assertEquals("high", body.getString("reasoning_effort"))
+        val parts = body.getJSONArray("messages").getJSONObject(1).getJSONArray("content")
+        assertEquals("text", parts.getJSONObject(0).getString("type"))
+        assertEquals("data:image/jpeg;base64,/9j/2Q==", parts.getJSONObject(1).getJSONObject("image_url").getString("url"))
+    }
+
+    @Test fun wholeTextTasksKeepFullBudgetAndRejectUndersizedProofreading() {
+        val engine=client()
+        val source="第一段内容完整保留。\n第二段也完整保留。"
+        for(task in listOf(CompletionClient.Task.PROOFREAD,CompletionClient.Task.TRANSLATE)) {
+            server.enqueue(success(source))
+            val events=Recorder()
+            engine.requestWork(config,work.copy(input=source,task=task,maxChars=100),events::emit)
+            assertEquals(CompletionClient.Event.Text(source,true),events.terminal())
+            val body=JSONObject(server.takeRequest(2,TimeUnit.SECONDS)!!.body.readUtf8())
+            val prompt=body.getJSONArray("messages").getJSONObject(0).getString("content")
+            assertTrue(prompt.contains("100个字符"))
+            assertFalse(prompt.contains("80个字符"))
+            assertTrue(prompt.contains("完整处理原文"))
+        }
+        val rejected=Recorder()
+        engine.requestWork(config,work.copy(input=source,task=CompletionClient.Task.PROOFREAD,maxChars=5),rejected::emit)
+        assertTrue(rejected.terminal() is CompletionClient.Event.Error)
+        assertEquals(2,server.requestCount)
+    }
+
+    @Test fun doneMarkerWithoutNormalFinishCannotBecomeAdoptable() {
+        server.enqueue(stream(frame("不完整") + "data: [DONE]\n\n"))
+        val events = Recorder()
+        client().requestWork(config, work, events::emit)
+        assertTrue(events.terminal() is CompletionClient.Event.Error)
+        assertFalse(events.events.any { it is CompletionClient.Event.Text && it.done })
+    }
+
+    @Test fun truncatedGenerationAndOverLimitTextBothFail() {
+        val engine = client()
+        server.enqueue(stream(frame("半句") + frame(finish = "length") + "data: [DONE]\n\n"))
+        val truncated = Recorder()
+        engine.requestWork(config, work, truncated::emit)
+        assertTrue(truncated.terminal() is CompletionClient.Event.Error)
+        server.enqueue(success("一二三四"))
+        val overflow = Recorder()
+        engine.requestWork(config, work.copy(maxChars = 3), overflow::emit)
+        assertTrue(overflow.terminal() is CompletionClient.Event.Error)
+        assertFalse(overflow.events.any { it is CompletionClient.Event.Text && it.done })
+    }
+
+    @Test fun providerErrorsDoNotEchoUntrustedResponseBodies() {
+        server.enqueue(MockResponse().setResponseCode(429).setBody("untrusted private provider detail".repeat(1000)))
+        val events = Recorder()
+        client().requestWork(config, work, events::emit)
+        val error = events.terminal() as CompletionClient.Event.Error
+        assertTrue(error.message.contains("429"))
+        assertFalse(error.message.contains("private provider"))
+        assertTrue(error.message.length < 100)
+    }
+
+    @Test fun redirectsAreNotFollowed() {
+        server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", server.url("/redirect-target")))
+        val events = Recorder()
+        client().requestWork(config, work, events::emit)
+        assertTrue((events.terminal() as CompletionClient.Event.Error).message.contains("302"))
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test fun nonSseAndToolCallResponsesCannotBecomeAdoptable() {
+        server.enqueue(MockResponse().setHeader("Content-Type", "application/json").setBody("{}"))
+        val engine = client()
+        val wrongType = Recorder()
+        engine.requestWork(config, work, wrongType::emit)
+        assertTrue(wrongType.terminal() is CompletionClient.Event.Error)
+        server.enqueue(stream("data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{}]},\"finish_reason\":null}]}\n\n"))
+        val tool = Recorder()
+        engine.requestWork(config, work, tool::emit)
+        assertTrue(tool.terminal() is CompletionClient.Event.Error)
+    }
+
+    @Test fun invalidHttpsAndSensitiveTextNeverReachTransport() {
+        val engine = client()
+        for (base in listOf("http://example.invalid/v1", "https://user:pass@example.invalid/v1", "https://example.invalid/v1?secret=x")) {
+            val events = Recorder()
+            engine.requestWork(config.copy(baseUrl = base), work, events::emit)
+            assertTrue(events.terminal() is CompletionClient.Event.Error)
+        }
+        val secret = Recorder()
+        engine.requestWork(config, work.copy(context = "密码：fixture" + "普通文字".repeat(1000)), secret::emit)
+        assertTrue(secret.terminal() is CompletionClient.Event.Error)
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test fun cancelDiscardsAlreadyQueuedUiCallbacks() {
+        val queued = ConcurrentLinkedQueue<() -> Unit>()
+        val delivered = mutableListOf<CompletionClient.Event>()
+        val scheduled = CountDownLatch(2)
+        val engine = client { queued.add(it); scheduled.countDown() }
+        server.enqueue(success("稍后确认。"))
+        engine.requestWork(config, work, delivered::add)
+        assertTrue(scheduled.await(5, TimeUnit.SECONDS))
+        engine.cancel()
+        while (true) (queued.poll() ?: break).invoke()
+        assertTrue(delivered.isEmpty())
+    }
+
+    @Test fun replacingRequestSuppressesCancelledNetworkJob() {
+        server.enqueue(success("旧结果").setBodyDelay(400, TimeUnit.MILLISECONDS))
+        server.enqueue(success("新结果"))
+        val engine = client()
+        val old = Recorder()
+        engine.requestWork(config, work, old::emit)
+        assertNotNull(server.takeRequest(2, TimeUnit.SECONDS))
+        val fresh = Recorder()
+        engine.requestWork(config, work.copy(input = "换一种回复"), fresh::emit)
+        assertEquals(CompletionClient.Event.Text("新结果", true), fresh.terminal())
+        assertTrue(old.events.isEmpty())
+    }
+
+    @Test fun separateReplyClientsCancelIndependently() {
+        server.enqueue(success("已取消").setBodyDelay(400, TimeUnit.MILLISECONDS))
+        server.enqueue(success("独立回复"))
+        val first = client()
+        val second = client()
+        val cancelled = Recorder()
+        first.requestWork(config, work, cancelled::emit)
+        assertNotNull(server.takeRequest(2, TimeUnit.SECONDS))
+        val other = Recorder()
+        second.requestWork(config, work.copy(variant = 1), other::emit)
+        first.cancel()
+        assertEquals(CompletionClient.Event.Text("独立回复", true), other.terminal())
+        assertTrue(cancelled.events.isEmpty())
+    }
+}

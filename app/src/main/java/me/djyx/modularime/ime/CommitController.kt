@@ -49,8 +49,8 @@ class CommitController(private val connection:()->InputConnection?) {
         if(text.isEmpty()){if(composing.isNotEmpty())c.setComposingText("",1);c.finishComposingText()}else c.setComposingText(text,1);composing=text
     }
     fun commit(text:String){if(text.isEmpty())return;connection()?.commitText(text,1);composing=""}
-    fun finish(){connection()?.finishComposingText();composing=""}
-    fun forget(){composing="";selectionMode(false)}
+    fun finish(){if(hasGhost){discardGhost();return};connection()?.finishComposingText();composing=""}
+    fun forget(){composing="";ghostState=null;selectionMode(false)}
     fun delete(){val c=connection()?:return
         val selected=c.getSelectedText(0)
         if(!selected.isNullOrEmpty()){c.commitText("",1);return}
@@ -71,6 +71,151 @@ class CommitController(private val connection:()->InputConnection?) {
         if(info!=null && (info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION)==0 && action!=EditorInfo.IME_ACTION_NONE && action!=EditorInfo.IME_ACTION_UNSPECIFIED) {
             if(!c.performEditorAction(if(info.actionId!=0)info.actionId else action))c.commitText("\n",1)
         }else c.commitText("\n",1)
+    }
+    private data class Ghost(val owner:InputConnection,val start:Int,val text:String)
+    private data class Snapshot(val text:String,val offset:Int,val start:Int,val end:Int) {
+        val absoluteStart get()=offset+start
+        val absoluteEnd get()=offset+end
+        fun rangeMatches(first:Int,last:Int,expected:String):Boolean {
+            val relative=first-offset
+            return relative>=0 && last>=first && last-offset<=text.length &&
+                text.substring(relative,last-offset)==expected
+        }
+    }
+    private var ghostState:Ghost?=null
+    val hasGhost get()=ghostState!=null
+    private fun snapshot(c:InputConnection):Snapshot? {
+        val value=c.getExtractedText(ExtractedTextRequest(),0)?:return null
+        val text=value.text?.toString()?:return null
+        if(value.startOffset<0 || value.startOffset.toLong()+text.length>Int.MAX_VALUE ||
+            value.selectionStart !in 0..text.length || value.selectionEnd !in 0..text.length)return null
+        return Snapshot(text,value.startOffset,value.selectionStart,value.selectionEnd)
+    }
+    private fun replacementObserved(before:Snapshot,after:Snapshot?,first:Int,last:Int,replacement:String):Boolean =
+        after!=null && after.offset==before.offset &&
+            after.text==before.text.replaceRange(first-before.offset,last-before.offset,replacement) &&
+            after.absoluteStart==first+replacement.length && after.absoluteEnd==first+replacement.length
+    private fun matchesGhost(value:Snapshot,state:Ghost,requireCaret:Boolean)=
+        value.rangeMatches(state.start,state.start+state.text.length,state.text) &&
+            (!requireCaret || value.absoluteStart==state.start+state.text.length && value.absoluteEnd==state.start+state.text.length)
+    private fun clearGhost(state:Ghost){
+        if(ghostState===state)ghostState=null
+        if(composing==state.text)composing=""
+    }
+    /** A reversible host preview; the model never owns any text outside this exact range. */
+    fun ghost(text:String,color:Int):Boolean {
+        if(text.isEmpty() || (composing.isNotEmpty()&&!hasGhost))return false
+        val c=connection()?:return false
+        val previous=ghostState
+        if(previous!=null && previous.owner!==c)return false
+        val value=snapshot(c)?:return false
+        if(value.start!=value.end)return false
+        if(previous!=null && !matchesGhost(value,previous,true))return false
+        val start=previous?.start?:value.absoluteEnd
+        if(start.toLong()+text.length>Int.MAX_VALUE)return false
+        val styled=android.text.SpannableString(text).apply {setSpan(android.text.style.ForegroundColorSpan(color),0,length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)}
+        val last=start+(previous?.text?.length?:0)
+        c.beginBatchEdit()
+        try {
+            // Remote InputConnection booleans acknowledge dispatch, not the host's result.
+            // Select and read back the old range even if the host already ended composition.
+            if(previous!=null){
+                if(!c.finishComposingText() || !c.setSelection(start,last))return false
+                val selected=snapshot(c)?:return false
+                if(selected.absoluteStart!=start || selected.absoluteEnd!=last || !matchesGhost(selected,previous,false))return false
+            }
+            if(!c.setComposingText(styled,1))return false
+            val next=Ghost(c,start,text)
+            ghostState=next;composing=text
+            val after=snapshot(c)
+            if(!replacementObserved(value,after,start,last,text)){
+                if(after!=null && !matchesGhost(after,next,false)){
+                    ghostState=previous;composing=previous?.text.orEmpty()
+                }
+                return false
+            }
+            return true
+        }finally{c.endBatchEdit()}
+    }
+    fun acceptGhost():Boolean {
+        val state=ghostState?:return false
+        val c=connection()
+        if(c!==state.owner){clearGhost(state);return false}
+        val value=snapshot(c)?:return false
+        if(!matchesGhost(value,state,true))return false
+        if(!c.finishComposingText())return false
+        val after=snapshot(c)?:return false
+        if(!matchesGhost(after,state,true))return false
+        clearGhost(state);return true
+    }
+    fun discardGhost():Boolean {
+        val state=ghostState?:return true
+        val c=connection()
+        // onStartInput can already expose the new editor before an old cancellation arrives.
+        if(c!==state.owner){clearGhost(state);return false}
+        val value=snapshot(c)?:return false
+        if(!matchesGhost(value,state,false)){clearGhost(state);return false}
+        val last=state.start+state.text.length
+        fun adjusted(position:Int)=if(position<=state.start)position else if(position>=last)position-state.text.length else state.start
+        c.beginBatchEdit()
+        try {
+            if(!c.finishComposingText())return false
+            if(!c.setSelection(state.start,last))return false
+            val selected=snapshot(c)?:return false
+            if(selected.absoluteStart!=state.start || selected.absoluteEnd!=last ||
+                !matchesGhost(selected,state,false) || c.getSelectedText(0)?.toString()!=state.text)return false
+            if(!c.commitText("",1)) {
+                c.setSelection(value.absoluteStart,value.absoluteEnd)
+                return false
+            }
+            if(!replacementObserved(selected,snapshot(c),state.start,last,"")){
+                c.setSelection(value.absoluteStart,value.absoluteEnd)
+                return false
+            }
+            clearGhost(state)
+            c.setSelection(adjusted(value.absoluteStart),adjusted(value.absoluteEnd))
+            return true
+        }finally{c.endBatchEdit()}
+    }
+    fun replaceTail(expected:String,replacement:String):Boolean {
+        val c=connection()?:return false
+        if(expected.isEmpty() || hasGhost)return false
+        val value=snapshot(c)?:return false
+        val last=value.absoluteEnd;val first=last-expected.length
+        if(value.start!=value.end || !value.rangeMatches(first,last,expected))return false
+        c.beginBatchEdit()
+        try {
+            if(!c.finishComposingText())return false
+            composing=""
+            val current=snapshot(c)?:return false
+            if(current.absoluteStart!=last || current.absoluteEnd!=last || !current.rangeMatches(first,last,expected))return false
+            if(!c.setSelection(first,last))return false
+            val selected=snapshot(c)?:return false
+            if(selected.absoluteStart!=first || selected.absoluteEnd!=last ||
+                !selected.rangeMatches(first,last,expected) || c.getSelectedText(0)?.toString()!=expected)return false
+            // One replacement operation keeps the original intact when the host refuses it.
+            val committed=c.commitText(replacement,1)
+            val observed=committed && replacementObserved(selected,snapshot(c),first,last,replacement)
+            if(!observed)c.setSelection(last,last)
+            return observed
+        }finally{c.endBatchEdit()}
+    }
+    fun selected():String=connection()?.getSelectedText(0)?.toString().orEmpty()
+    fun replaceSelected(expected:String,replacement:String):Boolean {
+        val c=connection()?:return false
+        if(expected.isEmpty() || hasGhost || c.getSelectedText(0)?.toString()!=expected)return false
+        val value=snapshot(c)?:return false
+        val first=minOf(value.absoluteStart,value.absoluteEnd);val last=maxOf(value.absoluteStart,value.absoluteEnd)
+        if(!value.rangeMatches(first,last,expected))return false
+        c.beginBatchEdit()
+        try {
+            if(!c.finishComposingText())return false
+            composing=""
+            val current=snapshot(c)?:return false
+            if(current.absoluteStart!=value.absoluteStart || current.absoluteEnd!=value.absoluteEnd ||
+                !current.rangeMatches(first,last,expected) || c.getSelectedText(0)?.toString()!=expected)return false
+            return c.commitText(replacement,1) && replacementObserved(current,snapshot(c),first,last,replacement)
+        }finally{c.endBatchEdit()}
     }
     fun context(limit:Int):String {
         val text=connection()?.getTextBeforeCursor(limit+composing.length,0)?.toString().orEmpty()
