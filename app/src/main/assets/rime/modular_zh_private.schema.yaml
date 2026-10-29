@@ -1,7 +1,7 @@
 schema:
   schema_id: modular_zh_private
   name: Modular 全拼 · 私密
-  version: "0.1.2"
+  version: "0.1.3"
 switches:
   - name: ascii_mode
     reset: 0
@@ -21,6 +21,8 @@ speller:
     - abbrev/^([a-z]).+$/$1/
     - abbrev/^([zcs]h).+$/$1/
 translator:
+  max_homophones: 8
+  contextual_suggestions: false
   dictionary: modular_zh
   preedit_format:
     - xform/([nljqxy])v/$1ü/
@@ -34,3 +36,12 @@ translator:
   enable_correction: true
   spelling_hints: 8
   always_show_comments: true
+
+grammar:
+  language: wanxiang-lts-zh-hans
+  collocation_max_length: 8
+  collocation_min_length: 2
+  collocation_penalty: -15
+  non_collocation_penalty: -5
+  weak_collocation_penalty: -100
+  rear_penalty: -10

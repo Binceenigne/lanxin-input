@@ -1,0 +1,7 @@
+Wanxiang LTS Simplified Chinese grammar model
+Author: amzxyz and rime-wanxiang-data contributors
+Source: https://github.com/amzxyz/rime-wanxiang-data
+Asset: https://github.com/amzxyz/rime-wanxiang-data/releases/download/LTS/wanxiang-lts-zh-hans.gram
+License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Model redistributed without modification. No upstream endorsement is implied.
+SHA-256: e34500ab44626dc039a0641792ecba98ab63307646eb3d29186be56608ffe094

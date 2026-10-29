@@ -25,13 +25,23 @@ file(GLOB OPENCC_HEADERS "${DEPS}/opencc/src/*.hpp")
 file(COPY ${OPENCC_HEADERS} DESTINATION "${CMAKE_BINARY_DIR}/opencc-include/opencc")
 set(X11Keysym "${DEPS}/librime/include")
 add_subdirectory("${DEPS}/librime" librime EXCLUDE_FROM_ALL)
+# Use the pinned source and the exact same includes/no-logging configuration as Rime.
+# Object files are linked directly so the module's static registration is not discarded.
+get_target_property(RIME_INCLUDES rime-static INCLUDE_DIRECTORIES)
+add_library(modular_octagram OBJECT
+  "${DEPS}/octagram/src/gram_db.cc"
+  "${DEPS}/octagram/src/gram_encoding.cc"
+  "${DEPS}/octagram/src/grammar_module.cc"
+  "${DEPS}/octagram/src/octagram.cc")
+target_include_directories(modular_octagram PRIVATE ${RIME_INCLUDES})
+target_link_libraries(modular_octagram PRIVATE rime-static)
 option(IME_HOST_TESTS "Build a host-native real Rime integration test" OFF)
 if(IME_HOST_TESTS)
-  add_executable(rime_smoke rime_smoke.cpp)
+  add_executable(rime_smoke rime_smoke.cpp $<TARGET_OBJECTS:modular_octagram>)
   target_include_directories(rime_smoke PRIVATE "${DEPS}/librime/src")
   target_link_libraries(rime_smoke PRIVATE rime-static)
 else()
-  add_library(modular_rime SHARED rime_jni.cpp)
+  add_library(modular_rime SHARED rime_jni.cpp $<TARGET_OBJECTS:modular_octagram>)
   target_include_directories(modular_rime PRIVATE "${DEPS}/librime/src")
   target_link_libraries(modular_rime PRIVATE rime-static log android)
   target_link_options(modular_rime PRIVATE "LINKER:-z,max-page-size=16384")

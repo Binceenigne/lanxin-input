@@ -15,6 +15,32 @@ import me.djyx.modularime.settings.MainActivity
 /** Requires fetched dictionary and compiled JNI. This test is not a fake word-table test. */
 @RunWith(AndroidJUnit4::class)
 class RimeIntegrationTest {
+    @Test fun offlineGrammarDisambiguatesWithoutLearningAndPreservesRawCommit(){
+        val engine=RimeEngine(InstrumentationRegistry.getInstrumentation().targetContext)
+        var revision=0L;var epoch=200L
+        fun command(op:Int,value:Int=0)=await {engine.command(SessionStamp(epoch,++revision),op,value,it)}
+        try {
+            // No API/client involved: the private schema cannot use a learned phrase override.
+            for(learn in listOf(false,true)) {
+                epoch++;revision=0
+                await {engine.start(SessionStamp(epoch,0),InputMode.ZH26,learn,result=it)}
+                for((raw,wanted) in listOf("hedianreshui" to "喝点热水","hedianjishu" to "核电技术","qianhouduanliantiao" to "前后端联调","woxianghedianreshui" to "我想喝点热水")) {
+                    command(4)
+                    raw.forEach {command(1,it.code)}
+                    assertEquals("Grammar top candidate for $raw / learning=$learn",wanted,command(0).candidates.first().text)
+                    assertEquals(raw,command(7).commit)
+                }
+            }
+            for(learn in listOf(false,true)) {
+                epoch++;revision=0
+                await {engine.start(SessionStamp(epoch,0),InputMode.ZH9,learn,result=it)}
+                "64426".forEach {command(1,it.code)}
+                val f=command(0);val hello=f.candidates.firstOrNull {it.text=="你好"}
+                assertNotNull("T9 grammar must retain real 你好 candidate",hello)
+                assertEquals("你好",command(2,hello!!.index).commit)
+            }
+        } finally {engine.close()}
+    }
     private fun await(action:((Result<EngineFrame>)->Unit)->Unit):EngineFrame {
         val latch=CountDownLatch(1);val answer=AtomicReference<Result<EngineFrame>>()
         action {answer.set(it);latch.countDown()}

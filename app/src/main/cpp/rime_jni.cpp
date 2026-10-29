@@ -127,11 +127,15 @@ Java_me_djyx_modularime_engine_RimeNative_initialize(JNIEnv* env,jobject,jstring
     if(shared_dir.empty()||user_dir.empty()) throw std::runtime_error("invalid directories");
     api=rime_get_api();
     RIME_STRUCT(RimeTraits,traits);
+    static const char* modules[]={"default","octagram",nullptr};
+    traits.modules=modules;
     traits.shared_data_dir=shared_dir.c_str();traits.user_data_dir=user_dir.c_str();
     traits.distribution_name="Jiayu IME alpha";traits.distribution_code_name="modular-ime";
     traits.distribution_version="0.1.0";traits.app_name="rime.modularime";
     traits.min_log_level=3;traits.log_dir="";
-    api->setup(&traits);api->initialize(&traits);initialized=true;
+    api->setup(&traits);
+    if(!api->find_module("octagram")) throw std::runtime_error("missing grammar module");
+    api->initialize(&traits);initialized=true;
     if(api->start_maintenance(true)) api->join_maintenance_thread();
   } catch (...) { if(initialized)api->finalize();initialized=false;error(env,"Rime initialization failed. Check packaged schemas and dictionary."); }
 }

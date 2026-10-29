@@ -33,3 +33,5 @@ docs/device-audit/**/screenshots/
 docs/device-audit/**/rejected/
 app/src/androidTest/assets/speech/
 docs/verification/alpha02/screenshots/
+
+app/src/main/assets/rime/*.gram

@@ -6,6 +6,7 @@ int main(int argc,char** argv) {
   if(argc!=3) {std::cerr<<"Usage: rime_smoke SHARED_DIR TEMP_USER_DIR\n";return 2;}
   std::filesystem::create_directories(argv[2]);
   auto api=rime_get_api();RIME_STRUCT(RimeTraits,t);
+  static const char* modules[]={"default","octagram",nullptr};t.modules=modules;
   t.shared_data_dir=argv[1];t.user_data_dir=argv[2];t.app_name="rime.modulartest";
   api->setup(&t);api->initialize(&t);
   if(api->start_maintenance(true))api->join_maintenance_thread();

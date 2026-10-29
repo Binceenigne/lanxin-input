@@ -17,6 +17,10 @@ python tools/package_demo.py
 
 下载使用 third_party 下的版本锁与校验，许可证随包。前端由应用会话负责，修改后在 frontend/ 执行 npm ci、npm run test、npm run build、npm run check:assets；浏览器不能替代 Android 桥接与资源部署验收。
 
+`prepare.py`同时准备Octagram与万象LTS语法模型（原文件约399MiB）；`--offline`要求已校验的归档和模型缓存齐全，不会跳过校验。模型被`.gitignore`排除，APK会包含它并在首次/升级部署时复制到应用私有目录。为下载、构建中间产物与APK预留数GiB空间。
+
+本机E盘容量有限，2026-10-29已将`.dev/grammar-poc`、`third_party/archives`和`app/build`移至`D:/lanxin-build-cache/2026-10-29/`并保留目录junction。源码/Git位置未改变，缓存仍可重建；其他机器无需使用该盘符。
+
 输出 dist/jiayu-ime-alpha-0.1.0-alpha02-debug.apk、SHA256SUMS.txt 与 BUILD-INFO.json。Debug签名仅用于本地Demo。
 
 ## 无线设备

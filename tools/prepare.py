@@ -81,7 +81,7 @@ def main():
         extract(path,installed); marker.write_text(d['sha256'])
     assets=ROOT/'app/src/main/assets'; rime=assets/'rime'; (rime/'cn_dicts').mkdir(parents=True,exist_ok=True)
     copied={}
-    # Single-character dictionaries plus common words; no Lua, network, or octagram dependency.
+    # Preserve Frost vocabulary; Octagram only scores its local sentence search.
     for name in ['8105','base','ext','others']:
         source=src/'frost/cn_dicts'/f'{name}.dict.yaml'
         if not source.is_file(): raise RuntimeError('Pinned dictionary layout changed: '+str(source))
@@ -91,7 +91,16 @@ def main():
         for name in ['LICENSE','LICENSE.txt','LICENSE.md','COPYING','COPYING.txt','COPYING.md','LICENSE_1_0.txt']:
             p=src/d['name']/name
             if p.is_file(): shutil.copyfile(p,license_dir/(d['name']+'-'+name))
-    (rime/'PACK.json').write_text(json.dumps({'version':1,'dictionary':'rime-frost','revision':'96278d8','license':'GPL-3.0','files':copied},ensure_ascii=False,indent=2),encoding='utf-8')
+    grammar=json.loads((ROOT/'third_party/grammar.lock.json').read_text(encoding='utf-8'))['model']
+    model=archives/grammar['file']
+    if args.offline:
+        if not model.is_file() or sha(model)!=grammar['sha256']: raise RuntimeError('Verified grammar model not cached')
+    else: download(grammar['url'],model,grammar['sha256'])
+    if model.stat().st_size!=grammar['bytes']: raise RuntimeError('Grammar model size mismatch')
+    shutil.copyfile(model,rime/grammar['file']);copied[grammar['file']]=sha(rime/grammar['file'])
+    for name in ['Wanxiang-CC-BY-4.0.txt','Wanxiang-NOTICE.txt']:
+        shutil.copyfile(ROOT/'third_party/licenses'/name,license_dir/name)
+    (rime/'PACK.json').write_text(json.dumps({'version':2,'dictionary':'rime-frost','revision':'96278d8','license':'GPL-3.0','grammar':grammar,'files':copied},ensure_ascii=False,indent=2),encoding='utf-8')
     print('Sources and dictionary ready. No Android build has been run by prepare.py.')
 if __name__=='__main__':
     try: main()

@@ -1,7 +1,7 @@
 {
   "format": 1,
   "checksumReference": "https://github.com/feelime/feelime/blob/main/third_party/manifest.json",
-  "note": "Checksums transcribed from the upstream manifest, not locally downloaded or verified in the authoring environment. prepare.py fails closed on mismatch. No Feelime application code is used.",
+  "note": "Pinned source archives; prepare.py fails closed on mismatch. Existing dependencies use the referenced manifest; octagram was independently SHA-256 verified.",
   "archives": [
     {
       "name": "librime",
@@ -51,6 +51,14 @@
       "revision": "boost-1.89.0",
       "sha256": "67acec02d0d118b5de9eb441f5fb707b3a1cdd884be00ca24b9a73c995511f74",
       "url": "https://github.com/boostorg/boost/releases/download/boost-1.89.0/boost-1.89.0-cmake.tar.xz"
+    },
+    {
+      "name": "octagram",
+      "repo": "lotem/librime-octagram",
+      "revision": "57d18b9f58e5284bd891d559f6bdd16cf60341e9",
+      "url": "https://codeload.github.com/lotem/librime-octagram/tar.gz/57d18b9f58e5284bd891d559f6bdd16cf60341e9",
+      "sha256": "7b9c77bcf17566b64204791b72cdb1b4471e22efec5eef9b79ca764ab99a1576",
+      "license": "BSD-3-Clause"
     }
   ]
 }

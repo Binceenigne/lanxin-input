@@ -36,13 +36,15 @@ def main():
     for node in list(app.findall('activity'))+list(app.findall('service')):
         name=node.attrib[NS+'name'].removeprefix('.');check((ROOT/'app/src/main/java/me/djyx/modularime'/Path(name.replace('.','/')+'.kt')).is_file(),'Manifest class '+name)
     lock=json.loads((ROOT/'third_party/dependencies.lock.json').read_text(encoding='utf-8'))
-    check(len(lock['archives'])==7,'Seven pinned source archives')
+    check(len(lock['archives'])==8,'Eight pinned source archives including Octagram')
     for dep in lock['archives']:
         check(bool(re.fullmatch(r'[a-f0-9]{64}',dep['sha256'])) and dep['url'].startswith('https://'),'Pinned HTTPS SHA256 '+dep['name'])
     schemas=ROOT/'app/src/main/assets/rime'
     for name in ['modular_zh','modular_t9']:
         ordinary=(schemas/(name+'.schema.yaml')).read_text(encoding='utf-8');private=(schemas/(name+'_private.schema.yaml')).read_text(encoding='utf-8')
         check('enable_user_dict: true' in ordinary,'Learning schema '+name)
+        for schema in [ordinary,private]:
+            check('max_homophones: 8' in schema and 'language: wanxiang-lts-zh-hans' in schema and 'contextual_suggestions: false' in schema,'Local grammar without post-commit suggestion takeover '+name)
         check('enable_user_dict: false' in private,'Private schema disables user dict '+name)
     java=ROOT/'app/src/main/java/me/djyx/modularime'
     ai=(java/'ai/CompletionClient.kt').read_text(encoding='utf-8')

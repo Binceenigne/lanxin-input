@@ -49,6 +49,8 @@ dependencies {
 }
 val verifyPacks by tasks.registering {
     doLast {
+        check(file("src/main/assets/rime/wanxiang-lts-zh-hans.gram").isFile) { "Missing grammar model. Run python tools/prepare.py" }
+        check(file("../third_party/src/octagram/src/grammar_module.cc").isFile) { "Missing Octagram. Run python tools/prepare.py" }
         val required = listOf("src/main/assets/associations.tsv", "src/main/assets/association-pack.json", "../third_party/src/librime/src/rime_api.h", "src/main/assets/rime/cn_dicts/8105.dict.yaml", "src/main/assets/rime/cn_dicts/base.dict.yaml", "src/main/assets/rime/PACK.json", "libs/sherpa-onnx.aar", "src/main/assets/speech/PACK.json", "src/main/assets/speech/SenseVoice-MODEL_LICENSE.txt", "src/main/assets/settings/index.html", "src/main/assets/settings/app.js", "src/main/assets/settings/app.css")
         required.forEach { check(file(it).isFile) { "Missing $it. Run: python3 tools/prepare.py" } }
     }

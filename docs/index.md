@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+离线语法：`third_party/grammar.lock.json`固定万象LTS模型；`tools/prepare.py`准备模型、署名及PACK；`cpp/CMakeLists.txt`静态编入Octagram对象，`rime_jni.cpp`显式加载模块。四个全拼/九键schema保留各自学习策略并共享语法评分；`RimeEngine.installAssets`沿用清单校验与原子部署。独立AI业务不受其接管。见[语法模型验收](verification/grammar.md)。
+
 AI分流修订：`core/AiPrompts.kt`集中七类简短提示词，`core/AiSpelling.kt`提取未确认音节并保留已选前缀。`ModularImeService.scheduleAi/scheduleInline`分别协调拼写/灰色补全与上屏后预测，`KeyboardRoot.setAiCandidate`保持候选索引、`KeyView`处理笔形回车采用/刷新。`data/AiPreferences.kt`校验领域词与唤醒规则；Vue `AiSettings.vue`及MainActivity提供分功能直达和可选已有词库整理。`KeyboardRoot.syncNavigationInsets`处理冷启动导航重叠。验收、截图和边界见[AI分流报告](verification/ai/routes.md)。
 
 无障碍截图：`ai/AccessibilityCaptureService.kt`提供主动单帧截图，`res/xml/accessibility_capture.xml`仅声明截图能力；`ScreenCaptureBroker`在已连接时使用此路径，否则保持系统授权。`AiSettings.vue`展示连接状态并通过MainActivity进入系统无障碍设置。Android 11以下组件禁用。见[专项验收](verification/ai/accessibility-capture.md)。

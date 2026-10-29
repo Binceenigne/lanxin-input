@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "model": {
+    "name": "wanxiang",
+    "file": "wanxiang-lts-zh-hans.gram",
+    "url": "https://github.com/amzxyz/rime-wanxiang-data/releases/download/LTS/wanxiang-lts-zh-hans.gram",
+    "sha256": "e34500ab44626dc039a0641792ecba98ab63307646eb3d29186be56608ffe094",
+    "bytes": 418078764,
+    "license": "CC-BY-4.0",
+    "author": "amzxyz and rime-wanxiang-data contributors",
+    "source": "https://github.com/amzxyz/rime-wanxiang-data",
+    "revision": "LTS",
+    "modified": false
+  }
+}
