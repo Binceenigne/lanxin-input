@@ -97,6 +97,8 @@ class BackgroundCropDialog(
     private fun dp(value:Int)=(value*context.resources.displayMetrics.density+.5f).toInt()
     private class CropView(context:Context,private val bitmap:Bitmap,aspect:Float):View(context){
         private val ratio=aspect.takeIf {it.isFinite()&&it>0f}?:1f
+        // Overlay/grid drawing changes alpha. Photographs must always use an opaque paint.
+        private val bitmapPaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val frame=RectF();private var zoom=1f;private var dx=0f;private var dy=0f;private var previousX=0f;private var previousY=0f
         private val scaler=ScaleGestureDetector(context,object:ScaleGestureDetector.SimpleOnScaleGestureListener(){override fun onScale(detector:ScaleGestureDetector):Boolean{setZoom(zoom*detector.scaleFactor);return true}})
@@ -112,7 +114,7 @@ class BackgroundCropDialog(
         override fun onDraw(canvas:Canvas){
             super.onDraw(canvas);if(frame.isEmpty)return
             val scale=scale();val left=frame.centerX()-bitmap.width*scale/2+dx;val top=frame.centerY()-bitmap.height*scale/2+dy
-            canvas.drawBitmap(bitmap,null,RectF(left,top,left+bitmap.width*scale,top+bitmap.height*scale),paint)
+            canvas.drawBitmap(bitmap,null,RectF(left,top,left+bitmap.width*scale,top+bitmap.height*scale),bitmapPaint)
             paint.color=0xAA101218.toInt();canvas.drawRect(0f,0f,width.toFloat(),frame.top,paint);canvas.drawRect(0f,frame.bottom,width.toFloat(),height.toFloat(),paint);canvas.drawRect(0f,frame.top,frame.left,frame.bottom,paint);canvas.drawRect(frame.right,frame.top,width.toFloat(),frame.bottom,paint)
             paint.style=Paint.Style.STROKE;paint.strokeWidth=2f;paint.color=Color.WHITE;canvas.drawRect(frame,paint);paint.strokeWidth=1f;paint.color=0x66FFFFFF
             for(i in 1..2){val x=frame.left+frame.width()*i/3;val y=frame.top+frame.height()*i/3;canvas.drawLine(x,frame.top,x,frame.bottom,paint);canvas.drawLine(frame.left,y,frame.right,y,paint)};paint.style=Paint.Style.FILL
@@ -131,7 +133,7 @@ class BackgroundCropDialog(
             val output=Bitmap.createBitmap(targetWidth,targetHeight,Bitmap.Config.ARGB_8888);val canvas=Canvas(output);canvas.drawColor(Color.rgb(239,241,245))
             val screenScale=scale();canvas.scale(targetWidth/frame.width(),targetHeight/frame.height())
             val left=frame.width()/2-bitmap.width*screenScale/2+dx;val top=frame.height()/2-bitmap.height*screenScale/2+dy
-            canvas.drawBitmap(bitmap,null,RectF(left,top,left+bitmap.width*screenScale,top+bitmap.height*screenScale),paint);return output
+            canvas.drawBitmap(bitmap,null,RectF(left,top,left+bitmap.width*screenScale,top+bitmap.height*screenScale),bitmapPaint);return output
         }
     }
 }
