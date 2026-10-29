@@ -1,0 +1,29 @@
+{
+  "complete": true,
+  "screenshots": [
+    "01-home.png",
+    "02-jelly.png",
+    "03-material.png",
+    "04-glass.png",
+    "05-lan.png",
+    "06-split.png",
+    "07-onehand.png",
+    "08-floating.png",
+    "09-custom8color-editor.png",
+    "10-custom8color-rejected.png",
+    "11-custom8color-saved.png",
+    "12-lowcontrast-editor.png",
+    "13-settings-completion.png"
+  ],
+  "homeViewportHeight": 723,
+  "previewViewportHeight": 331,
+  "nativeWidthPx": 1920,
+  "nativeHeightPx": 372,
+  "cases": 1,
+  "screenshotsCount": 13,
+  "realLocalAssets": true,
+  "realImePreview": true,
+  "nativeSaveRejectionRetainsDraft": true,
+  "rawBlackPaletteRetained": true,
+  "settingsContrast": 9.885631395922621
+}

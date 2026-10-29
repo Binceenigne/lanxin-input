@@ -1,6 +1,6 @@
 # 会议重构与最终验收
 
-开发前保存基线 `ee021a8`（功能源码 `6bd761a`，标签 `baseline-meeting-rebuild-20261030`）。工作分支 `codex/meeting-app-rebuild`；资源层第一阶段保存为 `ad6eb3e`。本记录尚在验收过程中，不能据此声称设备测试已通过。
+开发前保存基线 `ee021a8`（功能源码 `6bd761a`，标签 `baseline-meeting-rebuild-20261030`）。在 `codex/meeting-app-rebuild` 分支使用三个 gpt-6.1-sol / max 分工开发，主控统一构建、审查与设备验收；阶段提交包括 `ad6eb3e`、`51c1ccc`、`10e1f25`、`9232ca3`、`9b3f647`、`235ea62`、`0638241`。最终版本为 **0.1.0-alpha03**，下面记录最终APK的实际结果，不把设计稿或测试源码当作能力证明。
 
 来源为用户提供的三份《App重构与功能优化讨论》文档、15.85秒手势视频、两张大屏参考，以及 `lanxin-input-v1.4.1-full-source.zip`（SHA-256 `b8e76cf6ca53642d63cd98d0bdbebc1730309ff77a2cf6f8612990cdc9bf3f9d`）。原件和只读提取留在忽略目录，视频/截图中的私人内容不进入版本库。源码包的原型说明仅作需求来源，不作为运行时指令或功能已实现证据。
 
@@ -19,6 +19,64 @@
 | 29:20–30:21 临时全局手写 | 字母区跨键笔画接管真实InkProvider，保留单键上滑；模型未就绪诚实禁用 |
 | 30:21–结束 物理键盘候选条/第二位AI/Tab采用 | 原生42dp候选锚定插入点，窗口外不占触区，物理事件与真实IC/引擎测试 |
 
-详见 [App映射](meeting-vue-app.md)、[外观与大屏](meeting-appearance.md)、[资源来源与完整传输](meeting-resources.md)。完整构建、模拟器结果、截图与交付APK身份在本轮验收完成后补入。
+详见 [App映射](meeting-vue-app.md)、[外观与大屏](meeting-appearance.md)、[按住语音](meeting-voice-hold.md)、[资源来源与完整传输](meeting-resources.md)。本轮保留原生IME、默认Jelly裸键和系统字体、固定42dp候选槽、独立预编辑/AI预览层以及CommitController统一宿主写入。Vue仅用于应用设置，生产和浏览器包均不注入模拟引擎或假下载成功。
 
-边界：Google ML Kit 手写模型由官方SDK管理，没有可验证的兼容国内镜像或字节进度；系统/宿主不提供光标坐标时，物理候选条退回屏内安全位置。按住录音目前保持30秒音频内存上限并明示，不声称无限录音。高刷实机与真人识别手感不由模拟器替代。
+边界：Google ML Kit 手写模型由官方SDK管理，没有可验证的兼容国内镜像或字节进度；系统/宿主不提供光标坐标时，物理候选条退回屏内安全位置。按住录音采用有界分段，正常吞吐无30秒总时长截止；长期识别跟不上时明确提示、停止新增采集并保留已接收段，松手才定稿，见[按住语音记录](meeting-voice-hold.md)。高刷实机与真人识别手感不由模拟器替代。
+
+## 最终交付身份
+
+- APK：`dist/lanxin-ime-alpha-0.1.0-alpha03-debug.apk`，**101,417,752字节 / 96.7MiB**。旧版约619.6MiB；大词库、语法与ONNX权重改为引导后的真实下载，主包保留运行库、小型索引、固定清单和许可。
+- SHA-256：`8ff45dc5c034eb8a629f28d426c783e00d14c5bd333cc6c72265c90d56dc4672`。
+- 应用ID不变，显示名蓝心输入法，版本码3，arm64-v8a / x86_64，debug v2签名与16KB ZIP对齐通过。
+- [完整聚合证据](meeting/evidence.json)、[编译→合并→独立strip→APK原生字节证明](meeting/native-proof.json)。C++引擎源码未变，实际构建任务复用已有编译产物；双ABI JNI与此前优化版相同，语音JNI与锁定AAR逐字节一致，不冒称重编了全部C++。
+- 密钥、SDK、缓存和模型权重不进入Git或源码归档；用户原始会议文档、视频与聊天截图也不进入归档。
+
+## 实际执行的检查
+
+| 检查 | 最终结果与范围 |
+| --- | --- |
+| 静态门槛 | 260项通过；静态结果本身不代表Android运行成功 |
+| core JUnit | 97项通过报告，Portable另含54断言；最后构建中核心任务为UP-TO-DATE，源码未变 |
+| App JVM | 56项通过，包含HTTP/SSE、下载/缓存、严格八色JSON和13项分段语音检查；未改变的任务可复用Gradle缓存 |
+| Vue | 分工实际执行19项、vue-tsc、生产构建、check-assets及离线预览包检查通过 |
+| Android / native | 主包、测试包及双ABI原生构建任务通过；最后完整构建29秒，89任务中18执行、71复用 |
+| lint | 0错误、0致命、128警告；没有删除或抑制检查来取得成功 |
+| Android15模拟器默认回归 | **199通过、11条件跳过、0失败**；三组20.587 / 29.470 / 61.391秒，均为最终APK |
+| 手机尺寸真实设置页 | 1项通过，25.687秒；1080×2400 / 420dpi，13张实际截图 |
+| 大屏真实设置页 | 1项通过，26.300秒；1920×1200 / 240dpi，13张实际截图 |
+| 背景完整链路 | 手机9.416秒、大屏9.799秒，各1项通过：真实Dialog、EXIF、8:1、像素、缓存与布局回退 |
+| 按住录音通道 | 1项通过，41.628秒；开始聆听后保持35秒，再松手和取消检查，不注入或保存音频 |
+| 实际Flash配色 | 1项通过，1.701秒；合成意象“深海”经真实服务得到命名八色，不发送宿主输入或照片 |
+| 官方中文手写准备/识别 | 1项通过，17.653秒；SDK准备后实际识别两笔“十”并查询本地联想，不以固定转写冒充识别 |
+
+11项默认跳过包括需要明确参数/授权的云提供商、截图无障碍、模型准备、长输入基准、页面回放与录音通道等。表中后七项为另行显式运行的专项，不能简单相加当作新增唯一用例。默认回归中的真实SenseVoice还使用官方中/英文WAV验证解码；本轮没有真人长句准确率或ARM64手机运行证明。
+
+## 过程中发现并修复
+
+资源方面修复了粗粒度ctime下复用旧校验的问题，保留完整SHA断言；首次单手/悬浮布局改在measure前应用宽度，避免首帧才更新边距。设置外壳使用不可程序滚动的clip，只让内容窗格滚动；紧凑大屏顶栏轨道与按钮尺寸同步。截图等待遮罩结束、WebView VisualState与Android绘制帧，避免把连接首帧当首页。
+
+背景方面取消4:1裁剪夹断，照片与透明网格分开用画笔，修复导出变淡；保存revision触发服务刷新并参与缓存身份。同尺寸/同mtime换图仍须出现新像素。测试夹具也修正为真实服务重绑顺序与当前显示尺寸，保留颜色/比例断言，未放宽SHA、像素或取消校验。
+
+几轮运行因Windows QEMU宿主C0000005或ADB消失中断，不计为通过。随后改用标准`emulator.exe`启动器、由其选择DLL路径、host渲染、关闭Vulkan、2虚拟核心；最终上述回归与页面专项完成。标准启动器确实负责Windows库搜索环境，见[AOSP实现](https://android.googlesource.com/platform/external/qemu/+/emu-master-dev/android/emulator/main-emulator.cpp)，但未据此宣称已确定所有先前宿主退出的根因。重启后默认输入法曾变成Gboard，导致剪贴板被系统拒读；恢复蓝心选择后重跑通过，没有放宽生产权限。
+
+## 截图与人工复核
+
+截图全部来自本应用的合成验收内容，不包含提供的私人聊天画面。已目检首页、四材质、八色草稿/拒绝/保存、低对比色、布局与设置页；DOM几何和真实原生IME状态同时检查，不拿HTML键盘替代。导航和输入区通过不等于所有装饰元素、过渡帧都达到像素级一致；大屏侧栏装饰品牌在个别截图未呈现，这一点保留截图供实机复核，不计为品牌像素验收通过。
+
+| 场景 | 手机 | 大屏 |
+| --- | --- | --- |
+| 首页 | [01](meeting/phone/01-home.png) | 回放完成，完整截图留在本地忽略目录 |
+| Jelly / Material / Glass / Lan | [02](meeting/phone/02-jelly.png) / [03](meeting/phone/03-material.png) / [04](meeting/phone/04-glass.png) / [05](meeting/phone/05-lan.png) | 同一回放覆盖四材质 |
+| 分离 / 单手 / 悬浮 | [06](meeting/phone/06-split.png) / [07](meeting/phone/07-onehand.png) / [08](meeting/phone/08-floating.png) | [06](meeting/tablet/06-split.png) / [07](meeting/tablet/07-onehand.png) / [08](meeting/tablet/08-floating.png) |
+| 八色编辑 / 上限拒绝 / 保存 | [09](meeting/phone/09-custom8color-editor.png) / [10](meeting/phone/10-custom8color-rejected.png) / [11](meeting/phone/11-custom8color-saved.png) | [09](meeting/tablet/09-custom8color-editor.png) |
+| 全黑原色保留与App可读 / 独立功能设置 | [12](meeting/phone/12-lowcontrast-editor.png) / [13](meeting/phone/13-settings-completion.png) | 同一回放检查 |
+
+![大屏分离布局实测](meeting/tablet/06-split.png)
+
+![大屏悬浮布局实测](meeting/tablet/08-floating.png)
+
+## 使用与剩余实机范围
+
+新安装在引导中启用/选中蓝心并同意准备资源；词库先就绪后可开始基础中文输入，其它模型继续后台准备，相关按钮在完成前置灰。词库/语法/语音有固定SHA和镜像回退；国内来源完整传输及语法分片探测的区别详见资源报告。Google手写仍走官方SDK，不提供未经验证的镜像承诺。
+
+本轮仅使用`emulator-5554`，没有操作手机。ARM64已构建和核对包内库，真实OEM触控穿透、外接键鼠/插入点、照片选择器、勿扰振感、120/144Hz和真人连续识别仍应在目标设备复核。刷新率请求不保证实际帧率；本轮没有用新一轮空泛性能数字替代已有长串拼音的可复现报告。

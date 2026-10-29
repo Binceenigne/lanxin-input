@@ -6,10 +6,12 @@
 
 快捷手势与外设：`KeyGestureRouter`区分静止一秒录音、移动光标、双击滑动选择和删除手势；`GlobalInkArea`只从字母起笔接管临时手写，`CursorTouchpad`是编辑盘的可选模式。`ModularImeService`负责真实物理键事件、第二位AI建议及Tab采用，并由`CommitController`统一上屏；现有文本关键词仍为候选点按入口。当前构建与设备验收以[总验收记录](verification/meeting-acceptance.md)为准。
 
+按住语音：`speech/HoldSpeechSegments`约8秒封段、FIFO累计与当前段修订，最多两个等待段、一个推理及当前采集；`OfflineSpeech.startHeld`独立采集、合并UI最新revision并在松手时完成。取消清音频，饱和明确提示且保留已接收段，普通语音静默结束不变。见[边界、13项单元与35秒实际通道验证](verification/meeting-voice-hold.md)。
+
 
 会议外观/大屏源码：`core/KeyboardAppearance`定义质感、分离行及键帽尺寸边界，`core/Theme`保留新四浅四深与旧主题兼容；`data/AppearancePreferences`统一命名八色自定义校验。`ui/KeyboardBackground`后台有界解码与单次共享Glass雾化，`TypingRow`独立左右触区，`FloatingKeyboardViews`提供拖动/缩放；`KeyboardRoot.hardwareMode/hardwareAnchor/touchRegion`复用候选条并让外围触摸穿透，`selectionCard`提供强调色选中态。`PreferenceBundle`扩展外观、快捷手势与明确保存个人词库白名单，临时预览/秘密/授权不导出。源码与待测边界见[会议实施记录](verification/meeting-appearance.md)。
 
-背景裁剪：`settings/BackgroundCropDialog`共用`decodeSource/keyboardAspect/saveBackground`，依次处理有界本地EXIF解码、真实预览或布局比例、PNG与平均色保存；`MainActivity`仅负责IO调度及UI回调。裁剪保留宽屏真实比例，输出沿用1200×2400分配上限，唯一私有临时源在结束时删除；`BackgroundCropFlowTest`走真实Dialog和原生绘制链路，新增专项尚待主控执行。
+背景裁剪：`settings/BackgroundCropDialog`共用`decodeSource/keyboardAspect/saveBackground`，依次处理有界本地EXIF解码、真实预览或布局比例、PNG与平均色保存；`MainActivity`仅负责IO调度及UI回调。裁剪保留宽屏真实比例，输出沿用1200×2400分配上限，唯一私有临时源在结束时删除；照片与网格分开绘制，revision同时触发服务刷新并使背景缓存失效。`BackgroundCropFlowTest`走真实Dialog、当前设备尺寸和原生绘制链路，结果见[总验收](verification/meeting-acceptance.md)。
 
 原生交互修订：`HeightMotion`/`MotionProgress`按显示帧合并高度更新并限制长帧跃迁，`MotionFrameRate`在动画期间请求最高同分辨率刷新率；`TypingRow`复现参考节距并保留连续触控区域。`EditorDirectionPad`提供四扇区与中心选择，`CommitController.key`发送有时戳的虚拟键盘DPAD/Shift。`ClipboardHistory`在私有文件中保存完整本地历史，服务监听默认输入法可读的新复制事件，列表只加载短预览；多选操作与常用语频率/置顶保留。`KeyboardRoot.adjustBottomToolbar`实时预览三个底栏滑块，Vue与备份采用相同范围；`AiPanel`使用Lucide图标Tab与固定动作栏。见[实现、测试、帧数据与截图](verification/ui-refresh/README.md)。本条取代下方历史“仅系统当前剪贴板”描述。
 

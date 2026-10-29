@@ -1,0 +1,203 @@
+{
+  "apkSha256": "8ff45dc5c034eb8a629f28d426c783e00d14c5bd333cc6c72265c90d56dc4672",
+  "sizeBytes": 101417752,
+  "version": "0.1.0-alpha03",
+  "codeCheckpoint": "0638241",
+  "defaultDeviceBatches": [
+    {
+      "batch": 1,
+      "classes": [
+        "MeetingInteractionTest",
+        "ResourceDeploymentTest"
+      ],
+      "passed": 14,
+      "skipped": 0,
+      "failed": 0,
+      "seconds": "20.587",
+      "complete": true
+    },
+    {
+      "batch": 2,
+      "classes": [
+        "CorrectionWeightsTest",
+        "LongInputPerformanceTest",
+        "LookupIndexIntegrationTest",
+        "OfflineSpeechTest",
+        "RimeIntegrationTest",
+        "RimeUserDictionaryTest",
+        "TypingPerformanceDiagnosticTest"
+      ],
+      "passed": 14,
+      "skipped": 2,
+      "failed": 0,
+      "seconds": "29.47",
+      "complete": true
+    },
+    {
+      "batch": 3,
+      "classes": [
+        "AccessibilityCaptureTest",
+        "AiInteractionTest",
+        "AiPanelContractTest",
+        "AiPreferencesTest",
+        "AiProviderTest",
+        "AiWakeFlowTest",
+        "AiWordMemoryTest",
+        "BackgroundCropFlowTest",
+        "ClipboardHistoryTest",
+        "ClipboardPanelFlowTest",
+        "CompositionOverlayTest",
+        "CompositionTest",
+        "GhostCommitTest",
+        "HoldVoiceCaptureTest",
+        "ImeCandidateLifecycleTest",
+        "InkFadeTest",
+        "InkModelPreparationTest",
+        "InteractionRefreshTest",
+        "KeyboardGeometryTest",
+        "LocalStoreCacheTest",
+        "LucideDrawingTest",
+        "NativeAppearanceTest",
+        "ObservedCommitTest",
+        "PalettePanelTest",
+        "PanelMotionTest",
+        "PersonalLexiconTest",
+        "PersonalStorageTest",
+        "PreferenceBundleTest",
+        "ScreenCaptureLayoutTest",
+        "ScreenCaptureTest",
+        "SettingsWorkspaceReplayTest",
+        "ShortcutGestureTest",
+        "SoundPresetTest",
+        "ThemeProviderTest",
+        "ToolbarEditorTest",
+        "ToolbarPrefsTest",
+        "UiRefreshReplayTest"
+      ],
+      "passed": 171,
+      "skipped": 9,
+      "failed": 0,
+      "seconds": "61.391",
+      "complete": true
+    }
+  ],
+  "deviceTotals": {
+    "passed": 199,
+    "skipped": 11,
+    "failed": 0
+  },
+  "explicit": {
+    "capture": {
+      "case": "HoldVoiceCaptureTest#heldCaptureSurvivesThirtySecondsAndOnlyFinishesOnRelease",
+      "passed": 1,
+      "skipped": 0,
+      "failed": 0,
+      "seconds": "41.628",
+      "complete": true,
+      "apkSha256": "8ff45dc5c034eb8a629f28d426c783e00d14c5bd333cc6c72265c90d56dc4672"
+    },
+    "theme": {
+      "case": "ThemeProviderTest#realFlashReturnsStrictNamedEightColorTheme",
+      "passed": 1,
+      "skipped": 0,
+      "failed": 0,
+      "seconds": "1.701",
+      "complete": true,
+      "apkSha256": "8ff45dc5c034eb8a629f28d426c783e00d14c5bd333cc6c72265c90d56dc4672"
+    },
+    "ink": {
+      "case": "InkModelPreparationTest#prepareChineseWhenExplicitlyRequested",
+      "passed": 1,
+      "skipped": 0,
+      "failed": 0,
+      "seconds": "17.653",
+      "complete": true,
+      "apkSha256": "8ff45dc5c034eb8a629f28d426c783e00d14c5bd333cc6c72265c90d56dc4672"
+    },
+    "crop-final-phone": {
+      "case": "BackgroundCropFlowTest#realCropHonorsMeasuredAspectExifFallbackGeometryAndBoundedNativeRendering",
+      "passed": 1,
+      "skipped": 0,
+      "failed": 0,
+      "seconds": "9.416",
+      "complete": true,
+      "apkSha256": "8ff45dc5c034eb8a629f28d426c783e00d14c5bd333cc6c72265c90d56dc4672"
+    },
+    "crop-final-tablet": {
+      "case": "BackgroundCropFlowTest#realCropHonorsMeasuredAspectExifFallbackGeometryAndBoundedNativeRendering",
+      "passed": 1,
+      "skipped": 0,
+      "failed": 0,
+      "seconds": "9.799",
+      "complete": true,
+      "apkSha256": "8ff45dc5c034eb8a629f28d426c783e00d14c5bd333cc6c72265c90d56dc4672"
+    },
+    "replay-final-phone": {
+      "case": "SettingsWorkspaceReplayTest#realWorkspacePreviewsAndNativeSaveAcknowledgements",
+      "passed": 1,
+      "skipped": 0,
+      "failed": 0,
+      "seconds": "25.687",
+      "complete": true,
+      "apkSha256": "8ff45dc5c034eb8a629f28d426c783e00d14c5bd333cc6c72265c90d56dc4672"
+    },
+    "replay-final-tablet": {
+      "case": "SettingsWorkspaceReplayTest#realWorkspacePreviewsAndNativeSaveAcknowledgements",
+      "passed": 1,
+      "skipped": 0,
+      "failed": 0,
+      "seconds": "26.3",
+      "complete": true,
+      "apkSha256": "8ff45dc5c034eb8a629f28d426c783e00d14c5bd333cc6c72265c90d56dc4672"
+    }
+  },
+  "coreJunit": {
+    "tests": 97,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "appJunit": {
+    "tests": 56,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Error": 0,
+    "Fatal": 0,
+    "Warning": 128
+  },
+  "staticAssertions": 260,
+  "frontendTests": {
+    "tests": 19,
+    "executedBy": "meeting_vue_app",
+    "checks": [
+      "vue-tsc",
+      "production build",
+      "check:assets",
+      "offline demo build/check"
+    ]
+  },
+  "emulator": {
+    "api": 35,
+    "abi": "x86_64",
+    "version": "36.4.10",
+    "launcher": "emulator.exe",
+    "gpu": "host",
+    "virtualCores": 2,
+    "vulkan": false,
+    "phone": {
+      "width": 1080,
+      "height": 2400,
+      "density": 420
+    },
+    "tablet": {
+      "width": 1920,
+      "height": 1200,
+      "density": 240
+    }
+  },
+  "signatureV2": true,
+  "zipAlignment16Kb": true
+}
