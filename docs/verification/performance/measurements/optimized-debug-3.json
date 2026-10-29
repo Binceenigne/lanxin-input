@@ -1,0 +1,342 @@
+{
+  "label": "optimized-debug-3",
+  "source_commit": "1d2f6754a25f7d4ba5dcbce5d55e2b391abbdfd0",
+  "fresh_process_requested": true,
+  "native_optimization_verified": false,
+  "measurement": {
+    "schema": 1,
+    "stage": "all",
+    "rounds": 2,
+    "warmup_passes": 1,
+    "debuggable": true,
+    "sdk": 35,
+    "process_64_bit": true,
+    "abi": "x86_64",
+    "metrics": {
+      "english_asset_load_and_index": {
+        "unit": "ms",
+        "count": 1,
+        "p50": 1479.353024,
+        "p95": 1479.353024,
+        "max": 1479.353024,
+        "mean": 1479.353024,
+        "total": 1479.353024
+      },
+      "emoji_asset_load_and_index": {
+        "unit": "ms",
+        "count": 1,
+        "p50": 2914.178515,
+        "p95": 2914.178515,
+        "max": 2914.178515,
+        "mean": 2914.178515,
+        "total": 2914.178515
+      },
+      "english_asset_lines": {
+        "unit": "count",
+        "count": 1,
+        "p50": 48212,
+        "p95": 48212,
+        "max": 48212,
+        "mean": 48212,
+        "total": 48212
+      },
+      "emoji_asset_lines": {
+        "unit": "count",
+        "count": 1,
+        "p50": 4178,
+        "p95": 4178,
+        "max": 4178,
+        "mean": 4178,
+        "total": 4178
+      },
+      "learned_fixture_words": {
+        "unit": "count",
+        "count": 1,
+        "p50": 512,
+        "p95": 512,
+        "max": 512,
+        "mean": 512,
+        "total": 512
+      },
+      "english_first_query": {
+        "unit": "ms",
+        "count": 24,
+        "p50": 2.133831,
+        "p95": 9.239568,
+        "max": 9.387824,
+        "mean": 3.0484489999999997,
+        "total": 73.162776
+      },
+      "english_first_result_count": {
+        "unit": "count",
+        "count": 24,
+        "p50": 1,
+        "p95": 6,
+        "max": 9,
+        "mean": 2.125,
+        "total": 51
+      },
+      "emoji_first_query": {
+        "unit": "ms",
+        "count": 24,
+        "p50": 0.565557,
+        "p95": 3.118665,
+        "max": 3.789146,
+        "mean": 1.044619375,
+        "total": 25.070864999999998
+      },
+      "emoji_first_result_count": {
+        "unit": "count",
+        "count": 24,
+        "p50": 2,
+        "p95": 4,
+        "max": 4,
+        "mean": 2.375,
+        "total": 57
+      },
+      "first_query_fixture_count": {
+        "unit": "count",
+        "count": 1,
+        "p50": 24,
+        "p95": 24,
+        "max": 24,
+        "mean": 24,
+        "total": 24
+      },
+      "english_suggest": {
+        "unit": "ms",
+        "count": 96,
+        "p50": 0.54405,
+        "p95": 8.308635,
+        "max": 13.717214,
+        "mean": 1.3816804999999999,
+        "total": 132.641328
+      },
+      "english_result_count": {
+        "unit": "count",
+        "count": 96,
+        "p50": 3,
+        "p95": 12,
+        "max": 12,
+        "mean": 6,
+        "total": 576
+      },
+      "emoji_search": {
+        "unit": "ms",
+        "count": 96,
+        "p50": 0.033312,
+        "p95": 0.081174,
+        "max": 0.146947,
+        "mean": 0.04256777083333333,
+        "total": 4.086506
+      },
+      "emoji_result_count": {
+        "unit": "count",
+        "count": 96,
+        "p50": 4,
+        "p95": 4,
+        "max": 4,
+        "mean": 3.25,
+        "total": 312
+      },
+      "rime_start_roundtrip": {
+        "unit": "ms",
+        "count": 1,
+        "p50": 432.261278,
+        "p95": 432.261278,
+        "max": 432.261278,
+        "mean": 432.261278,
+        "total": 432.261278
+      },
+      "rime_serial_clear_roundtrip": {
+        "unit": "ms",
+        "count": 8,
+        "p50": 0.793177,
+        "p95": 1.266374,
+        "max": 1.266374,
+        "mean": 0.9069006249999999,
+        "total": 7.255204999999999
+      },
+      "rime_serial_key_roundtrip": {
+        "unit": "ms",
+        "count": 86,
+        "p50": 4.364945,
+        "p95": 11.850714,
+        "max": 14.384679,
+        "mean": 5.2991098023255825,
+        "total": 455.7234430000001
+      },
+      "rime_native_candidate_count": {
+        "unit": "count",
+        "count": 86,
+        "p50": 8,
+        "p95": 8,
+        "max": 8,
+        "mean": 7.790697674418604,
+        "total": 670
+      },
+      "rime_serial_commit_roundtrip": {
+        "unit": "ms",
+        "count": 8,
+        "p50": 0.897584,
+        "p95": 1.938068,
+        "max": 1.938068,
+        "mean": 1.06738825,
+        "total": 8.539106
+      },
+      "rime_burst_request_roundtrip": {
+        "unit": "ms",
+        "count": 102,
+        "p50": 75.112175,
+        "p95": 187.129413,
+        "max": 202.882155,
+        "mean": 85.80789172549017,
+        "total": 8752.404955999997
+      },
+      "rime_burst_batch_elapsed": {
+        "unit": "ms",
+        "count": 2,
+        "p50": 177.766908,
+        "p95": 203.406435,
+        "max": 203.406435,
+        "mean": 190.5866715,
+        "total": 381.173343
+      },
+      "rime_burst_submitted": {
+        "unit": "count",
+        "count": 2,
+        "p50": 51,
+        "p95": 51,
+        "max": 51,
+        "mean": 51,
+        "total": 102
+      },
+      "rime_burst_delivered": {
+        "unit": "count",
+        "count": 2,
+        "p50": 51,
+        "p95": 51,
+        "max": 51,
+        "mean": 51,
+        "total": 102
+      },
+      "rime_burst_commit_count": {
+        "unit": "count",
+        "count": 2,
+        "p50": 4,
+        "p95": 4,
+        "max": 4,
+        "mean": 4,
+        "total": 8
+      },
+      "render_width_pixels": {
+        "unit": "count",
+        "count": 1,
+        "p50": 1080,
+        "p95": 1080,
+        "max": 1080,
+        "mean": 1080,
+        "total": 1080
+      },
+      "render_height_limit_pixels": {
+        "unit": "count",
+        "count": 1,
+        "p50": 1050,
+        "p95": 1050,
+        "max": 1050,
+        "mean": 1050,
+        "total": 1050
+      },
+      "render_fixture_frame_count": {
+        "unit": "count",
+        "count": 1,
+        "p50": 60,
+        "p95": 60,
+        "max": 60,
+        "mean": 60,
+        "total": 60
+      },
+      "root_frame_bind_cpu": {
+        "unit": "ms",
+        "count": 360,
+        "p50": 0.787459,
+        "p95": 2.31301,
+        "max": 7.834698,
+        "mean": 0.943460847222222,
+        "total": 339.6459049999999
+      },
+      "candidate_new_views": {
+        "unit": "count",
+        "count": 360,
+        "p50": 0,
+        "p95": 0,
+        "max": 0,
+        "mean": 0,
+        "total": 0
+      },
+      "candidate_view_count": {
+        "unit": "count",
+        "count": 360,
+        "p50": 15,
+        "p95": 15,
+        "max": 15,
+        "mean": 15,
+        "total": 5400
+      },
+      "root_measure_layout_cpu": {
+        "unit": "ms",
+        "count": 360,
+        "p50": 0.494122,
+        "p95": 1.86972,
+        "max": 6.770018,
+        "mean": 0.7380966444444441,
+        "total": 265.7147919999999
+      },
+      "candidate_software_draw_cpu": {
+        "unit": "ms",
+        "count": 360,
+        "p50": 0.311368,
+        "p95": 1.466372,
+        "max": 5.121562,
+        "mean": 0.4854825555555554,
+        "total": 174.77371999999994
+      },
+      "overlay_software_draw_cpu": {
+        "unit": "ms",
+        "count": 360,
+        "p50": 0.076471,
+        "p95": 0.223844,
+        "max": 1.746574,
+        "mean": 0.09966243888888886,
+        "total": 35.87847799999999
+      },
+      "key_down_handler_cpu": {
+        "unit": "ms",
+        "count": 24,
+        "p50": 0.01693,
+        "p95": 0.044048,
+        "max": 1.765128,
+        "mean": 0.09369491666666667,
+        "total": 2.248678
+      },
+      "key_software_draw_cpu": {
+        "unit": "ms",
+        "count": 24,
+        "p50": 0.069104,
+        "p95": 0.436101,
+        "max": 6.3813,
+        "mean": 0.3629887916666667,
+        "total": 8.711731
+      },
+      "diagnostic_total": {
+        "unit": "ms",
+        "count": 1,
+        "p50": 8320.99836,
+        "p95": 8320.99836,
+        "max": 8320.99836,
+        "mean": 8320.99836,
+        "total": 8320.99836
+      }
+    }
+  }
+}

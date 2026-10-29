@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Bundle
+import android.os.Debug
 import android.os.SystemClock
 import android.view.ContextThemeWrapper
 import android.view.MotionEvent
@@ -58,7 +59,20 @@ class TypingPerformanceDiagnosticTest {
         private val samples=linkedMapOf<String,Samples>()
         fun duration(name:String,nanos:Long){samples.getOrPut(name){Samples("ms")}.add(nanos/1_000_000.0)}
         fun count(name:String,count:Int){samples.getOrPut(name){Samples("count")}.add(count.toDouble())}
+        fun gauge(name:String,value:Long,unit:String){samples.getOrPut(name){Samples(unit)}.add(value.toDouble())}
         fun json()=JSONObject().apply {samples.forEach {(name,values)->put(name,values.json())}}
+    }
+
+    private fun runtimeStats():Map<String,Long> = listOf("art.gc.gc-count","art.gc.gc-time","art.gc.bytes-allocated","art.gc.bytes-freed","art.gc.blocking-gc-count","art.gc.blocking-gc-time")
+        .mapNotNull {name->Debug.getRuntimeStat(name)?.toLongOrNull()?.let {name to it}}.toMap()
+    private fun phaseStats(metrics:Metrics,name:String,before:Map<String,Long>){
+        val after=runtimeStats()
+        before.forEach {(key,value)->after[key]?.let {current->
+            val unit=if("bytes" in key)"bytes"else if(key.endsWith("time"))"ms"else"count"
+            metrics.gauge(name+"_"+key.removePrefix("art.gc.").replace('-','_'),(current-value).coerceAtLeast(0),unit)
+        }}
+        val runtime=Runtime.getRuntime();metrics.gauge(name+"_heap_used_end",runtime.totalMemory()-runtime.freeMemory(),"bytes")
+        metrics.gauge(name+"_heap_committed_end",runtime.totalMemory(),"bytes")
     }
 
     @Test fun fixedSyntheticComponentBenchmarks(){
@@ -70,12 +84,13 @@ class TypingPerformanceDiagnosticTest {
         val learnedCount=(arguments.getString("typingPerfLearnedWords")?.toIntOrNull()?:512).coerceIn(0,5000)
         val metrics=Metrics();val started=SystemClock.elapsedRealtimeNanos()
         val frames=mutableListOf<EngineFrame>()
-        if(stage!="rime")frames.addAll(lexical(metrics,rounds,learnedCount,stage!="render"))
-        if(stage!="lexical")frames.addAll(rime(metrics,if(stage=="render")1 else rounds,stage!="render"))
-        if(stage=="all"||stage=="render")render(metrics,frames,rounds)
+        if(stage!="rime"){val before=runtimeStats();frames.addAll(lexical(metrics,rounds,learnedCount,stage!="render"));phaseStats(metrics,"lexical",before)}
+        if(stage!="lexical"){val before=runtimeStats();frames.addAll(rime(metrics,if(stage=="render")1 else rounds,stage!="render"));phaseStats(metrics,"rime",before)}
+        if(stage=="all"||stage=="render"){val before=runtimeStats();render(metrics,frames,rounds);phaseStats(metrics,"render",before)}
         metrics.duration("diagnostic_total",SystemClock.elapsedRealtimeNanos()-started)
         val report=JSONObject().put("schema",1).put("stage",stage).put("rounds",rounds)
             .put("warmup_passes",1).put("debuggable",BuildConfig.DEBUG)
+            .put("english_pair",arguments.getString("typingPerfEnglishPair")=="true")
             .put("sdk",android.os.Build.VERSION.SDK_INT).put("process_64_bit",android.os.Process.is64Bit())
             .put("abi",android.os.Build.SUPPORTED_ABIS.firstOrNull().orEmpty()).put("metrics",metrics.json())
         instrumentation.sendStatus(2,Bundle().apply {putString("stream","TYPING_PERF_JSON $report\n")})
@@ -98,6 +113,17 @@ class TypingPerformanceDiagnosticTest {
             .mapIndexed {index,word->word to index%31+1}.toMap()
         metrics.count("learned_fixture_words",learned.size)
         val queries=listOf("he","hel","hello","helo","teh","smile","xiaolian","thumbsup","zhongguo","qwerty","can't","work")
+        if(measureQueries){
+            // Separate first cache misses from the original, comparable warm-query fixture.
+            val firstQueries=listOf("abacus","antelope","balloon","bicycle","calendar","dolphin","elephant","flower","giraffe","hamburger","island","jacket","kangaroo","lemon","mountain","notebook","octopus","penguin","rainbow","snowman","telephone","umbrella","笑脸","太阳")
+            for(query in firstQueries){
+                started=SystemClock.elapsedRealtimeNanos();val suggestions=english.suggest(query,learned)
+                metrics.duration("english_first_query",SystemClock.elapsedRealtimeNanos()-started);metrics.count("english_first_result_count",suggestions.size)
+                started=SystemClock.elapsedRealtimeNanos();val icons=emojis.search(query,4)
+                metrics.duration("emoji_first_query",SystemClock.elapsedRealtimeNanos()-started);metrics.count("emoji_first_result_count",icons.size)
+            }
+            metrics.count("first_query_fixture_count",firstQueries.size)
+        }
         queries.forEach {english.suggest(it,learned);emojis.search(it,4)}
         val frames=mutableListOf<EngineFrame>()
         repeat(if(measureQueries)rounds*4 else 1){pass->queries.forEach {query->
@@ -107,6 +133,27 @@ class TypingPerformanceDiagnosticTest {
             if(measureQueries){metrics.duration("emoji_search",SystemClock.elapsedRealtimeNanos()-started);metrics.count("emoji_result_count",icons.size)}
             if(pass==0)frames.add(EngineFrame(raw=query,preview=query,candidates=(suggestions.take(6)+icons).distinct().mapIndexed {index,text->Candidate(text,index=index)}))
         }}
+        if(measureQueries&&arguments.getString("typingPerfEnglishPair")=="true"){
+            val byInitial=words.map {it.trim().lowercase(java.util.Locale.ROOT)}.filter {it.length in 1..32&&it.all {c->c in 'a'..'z'||c=='\''}}.distinct().groupBy {it.first()}
+            // The exact old implementation runs in the same process, against the same
+            // words/counts. Alternate order so neither implementation always runs first.
+            fun reference(raw:String):List<String> {
+                val q=raw.lowercase(java.util.Locale.ROOT);val dictionary=(byInitial[q.first()].orEmpty()+learned.keys).distinct()
+                val exact=dictionary.filter {it.startsWith(q)}.sortedWith(compareByDescending<String>{learned[it]?:0}.thenBy {it.length})
+                val corrected=if(q.length>=3)dictionary.filter {kotlin.math.abs(it.length-q.length)<=1&&EnglishEngine.distance(q,it)<=1}.sortedByDescending {learned[it]?:0}else emptyList()
+                return (listOf(raw)+exact+corrected).distinctBy {it.lowercase(java.util.Locale.ROOT)}.take(12).map {if(raw.first().isUpperCase())it.replaceFirstChar(Char::uppercaseChar)else it}
+            }
+            queries.forEach {assertTrue("Paired English warmup results differ",reference(it)==english.suggest(it,learned))}
+            val before=runtimeStats()
+            repeat(rounds*4){pass->queries.forEachIndexed {index,query->
+                lateinit var indexed:List<String>;lateinit var previous:List<String>
+                fun current(){val begin=SystemClock.elapsedRealtimeNanos();indexed=english.suggest(query,learned);metrics.duration("english_pair_indexed",SystemClock.elapsedRealtimeNanos()-begin)}
+                fun old(){val begin=SystemClock.elapsedRealtimeNanos();previous=reference(query);metrics.duration("english_pair_reference",SystemClock.elapsedRealtimeNanos()-begin)}
+                if((pass+index)%2==0){current();old()}else{old();current()}
+                assertTrue("Paired English recall/order differs",indexed==previous)
+            }}
+            phaseStats(metrics,"english_pair",before)
+        }
         return frames
     }
 

@@ -1,0 +1,297 @@
+{
+  "label": "baseline-debug-3",
+  "source_commit": "1d2f6754a25f7d4ba5dcbce5d55e2b391abbdfd0",
+  "fresh_process_requested": true,
+  "native_optimization_verified": false,
+  "measurement": {
+    "schema": 1,
+    "stage": "all",
+    "rounds": 2,
+    "warmup_passes": 1,
+    "debuggable": true,
+    "sdk": 35,
+    "process_64_bit": true,
+    "abi": "x86_64",
+    "metrics": {
+      "english_asset_load_and_index": {
+        "unit": "ms",
+        "count": 1,
+        "p50": 471.07956,
+        "p95": 471.07956,
+        "max": 471.07956,
+        "mean": 471.07956,
+        "total": 471.07956
+      },
+      "emoji_asset_load_and_index": {
+        "unit": "ms",
+        "count": 1,
+        "p50": 552.256616,
+        "p95": 552.256616,
+        "max": 552.256616,
+        "mean": 552.256616,
+        "total": 552.256616
+      },
+      "english_asset_lines": {
+        "unit": "count",
+        "count": 1,
+        "p50": 48212,
+        "p95": 48212,
+        "max": 48212,
+        "mean": 48212,
+        "total": 48212
+      },
+      "emoji_asset_lines": {
+        "unit": "count",
+        "count": 1,
+        "p50": 4178,
+        "p95": 4178,
+        "max": 4178,
+        "mean": 4178,
+        "total": 4178
+      },
+      "learned_fixture_words": {
+        "unit": "count",
+        "count": 1,
+        "p50": 512,
+        "p95": 512,
+        "max": 512,
+        "mean": 512,
+        "total": 512
+      },
+      "english_suggest": {
+        "unit": "ms",
+        "count": 96,
+        "p50": 0.843619,
+        "p95": 3.738839,
+        "max": 4.420371,
+        "mean": 1.340227427083333,
+        "total": 128.66183299999997
+      },
+      "english_result_count": {
+        "unit": "count",
+        "count": 96,
+        "p50": 3,
+        "p95": 12,
+        "max": 12,
+        "mean": 6,
+        "total": 576
+      },
+      "emoji_search": {
+        "unit": "ms",
+        "count": 96,
+        "p50": 22.86586,
+        "p95": 29.453461,
+        "max": 33.131115,
+        "mean": 23.375712770833335,
+        "total": 2244.0684260000003
+      },
+      "emoji_result_count": {
+        "unit": "count",
+        "count": 96,
+        "p50": 4,
+        "p95": 4,
+        "max": 4,
+        "mean": 3.25,
+        "total": 312
+      },
+      "rime_start_roundtrip": {
+        "unit": "ms",
+        "count": 1,
+        "p50": 318.475642,
+        "p95": 318.475642,
+        "max": 318.475642,
+        "mean": 318.475642,
+        "total": 318.475642
+      },
+      "rime_serial_clear_roundtrip": {
+        "unit": "ms",
+        "count": 8,
+        "p50": 1.339883,
+        "p95": 5.775254,
+        "max": 5.775254,
+        "mean": 1.713519125,
+        "total": 13.708153
+      },
+      "rime_serial_key_roundtrip": {
+        "unit": "ms",
+        "count": 86,
+        "p50": 2.526843,
+        "p95": 6.596882,
+        "max": 8.582021,
+        "mean": 2.9602566046511622,
+        "total": 254.58206799999996
+      },
+      "rime_native_candidate_count": {
+        "unit": "count",
+        "count": 86,
+        "p50": 8,
+        "p95": 8,
+        "max": 8,
+        "mean": 7.790697674418604,
+        "total": 670
+      },
+      "rime_serial_commit_roundtrip": {
+        "unit": "ms",
+        "count": 8,
+        "p50": 1.24657,
+        "p95": 3.358009,
+        "max": 3.358009,
+        "mean": 1.687388625,
+        "total": 13.499109
+      },
+      "rime_burst_request_roundtrip": {
+        "unit": "ms",
+        "count": 102,
+        "p50": 38.79824,
+        "p95": 92.635526,
+        "max": 97.408795,
+        "mean": 42.38734863725491,
+        "total": 4323.509561000001
+      },
+      "rime_burst_batch_elapsed": {
+        "unit": "ms",
+        "count": 2,
+        "p50": 86.016235,
+        "p95": 97.664853,
+        "max": 97.664853,
+        "mean": 91.840544,
+        "total": 183.681088
+      },
+      "rime_burst_submitted": {
+        "unit": "count",
+        "count": 2,
+        "p50": 51,
+        "p95": 51,
+        "max": 51,
+        "mean": 51,
+        "total": 102
+      },
+      "rime_burst_delivered": {
+        "unit": "count",
+        "count": 2,
+        "p50": 51,
+        "p95": 51,
+        "max": 51,
+        "mean": 51,
+        "total": 102
+      },
+      "rime_burst_commit_count": {
+        "unit": "count",
+        "count": 2,
+        "p50": 4,
+        "p95": 4,
+        "max": 4,
+        "mean": 4,
+        "total": 8
+      },
+      "render_width_pixels": {
+        "unit": "count",
+        "count": 1,
+        "p50": 1080,
+        "p95": 1080,
+        "max": 1080,
+        "mean": 1080,
+        "total": 1080
+      },
+      "render_height_limit_pixels": {
+        "unit": "count",
+        "count": 1,
+        "p50": 1050,
+        "p95": 1050,
+        "max": 1050,
+        "mean": 1050,
+        "total": 1050
+      },
+      "render_fixture_frame_count": {
+        "unit": "count",
+        "count": 1,
+        "p50": 60,
+        "p95": 60,
+        "max": 60,
+        "mean": 60,
+        "total": 60
+      },
+      "root_frame_bind_cpu": {
+        "unit": "ms",
+        "count": 360,
+        "p50": 0.504143,
+        "p95": 1.485206,
+        "max": 7.819697,
+        "mean": 0.6871848277777777,
+        "total": 247.38653799999997
+      },
+      "candidate_new_views": {
+        "unit": "count",
+        "count": 360,
+        "p50": 11,
+        "p95": 13,
+        "max": 13,
+        "mean": 10.633333333333333,
+        "total": 3828
+      },
+      "candidate_view_count": {
+        "unit": "count",
+        "count": 360,
+        "p50": 12,
+        "p95": 14,
+        "max": 14,
+        "mean": 11.633333333333333,
+        "total": 4188
+      },
+      "root_measure_layout_cpu": {
+        "unit": "ms",
+        "count": 360,
+        "p50": 0.240075,
+        "p95": 0.929966,
+        "max": 4.431156,
+        "mean": 0.35267668055555573,
+        "total": 126.96360500000007
+      },
+      "candidate_software_draw_cpu": {
+        "unit": "ms",
+        "count": 360,
+        "p50": 0.13792,
+        "p95": 0.646512,
+        "max": 3.483935,
+        "mean": 0.22237483333333327,
+        "total": 80.05493999999997
+      },
+      "overlay_software_draw_cpu": {
+        "unit": "ms",
+        "count": 360,
+        "p50": 0.154212,
+        "p95": 0.476209,
+        "max": 2.201976,
+        "mean": 0.18876080277777768,
+        "total": 67.95388899999996
+      },
+      "key_down_handler_cpu": {
+        "unit": "ms",
+        "count": 24,
+        "p50": 0.005796,
+        "p95": 0.113045,
+        "max": 0.742233,
+        "mean": 0.049271249999999996,
+        "total": 1.18251
+      },
+      "key_software_draw_cpu": {
+        "unit": "ms",
+        "count": 24,
+        "p50": 0.018021,
+        "p95": 0.115534,
+        "max": 0.149885,
+        "mean": 0.0375655,
+        "total": 0.901572
+      },
+      "diagnostic_total": {
+        "unit": "ms",
+        "count": 1,
+        "p50": 5817.237156,
+        "p95": 5817.237156,
+        "max": 5817.237156,
+        "mean": 5817.237156,
+        "total": 5817.237156
+      }
+    }
+  }
+}

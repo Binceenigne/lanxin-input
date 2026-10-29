@@ -198,12 +198,55 @@ class AiInteractionTest {
             assertTrue(root.ai.text.toString().startsWith("指令 · "))
             assertFalse(descendants(slot).filterIsInstance<TextView>().any {it.text=="取消" || it.text=="生成 ↵"})
             descendants(slot).filterIsInstance<TextView>().single {it.text=="你"}.performClick()
-            assertEquals(listOf("candidate:0"),actions)
+            assertEquals(listOf("candidate:0:0"),actions)
             root.frame(EngineFrame());root.promptControls("写作要求");layout(root)
             assertSame(slot,root.getChildAt(1));assertEquals(root.dp(42),slot.height)
             val controls=descendants(slot).filterIsInstance<TextView>()
             assertEquals(setOf("取消","语音","手写","生成 ↵"),controls.map {it.text.toString()}.toSet())
-            controls.single {it.text=="生成 ↵"}.performClick();assertEquals(listOf("candidate:0","ai_prompt_send"),actions)
+            controls.single {it.text=="生成 ↵"}.performClick();assertEquals(listOf("candidate:0:0","ai_prompt_send"),actions)
+        }}
+    }
+    @Test fun candidateRebindingReusesViewsAndRejectsFingerDownOnAnOlderList(){
+        val instrumentation=InstrumentationRegistry.getInstrumentation();val actions=mutableListOf<String>()
+        withRoot({actions+=it}) {root->instrumentation.runOnMainSync {
+            val first=EngineFrame(raw="ni",preedit="ni",candidates=listOf(Candidate("你",index=0),Candidate("呢",index=1)),candidateVersion=91)
+            root.frame(first);layout(root)
+            val slot=root.getChildAt(1);val hierarchy=descendants(slot)
+            val label=hierarchy.filterIsInstance<TextView>().single {it.text=="你"}
+            val started=SystemClock.uptimeMillis();touch(label,MotionEvent.ACTION_DOWN,started)
+            root.frame(first.copy(raw="hao",preedit="hao",candidates=listOf(Candidate("好",index=0),Candidate("号",index=1)),candidateVersion=92));layout(root)
+            assertSameHierarchy(hierarchy,slot);assertEquals("好",label.text.toString())
+            label.performClick();assertTrue("Old press was retargeted to a new candidate",actions.isEmpty())
+            touch(label,MotionEvent.ACTION_CANCEL,started)
+            label.performClick();assertEquals(listOf("candidate:92:0"),actions)
+            touch(label,MotionEvent.ACTION_DOWN,started);label.performLongClick();touch(label,MotionEvent.ACTION_UP,started)
+            root.frame(first.copy(candidateVersion=93));layout(root)
+            actions.clear();label.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK,null)
+            assertEquals(listOf("candidate:93:0"),actions)
+            root.candidateOnly(listOf("好的","朋友"),true){};val associated=descendants(slot)
+            root.candidateOnly(listOf("明天","再见"),true){};assertSameHierarchy(associated,slot)
+            assertEquals(root.dp(42),slot.height)
+        }}
+    }
+    @Test fun newAssociationResetsHorizontalScrollButKeywordRedrawKeepsIt(){
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        withRoot {root->instrumentation.runOnMainSync {
+            root.candidateOnly(List(16){"固定测试联想$it"},true){};layout(root)
+            val scroll=descendants(root.getChildAt(1)).filterIsInstance<android.widget.HorizontalScrollView>().single()
+            scroll.scrollTo(400,0);assertTrue(scroll.scrollX>0)
+            root.setKeywordEntry("AI"){};layout(root);assertTrue(scroll.scrollX>0)
+            root.candidateOnly(listOf("下一组","首候选"),true){};layout(root);assertEquals(0,scroll.scrollX)
+        }}
+    }
+    @Test fun cachedToolbarReturnsWithoutStuckPressScaleOrDelayedRelease(){
+        val instrumentation=InstrumentationRegistry.getInstrumentation();val actions=mutableListOf<String>()
+        withRoot({actions+=it}) {root->instrumentation.runOnMainSync {
+            val menu=descendants(root.getChildAt(1)).filterIsInstance<KeyView>().single {it.spec.action=="menu"}
+            val started=SystemClock.uptimeMillis();touch(menu,MotionEvent.ACTION_DOWN,started);menu.scaleX=.96f;menu.scaleY=.96f
+            root.panel("测试面板","test");root.keyboard(InputMode.ZH26);layout(root)
+            assertSame(menu,descendants(root.getChildAt(1)).filterIsInstance<KeyView>().single {it.spec.action=="menu"})
+            assertEquals(1f,menu.scaleX,0f);assertEquals(1f,menu.scaleY,0f)
+            touch(menu,MotionEvent.ACTION_UP,started);assertTrue(actions.isEmpty())
         }}
     }
 }

@@ -107,7 +107,7 @@ class KeyboardGeometryTest {
         val i=InstrumentationRegistry.getInstrumentation()
         i.runOnMainSync {
             val prefs=AppPrefs(i.targetContext);val feedback=Feedback(i.targetContext,prefs);val actions=mutableListOf<String>();val root=KeyboardRoot(i.targetContext,prefs,feedback){actions.add(it)}
-            fun labels(v:View):List<android.widget.TextView> = if(v is android.widget.TextView)listOf(v)else if(v is ViewGroup)(0 until v.childCount).flatMap {labels(v.getChildAt(it))}else emptyList()
+            fun labels(v:View):List<android.widget.TextView> = if(v.visibility!=View.VISIBLE)emptyList()else if(v is android.widget.TextView)listOf(v)else if(v is ViewGroup)(0 until v.childCount).flatMap {labels(v.getChildAt(it))}else emptyList()
             try {
                 root.keyboard(InputMode.ZH26)
                 val frame=EngineFrame(raw="ni",preedit="ni",candidates=listOf(Candidate("你",index=7),Candidate("拟",index=12)))
@@ -115,7 +115,7 @@ class KeyboardGeometryTest {
                 var aiTaps=0;root.setAiCandidate("好吗"){aiTaps++}
                 val slot=root.getChildAt(1);val text=labels(slot)
                 assertEquals(listOf("你","好吗","拟"),text.map {it.text.toString()})
-                text[0].performClick();text[2].performClick();text[1].performClick();assertEquals(listOf("candidate:7","candidate:12"),actions);assertEquals(1,aiTaps);assertEquals(frame,root.lastFrame)
+                text[0].performClick();text[2].performClick();text[1].performClick();assertEquals(listOf("candidate:0:7","candidate:0:12"),actions);assertEquals(1,aiTaps);assertEquals(frame,root.lastFrame)
                 text[1].performLongClick();assertEquals("ai_settings:wake",actions.last())
                 var association="";root.candidateOnly(listOf("本地联想"),true){association=it}
                 assertEquals(listOf("本地联想","好吗"),labels(slot).map {it.text.toString()})
@@ -123,7 +123,8 @@ class KeyboardGeometryTest {
                 val localRow=(slot as ViewGroup).getChildAt(0);root.clearAiCandidate();assertSame(localRow,slot.getChildAt(0))
                 labels(slot).single().performClick();assertEquals("本地联想",association);assertEquals(root.dp(42),slot.layoutParams.height)
                 root.frame(EngineFrame());root.setAiCandidate("继续"){}
-                val close=(0 until slot.childCount).map {slot.getChildAt(it)}.filterIsInstance<KeyView>().single {it.spec.action=="close_associations"}
+                fun keys(v:View):List<KeyView> = if(v is KeyView)listOf(v)else if(v is ViewGroup)(0 until v.childCount).flatMap {keys(v.getChildAt(it))}else emptyList()
+                val close=keys(slot).single {it.spec.action=="close_associations"}
                 close.performClick();assertEquals("close_associations",actions.last())
             }finally{root.dispose();feedback.close()}
         }

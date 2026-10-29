@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+候选渲染性能：`KeyboardRoot`复用候选行/文字View并拒绝按下后已换绑定的点击；`CompositionOverlay`缓存可见状态和纠错范围，避免辅助候选返回时重复拼写排版。独立诊断入口`tools/typing_performance.py`显式运行固定合成数据，不记录真实输入；详见[性能测量](verification/performance/README.md)。
+
 右上AI建议学习：`core/AiWordHistory`以有界个人词和聚合曝光/采用次数记录学习；`data/AiWordMemory`接入本地频率存储、实际读音检索、备份和清除。`CommitController`将宿主提交与可验证采纳分开，只有确认写入的建议才进入记忆。隐私或关闭学习时不写入也不提供个人候选。
 
 幽灵文本：`CommitController.ghost`默认只暂存建议与宿主快照，`acceptGhost`是采用写入点；可选`aiPreviewMode=composing`保留旧组合区实现。`ui/CompletionPreview.kt`根据CursorAnchorInfo绘制不可触摸的IME子窗口，`CompositionOverlay.completionText`提供安全回退。Vue AI设置、原生设置白名单与PreferenceBundle统一默认`visual`。见[专项验证](verification/ai/ghost-preview.md)。

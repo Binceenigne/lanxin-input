@@ -1,12 +1,14 @@
 package me.djyx.modularime.core
 
 enum class InputMode(val label: String) { ZH26("中文 26 键"), ZH9("中文九键"), EN26("English"), NUMBERS("数字"), SYMBOLS("符号") }
-data class Candidate(val text: String, val comment: String = "", val index: Int = 0)
+enum class CandidateSource { NATIVE, RAW, ENGLISH, EMOJI, MEMORY }
+data class Candidate(val text: String, val comment: String = "", val index: Int = 0,val source:CandidateSource=CandidateSource.NATIVE)
 data class EngineFrame(
     val raw: String = "", val preedit: String = "", val preview: String = "",
     val candidates: List<Candidate> = emptyList(), val commit: String = "",
     val hasNext: Boolean = false, val page: Int = 0, val handled: Boolean = true,
-    val selectionStart:Int=0,val selectionEnd:Int=0,val caret:Int=0,val rawCaret:Int=0
+    val selectionStart:Int=0,val selectionEnd:Int=0,val caret:Int=0,val rawCaret:Int=0,
+    val candidateVersion:Long=0
 )
 data class SessionStamp(val epoch: Long, val revision: Long)
 /** Main-thread owned. Captured stamps never survive focus, cursor, or privacy changes. */

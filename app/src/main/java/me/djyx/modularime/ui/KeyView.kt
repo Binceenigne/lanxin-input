@@ -124,5 +124,9 @@ class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,pri
         return true
     }
     override fun performClick():Boolean {super.performClick();action(if(aiGhostAvailable)"accept_ai"else spec.action);return true}
-    override fun onDetachedFromWindow(){h.removeCallbacksAndMessages(null);animate().cancel();super.onDetachedFromWindow()}
+    fun resetTransientState(){
+        h.removeCallbacksAndMessages(null);animate().cancel();pointer=-1;held=false;flick=false;repeated=false;movedCursor=false
+        visual=0f;aiCharge=0f;aiPulse=0;scaleX=1f;scaleY=1f;isPressed=false;invalidate()
+    }
+    override fun onDetachedFromWindow(){resetTransientState();super.onDetachedFromWindow()}
 }

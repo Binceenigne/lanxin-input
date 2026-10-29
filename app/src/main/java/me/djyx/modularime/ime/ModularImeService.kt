@@ -17,6 +17,7 @@ import me.djyx.modularime.core.*
 import me.djyx.modularime.data.*
 import me.djyx.modularime.engine.RimeEngine
 import me.djyx.modularime.engine.AssociationEngine
+import me.djyx.modularime.engine.AuxiliaryLookup
 import me.djyx.modularime.handwriting.InkProvider
 import me.djyx.modularime.settings.MainActivity
 import me.djyx.modularime.speech.*
@@ -41,6 +42,7 @@ class ModularImeService:InputMethodService() {
     private val predictionEligibility=PredictionEligibility()
     private var readings:PinyinReadingValidator?=null
     private val localWorker=java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val auxiliary=AuxiliaryLookup()
     private var clipboardRequest=0L
     private fun clearAssociations(){associationRequest++;associationItems=emptyList();associationAnchor=""}
     private fun speechLanguage()=prefs.text("speechLanguage","keyboard").let {if(it in setOf("auto","zh","en"))it else if(mode==InputMode.EN26)"en"else"auto"}
@@ -74,14 +76,14 @@ class ModularImeService:InputMethodService() {
     private fun expandedCandidates(reset:Boolean){
         val ui=root?:return
         if(reset){candidateRequest++;expandedCandidates.clear();candidateLoading=false}
-        if(!chinese() || PreeditMapping.hasInvalidUmlautInput(frame.raw)){ui.candidateBoard(frame);return}
+        if(!chinese() || PreeditMapping.hasInvalidUmlautInput(frame.raw)){publishCandidateBoard(frame,frameStamp);return}
         if(candidateLoading)return
         candidateLoading=true;val ticket=candidateRequest;val stamp=gate.stamp()
-        if(reset)ui.candidateBoard(frame.copy(candidates=emptyList(),hasNext=true))
+        if(reset)publishCandidateBoard(frame.copy(candidates=emptyList(),hasNext=true),frameStamp)
         engine.command(stamp,10,expandedCandidates.size){result->
-            if(ticket!=candidateRequest||!gate.accepts(stamp)||ui.panel!="candidates")return@command
+            if(ticket!=candidateRequest||!gate.accepts(stamp)||root!==ui||ui.panel!="candidates")return@command
             candidateLoading=false
-            result.onSuccess {batch->expandedCandidates.addAll(batch.candidates);ui.candidateBoard(batch.copy(candidates=expandedCandidates.toList()))}
+            result.onSuccess {batch->expandedCandidates.addAll(batch.candidates);publishCandidateBoard(batch.copy(candidates=expandedCandidates.toList()),stamp)}
                 .onFailure {ui.notice("候选加载失败，请返回重试")}
         }
     }
@@ -115,6 +117,22 @@ class ModularImeService:InputMethodService() {
     private var previous=InputMode.ZH26
     private var shift=false
     private var frame=EngineFrame()
+    private var frameStamp=SessionStamp(0,0)
+    private var candidateVersion=0L
+    private var candidateSnapshot:CandidateSnapshot?=null
+    private var expandedSnapshot:CandidateSnapshot?=null
+    private var expandedFrame:EngineFrame?=null
+    private fun publishFrame(value:EngineFrame,stamp:SessionStamp,holdCandidates:Boolean=false){
+        frame=value.copy(commit="",candidateVersion=++candidateVersion);frameStamp=stamp
+        candidateSnapshot=CandidateSnapshot(frame.candidateVersion,stamp,mode,frame.raw,frame.candidates)
+        root?.frame(frame,holdCandidates)
+    }
+    private fun publishCandidateBoard(value:EngineFrame,stamp:SessionStamp){
+        val displayed=value.copy(candidateVersion=++candidateVersion)
+        expandedFrame=displayed
+        expandedSnapshot=CandidateSnapshot(displayed.candidateVersion,stamp,mode,displayed.raw,displayed.candidates,true)
+        root?.candidateBoard(displayed)
+    }
     private var en=""
     private var engineAvailable=false
     private var nativePending=0
@@ -386,13 +404,13 @@ class ModularImeService:InputMethodService() {
                     english=words;emojis=icons;lexicalReady=true
                     emojiItems=emojis.all().distinctBy {it.replace("\uFE0F","")}
                     expressionValues=(emojiItems+kaomojiGroups.values.flatten()).toSet()
-                    if(active&&viewVisible){if(root?.panel=="emoji")showEmoji()else if(mode==InputMode.EN26&&en.isNotEmpty())updateEnglish()}
+                    if(active&&viewVisible){if(root?.panel=="emoji")showEmoji()else if(mode==InputMode.EN26&&en.isNotEmpty())updateEnglish()else if(chinese()&&frame.raw.isNotEmpty()&&gate.accepts(frameStamp))requestAuxiliary(frame,frameStamp)}
                 }.onFailure {lexicalFailed=true;if(root?.panel=="emoji")showEmoji()}
             }
             val result=runCatching {assets.open("rime/han_readings.tsv").bufferedReader().useLines {lines->
                 PinyinReadingValidator(lines.mapNotNull {line->val parts=line.split('\t');if(parts.size==2)parts[0] to parts[1].split(',')else null}.toMap())
             }}.getOrNull()
-            main.post {if(!serviceDestroyed)readings=result}
+            main.post {if(!serviceDestroyed){readings=result;if(active&&viewVisible&&chinese()&&frame.raw.isNotEmpty()&&gate.accepts(frameStamp))requestAuxiliary(frame,frameStamp)}}
         }
     }
     override fun onEvaluateFullscreenMode()=false
@@ -426,6 +444,19 @@ class ModularImeService:InputMethodService() {
         if(prefSnapshot.isNotEmpty() && prefSnapshot!=snapshot)restartInputState()
         prewarmModels()
         if(chinese()&&engine.needsRestart())beginEngine()
+        else if(gate.accepts(frameStamp)){
+            // Hiding the view invalidates display tokens, while the same editor's ordered
+            // Rime session and unfinished spelling remain alive. Reissue only the UI token.
+            publishFrame(frame,frameStamp)
+            requestAuxiliary(frame,frameStamp)
+        }else if(chinese() && gate.sameEditor(frameStamp) && frame.raw.isNotEmpty()){
+            // A late selection acknowledgement can advance the revision while hidden.
+            // Read the existing ordered session instead of accepting an old display token.
+            root?.frame(frame.copy(candidates=emptyList()))
+            command(0)
+        }else if(!chinese() && frame.raw.isEmpty()){
+            publishFrame(frame,gate.stamp())
+        }
         prefSnapshot=snapshot
         if(lastEngineError.isNotEmpty())root?.notice(lastEngineError)
         updateNavigationBar();requestGhostCursor();main.postDelayed(::resumeCapture,400);scheduleAi()
@@ -440,9 +471,15 @@ class ModularImeService:InputMethodService() {
         if(Build.VERSION.SDK_INT>=30)w.decorView.windowInsetsController?.setSystemBarsAppearance(
             if(light)WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS else 0,WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
     }
-    override fun onFinishInputView(finishingInput:Boolean){viewVisible=false;cancelAsync();writer.finish();super.onFinishInputView(finishingInput)}
+    override fun onFinishInputView(finishingInput:Boolean){
+        viewVisible=false;cancelAsync();writer.finish()
+        // English preedit is already in the host and finish() finalizes it. Retaining en
+        // would append a formerly displayed suggestion to those now committed letters.
+        if(mode==InputMode.EN26 && en.isNotEmpty()){en="";frame=EngineFrame();frameStamp=gate.stamp()}
+        super.onFinishInputView(finishingInput)
+    }
     override fun onFinishInput(){active=false;viewVisible=false;cancelAsync();gate.newSession();engine.finish();writer.forget();en="";frame=EngineFrame();super.onFinishInput()}
-    override fun onDestroy(){serviceDestroyed=true;active=false;viewVisible=false;getSystemService(ClipboardManager::class.java).removePrimaryClipChangedListener(clipboardChanged);cancelAsync();localWorker.shutdown();associationEngine.close();speech.dispose();completion.close();inlineCompletion.close();workClients.forEach {it.close()};cancelCapture();engine.close();ink.close();feedback.close();root?.dispose();super.onDestroy()}
+    override fun onDestroy(){serviceDestroyed=true;active=false;viewVisible=false;getSystemService(ClipboardManager::class.java).removePrimaryClipChangedListener(clipboardChanged);cancelAsync();auxiliary.close();local.close();localWorker.shutdown();associationEngine.close();speech.dispose();completion.close();inlineCompletion.close();workClients.forEach {it.close()};cancelCapture();engine.close();ink.close();feedback.close();root?.dispose();super.onDestroy()}
     override fun onUpdateSelection(oldStart:Int,oldEnd:Int,newStart:Int,newEnd:Int,candidatesStart:Int,candidatesEnd:Int){
         super.onUpdateSelection(oldStart,oldEnd,newStart,newEnd,candidatesStart,candidatesEnd)
         if(!active || (oldStart==newStart && oldEnd==newEnd))return
@@ -459,6 +496,15 @@ class ModularImeService:InputMethodService() {
             // A real cursor relocation ends the previous composition, invalidating queued host writes.
             restartInputState()
         }else {
+            // Acknowledging our current English composing span still invalidates AI above.
+            // Rebind local suggestions to that new revision; otherwise every asynchronous
+            // lookup could be rejected after the host confirms the letters we just composed.
+            if(mode==InputMode.EN26&&en.isNotEmpty()&&frame.raw==en&&writer.composing==en&&
+                newStart==newEnd&&newEnd==candidatesEnd&&candidatesStart>=0&&candidatesEnd-candidatesStart==en.length){
+                val acknowledged=gate.stamp();publishFrame(frame,acknowledged)
+                expandedFrame?.takeIf {root?.panel=="candidates"&&it.raw==en}?.let {publishCandidateBoard(it,acknowledged)}
+                requestAuxiliary(frame,acknowledged)
+            }
             if(!predictionEligibility.matches(aiContext())){predictionEligibility.clear();inlineAnchor=null;clearAssociations()}
             scheduleAi()
         }
@@ -503,7 +549,7 @@ class ModularImeService:InputMethodService() {
         }
     }
     private fun restartInputState(){cancelAsync();writer.finish();en="";frame=EngineFrame();gate.newSession();beginEngine();root?.keyboard(mode,shift,enterLabel());root?.frame(frame)}
-    private fun changed():SessionStamp {aiDismissedAnchor=null;inlineAnchor=null;predictionEligibility.clear();root?.clearAiCandidate();cancelAi();cancelWork();if(captureEditor!=null)cancelCapture();return gate.edit()}
+    private fun changed():SessionStamp {auxiliary.cancel();aiDismissedAnchor=null;inlineAnchor=null;predictionEligibility.clear();root?.clearAiCandidate();cancelAi();cancelWork();if(captureEditor!=null)cancelCapture();return gate.edit()}
     private fun command(op:Int,value:Int=0,after:((EngineFrame)->Unit)?=null) {
         if(!engineAvailable && !engine.busy){root?.notice(lastEngineError.ifEmpty {"中文引擎未就绪"});return}
         val s=changed();nativePending++
@@ -517,33 +563,64 @@ class ModularImeService:InputMethodService() {
         // Commits from older revisions in the SAME ordered native session must not be discarded.
         if(value.commit.isNotEmpty())writer.commit(value.commit)
         // Chinese preedit belongs to the transparent ghost, not to the host editor.
-        frame=value.copy(commit="",candidates=mixedCandidates(value),preedit=if(PreeditMapping.hasInvalidUmlautInput(value.raw))value.raw else value.preedit);root?.frame(frame,holdCandidates=value.commit.isNotEmpty()&&value.raw.isEmpty()&&!privacy().sensitive)
+        val decision=privacy()
+        val native=if(mode==InputMode.ZH26&&PreeditMapping.hasInvalidUmlautInput(value.raw))emptyList()else value.candidates
+        val immediate=if(decision.sensitive&&native.isEmpty()&&value.raw.isNotEmpty())listOf(Candidate(value.raw,"原文",-1,CandidateSource.RAW))else native
+        publishFrame(value.copy(candidates=immediate,preedit=if(PreeditMapping.hasInvalidUmlautInput(value.raw))value.raw else value.preedit),stamp,
+            holdCandidates=value.commit.isNotEmpty()&&value.raw.isEmpty()&&!decision.sensitive)
         if(gate.accepts(stamp)){
+            if(value.raw.isNotBlank()&&!decision.sensitive)requestAuxiliary(frame,stamp)
             offerWake()
             if(value.commit.isNotEmpty()&&value.raw.isEmpty()){markCommitted();showAssociations()}
             scheduleAi()
         }else if(nativePending==0)scheduleAi()
         renderDraft()
     }
-    private fun mixedCandidates(value:EngineFrame):List<Candidate>{
-        if(value.raw.isBlank())return value.candidates
-        val native=if(mode==InputMode.ZH26&&PreeditMapping.hasInvalidUmlautInput(value.raw))emptyList()else value.candidates
-        if(privacy().sensitive)return if(native.isEmpty())listOf(Candidate(value.raw,"原文",-1))else native
+    private fun requestAuxiliary(value:EngineFrame,stamp:SessionStamp){
+        if(!active||!viewVisible||!gate.accepts(stamp)||value.raw.isBlank()||privacy().sensitive)return
+        val lookupMode=mode;val learn=personalLearning();val version=frame.candidateVersion
+        val words=english;val icons=emojis;val pinyin=readings
+        // Capture all editor-dependent decisions and engine references before leaving main.
+        auxiliary.submit({
+            if(lookupMode==InputMode.EN26){
+                val suggestions=words.suggest(value.raw,if(learn)local.englishCounts()else emptyMap())
+                val remembered=aiWords.english(value.raw,learn)
+                val englishItems=(suggestions.take(1)+remembered+suggestions.drop(1)).distinct().take(6).map {text->
+                    Candidate(text,source=if(text==value.raw)CandidateSource.RAW else if(text in remembered)CandidateSource.MEMORY else CandidateSource.ENGLISH)
+                }
+                (englishItems+icons.search(value.raw,4).map {Candidate(it,source=CandidateSource.EMOJI)}).distinctBy {it.text}.mapIndexed {index,candidate->candidate.copy(index=index)}
+            }else mixedCandidates(value,lookupMode,learn,words,icons,pinyin)
+        }){result->
+            if(!active||!viewVisible||!gate.accepts(stamp)||mode!=lookupMode||privacy().sensitive||personalLearning()!=learn||frame.candidateVersion!=version||frame.raw!=value.raw)return@submit
+            result.onSuccess {publishAuxiliaryResult(value.copy(candidates=it),stamp)}
+        }
+    }
+    private fun publishAuxiliaryResult(value:EngineFrame,stamp:SessionStamp){
+        val expanded=expandedSnapshot
+        val refreshExpanded=mode==InputMode.EN26 && root?.panel=="candidates" && expanded?.mode==InputMode.EN26 &&
+            expanded.stamp==stamp && expanded.raw==value.raw
+        publishFrame(value,stamp)
+        // Chinese expanded pages are native iterators; auxiliary results must never replace them.
+        if(refreshExpanded)publishCandidateBoard(frame,stamp)
+        refreshRightAi()
+    }
+    /** Runs only on the auxiliary worker; no editor or UI state is read here. */
+    private fun mixedCandidates(value:EngineFrame,lookupMode:InputMode,learn:Boolean,wordsEngine:EnglishEngine,icons:EmojiLexicon,pinyin:PinyinReadingValidator?):List<Candidate>{
+        val native=value.candidates.filter {it.source==CandidateSource.NATIVE}
         val query=value.raw.replace("'","")
-        val words=if(mode==InputMode.ZH26)english.suggest(query).take(3).map {it to "English"}else emptyList()
-        val emoji=emojis.search(query,3).map {it to "Emoji"}
-        val remembered=if(mode==InputMode.ZH26)aiWords.pinyin(value.raw,readings,personalLearning())
-            .filter {word->native.none {it.text==word}}.map {it to "记忆"}else emptyList()
+        val words=if(lookupMode==InputMode.ZH26)wordsEngine.suggest(query).take(3).map {Candidate(it,"English",source=CandidateSource.ENGLISH)}else emptyList()
+        val emoji=icons.search(query,3).map {Candidate(it,"Emoji",source=CandidateSource.EMOJI)}
+        val remembered=if(lookupMode==InputMode.ZH26)aiWords.pinyin(value.raw,pinyin,learn)
+            .filter {word->native.none {it.text==word}}.map {Candidate(it,"记忆",source=CandidateSource.MEMORY)}else emptyList()
         val extras=(remembered+words.take(1)+emoji.take(2)+words.drop(1)+emoji.drop(2))
-            .distinctBy {it.first}.mapIndexed {i,p->Candidate(p.first,p.second,-1-i)}
+            .distinctBy {it.text}.mapIndexed {index,candidate->candidate.copy(index=-1-index)}
         return (native.take(2)+extras+native.drop(2)).distinctBy {it.text}
     }
     private fun updateEnglish(){
         writer.compose(en)
-        val suggestions=english.suggest(en,if(personalLearning())local.englishCounts()else emptyMap())
-        val remembered=aiWords.english(en,personalLearning())
-        frame=EngineFrame(raw=en,preedit="",preview=en,candidates=if(en.isBlank()||privacy().sensitive)emptyList()else ((suggestions.take(1)+remembered+suggestions.drop(1)).distinct().take(6)+emojis.search(en,4)).mapIndexed {i,s->Candidate(s,index=i)})
-        root?.frame(frame);scheduleAi();renderDraft()
+        val stamp=gate.stamp()
+        publishFrame(EngineFrame(raw=en,preedit="",preview=en,candidates=if(en.isBlank()||privacy().sensitive)emptyList()else listOf(Candidate(en,source=CandidateSource.RAW))),stamp)
+        requestAuxiliary(frame,stamp);scheduleAi();renderDraft()
     }
     private fun commitEnglish(text:String=en){if(text.isNotEmpty()){writer.commit(text);rememberExpression(text);if(privacy().learn && prefs.flag("learning",true))local.learnEnglish(text)};en="";frame=EngineFrame();root?.frame(frame);if(text.isNotEmpty())markCommitted()}
     private fun flushThen(callback:(String)->Unit) {
@@ -582,7 +659,7 @@ class ModularImeService:InputMethodService() {
         root?.completionPreview("");root?.setGhostAvailable(aiGhostShown);aiProofreading=false;aiConfirmedPrefix="";aiTask?.let(main::removeCallbacks);aiTask=null;completion.cancel();aiText="";aiReady=false;aiQuery=null;aiExposure=null;root?.clearAi()
         if(clearInline)cancelInline()
     }
-    private fun cancelAsync(keepDraft:Boolean=false){clipboardRequest++;clipboardSelecting=false;clipboardSelected.clear();clearAssociations();predictionEligibility.clear();inlineAnchor=null;root?.clearAiCandidate();inkSpelling=emptyList();cancelAi();cancelWork();if(captureResumed||(captureEditor!=null&&captureToken==null))cancelCapture();if(assistantDraft!=null&&!keepDraft)closeDraft(false);speechRevision++;speech.close();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null}
+    private fun cancelAsync(keepDraft:Boolean=false){auxiliary.cancel();candidateSnapshot=null;expandedSnapshot=null;expandedFrame=null;clipboardRequest++;clipboardSelecting=false;clipboardSelected.clear();clearAssociations();predictionEligibility.clear();inlineAnchor=null;root?.clearAiCandidate();inkSpelling=emptyList();cancelAi();cancelWork();if(captureResumed||(captureEditor!=null&&captureToken==null))cancelCapture();if(assistantDraft!=null&&!keepDraft)closeDraft(false);speechRevision++;speech.close();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null}
     private fun aiContext()=TextSafety.tailCodePoints(writer.context(160),80)
     private fun markCommitted(origin:CommitOrigin=CommitOrigin.KEYBOARD){
         predictionEligibility.onCommit(origin,aiContext(),assistantDraft==null&&!privacy().sensitive)
@@ -768,19 +845,31 @@ class ModularImeService:InputMethodService() {
             id.startsWith("pair:")->{val pair=id.removePrefix("pair:");flushThen {writer.pair(pair.take(1),pair.drop(1));rememberSymbol(pair);if(!symbolsLocked)backPanel()};return}
             id.startsWith("symbol_tab:")->{symbolCategory=id.substringAfter(':');showSymbols();return}
             id.startsWith("symbol:")->{flushThen {writer.commit(id.substringAfter(':'));rememberSymbol(id.substringAfter(':'));if(!symbolsLocked)backPanel()};return}
-            id.startsWith("candidate:")->{val i=id.substringAfter(':').toIntOrNull()?:return;if(chinese()){if(nativePending>0 || !engineAvailable){ui.notice("候选更新中，请稍后选择");return};if(i<0){val selected=frame.candidates.firstOrNull {it.index==i}?:return
-                if(selected.comment=="记忆"){
-                    val before=gate.stamp();val expected=before.copy(revision=before.revision+1);val anchor=aiContext()
-                    command(4){
-                        if(gate.accepts(expected)&&active&&viewVisible&&aiContext()==anchor){
-                            val accepted=writer.commitObserved(selected.text)
-                            if(accepted.submitted){
-                                if(accepted.verified)aiWords.reuse(selected.text,personalLearning());backPanel();markCommitted();showAssociations()
-                            }else ui.notice("编辑器未接收候选，请检查输入框")
+            id.startsWith("candidate:")->{
+                val snapshot=(if(ui.panel=="candidates")expandedSnapshot else candidateSnapshot)?:return
+                val selected=snapshot.select(id,gate.stamp(),mode,frame.raw)?:return
+                if(chinese()){
+                    if(nativePending>0 || !engineAvailable){ui.notice("候选更新中，请稍后选择");return}
+                    if(selected.source!=CandidateSource.NATIVE){
+                        if(selected.source==CandidateSource.MEMORY){
+                            val before=gate.stamp();val owner=currentInputConnection
+                            command(4){
+                                // A local manual selection has ordered commit semantics. A later
+                                // key in this editor cannot cancel the word that was just chosen.
+                                if(gate.sameEditor(before)&&active&&viewVisible&&currentInputConnection===owner){
+                                    val accepted=writer.commitObserved(selected.text)
+                                    if(accepted.submitted){
+                                        if(accepted.verified)aiWords.reuse(selected.text,personalLearning());backPanel();markCommitted();showAssociations()
+                                    }else ui.notice("编辑器未接收候选，请检查输入框")
+                                }
+                            }
+                        }else command(4){writer.commit(selected.text);rememberExpression(selected.text);backPanel();scheduleAi()}
+                    }else command(if(snapshot.expanded)11 else 2,selected.index){
+                        if(ui.panel=="candidates"){if(it.raw.isEmpty())backPanel()else expandedCandidates(true)}
                         }
-                    }
-                }else command(4){writer.commit(selected.text);rememberExpression(selected.text);backPanel();scheduleAi()}
-            }else command(if(ui.panel=="candidates")11 else 2,i){if(ui.panel=="candidates"){if(it.raw.isEmpty())backPanel()else expandedCandidates(true)}}}else {changed();frame.candidates.getOrNull(i)?.let {commitEnglish(it.text)};if(ui.panel=="candidates")backPanel();scheduleAi()};return}
+                }else {changed();commitEnglish(selected.text);if(ui.panel=="candidates")backPanel();scheduleAi()}
+                return
+            }
             id.startsWith("mode:")->{val new=runCatching {InputMode.valueOf(id.substringAfter(':'))}.getOrNull()?:return;if(chinese()&&!engineAvailable&&!engine.busy)setModeWithoutEngine(new)else setMode(new);return}
         }
         when(id) {

@@ -29,7 +29,7 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
             val lines=layout?:return
             val density=resources.displayMetrics.density;wave.strokeWidth=density
             canvas.save();canvas.translate(totalPaddingLeft.toFloat(),extendedPaddingTop.toFloat())
-            for(range in PreeditMapping.correctedRanges(frame)){
+            for(range in corrections){
                 val first=lines.getLineForOffset(range.first);val last=lines.getLineForOffset(range.last)
                 for(line in first..last){
                     val from=maxOf(range.first,lines.getLineStart(line));val until=minOf(range.last+1,lines.getLineEnd(line))
@@ -48,16 +48,19 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
     private val right=ScrollView(context)
     private val collapse=ImageButton(context)
     private var frame=EngineFrame()
+    private var corrections=emptyList<IntRange>()
+    private var lastRender:List<Any>?=null
+    private val sparkleIcon by lazy {context.getDrawable(R.drawable.lucide_sparkles)!!.mutate().apply {setTint(Color.WHITE);setBounds(0,0,dp(12),dp(12))}}
     private var expanded=0
     private var suggestion=""
     private var ready=false
     private var prompt=false
     private var kind="spell"
     private var completion=""
-    fun completionText(text:String){completion=text;render()}
+    fun completionText(text:String){if(completion==text)return;completion=text;render()}
     var fullscreenMode=false
     private var captureCollapsed=false
-    fun collapseForCapture(value:Boolean){captureCollapsed=value;if(value){left.visibility=INVISIBLE;right.visibility=INVISIBLE;collapse.visibility=INVISIBLE}else render()}
+    fun collapseForCapture(value:Boolean){captureCollapsed=value;lastRender=null;if(value){left.visibility=INVISIBLE;right.visibility=INVISIBLE;collapse.visibility=INVISIBLE}else render()}
     private fun dp(n:Int)=(n*resources.displayMetrics.density+.5f).toInt()
     init {
         for(t in listOf(preedit,ai)){t.setTextColor(Color.WHITE);t.gravity=Gravity.CENTER_VERTICAL;t.setPadding(dp(10),0,dp(10),0);t.includeFontPadding=false}
@@ -72,8 +75,15 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
         collapse.contentDescription="收起拼写或联想详情";collapse.setOnClickListener {expanded=0;render()}
         reset()
     }
-    fun reset(){fullscreenMode=false;expanded=0;removeAllViews();addView(left);addView(right);addView(collapse);render()}
-    fun frame(value:EngineFrame){frame=value;if(value.preedit.isEmpty() && expanded==1)expanded=0;render()}
+    fun reset(){fullscreenMode=false;expanded=0;lastRender=null;removeAllViews();addView(left);addView(right);addView(collapse);render()}
+    fun frame(value:EngineFrame){
+        val same=frame.raw==value.raw&&frame.preedit==value.preedit&&frame.caret==value.caret&&frame.rawCaret==value.rawCaret&&
+            frame.selectionStart==value.selectionStart&&frame.selectionEnd==value.selectionEnd&&frame.candidates.firstOrNull()==value.candidates.firstOrNull()
+        frame=value
+        if(same)return
+        corrections=PreeditMapping.correctedRanges(value)
+        if(value.preedit.isEmpty() && expanded==1)expanded=0;render()
+    }
     fun aiText(text:String,done:Boolean,kind:String="spell"){this.kind=kind;prompt=false;suggestion=text;ready=done&&text.isNotEmpty();if(text.isEmpty()&&expanded==2)expanded=0;render()}
     fun promptText(text:String){suggestion=text;ready=false;prompt=true;render()}
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){super.onSizeChanged(w,h,oldw,oldh);if(!fullscreenMode)render()}
@@ -83,6 +93,9 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
     private fun render(){
         if(fullscreenMode||captureCollapsed)return
         val w=if(width>0)width else resources.displayMetrics.widthPixels
+        val renderKey=listOf(w,expanded,frame.raw,frame.preedit,frame.selectionStart,frame.selectionEnd,frame.caret,frame.rawCaret,corrections,completion,suggestion,ready,prompt,kind)
+        if(lastRender==renderKey)return
+        lastRender=renderKey
         val preview=frame.preedit.isEmpty()&&completion.isNotEmpty()
         left.visibility=if((frame.preedit.isNotEmpty()||preview)&&expanded!=2)VISIBLE else INVISIBLE
         right.visibility=if(suggestion.isNotEmpty()&&expanded!=1)VISIBLE else INVISIBLE
@@ -106,7 +119,7 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
         if(preview){preedit.text="预览 · $completion";preedit.ellipsize=TextUtils.TruncateAt.END}
         preedit.setTextColor(if(preview)0xffdce0e8.toInt()else Color.WHITE)
         preedit.contentDescription=if(preview)"AI补全预览，尚未输入；点键盘铅笔采用"else"拼音预编辑，点按展开编辑"
-        val sparkle=if(prompt || suggestion.isEmpty())null else context.getDrawable(R.drawable.lucide_sparkles)!!.mutate().apply {setTint(Color.WHITE);setBounds(0,0,dp(12),dp(12))}
+        val sparkle=if(prompt || suggestion.isEmpty())null else sparkleIcon
         ai.setCompoundDrawables(sparkle,null,null,null);ai.compoundDrawablePadding=dp(4)
         ai.text=suggestion;ai.contentDescription=if(prompt)"写作指令，点按展开查看"else if(ready)"采用 AI 建议，长按设置"else"AI 正在生成"
         val detail=if(expanded==1)preedit else ai
@@ -115,10 +128,14 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
         val rightWidth=if(right.visibility!=VISIBLE)0 else if(expanded==2)w else (ai.paint.measureText(suggestion)+dp(if(sparkle==null)20 else 36)).toInt().coerceIn(dp(52),w/2)
         val leftMax=if(rightWidth>0)w-rightWidth-dp(8) else w
         val leftWidth=if(expanded==1)w else (preedit.paint.measureText(preedit.text.toString())+dp(20)).toInt().coerceIn(dp(36),leftMax.coerceAtLeast(dp(36)))
-        left.layoutParams=LayoutParams(leftWidth,if(expanded==1)height else dp(32),Gravity.LEFT or Gravity.BOTTOM)
-        right.layoutParams=LayoutParams(rightWidth.coerceAtLeast(1),if(expanded==2)height else dp(40),Gravity.RIGHT or Gravity.BOTTOM)
+        size(left,leftWidth,if(expanded==1)height else dp(32),Gravity.LEFT or Gravity.BOTTOM)
+        size(right,rightWidth.coerceAtLeast(1),if(expanded==2)height else dp(40),Gravity.RIGHT or Gravity.BOTTOM)
         collapse.visibility=if(expanded==0)GONE else VISIBLE
-        collapse.layoutParams=LayoutParams(dp(32),dp(32),Gravity.RIGHT or Gravity.TOP)
+        size(collapse,dp(32),dp(32),Gravity.RIGHT or Gravity.TOP)
         preedit.setPadding(dp(10),0,dp(if(expanded==1)36 else 10),0);ai.setPadding(dp(10),0,dp(if(expanded==2)36 else 10),0)
+    }
+    private fun size(view:View,width:Int,height:Int,gravity:Int){
+        val old=view.layoutParams as? LayoutParams
+        if(old==null||old.width!=width||old.height!=height||old.gravity!=gravity)view.layoutParams=LayoutParams(width,height,gravity)
     }
 }

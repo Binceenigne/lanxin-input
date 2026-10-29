@@ -79,6 +79,48 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     private var aiCandidateText=""
     private var aiCandidateTap:(()->Unit)?=null
     private var candidateSlot:(()->Unit)?=null
+    private val candidateLayer=FrameLayout(context)
+    private val candidateRow=LinearLayout(context).apply {orientation=HORIZONTAL}
+    private val candidateScroll=HorizontalScrollView(context).apply {isHorizontalScrollBarEnabled=false;addView(candidateRow)}
+    private val candidateLabels=mutableListOf<CandidateLabel>()
+    private var candidateEnd:View?=null
+    private var candidateEndKind=""
+    private var candidateBinding=0L
+    private var candidateRaw=""
+    private var toolbarRow:LinearLayout?=null
+    private var toolbarSignature=""
+    private data class Cell(val text:String,val color:Int,val description:String,val tap:()->Unit,val hold:()->Unit,val ai:Boolean=false)
+    /** Rebinding while a finger is down must never retarget its eventual click. */
+    private inner class CandidateLabel:androidx.appcompat.widget.AppCompatTextView(context) {
+        var cell:Cell?=null
+        var binding=0L
+        private var downBinding:Long?=null
+        private var star:android.graphics.drawable.Drawable?=null
+        init {
+            textSize=21f;gravity=Gravity.CENTER_VERTICAL;isClickable=true;isFocusable=true
+            setPadding(dp(12),0,dp(12),0)
+            setOnTouchListener {_,event->
+                if(event.actionMasked==android.view.MotionEvent.ACTION_DOWN)downBinding=binding
+                else if(event.actionMasked==android.view.MotionEvent.ACTION_CANCEL)downBinding=null
+                false
+            }
+            setOnClickListener {val valid=downBinding==null||downBinding==binding;downBinding=null;if(valid){feedback.tap(this,"candidate");cell?.tap?.invoke()}}
+            setOnLongClickListener {val valid=downBinding==null||downBinding==binding;downBinding=null;if(valid)cell?.hold?.invoke();true}
+        }
+        override fun onDetachedFromWindow(){downBinding=null;super.onDetachedFromWindow()}
+        fun bind(value:Cell,revision:Long){
+            cell=value;binding=revision;visibility=VISIBLE
+            if(text.toString()!=value.text)text=value.text
+            if(currentTextColor!=value.color)setTextColor(value.color)
+            if(contentDescription!=value.description)contentDescription=value.description
+            if(value.ai){
+                if(star==null)star=context.getDrawable(me.djyx.modularime.R.drawable.lucide_sparkles)!!.mutate().apply {setBounds(0,0,dp(15),dp(15))}
+                star!!.setTint(value.color)
+            }
+            val icon=if(value.ai)star else null
+            if(compoundDrawables[0]!==icon){setCompoundDrawables(icon,null,null,null);compoundDrawablePadding=if(icon==null)0 else dp(4)}
+        }
+    }
     fun touchRegion():android.graphics.Region {
         val region=android.graphics.Region(0,solidTop,width,height)
         if(fullInk)region.op(0,0,width,solidTop,android.graphics.Region.Op.UNION)
@@ -175,33 +217,59 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     fun frame(value:EngineFrame,holdCandidates:Boolean=false) {
         lastFrame=value;ghosts.frame(value)
         if(panel.isNotEmpty()||holdCandidates)return
-        candidateSlot={if(value.candidates.isEmpty())toolbar()else candidates(value.candidates,value.hasNext)}
+        candidateSlot={if(value.candidates.isEmpty())toolbar()else candidates(value)}
         renderCandidateSlot()
     }
     fun candidateOnly(items:List<String>,close:Boolean=false,choose:(String)->Unit) {
+        // A new handwriting/association result starts at its first choice. AI-only
+        // redraws invoke the stored slot renderer and preserve the scroll position.
+        resetCandidateScroll()
         candidateSlot={renderCandidateOnly(items,close,choose)}
         renderCandidateSlot()
     }
-    private fun renderCandidateSlot(){slot.removeAllViews();candidateSlot?.invoke()?:toolbar()}
+    private fun renderCandidateSlot(){candidateSlot?.invoke()?:toolbar()}
     private fun renderCandidateOnly(items:List<String>,close:Boolean,choose:(String)->Unit) {
-        slot.removeAllViews();val row=LinearLayout(context).apply {orientation=HORIZONTAL}
-        val scroll=HorizontalScrollView(context).apply {isHorizontalScrollBarEnabled=false;addView(row)}
-        items.forEach {word->row.addView(label(word,21f).apply {setPadding(dp(14),0,dp(14),0);setOnClickListener {feedback.tap(this,"candidate");choose(word)}},LayoutParams(-2,-1))};appendAiCandidate(row);slot.addView(scroll,FrameLayout.LayoutParams(-1,-1).apply {if(close)rightMargin=dp(38)})
-        if(close)slot.addView(actionKey("关闭联想","close_associations","close_associations"),FrameLayout.LayoutParams(dp(38),-1,Gravity.RIGHT))
+        val cells=items.map {word->Cell(word,theme.label.toInt(),word,{choose(word)},{})}
+        bindCandidates(cells,if(close)"close_associations"else"","association")
     }
     private fun toolbar(){
         if(aiCandidateText.isNotEmpty()){renderCandidateOnly(emptyList(),true){};return}
-        val row=LinearLayout(context);val items=prefs.toolbarItems()
-        items.forEach {id->row.addView(keyView(KeySpec("",id,icon=id)),LayoutParams(0,-1,1f))};slot.addView(row,FrameLayout.LayoutParams(-1,-1))
+        val items=prefs.toolbarItems();val signature=items.joinToString()+theme.toString()+items.map {toggleState(it)}
+        if(toolbarRow==null||signature!=toolbarSignature){
+            toolbarSignature=signature;toolbarRow=LinearLayout(context).apply {items.forEach {id->addView(keyView(KeySpec("",id,icon=id)),LayoutParams(0,-1,1f))}}
+        }
+        mountSlot(toolbarRow!!)
     }
-    private fun candidates(items:List<Candidate>,more:Boolean) {
-        val row=LinearLayout(context).apply {orientation=HORIZONTAL}
-        val scroll=HorizontalScrollView(context).apply {isHorizontalScrollBarEnabled=false;addView(row)}
-        items.forEach {word->row.addView(label(word.text,21f).apply {if(word.index==0)setTextColor(theme.accent.toInt());setPadding(dp(12),0,dp(12),0);contentDescription=word.text+" "+word.comment;setOnClickListener {feedback.tap(this,"candidate");action("candidate:${word.index}")};setOnLongClickListener {Toast.makeText(context,word.comment.ifEmpty {word.text},Toast.LENGTH_SHORT).show();true}},LayoutParams(-2,-1))}
-        appendAiCandidate(row)
-        slot.addView(scroll,FrameLayout.LayoutParams(-1,-1).apply {rightMargin=dp(38)})
-        slot.addView(KeyView(context,KeySpec("","candidates",icon="right"),theme,prefs,feedback,action),FrameLayout.LayoutParams(dp(38),-1,Gravity.RIGHT))
+    private fun candidates(value:EngineFrame) {
+        val cells=value.candidates.map {word->Cell(word.text,if(word.index==0)theme.accent.toInt()else theme.label.toInt(),word.text+" "+word.comment,
+            {action("candidate:${value.candidateVersion}:${word.index}")},{Toast.makeText(context,word.comment.ifEmpty {word.text},Toast.LENGTH_SHORT).show()})}
+        bindCandidates(cells,"candidates",value.raw)
     }
+    private fun mountSlot(view:View){
+        if(slot.childCount==1&&slot.getChildAt(0)===view)return
+        fun resetPress(value:View){if(value is KeyView)value.resetTransientState()else {value.animate().cancel();value.scaleX=1f;value.scaleY=1f;value.isPressed=false};if(value is android.view.ViewGroup)repeat(value.childCount){resetPress(value.getChildAt(it))}}
+        resetPress(view)
+        slot.removeAllViews();slot.addView(view,FrameLayout.LayoutParams(-1,-1))
+    }
+    private fun bindCandidates(items:List<Cell>,end:String,raw:String){
+        val cells=items.toMutableList()
+        if(aiCandidateText.isNotEmpty())cells.add(minOf(1,cells.size),Cell(aiCandidateText,theme.accent2.toInt(),"AI 入口：$aiCandidateText，点按打开，长按设置",{aiCandidateTap?.invoke()},{feedback.tap(this,"flick");action("ai_settings:wake")},true))
+        candidateBinding++
+        if(candidateScroll.parent==null)candidateLayer.addView(candidateScroll,FrameLayout.LayoutParams(-1,-1))
+        while(candidateLabels.size<cells.size){val label=CandidateLabel();candidateLabels.add(label);candidateRow.addView(label,LayoutParams(-2,-1))}
+        candidateLabels.forEachIndexed {i,label->if(i<cells.size)label.bind(cells[i],candidateBinding)else {label.cell=null;label.binding=candidateBinding;label.visibility=GONE}}
+        val endKind=end+theme.toString()
+        if(candidateEndKind!=endKind){
+            candidateEnd?.let(candidateLayer::removeView);candidateEnd=null;candidateEndKind=endKind
+            if(end.isNotEmpty())candidateEnd=actionKey(if(end=="candidates")"展开候选"else"关闭联想",end,if(end=="candidates")"right"else"close_associations").also {candidateLayer.addView(it,FrameLayout.LayoutParams(dp(38),-1,Gravity.RIGHT))}
+        }
+        val margin=if(end.isEmpty())0 else dp(38)
+        val params=candidateScroll.layoutParams as FrameLayout.LayoutParams
+        if(params.rightMargin!=margin){params.rightMargin=margin;candidateScroll.layoutParams=params}
+        if(raw!=candidateRaw){candidateRaw=raw;resetCandidateScroll()}
+        mountSlot(candidateLayer)
+    }
+    private fun resetCandidateScroll(){candidateScroll.fling(0);candidateScroll.computeScroll();candidateScroll.scrollTo(0,0)}
     /** Separate AI item; real-engine indices, local order and the fixed 42dp slot are untouched. */
     fun setKeywordEntry(text:String,onTap:()->Unit)=setAiCandidate(text,onTap)
     fun setAiCandidate(text:String,onTap:()->Unit){
@@ -215,16 +283,6 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         if(aiCandidateText.isEmpty())return
         aiCandidateText="";aiCandidateTap=null
         if(candidateSlot!=null && (panel.isEmpty() || panel=="ink"))renderCandidateSlot()
-    }
-    private fun appendAiCandidate(row:LinearLayout){
-        if(aiCandidateText.isEmpty())return
-        row.addView(label(aiCandidateText,21f).apply {
-            setTextColor(theme.accent2.toInt());setPadding(dp(12),0,dp(12),0)
-            val icon=context.getDrawable(me.djyx.modularime.R.drawable.lucide_sparkles)!!.mutate();icon.setTint(theme.accent2.toInt());icon.setBounds(0,0,dp(15),dp(15));setCompoundDrawables(icon,null,null,null);compoundDrawablePadding=dp(4)
-            contentDescription="AI 入口：$aiCandidateText，点按打开，长按设置"
-            setOnClickListener {feedback.tap(this,"candidate");aiCandidateTap?.invoke()}
-            setOnLongClickListener {feedback.tap(this,"flick");action("ai_settings:wake");true}
-        },minOf(1,row.childCount),LayoutParams(-2,-1))
     }
     /** Update existing enter keys in place, including the handwriting panel. */
     fun setGhostAvailable(available:Boolean){
@@ -352,7 +410,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
                 line.layoutParams=AbsListView.LayoutParams(-1,dp(46));var filled=0
                 rows[position].forEach {(candidate,span)->
                     filled+=span
-                    line.addView(button(candidate.text){action("candidate:${candidate.index}")}.apply {
+                    line.addView(button(candidate.text){action("candidate:${value.candidateVersion}:${candidate.index}")}.apply {
                         textSize=20f;maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END
                         contentDescription=candidate.text+" "+candidate.comment
                         setOnLongClickListener {Toast.makeText(context,candidate.text,Toast.LENGTH_SHORT).show();true}

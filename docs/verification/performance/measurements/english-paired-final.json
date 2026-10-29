@@ -1,0 +1,317 @@
+{
+  "label": "english-paired-final",
+  "source_commit": "1d2f6754a25f7d4ba5dcbce5d55e2b391abbdfd0",
+  "fresh_process_requested": true,
+  "english_pair_requested": true,
+  "native_optimization_verified": false,
+  "measurement": {
+    "schema": 1,
+    "stage": "lexical",
+    "rounds": 2,
+    "warmup_passes": 1,
+    "debuggable": true,
+    "english_pair": true,
+    "sdk": 35,
+    "process_64_bit": true,
+    "abi": "x86_64",
+    "metrics": {
+      "english_asset_load_and_index": {
+        "unit": "ms",
+        "count": 1,
+        "p50": 515.475332,
+        "p95": 515.475332,
+        "max": 515.475332,
+        "mean": 515.475332,
+        "total": 515.475332
+      },
+      "emoji_asset_load_and_index": {
+        "unit": "ms",
+        "count": 1,
+        "p50": 959.230018,
+        "p95": 959.230018,
+        "max": 959.230018,
+        "mean": 959.230018,
+        "total": 959.230018
+      },
+      "english_asset_lines": {
+        "unit": "count",
+        "count": 1,
+        "p50": 48212,
+        "p95": 48212,
+        "max": 48212,
+        "mean": 48212,
+        "total": 48212
+      },
+      "emoji_asset_lines": {
+        "unit": "count",
+        "count": 1,
+        "p50": 4178,
+        "p95": 4178,
+        "max": 4178,
+        "mean": 4178,
+        "total": 4178
+      },
+      "learned_fixture_words": {
+        "unit": "count",
+        "count": 1,
+        "p50": 512,
+        "p95": 512,
+        "max": 512,
+        "mean": 512,
+        "total": 512
+      },
+      "english_first_query": {
+        "unit": "ms",
+        "count": 24,
+        "p50": 0.723324,
+        "p95": 3.024193,
+        "max": 3.209847,
+        "mean": 1.0500337083333333,
+        "total": 25.200809
+      },
+      "english_first_result_count": {
+        "unit": "count",
+        "count": 24,
+        "p50": 1,
+        "p95": 6,
+        "max": 9,
+        "mean": 2.125,
+        "total": 51
+      },
+      "emoji_first_query": {
+        "unit": "ms",
+        "count": 24,
+        "p50": 0.201709,
+        "p95": 0.858186,
+        "max": 2.356612,
+        "mean": 0.39085712499999997,
+        "total": 9.380571
+      },
+      "emoji_first_result_count": {
+        "unit": "count",
+        "count": 24,
+        "p50": 2,
+        "p95": 4,
+        "max": 4,
+        "mean": 2.375,
+        "total": 57
+      },
+      "first_query_fixture_count": {
+        "unit": "count",
+        "count": 1,
+        "p50": 24,
+        "p95": 24,
+        "max": 24,
+        "mean": 24,
+        "total": 24
+      },
+      "english_suggest": {
+        "unit": "ms",
+        "count": 96,
+        "p50": 0.087658,
+        "p95": 0.211761,
+        "max": 0.918311,
+        "mean": 0.11427569791666668,
+        "total": 10.970467000000001
+      },
+      "english_result_count": {
+        "unit": "count",
+        "count": 96,
+        "p50": 3,
+        "p95": 12,
+        "max": 12,
+        "mean": 6,
+        "total": 576
+      },
+      "emoji_search": {
+        "unit": "ms",
+        "count": 96,
+        "p50": 0.009882,
+        "p95": 0.033267,
+        "max": 0.601562,
+        "mean": 0.02116583333333333,
+        "total": 2.03192
+      },
+      "emoji_result_count": {
+        "unit": "count",
+        "count": 96,
+        "p50": 4,
+        "p95": 4,
+        "max": 4,
+        "mean": 3.25,
+        "total": 312
+      },
+      "english_pair_indexed": {
+        "unit": "ms",
+        "count": 96,
+        "p50": 0.073216,
+        "p95": 0.209039,
+        "max": 0.904072,
+        "mean": 0.09603982291666664,
+        "total": 9.219822999999998
+      },
+      "english_pair_reference": {
+        "unit": "ms",
+        "count": 96,
+        "p50": 0.830928,
+        "p95": 4.216274,
+        "max": 6.739184,
+        "mean": 1.5043352916666668,
+        "total": 144.416188
+      },
+      "english_pair_gc_count": {
+        "unit": "count",
+        "count": 1,
+        "p50": 2,
+        "p95": 2,
+        "max": 2,
+        "mean": 2,
+        "total": 2
+      },
+      "english_pair_gc_time": {
+        "unit": "ms",
+        "count": 1,
+        "p50": 147,
+        "p95": 147,
+        "max": 147,
+        "mean": 147,
+        "total": 147
+      },
+      "english_pair_bytes_allocated": {
+        "unit": "bytes",
+        "count": 1,
+        "p50": 115839696,
+        "p95": 115839696,
+        "max": 115839696,
+        "mean": 115839696,
+        "total": 115839696
+      },
+      "english_pair_bytes_freed": {
+        "unit": "bytes",
+        "count": 1,
+        "p50": 123765456,
+        "p95": 123765456,
+        "max": 123765456,
+        "mean": 123765456,
+        "total": 123765456
+      },
+      "english_pair_blocking_gc_count": {
+        "unit": "count",
+        "count": 1,
+        "p50": 0,
+        "p95": 0,
+        "max": 0,
+        "mean": 0,
+        "total": 0
+      },
+      "english_pair_blocking_gc_time": {
+        "unit": "ms",
+        "count": 1,
+        "p50": 0,
+        "p95": 0,
+        "max": 0,
+        "mean": 0,
+        "total": 0
+      },
+      "english_pair_heap_used_end": {
+        "unit": "bytes",
+        "count": 1,
+        "p50": 20235616,
+        "p95": 20235616,
+        "max": 20235616,
+        "mean": 20235616,
+        "total": 20235616
+      },
+      "english_pair_heap_committed_end": {
+        "unit": "bytes",
+        "count": 1,
+        "p50": 37300927,
+        "p95": 37300927,
+        "max": 37300927,
+        "mean": 37300927,
+        "total": 37300927
+      },
+      "lexical_gc_count": {
+        "unit": "count",
+        "count": 1,
+        "p50": 2,
+        "p95": 2,
+        "max": 2,
+        "mean": 2,
+        "total": 2
+      },
+      "lexical_gc_time": {
+        "unit": "ms",
+        "count": 1,
+        "p50": 147,
+        "p95": 147,
+        "max": 147,
+        "mean": 147,
+        "total": 147
+      },
+      "lexical_bytes_allocated": {
+        "unit": "bytes",
+        "count": 1,
+        "p50": 140088144,
+        "p95": 140088144,
+        "max": 140088144,
+        "mean": 140088144,
+        "total": 140088144
+      },
+      "lexical_bytes_freed": {
+        "unit": "bytes",
+        "count": 1,
+        "p50": 123765456,
+        "p95": 123765456,
+        "max": 123765456,
+        "mean": 123765456,
+        "total": 123765456
+      },
+      "lexical_blocking_gc_count": {
+        "unit": "count",
+        "count": 1,
+        "p50": 0,
+        "p95": 0,
+        "max": 0,
+        "mean": 0,
+        "total": 0
+      },
+      "lexical_blocking_gc_time": {
+        "unit": "ms",
+        "count": 1,
+        "p50": 0,
+        "p95": 0,
+        "max": 0,
+        "mean": 0,
+        "total": 0
+      },
+      "lexical_heap_used_end": {
+        "unit": "bytes",
+        "count": 1,
+        "p50": 20268384,
+        "p95": 20268384,
+        "max": 20268384,
+        "mean": 20268384,
+        "total": 20268384
+      },
+      "lexical_heap_committed_end": {
+        "unit": "bytes",
+        "count": 1,
+        "p50": 37300927,
+        "p95": 37300927,
+        "max": 37300927,
+        "mean": 37300927,
+        "total": 37300927
+      },
+      "diagnostic_total": {
+        "unit": "ms",
+        "count": 1,
+        "p50": 1815.591412,
+        "p95": 1815.591412,
+        "max": 1815.591412,
+        "mean": 1815.591412,
+        "total": 1815.591412
+      }
+    }
+  }
+}
