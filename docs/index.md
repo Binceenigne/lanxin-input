@@ -1,5 +1,9 @@
 # 组件与页面索引
 
+长串拼音性能：`cpp/CMakeLists.txt`的`IME_OPTIMIZE_NATIVE`令Debug原生模块使用`-O2`；`tools/long_input_performance.py`与`LongInputPerformanceTest`只在显式开启时运行真实引擎固定夹具，校验安装APK身份并输出聚合指标。基线、三个独立优化分支、组合和最终选择的21份数据见[长串实验](verification/performance/long-input/README.md)。
+
+确认候选清理：`KeyboardRoot.frame/pendingCandidates`在保留42dp候选层时立即释放已经上屏的词与点击绑定；`ModularImeService.showAssociations`在异步结果到来前使用该等待态。`AiInteractionTest`与`ImeCandidateLifecycleTest`覆盖容器不变、旧候选不可点及阻塞联想的真实选词场景。后者通过框架虚拟getter注入普通编辑器元数据，不读取Android隐藏字段。
+
 Emoji 默认黄皮：`core/EmojiLexicon`在建立查询索引前过滤肤色修饰符，`all/search`共用同一语料；服务常用页在排序截断前按当前表情/颜文字集合筛选旧使用记录。`EmojiSkinToneTest`覆盖五种修饰符、复杂组合和非肤色的颜色保留。
 
 候选渲染性能：`KeyboardRoot`复用候选行/文字View并拒绝按下后已换绑定的点击；`CompositionOverlay`缓存可见状态和纠错范围，避免辅助候选返回时重复拼写排版。独立诊断入口`tools/typing_performance.py`显式运行固定合成数据，不记录真实输入；详见[性能测量](verification/performance/README.md)。
