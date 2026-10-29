@@ -17,7 +17,7 @@ def main():
     manifest=ET.parse(ROOT/'app/src/main/AndroidManifest.xml').getroot()
     perms={x.attrib[NS+'name'] for x in manifest.findall('uses-permission')}
     check(perms=={'android.permission.INTERNET','android.permission.RECORD_AUDIO','android.permission.VIBRATE',
-        'android.permission.FOREGROUND_SERVICE','android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION','android.permission.FOREGROUND_SERVICE_DATA_SYNC'},
+        'android.permission.FOREGROUND_SERVICE','android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION','android.permission.FOREGROUND_SERVICE_DATA_SYNC','android.permission.ACCESS_NETWORK_STATE','android.permission.POST_NOTIFICATIONS'},
         'Only declared network/microphone/haptics and private capture/resource foreground permissions')
     service=next(x for x in manifest.findall('application/service') if x.attrib[NS+'name']=='.ime.ModularImeService')
     check(service.attrib[NS+'permission']=='android.permission.BIND_INPUT_METHOD','IME protected by BIND_INPUT_METHOD')

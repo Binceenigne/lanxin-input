@@ -1,0 +1,40 @@
+{
+  "sessionDate": "2026-10-30",
+  "results": [
+    {
+      "kind": "build-source",
+      "host": "gh-proxy.com",
+      "status": 200,
+      "bytes": 5860,
+      "shaVerified": true,
+      "contentRange": null
+    },
+    {
+      "kind": "build-source",
+      "host": "ghfast.top",
+      "error": "HTTP Error 403: FORBIDDEN"
+    },
+    {
+      "kind": "runtime",
+      "host": "gh-proxy.com",
+      "status": 206,
+      "bytes": 65536,
+      "shaVerified": false,
+      "contentRange": "bytes 0-65535/38577050"
+    },
+    {
+      "kind": "runtime",
+      "host": "ghfast.top",
+      "error": "HTTP Error 403: FORBIDDEN"
+    },
+    {
+      "kind": "build-source",
+      "host": "ghfast.top",
+      "urlForm": "github.com/lotem/librime-octagram/archive/57d18b9f58e5284bd891d559f6bdd16cf60341e9.tar.gz",
+      "status": 200,
+      "bytes": 5860,
+      "sha256": "7b9c77bcf17566b64204791b72cdb1b4471e22efec5eef9b79ca764ab99a1576",
+      "shaVerified": true
+    }
+  ]
+}

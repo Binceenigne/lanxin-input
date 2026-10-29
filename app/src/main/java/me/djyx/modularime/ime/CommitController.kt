@@ -116,6 +116,20 @@ class CommitController(private val connection:()->InputConnection?) {
         finally{if(select)c.sendKeyEvent(event(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_SHIFT_LEFT,0))}
     }
     fun menu(id:Int)=connection()?.performContextMenuAction(id)?:false
+    fun cursorRange():Pair<Int,Int>? = connection()?.let {snapshot(it)?.let {value->value.absoluteStart to value.absoluteEnd}}
+    /** Explicit opt-in gesture only. Refuse partial extracted text rather than clearing an unknown range. */
+    fun clearEditor():Boolean {
+        val c=connection()?:return false
+        val value=snapshot(c,true)?:return false
+        if(connection()!==c || value.offset!=0)return false
+        c.beginBatchEdit()
+        try {
+            if(!c.setSelection(0,value.text.length)||connection()!==c)return false
+            if(!c.commitText("",1))return false
+            c.finishComposingText();composing="";ownedComposition=null;selectionMode(false)
+            return true
+        }finally {c.endBatchEdit()}
+    }
     fun pair(open:String,close:String){val c=connection()?:return;c.beginBatchEdit();try {commit(open+close);key(KeyEvent.KEYCODE_DPAD_LEFT)}finally{c.endBatchEdit()}}
     fun enter(info:EditorInfo?) {
         val c=connection()?:return

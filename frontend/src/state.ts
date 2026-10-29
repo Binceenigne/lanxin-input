@@ -2,7 +2,15 @@ import { computed, reactive, ref } from 'vue'
 import { defaultToolbar, normalizeToolbar } from './toolbar.ts'
 
 export type PrefValue = string | number | boolean
+export interface ResourceTask {
+  id: string; title: string; state: string; bytesDownloaded: number; bytesTotal: number
+  percent: number; source: string; error: string; ready: boolean; indeterminate: boolean
+}
+export interface ThemeDefinition { id: string; title: string; dark?: boolean; colors: Record<string, string> }
 export interface NativeState {
+  personalWords?: {id:string;word:string;code:string;language:string;frequency:number}[]
+  dictionaryBusy?: boolean
+  lastOperation?: {id:string;success:boolean;message:string}
   phrasePreviews?: string[]
   phraseRevision?: number
   prefs: Record<string, PrefValue>
@@ -13,7 +21,9 @@ export interface NativeState {
   darkSystem: boolean
   microphoneGranted: boolean
   reduceMotion: boolean
-  resources: { phase: string; rime: boolean; speech: boolean; error: string; failedStage?: string }
+  resources: { phase: string; rime: boolean; speech: boolean; error: string; failedStage?: string;
+    grammar?: boolean; consented?: boolean; running?: boolean; canFinish?: boolean; wifiOnly?: boolean;
+    bytesDownloaded?: number; bytesTotal?: number; percent?: number; source?: string; current?: string; pauseNotice?: string; tasks?: ResourceTask[] }
   ink: Record<string, boolean>
   inkDownloading: string[]
   inkErrors: Record<string, string>
@@ -30,7 +40,10 @@ export interface NativeState {
   keywordReview?: { busy: boolean; status: string; suggestion: string; lastAt: number }
   backgroundConfigured: boolean
   soundConfigured: boolean
-  themes: { id: string; title: string; colors: Record<string, string> }[]
+  backgroundPreview?: string
+  appearancePreview?: { active: boolean; editorVisible: boolean }
+  themeGeneration?: { busy: boolean; status: string; result?: { name: string; dark: boolean; colors: Record<string, string> }; revision: number }
+  themes: ThemeDefinition[]
   actions: Record<string, string>
 }
 
@@ -44,7 +57,8 @@ declare global {
 }
 
 export const defaults: Record<string, PrefValue> = {
-  appTheme: 'system', colorMode: 'custom', theme: 'blue', keyStyle: 'bare', mode: 'ZH26',
+  appTheme: 'system', colorMode: 'custom', theme: 'porcelain', themeLight: 'porcelain', themeDark: 'ink',
+  texture: 'jelly', customThemes: '[]', keyStyle: 'bare', mode: 'ZH26',
   bottomMode: 'system', toolbar: defaultToolbar.join(','), bottomActions: 'ime,hide',
   rowHeight: 62, keyboardWidth: 100, keyboardOffset: 50, keyFontSize: 20, radiusDp: 8, borderDp: 0,
   gapDp: 2, bottomMargin: 16, bottomIconSize: 28, bottomHeight: 54, clipboardHistory: true, imageOpacity: 60, haptic: true, vibrationPolicy: 'follow_dnd', vibrationMs: 0,
@@ -56,6 +70,13 @@ export const defaults: Record<string, PrefValue> = {
   aiWakeRules: '[{"word":"小蓝","action":"panel","enabled":true},{"word":"小兰","action":"panel","enabled":true},{"word":"写作","action":"write","enabled":true},{"word":"回复","action":"reply","enabled":true}]',
   aiLength: 60, aiVariants: 3, aiThinking: 'low', aiScenarios: '{}',
   learning: true,
+  layout: 'full', splitGap: 18, oneHandSide: 'right', oneHandWidth: 75,
+  keyWidthPercent: 100, keyHeightPercent: 100, fontScale: 100,
+  backgroundTextColor: 'auto', backgroundAverage: '#EFF1F5', imageScale: 100, imageOffsetX: 50, imageOffsetY: 50,
+  floatWidth: 70, floatX: 50, floatY: 0, downloadWifi: true,
+  swipeDeletePreedit: true, doubleSwipeDeleteAll: false, spaceTouchpad: true, spaceDoubleSwipeSelect: true,
+  spaceHoldVoice: true, globalHandwriting: true, editTouchpad: false, soundPreset: 'system',
+  backgroundEnabled: true, backgroundPaletteEnabled: false, backgroundBarColor: 'auto', backgroundBottomAverage: '#EFF1F5', floatHeight: 100,
 }
 export const prefs = reactive<Record<string, PrefValue>>({ ...defaults })
 export const state = ref<NativeState | null>(null)
@@ -85,6 +106,10 @@ export const allResourcesReady = computed(() => {
   return !!s && s.resources.phase === 'ready' && s.resources.rime && s.resources.speech
     && s.requiredInk.every(language => s.ink[language])
 })
+// Onboarding only needs the local dictionary. Optional engines continue in the background.
+export const basicInputReady = computed(() => !!state.value?.resources.rime)
+export const speechReady = computed(() => !!state.value?.resources.speech)
+export const handwritingReady = computed(() => !!state.value?.ink['zh-Hans'])
 
 window.onNativeState = next => {
   Object.assign(prefs, defaults, next.prefs)

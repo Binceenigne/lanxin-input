@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 
 // A browser-free unit boundary. This file is never imported by the production app.
 globalThis.window = {}
-const { state, prefs, defaults, allResourcesReady, setPref } = await import('../src/state.ts')
+const { state, prefs, defaults, allResourcesReady, basicInputReady, speechReady, handwritingReady, setPref } = await import('../src/state.ts')
 const base = () => ({ resources: { phase: 'ready', rime: true, speech: true, error: '' }, requiredInk: [], ink: {} })
 
-test('only actual completed resources release the setup gate', () => {
+test('aggregate engine readiness only reports genuinely completed resources', () => {
   state.value = null
   assert.equal(allResourcesReady.value, false)
   for (const phase of ['idle', 'rime', 'speech', 'error']) {
@@ -20,7 +20,7 @@ test('only actual completed resources release the setup gate', () => {
   state.value = base()
   assert.equal(allResourcesReady.value, true)
 })
-test('every selected handwriting language is mandatory until deselected', () => {
+test('aggregate engine readiness includes every selected handwriting language', () => {
   state.value = { ...base(), requiredInk: ['zh-Hans', 'en-US'], ink: { 'zh-Hans': true, 'en-US': false } }
   assert.equal(allResourcesReady.value, false)
   state.value.ink['en-US'] = true
@@ -29,6 +29,19 @@ test('every selected handwriting language is mandatory until deselected', () => 
   assert.equal(allResourcesReady.value, false)
   state.value.requiredInk = ['zh-Hans']
   assert.equal(allResourcesReady.value, true)
+})
+test('dictionary readiness releases basic input while optional engines stay honestly unavailable', () => {
+  state.value = { ...base(), resources: { phase: 'speech', rime: true, speech: false, error: '' }, ink: { 'zh-Hans': false } }
+  assert.equal(basicInputReady.value, true)
+  assert.equal(speechReady.value, false)
+  assert.equal(handwritingReady.value, false)
+  state.value.resources.phase = 'error'
+  state.value.resources.error = 'Optional model was not installed'
+  assert.equal(basicInputReady.value, true)
+  state.value.ink['zh-Hans'] = true
+  assert.equal(handwritingReady.value, true)
+  state.value.resources.rime = false
+  assert.equal(basicInputReady.value, false)
 })
 test('offline defaults and native preference contract are preserved', () => {
   assert.equal(defaults.aiConsent, false)

@@ -1,6 +1,7 @@
 package me.djyx.modularime.resources
 
 import android.content.Context
+import android.system.Os
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONObject
 import java.io.File
@@ -41,13 +42,25 @@ class ResourceCatalog(context: Context) {
     }
 
     companion object {
-        private val verified = mutableMapOf<String, Triple<Long, Long, String>>()
+        private data class FileIdentity(val device: Long, val inode: Long, val size: Long,
+            val modifiedSeconds: Long, val modifiedNanos: Long, val changedSeconds: Long, val changedNanos: Long)
+        private data class VerifiedIdentity(val file: FileIdentity, val sha256: String)
+        private val verified = mutableMapOf<String, VerifiedIdentity>()
+        private fun identity(file: File): FileIdentity? = runCatching {
+            val stat = Os.stat(file.absolutePath)
+            FileIdentity(stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtim.tv_sec, stat.st_mtim.tv_nsec,
+                stat.st_ctim.tv_sec, stat.st_ctim.tv_nsec)
+        }.getOrNull()
         @Synchronized fun verifiedCached(file: File, spec: DownloadSpec): Boolean {
             if (!file.isFile || file.length() != spec.bytes) return false
             val key = file.absolutePath
-            val stamp = Triple(file.length(), file.lastModified(), spec.sha256)
+            val before = identity(file) ?: return false
+            val stamp = VerifiedIdentity(before, spec.sha256)
             if (verified[key] == stamp) return true
             if (!VerifiedDownloader.verified(file, spec)) return false
+            // Atomic replacement, hardlink mutation or a concurrent write must invalidate even
+            // when length and Java's millisecond mtime happen to remain identical.
+            if (identity(file) != before) return false
             verified[key] = stamp
             return true
         }

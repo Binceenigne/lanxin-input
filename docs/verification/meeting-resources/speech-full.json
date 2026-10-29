@@ -1,0 +1,23 @@
+{
+  "sessionDate": "2026-10-30",
+  "results": [
+    {
+      "id": "speech",
+      "host": "hf-mirror.com",
+      "status": 200,
+      "bytes": 239233841,
+      "sha256": "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51",
+      "verified": true,
+      "seconds": 186.922
+    },
+    {
+      "id": "speech",
+      "host": "huggingface.co",
+      "status": 200,
+      "bytes": 239233841,
+      "sha256": "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51",
+      "verified": true,
+      "seconds": 184.235
+    }
+  ]
+}

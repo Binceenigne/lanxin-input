@@ -1,0 +1,185 @@
+/* Single composited overlay for entry and palette changes. No per-key GPU layers. */
+.launch-veil,
+.palette-wipe {
+  position: fixed;
+  inset: 0;
+  z-index: 1600;
+  pointer-events: none;
+  overflow: hidden;
+  contain: layout paint style;
+  will-change: clip-path, opacity;
+}
+.launch-veil {
+  z-index: 1601;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  color: var(--accent);
+  animation: lanxin-open-curtain 1600ms cubic-bezier(.66, .03, .22, 1) both;
+}
+.launch-veil::before,
+.launch-veil::after { content: ''; position: absolute; pointer-events:none; }
+.launch-veil::before {
+  width: min(70vmin, 520px);
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in srgb, var(--accent) 17%, transparent);
+  border-radius: 50%;
+  opacity: .65;
+  animation: lanxin-orbit 1300ms cubic-bezier(.2,.75,.2,1) both;
+}
+.launch-veil::after {
+  inset: 8%;
+  background: linear-gradient(90deg, transparent 49.96%, color-mix(in srgb, var(--accent) 10%, transparent) 50%, transparent 50.04%);
+  opacity: .45;
+}
+.launch-mark {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap: 17px;
+  transform: translateY(12px);
+  animation: lanxin-brand-in 950ms cubic-bezier(.18,.76,.25,1) both;
+}
+.launch-mark img { width: 70px; height: 94px; object-fit: contain; filter: drop-shadow(0 9px 18px color-mix(in srgb, var(--accent) 11%, transparent)); }
+.launch-mark-copy { display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
+.launch-mark-copy strong { font-family:var(--display-font); font-size: clamp(29px, 5vw, 47px); font-weight:500; letter-spacing:.12em; line-height:1.3; }
+.launch-mark-copy small { font-size:9px; letter-spacing:.31em; font-weight:700; }
+.launch-caption { position:absolute; left:50%; bottom:10%; transform:translateX(-50%); font-size:10px; letter-spacing:.16em; white-space:nowrap; color:var(--muted); animation: lanxin-caption 1100ms ease both; }
+.launch-line { position:absolute; left:50%; bottom:7%; width:min(200px,45vw); height:2px; background:var(--accent); transform-origin:left; animation:lanxin-line 1450ms cubic-bezier(.35,0,.4,1) both; }
+@keyframes lanxin-open-curtain {
+  0%, 57% { clip-path: inset(0 0 0 0); }
+  100% { clip-path: inset(0 0 100% 0); }
+}
+@keyframes lanxin-brand-in {
+  0% { opacity:0; transform:translateY(32px) scale(.93); filter:blur(7px); }
+  40%, 75% { opacity:1; transform:translateY(0) scale(1); filter:blur(0); }
+  100% { opacity:0; transform:translateY(-16px) scale(1.025); filter:blur(0); }
+}
+@keyframes lanxin-orbit { 0% { transform:scale(.7) rotate(20deg); opacity:0; } 55% {opacity:.65;} 100% {transform:scale(1.18) rotate(-20deg);opacity:0;} }
+@keyframes lanxin-caption {0%,20%{opacity:0; transform:translate(-50%,13px);}45%,80%{opacity:1;transform:translate(-50%,0);}100%{opacity:0;transform:translate(-50%,-8px);}}
+@keyframes lanxin-line {0%{transform:translateX(-50%) scaleX(0)} 55%{transform:translateX(-50%) scaleX(1)} 100%{transform:translateX(-50%) scaleX(0)}}
+
+.palette-wipe {
+  background: linear-gradient(110deg,
+    var(--wipe-old-bg) 0%,
+    color-mix(in srgb, var(--wipe-old-accent) 18%, var(--wipe-old-bg)) 50%,
+    var(--wipe-new-bg) 100%);
+  animation: lanxin-color-wipe 590ms cubic-bezier(.73,.02,.22,.98) both;
+}
+.palette-wipe::after {
+  position:absolute; content:''; right:0; inset-block:0; width:2px;
+  background:color-mix(in srgb, var(--wipe-old-accent) 72%, #fff);
+  box-shadow:0 0 22px 3px color-mix(in srgb, var(--wipe-old-accent) 24%, transparent);
+}
+.palette-wipe.is-keyboard-only {
+  /* Sweep keyboard-only changes without hiding the entire application. */
+  inset: auto 0 0;
+  height: min(48dvh, 490px);
+  animation-duration: 480ms;
+}
+@keyframes lanxin-color-wipe {
+  0% { clip-path:inset(0 100% 0 0); }
+  47% { clip-path:inset(0 0 0 0); }
+  100% { clip-path:inset(0 0 0 100%); }
+}
+/* App-first entrance: groups reveal in reading order after the curtain moves. */
+.app-root.app-entry-reveal .app-topbar,
+.app-root.app-entry-reveal .app-sidebar .brand,
+.app-root.app-entry-reveal .app-sidebar .sidebar-caption,
+.app-root.app-entry-reveal .app-sidebar .sidebar-nav,
+.app-root.app-entry-reveal .app-sidebar .sidebar-bottom,
+.app-root.app-entry-reveal .bottom-nav,
+.app-root.app-entry-reveal .studio-heading,
+.app-root.app-entry-reveal .studio-tabs,
+.app-root.app-entry-reveal .appearance-dock,
+.app-root.app-entry-reveal .settings-header,
+.app-root.app-entry-reveal .home-section-heading,
+.app-root.app-entry-reveal .home-tabs,
+.app-root.app-entry-reveal .ob-header,
+.app-root.app-entry-reveal .ob-progress,
+.app-root.app-entry-reveal .ob-title-band,
+.app-root.app-entry-reveal .ob-node-nav,
+.app-root.app-entry-reveal .ob-footer {
+  animation: lanxin-stagger-in 760ms cubic-bezier(.19,.84,.25,1) both;
+}
+.app-root.app-entry-reveal .app-topbar,
+.app-root.app-entry-reveal .ob-header { animation-delay:0ms; }
+.app-root.app-entry-reveal .app-sidebar .brand,
+.app-root.app-entry-reveal .ob-progress { animation-delay:80ms; }
+.app-root.app-entry-reveal .app-sidebar .sidebar-caption,
+.app-root.app-entry-reveal .studio-heading,
+.app-root.app-entry-reveal .settings-header,
+.app-root.app-entry-reveal .home-section-heading,
+.app-root.app-entry-reveal .ob-title-band { animation-delay:140ms; }
+.app-root.app-entry-reveal .app-sidebar .sidebar-nav,
+.app-root.app-entry-reveal .studio-tabs,
+.app-root.app-entry-reveal .home-tabs,
+.app-root.app-entry-reveal .ob-node-nav { animation-delay:220ms; }
+.app-root.app-entry-reveal .app-sidebar .sidebar-bottom,
+.app-root.app-entry-reveal .appearance-dock,
+.app-root.app-entry-reveal .bottom-nav,
+.app-root.app-entry-reveal .ob-footer { animation-delay:360ms; }
+.app-root.app-entry-reveal .settings-scroll .settings-category,
+.app-root.app-entry-reveal .settings-scroll .setting-group,
+.app-root.app-entry-reveal .settings-scroll .settings-root-grid > *,
+.app-root.app-entry-reveal .home-content-scroll > *,
+.app-root.app-entry-reveal .studio-panel .studio-control-content > *,
+.app-root.app-entry-reveal .ob-content-scroll > * {
+  animation: lanxin-stagger-in 650ms cubic-bezier(.19,.84,.25,1) both;
+}
+.app-root.app-entry-reveal .settings-scroll .settings-category:nth-child(1),
+.app-root.app-entry-reveal .home-content-scroll > :nth-child(1),
+.app-root.app-entry-reveal .studio-panel .studio-control-content > :nth-child(1) { animation-delay:220ms; }
+.app-root.app-entry-reveal .settings-scroll .settings-category:nth-child(2),
+.app-root.app-entry-reveal .home-content-scroll > :nth-child(2),
+.app-root.app-entry-reveal .studio-panel .studio-control-content > :nth-child(2) { animation-delay:290ms; }
+.app-root.app-entry-reveal .settings-scroll .settings-category:nth-child(n+3),
+.app-root.app-entry-reveal .home-content-scroll > :nth-child(n+3),
+.app-root.app-entry-reveal .studio-panel .studio-control-content > :nth-child(n+3) { animation-delay:360ms; }
+@keyframes lanxin-stagger-in {
+  from { opacity:0; transform:translate3d(0,16px,0); }
+  to { opacity:1; transform:translate3d(0,0,0); }
+}
+/* Palette changes fade painted surfaces in addition to the one-time curtain. */
+.app-sidebar,.app-topbar,.bottom-nav,.studio-editor,.studio-heading,.settings-scroll,.keyboard-demo,
+.kb-surface,.kb-candidates,.kb-key-row > button,.settings-section,.theme-choice,.texture-choice {
+  transition-property:background-color,border-color,color;
+  transition-duration:260ms;
+  transition-timing-function:ease;
+}
+@media (prefers-reduced-motion:reduce) {
+  .launch-veil,.palette-wipe,.app-root.app-entry-reveal :is(.ob-header,.ob-progress,.ob-title-band,.ob-node-nav,.ob-footer,.app-topbar,.app-sidebar .brand,.app-sidebar .sidebar-caption,.app-sidebar .sidebar-nav,.app-sidebar .sidebar-bottom,.bottom-nav,.studio-heading,.studio-tabs,.appearance-dock,.settings-header,.home-section-heading,.home-tabs),
+  .app-root.app-entry-reveal .studio-control-content > * { animation:none !important; }
+}
+html[data-reduced="true"] .launch-veil,
+html[data-reduced="true"] .palette-wipe,
+html[data-reduced="true"] .app-root.app-entry-reveal :is(.ob-header,.ob-progress,.ob-title-band,.ob-node-nav,.ob-footer,.app-topbar,.app-sidebar .brand,.app-sidebar .sidebar-caption,.app-sidebar .sidebar-nav,.app-sidebar .sidebar-bottom,.bottom-nav,.studio-heading,.studio-tabs,.appearance-dock,.settings-header,.home-section-heading,.home-tabs),
+html[data-reduced="true"] .app-root.app-entry-reveal .studio-control-content > * { animation:none !important; }
+/* Fine grain entrance: cards inside onboarding, settings and feedback follow the fixed header. */
+.app-root.app-entry-reveal .ob-scroll .ob-page > *,
+.app-root.app-entry-reveal .settings-scroll .card.settings-list,
+.app-root.app-entry-reveal .feedback-lede,
+.app-root.app-entry-reveal .feedback-group,
+.app-root.app-entry-reveal .feedback-motion-row,
+.app-root.app-entry-reveal .feedback-footnote,
+.app-root.app-entry-reveal .home-state-list > button,
+.app-root.app-entry-reveal .home-feature-list > article {
+  animation: lanxin-stagger-in 740ms cubic-bezier(.19,.84,.25,1) both;
+}
+.app-root.app-entry-reveal .ob-scroll .ob-page > :nth-child(1),
+.app-root.app-entry-reveal .feedback-lede,
+.app-root.app-entry-reveal .home-state-list > button:first-child,
+.app-root.app-entry-reveal .home-feature-list > article:first-child { animation-delay:260ms; }
+.app-root.app-entry-reveal .ob-scroll .ob-page > :nth-child(2),
+.app-root.app-entry-reveal .feedback-group:first-child,
+.app-root.app-entry-reveal .home-state-list > button:nth-child(2),
+.app-root.app-entry-reveal .home-feature-list > article:nth-child(2) { animation-delay:350ms; }
+.app-root.app-entry-reveal .ob-scroll .ob-page > :nth-child(n+3),
+.app-root.app-entry-reveal .feedback-group:nth-child(2),
+.app-root.app-entry-reveal .feedback-motion-row,
+.app-root.app-entry-reveal .home-state-list > button:nth-child(n+3),
+.app-root.app-entry-reveal .home-feature-list > article:nth-child(n+3) { animation-delay:440ms; }
+html[data-reduced="true"] .app-root.app-entry-reveal :is(.ob-scroll .ob-page > *, .settings-scroll .card.settings-list, .feedback-lede, .feedback-group, .feedback-motion-row, .feedback-footnote, .home-state-list > button, .home-feature-list > article) { animation:none!important; }
+@media (prefers-reduced-motion: reduce) {
+  .app-root.app-entry-reveal :is(.ob-scroll .ob-page > *, .settings-scroll .card.settings-list, .feedback-lede, .feedback-group, .feedback-motion-row, .feedback-footnote, .home-state-list > button, .home-feature-list > article) { animation:none!important; }
+}

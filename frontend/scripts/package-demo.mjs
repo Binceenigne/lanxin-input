@@ -21,7 +21,8 @@ await writeFile(resolve(output,'index.html'),html)
 assert(!/<(?:script|link)[^>]+(?:src|href)=/i.test(html),'Demo must have no external code or stylesheet dependencies')
 assert(html.includes("connect-src 'none'"),'Demo must not connect to a network service')
 assert(!html.includes('src="./main.ts"'),'Demo must contain compiled JavaScript')
-assert(js.includes('Vue 交互演示') && js.includes('原生能力为模拟状态'),'Simulation must be labelled')
+assert(js.includes('Vue 离线预览') && js.includes('不模拟成功'),'Unavailable native capabilities must be labelled')
+assert(!js.includes('jiayu-vue-interactive-demo-v1'),'Test-only simulation fixtures must not enter the public preview')
 assert(js.includes('Yuxi (Evan) You') && js.includes('Lucide Icons and Contributors'),'Third-party notices must be retained')
 
 const source = resolve(output,'frontend-source')
@@ -36,15 +37,15 @@ pkg.scripts.preview = 'npm run serve:demo'
 pkg.scripts.qa = 'npm run serve:demo'
 pkg.scripts['check:assets'] = 'node scripts/check-demo.mjs'
 await writeFile(resolve(source,'package.json'),JSON.stringify(pkg,null,2)+'\n')
-const readme = `# 甲鱼 Vue 可交互 Demo
+const readme = `# 蓝心 Vue 离线预览
 
-双击本目录的 **index.html** 即可打开。页面已包含 Vue、Lucide、CSS 和全部交互代码；无需联网、Node、Android、APK 或开发服务器。
+双击本目录的 **index.html** 即可打开。页面已包含 Vue、Lucide、Phosphor、CSS 与界面导航；无需联网、Node、Android、APK 或开发服务器。
 
-可体验：全部设置页、明暗主题与颜色、滑块、工具拖动/增删/排序、常用语、隐私开关、资源准备/错误/重试、引导完成门槛、模拟系统启用/选择/权限、图片导入/移除、短音效导入/试听、AI 配置与等待/失败/取消状态。
+可浏览：与 Android 应用相同的首页、外观六个分区、四种质感与八套配色卡、设置搜索、AI 分功能页、个人词库、工具栏、隐私和备份界面。
 
-顶部“演示面板”可从头体验引导、直接进入设置、模拟失败或重置演示。设置可在同一浏览器刷新后恢复；浏览器限制 file: 存储时使用本次会话状态。
+**此预览未连接 Android。** 所有需要原生持久化、权限、下载、真实键盘、语音、手写和云端 AI 的动作都保持不可用，不伪造下载进度、识别或连接成功。真实功能请安装本项目构建的 APK。预览不会注入模拟 Jiayu 桥接、读取本机应用、录音、保存密钥或发起网络请求。
 
-**这是前端交互演示。** 词库、语音、手写、系统权限、Keystore 和 AI 连接均为明确标注的模拟状态。演示不包含输入法引擎、模型、Android SDK 或任何后端；不会录音、访问系统剪贴板或发送 AI 请求。API 密钥和测试框内容不保存、不上传。导入媒体只保留在当前页面内存，刷新后需重新选择；图片限 8 MB / 1600 万像素，音效限 1 秒 / 2 MB。
+外观页使用 Android 真实输入法预览，浏览器中没有 HTML 键盘替代品。开发用模拟控制器只保留在 tests/fixtures/，不由本预览入口加载，也不进入 Android 资源。
 
 ## Vue 源码
 
@@ -74,6 +75,6 @@ async function inventory(path) {
   }
 }
 await inventory(output)
-await writeFile(resolve(output,'manifest.json'),JSON.stringify({artifact:'Jiayu Vue frontend interactive demo',generatedAt:new Date().toISOString(),mode:'offline-demo-only',files},null,2))
-console.log(`PASS: single HTML, ${Buffer.byteLength(html)} bytes, offline CSP, labelled simulation, frontend sources only`)
+await writeFile(resolve(output,'manifest.json'),JSON.stringify({artifact:'Lanxin Vue offline workspace preview',generatedAt:new Date().toISOString(),mode:'offline-native-unavailable',files},null,2))
+console.log(`PASS: single HTML, ${Buffer.byteLength(html)} bytes, offline CSP, no simulated native success, frontend sources only`)
 console.log(output)

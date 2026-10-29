@@ -1,5 +1,14 @@
 # 组件与页面索引
 
+会议App重构：提供的v1.4.1 Vue工作区已接入原生AgentWeb，三导航、四步引导、六项外观与独立AI设置使用真实桥接状态。外观的预览是原生EditText呼出的本IME；主题、图片裁剪、底栏调节、个人词库通过原生白名单保存。见[Vue映射](verification/meeting-vue-app.md)、[原生外观](verification/meeting-appearance.md)。
+
+资源下载：`resources/ResourceCatalog`提供固定文件、字节、SHA与镜像清单；`VerifiedDownloader`负责断点/切源/原子安装，`ResourceDownloadService`维持用户发起的后台任务，`ResourceNetworkPolicy`落实仅Wi-Fi与切网暂停。词库先就绪，语法/语音/手写分别报告真实状态；`RimeResources`在安全边界部署并重载。主APK不包含大词库/grammar/ONNX，保留runtime/小型索引/许可。详见[来源校验与限制](verification/meeting-resources.md)。
+
+快捷手势与外设：`KeyGestureRouter`区分静止一秒录音、移动光标、双击滑动选择和删除手势；`GlobalInkArea`只从字母起笔接管临时手写，`CursorTouchpad`是编辑盘的可选模式。`ModularImeService`负责真实物理键事件、第二位AI建议及Tab采用，并由`CommitController`统一上屏；现有文本关键词仍为候选点按入口。当前构建与设备验收以[总验收记录](verification/meeting-acceptance.md)为准。
+
+
+会议外观/大屏源码：`core/KeyboardAppearance`定义质感、分离行及键帽尺寸边界，`core/Theme`保留新四浅四深与旧主题兼容；`data/AppearancePreferences`统一命名八色自定义校验。`ui/KeyboardBackground`后台有界解码与单次共享Glass雾化，`TypingRow`独立左右触区，`FloatingKeyboardViews`提供拖动/缩放；`KeyboardRoot.hardwareMode/hardwareAnchor/touchRegion`复用候选条并让外围触摸穿透，`selectionCard`提供强调色选中态。`PreferenceBundle`扩展外观、快捷手势与明确保存个人词库白名单，临时预览/秘密/授权不导出。源码与待测边界见[会议实施记录](verification/meeting-appearance.md)。
+
 原生交互修订：`HeightMotion`/`MotionProgress`按显示帧合并高度更新并限制长帧跃迁，`MotionFrameRate`在动画期间请求最高同分辨率刷新率；`TypingRow`复现参考节距并保留连续触控区域。`EditorDirectionPad`提供四扇区与中心选择，`CommitController.key`发送有时戳的虚拟键盘DPAD/Shift。`ClipboardHistory`在私有文件中保存完整本地历史，服务监听默认输入法可读的新复制事件，列表只加载短预览；多选操作与常用语频率/置顶保留。`KeyboardRoot.adjustBottomToolbar`实时预览三个底栏滑块，Vue与备份采用相同范围；`AiPanel`使用Lucide图标Tab与固定动作栏。见[实现、测试、帧数据与截图](verification/ui-refresh/README.md)。本条取代下方历史“仅系统当前剪贴板”描述。
 
 语音直写修订：`WakeTriggers.voiceRules`将名字语音与可配置文本动作分开；`ModularImeService.startVoiceWriting`返回原键盘，使用`CompletionClient.Profile.VOICE_WRITE`直接流式上屏。`invokeWake`恢复文字入口原动作，`AssistantDraft`不自动因语音结束生成。`AiContracts`与`CompletionClient`仅为语音写作提高输出预算和超时，普通业务不扩容。`aiPreviewMode`在服务、Vue、原生设置和备份中默认`composing`，保留显式`visual`选项。见[语音直写与默认值验收](verification/ai/voice-direct-writing.md)。
@@ -18,13 +27,13 @@ Emoji 默认黄皮：`core/EmojiLexicon`在建立查询索引前过滤肤色修�
 
 右上AI建议学习：`core/AiWordHistory`以有界个人词和聚合曝光/采用次数记录学习；`data/AiWordMemory`接入本地频率存储、实际读音检索、备份和清除。`CommitController`将宿主提交与可验证采纳分开，只有确认写入的建议才进入记忆。隐私或关闭学习时不写入也不提供个人候选。
 
-幽灵文本：`CommitController.ghost`默认只暂存建议与宿主快照，`acceptGhost`是采用写入点；可选`aiPreviewMode=composing`保留旧组合区实现。`ui/CompletionPreview.kt`根据CursorAnchorInfo绘制不可触摸的IME子窗口，`CompositionOverlay.completionText`提供安全回退。Vue AI设置、原生设置白名单与PreferenceBundle统一默认`visual`。见[专项验证](verification/ai/ghost-preview.md)。
+幽灵文本：`CommitController.ghost`默认只暂存建议与宿主快照，`acceptGhost`是采用写入点；可选`aiPreviewMode=composing`保留旧组合区实现。`ui/CompletionPreview.kt`根据CursorAnchorInfo绘制不可触摸的IME子窗口，`CompositionOverlay.completionText`提供安全回退。Vue AI设置、原生设置白名单与PreferenceBundle现默认`composing`；独立`visual`仍为可选项。见[专项验证](verification/ai/ghost-preview.md)。
 
 工具栏：`ToolbarConfig`与`AppPrefs.toolbarItems`统一固定两端/中间最多五项；原生`ToolbarEditor`实现升高面板、工具卡长按拖入、插入重排与点按删除。Vue `ToolOrder`与备份兼容同一约束；底部栏独立允许重复功能并按位置编辑，全部工具目录仍唯一。Lucide `wand-sparkles`区分AI输入与`sparkles`助手，剪贴板保留`clipboard-list`，开关选中态来自真实偏好。
 
 当前修订：`core/PredictionEligibility.kt`区分真实输入与AI灰色预览；`AiSuggestionRules.kt`限定短语与跨区域去重；`PinyinReadingValidator.kt`用随包真实读音逐字校验拼写建议。`setKeywordEntry`只作为手动AI入口；短语预测回归右上浮层，不再进入候选栏。`KeyboardRoot.collapseForCapture`与Broker布局版本门禁控制截图前收缩。
 
-剪贴板只读取系统`primaryClip`，不维护历史/置顶/加密缓存；`PhraseStore`独立保存多行常用语，复用`PaletteUsage`的衰减频率并支持置顶，`.bset` v3保留元数据并兼容v1/v2。`PhraseSettings.vue`管理原编辑顺序，键盘面板使用三列卡片。英文/Emoji词库及拼写校验读音在后台载入，避免IME启动阻塞。最新验证见[本轮报告](verification/ai/phrase-clipboard.md)。
+剪贴板监听可读的系统`primaryClip`新复制，并在私有目录维护最近300条完整本地历史；不加密、不导出或联网；`PhraseStore`独立保存多行常用语，复用`PaletteUsage`的衰减频率并支持置顶，`.bset` v3保留元数据并兼容v1/v2。`PhraseSettings.vue`管理原编辑顺序，键盘面板使用三列卡片。英文/Emoji词库及拼写校验读音在后台载入，避免IME启动阻塞。最新验证见[本轮报告](verification/ai/phrase-clipboard.md)。
 
 剪贴板/常用语的操作底栏仅在长按复选时出现；`PhraseStore.addAll/setPinned/removeAll`一次持久化批量动作。系统数据复制/保存前再次检查有效性与敏感标记。普通常用语面板使用顶部加号新增。
 
@@ -75,12 +84,12 @@ alpha02 主控实现与设备结果见 [实机记录](verification/alpha02/READM
 | `ui/Feedback.kt` | 触觉、系统/自定义声音、静音/勿扰门禁 |
 | `ui/InkCanvas.kt` | 笔迹采集、撤销、清屏、书写中暂停全部渐出、50ms后按笔数分配660ms总窗口 |
 | `ai/CompletionClient.kt` | 真实 HTTPS SSE，严格取消、限长和错误隔离 |
-| `speech/OfflineSpeech.kt` | 随包 SenseVoice ONNX，独立录音/推理、当前片段修订与静默结束 |
+| `speech/OfflineSpeech.kt` | 授权下载并核验的 SenseVoice ONNX，独立录音/推理、当前片段修订与静默结束 |
 | `speech/MicrophonePermissionActivity.kt` | 明确权限提示，不在后台申请录音 |
 | `handwriting/InkProvider.kt` | ML Kit 模型状态/下载与向量笔迹识别 |
 | `data/AppPrefs.kt` | 轻量偏好、动作顺序、主题/隐私配置 |
-| `data/SecretStore.kt` | Keystore AES-GCM 密钥及剪贴板密文 |
-| `data/LocalStore.kt` | 主动剪贴板历史、英文词条计数 |
+| `data/SecretStore.kt` | Keystore AES-GCM 服务密钥；剪贴板不使用此加密层 |
+| `data/LocalStore.kt` | 英文词条计数与兼容迁移；当前历史由 ClipboardHistory 管理 |
 | `settings/MainActivity.kt` / `SettingsWebContainer.kt` | Vue静态设置资源与AgentWeb原生桥接、系统启用和权限入口 |
 | `settings/ResourcePreparation.kt` | 引导资源准备与真实部署状态 |
 | `frontend/` | 用户接手会话维护的Vue设置前端，构建到assets/settings |

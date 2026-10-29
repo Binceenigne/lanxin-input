@@ -102,7 +102,8 @@ class InkCanvas(context:Context,private val color:Int,private val begin:()->Unit
                     changed(emptyList())
                 }
             }
-            MotionEvent.ACTION_UP->{active=-1;drawing=null;resumeFade();changed(snapshot());performClick()}
+            MotionEvent.ACTION_UP->{if(active<0)return true;active=-1;drawing=null;resumeFade();changed(snapshot());performClick()}
+            MotionEvent.ACTION_POINTER_UP->if(e.getPointerId(e.actionIndex)==active){drawing?.let {strokes.remove(it);visible.remove(it)};drawing=null;active=-1;resumeFade();changed(snapshot())}
             MotionEvent.ACTION_CANCEL->{drawing?.let {strokes.remove(it);visible.remove(it)};drawing=null;active=-1;resumeFade();changed(snapshot())}
         }
         invalidate();return true

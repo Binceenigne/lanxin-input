@@ -10,11 +10,20 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Matrix
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.text.InputType
+import android.util.Base64
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -28,9 +37,12 @@ import me.djyx.modularime.core.*
 import me.djyx.modularime.data.*
 import me.djyx.modularime.engine.RimeEngine
 import me.djyx.modularime.speech.MicrophonePermissionActivity
+import me.djyx.modularime.ui.Feedback
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.ByteArrayOutputStream
+import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -46,6 +58,20 @@ class MainActivity:ComponentActivity() {
     private lateinit var container:SettingsWebContainer
     private val testClient=CompletionClient()
     private val keywordClient=CompletionClient()
+    private val themeClient=ThemeGenerationClient()
+    private var themeBusy=false
+    private var themeStatus=""
+    private var themeResult:JSONObject?=null
+    private var themeRevision=0
+    private var themeGeneration=0
+    private var previewEditor:EditText?=null
+    private var previewRequested=false
+    private var previewSuspended=false
+    private var feedback:Feedback?=null
+    private var backgroundPreview=""
+    private var dictionaryBusy=false
+    private var lastOperation=JSONObject()
+    private val personalLexicon by lazy {PersonalLexicon(prefs)}
     private var keywordReviewBusy=false
     private var keywordReviewStatus=""
     private var keywordSuggestion=""
@@ -63,19 +89,22 @@ class MainActivity:ComponentActivity() {
     private val resourceListener:()->Unit={publish()}
     private val preferenceListener=SharedPreferences.OnSharedPreferenceChangeListener {_,key->
         if(key in setOf("aiConsent","aiKeywordReview","private","learning","aiApps","excludedApps","apiBase","model","phrasesRevision","resetLearning","aiKeywords"))cancelKeywordReview()
+        if(key in setOf("aiConsent","private","aiApps","excludedApps","apiBase","model"))cancelThemeGeneration()
         publish()
     }
     private val inputMethodReceiver=object:BroadcastReceiver(){
         override fun onReceive(context:Context,intent:Intent){if(intent.action==Intent.ACTION_INPUT_METHOD_CHANGED)publish()}
     }
-    private val imagePicker=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)importAsset(uri,true)}
+    private val imagePicker=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)prepareImageCrop(uri)}
     private val audioPicker=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)importAsset(uri,false)}
     private val bundleExport=registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")){uri->bundlePickerPending=false;if(uri!=null)transferBundle(uri,true)else {bundleBusy=false;publish()}}
     private val bundleImport=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->bundlePickerPending=false;if(uri!=null)transferBundle(uri,false)else {bundleBusy=false;publish()}}
-    private val flags=mapOf("animations" to true,"clipboardHistory" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"private" to false,"learning" to true)
-    private val ranges=mapOf("rowHeight" to Triple(40,76,62),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"bottomMargin" to Triple(0,64,16),"bottomIconSize" to Triple(18,38,28),"bottomHeight" to Triple(42,96,54),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiInlineDelay" to Triple(200,2000,500),"aiSpellDelay" to Triple(200,3000,1000),"aiWriteVariants" to Triple(1,3,1),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3))
-    private val choices=mapOf("aiPreviewMode" to listOf("visual","composing"),"appTheme" to listOf("system","light","dark"),"colorMode" to listOf("custom","system","light","dark"),"theme" to ThemeTokens.presets.map {it.id},"keyStyle" to listOf("bare","outline","filled"),"bottomMode" to listOf("accessory","system"),"vibrationPolicy" to listOf("follow_dnd","always"),"mode" to InputMode.values().map {it.name},"aiThinking" to listOf("disabled","low","medium","high"))
-    private val texts=mapOf("aiPreviewMode" to "composing","appTheme" to "system","colorMode" to "custom","theme" to "blue","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","apiBase" to "https://nl.easyclin.cn/v1","model" to "deepseek-flash","aiApps" to "","aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "")
+    private val wordsExport=registerForActivityResult(ActivityResultContracts.CreateDocument("text/tab-separated-values")){uri->if(uri!=null)transferWords(uri,true)else {dictionaryBusy=false;publish()}}
+    private val wordsImport=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)transferWords(uri,false)else {dictionaryBusy=false;publish()}}
+    private val flags=mapOf("animations" to true,"clipboardHistory" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"private" to false,"learning" to true,"backgroundEnabled" to true,"backgroundPaletteEnabled" to false,"downloadWifi" to true,"swipeDeletePreedit" to true,"doubleSwipeDeleteAll" to false,"spaceTouchpad" to true,"spaceDoubleSwipeSelect" to true,"spaceHoldVoice" to true,"globalHandwriting" to true,"editTouchpad" to false)
+    private val ranges=mapOf("rowHeight" to Triple(40,76,62),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"bottomMargin" to Triple(0,64,16),"bottomIconSize" to Triple(18,38,28),"bottomHeight" to Triple(42,96,54),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiInlineDelay" to Triple(200,2000,500),"aiSpellDelay" to Triple(200,3000,1000),"aiWriteVariants" to Triple(1,3,1),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3),"splitGap" to Triple(0,40,18),"oneHandWidth" to Triple(55,90,75),"keyWidthPercent" to Triple(80,110,100),"keyHeightPercent" to Triple(80,110,100),"fontScale" to Triple(75,125,100),"imageScale" to Triple(100,200,100),"imageOffsetX" to Triple(0,100,50),"imageOffsetY" to Triple(0,100,50),"floatWidth" to Triple(45,90,70),"floatHeight" to Triple(65,125,100),"floatX" to Triple(0,100,50),"floatY" to Triple(0,100,0))
+    private val choices=mapOf("aiPreviewMode" to listOf("visual","composing"),"appTheme" to listOf("system","light","dark"),"colorMode" to listOf("custom","system","light","dark"),"keyStyle" to listOf("bare","outline","filled"),"bottomMode" to listOf("accessory","system"),"vibrationPolicy" to listOf("follow_dnd","always"),"mode" to InputMode.values().map {it.name},"aiThinking" to listOf("disabled","low","medium","high"),"texture" to listOf("jelly","material","glass","lan"),"layout" to listOf("full","split","one-handed","floating"),"oneHandSide" to listOf("left","right"),"soundPreset" to Feedback.presets.keys.toList())
+    private val texts=mapOf("aiPreviewMode" to "composing","appTheme" to "system","colorMode" to "custom","theme" to "porcelain","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","apiBase" to "https://nl.easyclin.cn/v1","model" to "deepseek-flash","aiApps" to "","aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "","themeLight" to "porcelain","themeDark" to "ink","texture" to "jelly","customThemes" to "[]","layout" to "full","oneHandSide" to "right","soundPreset" to "system","backgroundTextColor" to "auto","backgroundBarColor" to "auto","backgroundAverage" to "#EFF1F5","backgroundBottomAverage" to "#EFF1F5")
 
     override fun onCreate(state:Bundle?) {
         setTheme(R.style.SettingsTheme)
@@ -83,12 +112,13 @@ class MainActivity:ComponentActivity() {
         bundleSelection=state?.getStringArrayList("bundleSelection")?.filter {it in PreferenceBundle.groups}?.toSet().orEmpty()
         bundlePickerPending=state?.getBoolean("bundlePickerPending",false)?:false;bundleBusy=bundlePickerPending
         if(!prefs.raw.contains("rowHeight") && prefs.raw.contains("keyHeight"))prefs.put("rowHeight",prefs.number("keyHeight",54).coerceIn(40,76))
-        container=SettingsWebContainer(this,::publish,{payload->
-            runOnUiThread {if(!destroyed)runCatching {command(JSONObject(payload))}.onFailure {
-                notifyUser("操作未完成，请检查配置或资源状态后重试");publish()
-            }}
-        },{Toast.makeText(this,"设置页面已停止，请重新打开应用",Toast.LENGTH_LONG).show();finish()})
+        container=SettingsWebContainer(this,::publish,{payload->runOnUiThread {if(!destroyed)handleCommand(payload)}},
+            {Toast.makeText(this,"设置页面已停止，请重新打开应用",Toast.LENGTH_LONG).show();finish()})
         container.start()
+        attachPreviewEditor()
+        prefs.put("settingsAppearancePreview",false)
+        prefs.put("settingsThemePreview","")
+        prefs.raw.edit().remove("settingsPreviewWidthPx").remove("settingsPreviewHeightPx").apply()
         onBackPressedDispatcher.addCallback(this,object:OnBackPressedCallback(true){
             override fun handleOnBackPressed(){if(container.loaded)container.evaluate("window.onNativeBack?.()")else finish()}
         })
@@ -96,17 +126,18 @@ class MainActivity:ComponentActivity() {
         prefs.raw.registerOnSharedPreferenceChangeListener(preferenceListener)
         ContextCompat.registerReceiver(this,inputMethodReceiver,IntentFilter(Intent.ACTION_INPUT_METHOD_CHANGED),ContextCompat.RECEIVER_EXPORTED)
         inputMethodReceiverRegistered=true
-        ResourcePreparation.start(this)
+        ResourcePreparation.refresh(this)
         ResourcePreparation.checkInk()
         loadApps()
         updateAppearance()
+        loadBackgroundPreview()
     }
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);navigationVersion++;publish()}
     override fun onSaveInstanceState(outState:Bundle){outState.putStringArrayList("bundleSelection",ArrayList(bundleSelection));outState.putBoolean("bundlePickerPending",bundlePickerPending);super.onSaveInstanceState(outState)}
-    override fun onResume(){super.onResume();if(::container.isInitialized){container.resume();publish();ResourcePreparation.checkInk()}}
-    override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus&&::prefs.isInitialized&&::container.isInitialized)publish()}
-    override fun onPause(){testClient.cancel();cancelKeywordReview();if(::container.isInitialized)container.pause();super.onPause()}
-    override fun onDestroy(){destroyed=true;ResourcePreparation.remove(resourceListener);if(inputMethodReceiverRegistered)unregisterReceiver(inputMethodReceiver);if(::prefs.isInitialized)prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener);if(::container.isInitialized)container.destroy();testClient.close();keywordClient.close();io.shutdown();super.onDestroy()}
+    override fun onResume(){super.onResume();if(::container.isInitialized){container.resume();publish();ResourcePreparation.refresh(this);ResourcePreparation.checkInk();if(previewRequested)activateAppearancePreview(true)}}
+    override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus&&::prefs.isInitialized&&::container.isInitialized){publish();if(previewRequested&&!previewSuspended)showPreviewKeyboard()}}
+    override fun onPause(){testClient.cancel();cancelKeywordReview();cancelThemeGeneration();activateAppearancePreview(false,false);if(::container.isInitialized)container.pause();super.onPause()}
+    override fun onDestroy(){destroyed=true;ResourcePreparation.remove(resourceListener);if(inputMethodReceiverRegistered)unregisterReceiver(inputMethodReceiver);if(::prefs.isInitialized){prefs.put("settingsAppearancePreview",false);prefs.put("settingsThemePreview","");prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener)};if(::container.isInitialized)container.destroy();testClient.close();keywordClient.close();themeClient.close();feedback?.close();io.shutdown();super.onDestroy()}
     private fun requiredInk()=prefs.text("settingsRequiredInk").split(',').filter {it in ResourcePreparation.languages}.distinct()
     private fun updateAppearance(){
         val dark=when(prefs.text("appTheme","system")){"dark"->true;"light"->false;else->(resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES}
@@ -118,10 +149,10 @@ class MainActivity:ComponentActivity() {
         val imm=getSystemService(InputMethodManager::class.java)
         val enabled=imm.enabledInputMethodList.any {it.packageName==packageName}
         val selected=Settings.Secure.getString(contentResolver,Settings.Secure.DEFAULT_INPUT_METHOD)?.startsWith("$packageName/")==true
-        val themes=JSONArray(ThemeTokens.presets.map {theme->
+        val themes=JSONArray((ThemeTokens.presets+AppearancePreferences.customThemes(prefs.text("customThemes","[]"))).map {theme->
             val colors=JSONObject()
             mapOf("canvas" to theme.canvas,"candidate" to theme.candidate,"label" to theme.label,"muted" to theme.muted,"accent" to theme.accent,"accent2" to theme.accent2,"fill" to theme.fill,"border" to theme.border).forEach {(key,value)->colors.put(key,"#%06X".format(value and 0xffffff))}
-            JSONObject().put("id",theme.id).put("title",theme.title).put("colors",colors)
+            JSONObject().put("id",theme.id).put("title",theme.title).put("dark",theme.dark).put("colors",colors)
         })
         val phrases=runCatching {PhraseStore(this).all()}.getOrDefault(emptyList())
         return JSONObject().put("phrasePreviews",JSONArray(phrases.map {TextSafety.headCodePoints(it,100)})).put("phraseRevision",prefs.number("phrasesRevision",0)).put("prefs",p).put("version",BuildConfig.VERSION_NAME).put("resources",ResourcePreparation.json())
@@ -134,19 +165,47 @@ class MainActivity:ComponentActivity() {
             .put("darkSystem",(resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES)
             .put("microphoneGranted",checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)
             .put("reduceMotion",Settings.Global.getFloat(contentResolver,Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f)
-            .put("backgroundConfigured",File(filesDir,"keyboard-background").isFile).put("soundConfigured",File(filesDir,"key-sound").isFile)
+            .put("backgroundConfigured",File(filesDir,"keyboard-background").isFile).put("backgroundPreview",backgroundPreview).put("soundConfigured",File(filesDir,"key-sound").isFile)
+            .put("appearancePreview",JSONObject().put("active",prefs.flag("settingsAppearancePreview")).put("editorVisible",previewEditor?.visibility==View.VISIBLE))
+            .put("themeGeneration",JSONObject().put("busy",themeBusy).put("status",themeStatus).put("result",themeResult).put("revision",themeRevision))
+            .put("personalWords",personalLexicon.itemsJson()).put("dictionaryBusy",dictionaryBusy)
+            .put("lastOperation",lastOperation)
             .put("themes",themes).put("actions",JSONObject(Layouts.actions))
             .put("editorPackage",intent.getStringExtra("editorPackage").orEmpty())
             .put("installedApps",installedApps).put("appsLoading",appsLoading).put("appsError",appsError)
             .put("bundleBusy",bundleBusy)
             .put("keywordReview",JSONObject().put("busy",keywordReviewBusy).put("status",keywordReviewStatus).put("suggestion",keywordSuggestion).put("lastAt",prefs.raw.getLong("aiKeywordReviewAt",0L)))
-            .put("navigation",JSONObject().put("id",navigationVersion).put("page",intent.getStringExtra("page").orEmpty().let {if(it in setOf("ai","backup","tools"))it else ""}).put("feature",intent.getStringExtra("aiFeature").orEmpty().let {if(it in setOf("ghost","inline","spell","write","reply","wake","keywords","panel","proofread","translate"))it else ""}))
+            .put("navigation",JSONObject().put("id",navigationVersion).put("page",intent.getStringExtra("page").orEmpty().let {if(it in setOf("ai","backup","tools","appearance","resources","privacy","feedback"))it else ""}).put("feature",intent.getStringExtra("aiFeature").orEmpty().let {if(it in setOf("ghost","inline","spell","write","reply","wake","keywords","panel","proofread","translate"))it else ""}))
     }
     private fun publish(){if(!destroyed&&::container.isInitialized){updateAppearance();container.evaluate("window.onNativeState?.(${snapshot()})")}}
     private fun notifyUser(message:String){if(!destroyed&&::container.isInitialized)container.evaluate("window.onNativeNotice?.(${JSONObject.quote(message)})")}
+    private fun handleCommand(payload:String){
+        val data=runCatching {JSONObject(payload)}.getOrElse {notifyUser("操作格式无效");return}
+        val result=runCatching {command(data)}
+        val action=data.optString("action");val id=data.optString("requestId").takeIf {it.matches(Regex("[A-Za-z0-9_-]{1,100}"))}
+        val failure=when(action){"saveTheme"->"配色未保存：请检查八色与名称，最多保留24套自定义配色。";"saveWord"->"词语未保存：请检查词语、编码、词频与重复项，最多保留300条。";else->"操作未完成，请检查配置或资源状态后重试"}
+        if(id!=null){lastOperation=JSONObject().put("id",id).put("success",result.isSuccess).put("message",if(result.isSuccess)"已保存"else failure);publish()}
+        if(result.isFailure){notifyUser(failure);publish()}
+    }
     private fun command(data:JSONObject){
         when(data.getString("action")) {
             "ready"->publish()
+            "appearancePreview"->activateAppearancePreview(data.getBoolean("enabled"))
+            "appearanceAction"->{
+                val tool=data.getString("tool");require(tool in setOf("resize","bottom_adjust","toolbar"))
+                activateAppearancePreview(true)
+                previewEditor?.postDelayed({if(!destroyed&&previewRequested)sendBroadcast(Intent("me.djyx.modularime.SETTINGS_PREVIEW_ACTION").setPackage(packageName).putExtra("tool",tool).putExtra("settingsPreview",true))},220)
+            }
+            "previewTheme"->{val item=validatedTheme(data);prefs.put("settingsThemePreview",JSONObject(item.toString()).apply {remove("id")}.toString());publish()}
+            "cancelThemePreview"->{prefs.put("settingsThemePreview","");publish()}
+            "saveTheme"->saveTheme(data)
+            "generateTheme"->generateTheme(data.getString("intention"),data.optBoolean("fromBackground"))
+            "cancelThemeGeneration"->{cancelThemeGeneration();publish()}
+            "previewFeedback"->{feedback?.close();feedback=Feedback(this,prefs).also {it.reload()};window.decorView.postDelayed({if(!destroyed)feedback?.tap(window.decorView)},140)}
+            "saveWord"->{personalLexicon.upsert(data.getJSONObject("entry"));notifyUser("个人词语已保存");publish()}
+            "removeWord"->{personalLexicon.remove(data.getString("id"));notifyUser("词语已移除");publish()}
+            "clearWords"->{personalLexicon.clear();notifyUser("已清空手动维护的个人词语");publish()}
+            "exportWords","importWords"->{check(!dictionaryBusy);dictionaryBusy=true;publish();if(data.getString("action")=="exportWords")wordsExport.launch("蓝心个人词语.tsv")else wordsImport.launch(arrayOf("text/*","application/octet-stream"))}
             "editPhrase"->{
                 val original=if(data.has("index")&&!data.isNull("index")){
                     require(data.optInt("revision",-1)==prefs.number("phrasesRevision",0)){"常用语已更新，请重新打开"}
@@ -158,9 +217,9 @@ class MainActivity:ComponentActivity() {
             "set"->{
                 val k=data.getString("key")
                 when {
-                    k in flags->prefs.put(k,data.getBoolean("value"))
+                    k in flags->{if(k=="downloadWifi")check(ResourcePreparation.downloadsJson().length()==0);prefs.put(k,data.getBoolean("value"))}
                     k in ranges->{val r=ranges.getValue(k);prefs.put(k,data.getInt("value").coerceIn(r.first,r.second))}
-                    k in texts->{val v=data.getString("value");require(v.length<=8192);if(k in choices)require(v in choices.getValue(k));if(k=="toolbar")ToolbarConfig.validateCanonical(v);if(k=="bottomActions"){val items=v.split(',');require(items.size in 1..6 && items.all {it in Layouts.actions})};if(k=="aiScenarios")PreferenceBundle.validateScenarios(v);if(k=="aiWakeRules")AiPreferences.validateWakeRules(v);if(k=="aiKeywords")AiPreferences.validateKeywords(v);if(k=="aiApps")require(v.lineSequence().all {it.isBlank() || PreferenceBundle.validPackage(it.trim())});if(k=="aiWakeWord")require(v.isNotBlank() && v.length<=24 && v.none {it.isISOControl()});prefs.put(k,v)}
+                    k in texts->{val v=data.getString("value");require(v.length<=if(k=="customThemes")32768 else 8192);if(k in choices)require(v in choices.getValue(k));if(k in setOf("theme","themeLight","themeDark")){require(AppearancePreferences.validThemeId(v));check(!prefs.hasBackground());if(v.startsWith("custom_"))require(AppearancePreferences.customThemes(prefs.text("customThemes","[]")).any {it.id==v})};if(k=="customThemes")AppearancePreferences.validateCustomThemes(v);if(k in setOf("backgroundTextColor","backgroundBarColor"))require(v=="auto"||v.matches(Regex("#[0-9A-Fa-f]{6}")));if(k in setOf("backgroundAverage","backgroundBottomAverage"))require(v.matches(Regex("#[0-9A-Fa-f]{6}")));if(k=="colorMode"&&v=="system")check(!prefs.hasBackground());if(k=="toolbar")ToolbarConfig.validateCanonical(v);if(k=="bottomActions"){val items=v.split(',');require(items.size in 1..6 && items.all {it in Layouts.actions})};if(k=="aiScenarios")PreferenceBundle.validateScenarios(v);if(k=="aiWakeRules")AiPreferences.validateWakeRules(v);if(k=="aiKeywords")AiPreferences.validateKeywords(v);if(k=="aiApps")require(v.lineSequence().all {it.isBlank() || PreferenceBundle.validPackage(it.trim())});if(k=="aiWakeWord")require(v.isNotBlank() && v.length<=24 && v.none {it.isISOControl()});prefs.put(k,v)}
                     k.matches(Regex("color\\.(blue|light|mint|lavender|coral|cream|dark|amber)\\.(canvas|candidate|label|muted|accent|accent2|fill|border)"))->{val v=data.getString("value");require(v.isEmpty() || ThemeTokens.color(v)!=null);prefs.put(k,v)}
                     else->error("Unknown preference")
                 }
@@ -168,6 +227,7 @@ class MainActivity:ComponentActivity() {
                 publish()
             }
             "prepare"->ResourcePreparation.start(this)
+            "pauseResources"->ResourcePreparation.pause(this)
             "finishOnboarding"->{
                 check(ResourcePreparation.allReady(requiredInk()))
                 check(getSystemService(InputMethodManager::class.java).enabledInputMethodList.any {it.packageName==packageName})
@@ -217,8 +277,8 @@ class MainActivity:ComponentActivity() {
             }
             "importImage"->imagePicker.launch(arrayOf("image/*"))
             "importAudio"->audioPicker.launch(arrayOf("audio/*"))
-            "removeImage"->{val file=File(filesDir,"keyboard-background");check(!file.exists()||file.delete());notifyUser("已移除背景");publish()}
-            "removeAudio"->{val file=File(filesDir,"key-sound");check(!file.exists()||file.delete());notifyUser("已恢复系统音效");publish()}
+            "removeImage"->{val file=File(filesDir,"keyboard-background");check(!file.exists()||file.delete());backgroundPreview="";prefs.put("backgroundEnabled",false);prefs.put("backgroundRevision",prefs.number("backgroundRevision",0)+1);notifyUser("已移除背景");publish()}
+            "removeAudio"->{val file=File(filesDir,"key-sound");check(!file.exists()||file.delete());prefs.put("soundPreset","system");notifyUser("已恢复系统音效");publish()}
             "resetToolbar"->{prefs.resetToolbar();publish()}
             "clearClips"->{
                 prefs.put("clipboardGeneration",prefs.number("clipboardGeneration",0)+1)
@@ -237,6 +297,170 @@ class MainActivity:ComponentActivity() {
             }
             "close"->finish()
             else->error("Unknown action")
+        }
+    }
+    private fun attachPreviewEditor(){
+        val content=findViewById<ViewGroup>(android.R.id.content)
+        val root=content.getChildAt(0) as? LinearLayout?:return
+        if(root.childCount>0)root.getChildAt(0).layoutParams=LinearLayout.LayoutParams(-1,0,1f)
+        val editor=object:androidx.appcompat.widget.AppCompatEditText(this){
+            override fun onKeyPreIme(keyCode:Int,event:KeyEvent):Boolean {
+                if(keyCode==KeyEvent.KEYCODE_BACK && previewRequested && !previewSuspended){
+                    if(event.action==KeyEvent.ACTION_UP)container.evaluate("window.onNativeBack?.()")
+                    return true
+                }
+                return super.onKeyPreIme(keyCode,event)
+            }
+        }.apply {
+            hint="在这里试输入 · 外观实时预览";setSingleLine(false);maxLines=2
+            inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            imeOptions=android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP,15f)
+            setPadding(dp(18),dp(4),dp(18),dp(4));visibility=View.GONE
+            importantForAutofill=View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        }
+        previewEditor=editor;root.addView(editor,LinearLayout.LayoutParams(-1,dp(48)))
+        root.viewTreeObserver.addOnGlobalLayoutListener {
+            if(previewRequested&&!previewSuspended&&hasWindowFocus()&&editor.visibility==View.VISIBLE){
+                val visible=androidx.core.view.ViewCompat.getRootWindowInsets(root)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())==true
+                if(!visible)editor.postDelayed({if(previewRequested&&!previewSuspended&&!destroyed&&hasWindowFocus())showPreviewKeyboard()},180)
+            }
+        }
+    }
+    private fun dp(value:Int)=(value*resources.displayMetrics.density+.5f).toInt()
+    private fun activateAppearancePreview(enabled:Boolean,updateRequest:Boolean=true){
+        if(updateRequest)previewRequested=enabled
+        prefs.put("settingsAppearancePreview",enabled&&!previewSuspended)
+        previewEditor?.visibility=if(enabled&&!previewSuspended)View.VISIBLE else View.GONE
+        if(enabled&&!previewSuspended){
+            val dark=prefs.theme().dark
+            previewEditor?.setBackgroundColor(Color.parseColor(if(dark)"#2F343E"else"#FFFFFF"))
+            previewEditor?.setTextColor(Color.parseColor(if(dark)"#E2E5EC"else"#353B4B"))
+            previewEditor?.setHintTextColor(Color.parseColor(if(dark)"#A5ADBB"else"#687082"))
+            showPreviewKeyboard()
+        }else{
+            prefs.put("settingsThemePreview","")
+            if(updateRequest)prefs.raw.edit().remove("settingsPreviewWidthPx").remove("settingsPreviewHeightPx").apply()
+            previewEditor?.let {getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(it.windowToken,0);it.clearFocus();if(updateRequest)it.text.clear()}
+        }
+        publish()
+    }
+    private fun showPreviewKeyboard(){
+        if(destroyed||!previewRequested||previewSuspended)return
+        val selected=Settings.Secure.getString(contentResolver,Settings.Secure.DEFAULT_INPUT_METHOD)?.startsWith("$packageName/")==true
+        if(!selected){notifyUser("请先将蓝心选为当前输入法，才能预览真实键盘");return}
+        previewEditor?.let {editor->editor.requestFocus();editor.post {if(previewRequested&&!previewSuspended)getSystemService(InputMethodManager::class.java).showSoftInput(editor,InputMethodManager.SHOW_IMPLICIT)}}
+    }
+    private fun validatedTheme(data:JSONObject,id:String="custom_preview"):JSONObject {
+        val item=JSONObject().put("id",id).put("name",data.getString("name").trim()).put("dark",data.getBoolean("dark")).put("colors",data.getJSONObject("colors"))
+        AppearancePreferences.validateCustomThemes(JSONArray().put(item).toString())
+        return item
+    }
+    private fun saveTheme(data:JSONObject){
+        val fromBackground=data.optBoolean("fromBackground")&&prefs.hasBackground()
+        check(!prefs.hasBackground()||fromBackground)
+        val themes=JSONArray(prefs.text("customThemes","[]"))
+        require(themes.length()<AppearancePreferences.MAX_CUSTOM_THEMES){"自定义配色最多24套"}
+        val item=validatedTheme(data,"custom_${UUID.randomUUID().toString().replace("-","")}")
+        themes.put(item);prefs.put("customThemes",AppearancePreferences.validateCustomThemes(themes.toString()))
+        if(prefs.text("colorMode")!="system")prefs.put("colorMode","custom")
+        prefs.put(if(prefs.text("colorMode")=="system")if(item.getBoolean("dark"))"themeDark"else"themeLight"else"theme",item.getString("id"))
+        if(fromBackground)prefs.put("backgroundPaletteEnabled",true)
+        prefs.put("settingsThemePreview","");notifyUser("配色已命名保存并应用");publish()
+    }
+    private fun themeAllowed()=prefs.flag("aiConsent")&&prefs.allowed(packageName)&&!prefs.flag("private")&&!prefs.excluded(packageName)
+    private fun cancelThemeGeneration(){themeGeneration++;themeClient.cancel();if(themeBusy)themeStatus="已停止配色生成";themeBusy=false}
+    private fun generateTheme(intention:String,fromBackground:Boolean=false){
+        require(intention.isNotBlank()&&intention.length<=160&&intention.none {it.isISOControl()})
+        if(!themeAllowed()){themeStatus="请先开启云端授权、允许蓝心应用，并关闭私密输入";publish();return}
+        if(TextSafety.looksSecret(intention)){themeStatus="意象中疑似包含敏感内容，未发送";publish();return}
+        check(!prefs.hasBackground()||fromBackground);cancelThemeGeneration();val generation=++themeGeneration
+        themeBusy=true;themeResult=null;themeStatus="正在由 DeepSeek Flash 生成八色配色…";publish()
+        io.execute {
+            val key=runCatching {secrets.get("apiKey")}.getOrDefault("")
+            runOnUiThread {
+                if(destroyed||generation!=themeGeneration||!themeAllowed())return@runOnUiThread
+                if(key.isBlank()){themeBusy=false;themeStatus="请先加密保存 API Key";publish();return@runOnUiThread}
+                val swatches=if(fromBackground)JSONObject().put("average",prefs.text("backgroundAverage","#EFF1F5")).put("bottomAverage",prefs.text("backgroundBottomAverage","#EFF1F5"))else null
+                themeClient.generate(prefs.text("apiBase",texts.getValue("apiBase")),key,intention,swatches){result->
+                    if(destroyed||generation!=themeGeneration||!themeAllowed())return@generate
+                    themeBusy=false
+                    result.onSuccess {item->themeResult=item;themeRevision++;themeStatus="生成完成，请在真实键盘预览后命名保存"}
+                        .onFailure {themeStatus=it.message?:"配色生成失败，请重试"}
+                    publish()
+                }
+            }
+        }
+    }
+    private fun transferWords(uri:Uri,export:Boolean){
+        io.execute {
+            val result=runCatching {
+                val lexicon=personalLexicon
+                if(export){contentResolver.openOutputStream(uri,"wt").use {requireNotNull(it).write(lexicon.exportTsv().toByteArray(Charsets.UTF_8))};"个人词库已导出为 TSV"}
+                else {
+                    val bytes=contentResolver.openInputStream(uri).use {input->requireNotNull(input);val out=ByteArrayOutputStream();val buffer=ByteArray(8192);while(true){val n=input.read(buffer);if(n<0)break;require(out.size()+n<=250_000){"词库文件限250KB"};out.write(buffer,0,n)};out.toByteArray()}
+                    val decoder=Charsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                    val added=lexicon.importTsv(decoder.decode(java.nio.ByteBuffer.wrap(bytes)).toString().removePrefix("\uFEFF"));"已导入 $added 条个人词语，重复项已跳过"
+                }
+            }
+            runOnUiThread {dictionaryBusy=false;notifyUser(result.getOrElse {if(export)"词库导出失败，请重试"else"词库导入未写入：请检查四列TSV、词条格式与300条上限"});publish()}
+        }
+    }
+    private fun loadBackgroundPreview(){
+        io.execute {
+            val data=runCatching {
+                val file=File(filesDir,"keyboard-background");if(!file.isFile)return@runCatching ""
+                val options=BitmapFactory.Options().apply {inSampleSize=4}
+                val bitmap=BitmapFactory.decodeFile(file.path,options)?:return@runCatching ""
+                val thumb=Bitmap.createScaledBitmap(bitmap,320,(bitmap.height*320f/bitmap.width).toInt().coerceAtLeast(1),true)
+                val out=ByteArrayOutputStream();thumb.compress(Bitmap.CompressFormat.JPEG,75,out);if(thumb!==bitmap)thumb.recycle();bitmap.recycle()
+                "data:image/jpeg;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP)
+            }.getOrDefault("")
+            runOnUiThread {if(!destroyed){backgroundPreview=data;publish()}}
+        }
+    }
+    private fun prepareImageCrop(uri:Uri){
+        notifyUser("正在读取照片，下一步按键盘比例裁剪…")
+        io.execute {
+            val result=runCatching {
+                val temp=File(cacheDir,"keyboard-crop-source")
+                contentResolver.openInputStream(uri).use {input->requireNotNull(input);temp.outputStream().use {output->val buffer=ByteArray(8192);var bytes=0;while(true){val n=input.read(buffer);if(n<0)break;bytes+=n;require(bytes<=8*1024*1024);output.write(buffer,0,n)}}}
+                val options=BitmapFactory.Options().apply {inJustDecodeBounds=true};BitmapFactory.decodeFile(temp.path,options)
+                require(options.outWidth in 1..30000&&options.outHeight in 1..30000);options.inJustDecodeBounds=false
+                while(options.outWidth/options.inSampleSize.coerceAtLeast(1)>2048||options.outHeight/options.inSampleSize.coerceAtLeast(1)>2048)options.inSampleSize=options.inSampleSize.coerceAtLeast(1)*2
+                val bitmap=BitmapFactory.decodeFile(temp.path,options)?:error("无法读取照片")
+                val orientation=runCatching {android.media.ExifInterface(temp.path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,1)}.getOrDefault(1)
+                val transform=Matrix().apply {when(orientation){2->setScale(-1f,1f);3->setRotate(180f);4->setScale(1f,-1f);5->{setRotate(90f);postScale(-1f,1f)};6->setRotate(90f);7->{setRotate(270f);postScale(-1f,1f)};8->setRotate(270f)}}
+                val oriented=if(transform.isIdentity)bitmap else Bitmap.createBitmap(bitmap,0,0,bitmap.width,bitmap.height,transform,true).also {bitmap.recycle()}
+                temp.delete();oriented
+            }
+            runOnUiThread {
+                if(destroyed){result.getOrNull()?.recycle();return@runOnUiThread}
+                result.onSuccess {bitmap->
+                    previewSuspended=true;activateAppearancePreview(false,false)
+                    val measuredWidth=prefs.number("settingsPreviewWidthPx",0);val measuredHeight=prefs.number("settingsPreviewHeightPx",0)
+                    val screenWidth=resources.displayMetrics.widthPixels/resources.displayMetrics.density
+                    val screenHeight=resources.displayMetrics.heightPixels/resources.displayMetrics.density
+                    val layout=prefs.text("layout","full")
+                    val fallbackWidth=(if(layout=="floating")minOf(screenWidth,560f)else screenWidth)*(when(layout){"one-handed"->prefs.number("oneHandWidth",75);"floating"->prefs.number("floatWidth",70);else->prefs.number("keyboardWidth",100)})/100f
+                    val fallbackHeight=minOf(prefs.number("rowHeight",62)*4*(if(layout=="floating")prefs.number("floatHeight",100)else 100)/100f,maxOf(140f,screenHeight-190f))
+                    val ratio=if(measuredWidth>0&&measuredHeight>0)measuredWidth.toFloat()/measuredHeight else fallbackWidth/fallbackHeight
+                    BackgroundCropDialog(this,bitmap,ratio,{cropped->saveCroppedBackground(cropped)},{previewSuspended=false;if(previewRequested)activateAppearancePreview(true)}).show()
+                }.onFailure {notifyUser("无法读取照片：请使用不超过8MB的有效图片")}
+            }
+        }
+    }
+    private fun saveCroppedBackground(bitmap:Bitmap){
+        io.execute {
+            val result=runCatching {
+                val target=File(filesDir,"keyboard-background");val staged=File(filesDir,"keyboard-background.new")
+                staged.outputStream().use {check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))};check(staged.renameTo(target))
+                fun average(bottom:Boolean):String {var red=0L;var green=0L;var blue=0L;var count=0;val start=if(bottom)(bitmap.height*.8f).toInt()else 0;for(y in start until bitmap.height step 4)for(x in 0 until bitmap.width step 4){val color=bitmap.getPixel(x,y);red+=Color.red(color);green+=Color.green(color);blue+=Color.blue(color);count++};return "#%02X%02X%02X".format(red/count,green/count,blue/count)}
+                prefs.put("backgroundAverage",average(false));prefs.put("backgroundBottomAverage",average(true));prefs.put("backgroundEnabled",true);prefs.put("backgroundTextColor","auto");prefs.put("colorMode","custom");prefs.put("imageScale",100);prefs.put("imageOffsetX",50);prefs.put("imageOffsetY",50)
+                prefs.put("backgroundPaletteEnabled",false)
+                prefs.put("backgroundRevision",prefs.number("backgroundRevision",0)+1)
+            }
+            bitmap.recycle();runOnUiThread {notifyUser(if(result.isSuccess)"背景已裁剪并应用，键盘实时更新"else"背景保存失败，请重试");loadBackgroundPreview();publish()}
         }
     }
     private fun keywordReviewAllowed()=prefs.flag("aiConsent") && prefs.allowed(packageName) && !prefs.flag("private") &&

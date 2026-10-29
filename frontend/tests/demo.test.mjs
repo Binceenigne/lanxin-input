@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 globalThis.window = {}
-const { createDemoController, storageKey } = await import('../demo/controller.ts')
+const { createDemoController, storageKey } = await import('./fixtures/demo-controller.ts')
 function setup(extra={}) {
   const values=new Map(), queue=[], notices=[]
   const storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)}

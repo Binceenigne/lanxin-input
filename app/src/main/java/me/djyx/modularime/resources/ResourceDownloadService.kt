@@ -5,7 +5,11 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.Manifest
 import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.IBinder
 import me.djyx.modularime.R
 import me.djyx.modularime.settings.MainActivity
@@ -16,9 +20,14 @@ class ResourceDownloadService : Service() {
     private val channel = "resource-downloads"
     private val notificationId = 7401
     private var started = false
+    private var networkPolicy: ResourceNetworkPolicy? = null
+    private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "downloadWifi") ResourcePreparation.networkChanged(rebind = true)
+    }
     private val listener: () -> Unit = {
         if (started) {
-            getSystemService(NotificationManager::class.java).notify(notificationId, notification())
+            if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+                getSystemService(NotificationManager::class.java).notify(notificationId, notification())
             if (!ResourcePreparation.running) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
         }
     }
@@ -27,6 +36,8 @@ class ResourceDownloadService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(channel, "离线资源下载", NotificationManager.IMPORTANCE_LOW))
         ResourcePreparation.listen(listener)
+        networkPolicy = ResourceNetworkPolicy(this) { ResourcePreparation.networkChanged() }.also { it.start() }
+        getSharedPreferences("preferences", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(preferenceListener)
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForeground(notificationId, notification())
@@ -48,13 +59,17 @@ class ResourceDownloadService : Service() {
         val detail = if (state.optString("phase") == "paused") "已暂停，已保留下载断点" else state.optString("source").ifBlank { "先准备中文词库，再准备语法和离线语音" }
         return Notification.Builder(this, channel).setSmallIcon(R.drawable.ic_launcher)
             .setContentTitle("蓝心 · 准备离线资源").setContentText(detail).setContentIntent(open)
-            .setProgress(100, percent.coerceAtLeast(0), percent < 0 || state.optString("phase") == "ink")
+            .setProgress(100, percent.coerceAtLeast(0), percent < 0 || state.optString("phase") in setOf("ink", "waiting_wifi"))
             .setOnlyAlertOnce(true).setOngoing(true)
             .addAction(Notification.Action.Builder(null, "暂停", pause).build()).build()
     }
     override fun onTimeout(startId: Int, fgsType: Int) {
         ResourcePreparation.pause(this); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
     }
-    override fun onDestroy() { ResourcePreparation.remove(listener); super.onDestroy() }
+    override fun onDestroy() {
+        ResourcePreparation.remove(listener); networkPolicy?.close(); networkPolicy = null
+        getSharedPreferences("preferences", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(preferenceListener)
+        super.onDestroy()
+    }
     override fun onBind(intent: Intent?): IBinder? = null
 }

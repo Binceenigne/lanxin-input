@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { licenseNotices } from './licenses/notices.ts'
+import { phosphorNotices } from './licenses/phosphor.ts'
 
 // Stable filenames are part of the native asset allowlist. No remote/CDN imports.
 export default defineConfig({
@@ -14,7 +15,7 @@ export default defineConfig({
     name: 'retain-distribution-notices',
     generateBundle(_options, bundle) {
       for (const chunk of Object.values(bundle)) {
-        if (chunk.type === 'chunk') chunk.code = `/*!\n${licenseNotices}\n*/\n${chunk.code}`
+        if (chunk.type === 'chunk') chunk.code = `/*!\n${licenseNotices}\n${phosphorNotices}\n*/\n${chunk.code}`
       }
     },
   }],
@@ -25,6 +26,7 @@ export default defineConfig({
     target: 'chrome83',
     cssCodeSplit: false,
     sourcemap: false,
+    assetsInlineLimit: Infinity,
     rollupOptions: {
       output: { entryFileNames: 'app.js', assetFileNames: 'app[extname]', codeSplitting: false },
     },

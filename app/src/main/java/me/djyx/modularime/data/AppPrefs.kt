@@ -34,10 +34,36 @@ class AppPrefs(val context:Context) {
         .split(',').map {it.trim()}.filter {it in Layouts.actions}.let {if(key=="bottomActions")it else it.distinct()}.take(max).ifEmpty {default}
     fun theme():ThemeTokens {
         val dark=(context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES
-        val id=when(text("colorMode","custom")){"dark"->"dark";"light"->text("theme","blue");"system"->if(dark) "dark" else text("theme","blue");else->text("theme","blue")}
-        val base=ThemeTokens.get(id)
+        val customThemes=AppearancePreferences.customThemes(text("customThemes","[]"))
+        val current=text("theme","porcelain")
+        val currentIsDark=customThemes.firstOrNull {it.id==current}?.dark?:ThemeTokens.get(current).dark
+        val lightId=text("themeLight",if(currentIsDark)"porcelain"else current)
+        val darkId=text("themeDark",if(raw.contains("theme"))"dark"else"ink")
+        val background=hasBackground()
+        val id=if(background)current else when(text("colorMode","custom")){"dark"->darkId;"light"->lightId;"system"->if(dark)darkId else lightId;else->current}
+        val preview=if(flag("settingsAppearancePreview"))runCatching {
+            val item=org.json.JSONObject(text("settingsThemePreview")).put("id","custom_preview")
+            AppearancePreferences.customThemes(org.json.JSONArray().put(item).toString()).singleOrNull()
+        }.getOrNull()else null
+        val base=preview?:customThemes.firstOrNull {it.id==id}?:ThemeTokens.get(id)
         fun c(k:String,d:Long)=ThemeTokens.color(text("color.$id.$k"))?:d
-        return base.copy(canvas=c("canvas",base.canvas),candidate=c("candidate",base.candidate),label=c("label",base.label),muted=c("muted",base.muted),accent=c("accent",base.accent),accent2=c("accent2",base.accent2),fill=c("fill",base.fill),border=c("border",base.border))
+        val colors=if(preview!=null)base else base.copy(canvas=c("canvas",base.canvas),candidate=c("candidate",base.candidate),label=c("label",base.label),muted=c("muted",base.muted),accent=c("accent",base.accent),accent2=c("accent2",base.accent2),fill=c("fill",base.fill),border=c("border",base.border))
+        if(!background)return colors.readable()
+        val average=ThemeTokens.color(text("backgroundAverage"))?:0xffdfe4eaL
+        val text=ThemeTokens.color(text("backgroundTextColor","auto"))?:ThemeContrast.textOn(average)
+        val isDark=ThemeContrast.luminance(average)<.3
+        val palette=flag("backgroundPaletteEnabled",false)||preview!=null
+        val fill=if(palette)colors.fill else if(isDark)0xff28313aL else 0xfff5f6f8L
+        val accent=if(palette)colors.accent else ThemeContrast.mix(average,text,.75f)
+        val accent2=if(palette)colors.accent2 else ThemeContrast.mix(average,text,.60f)
+        return colors.copy(id="background",canvas=average,candidate=ThemeContrast.mix(average,text,.07f),label=text,muted=ThemeContrast.mix(average,text,.76f),accent=ThemeContrast.readable(accent,listOf(average),3.0),accent2=ThemeContrast.readable(accent2,listOf(average),3.0),fill=fill,border=if(palette)colors.border else ThemeContrast.mix(average,text,.24f),dark=isDark)
+    }
+    fun texture()=KeyboardTexture.get(text("texture","jelly"))
+    fun hasBackground()=flag("backgroundEnabled",true)&&java.io.File(context.filesDir,"keyboard-background").isFile
+    fun bottomBarColor():Int=if(hasBackground())(ThemeTokens.color(text("backgroundBarColor","auto"))?:ThemeTokens.color(text("backgroundBottomAverage"))?:theme().canvas).toInt()else theme().canvas.toInt()
+    fun inkColor():Int {
+        val theme=theme()
+        return (ThemeTokens.color(text("inkColor"))?:ThemeContrast.readable(theme.label,listOf(theme.canvas),4.5)).toInt()
     }
     fun allowed(pkg:String)=text("aiApps").lineSequence().map {it.trim()}.any {it==pkg && it.isNotEmpty()}
     fun excluded(pkg:String)=text("excludedApps").lineSequence().map {it.trim()}.any {it==pkg && it.isNotEmpty()}

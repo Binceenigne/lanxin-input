@@ -37,8 +37,12 @@ object ResourcePreparation {
     private val listeners = mutableSetOf<() -> Unit>()
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "ime-resource-packs") }
-    private val downloader = VerifiedDownloader()
+    private val downloader = VerifiedDownloader(clientProvider = { base ->
+        ResourceNetworkPolicy.client(checkNotNull(app), base)
+    })
     private var cancellation = AtomicBoolean(false)
+    @Volatile private var activeTransferCancellation: AtomicBoolean? = null
+    private val networkSignal = Object()
     private var app: Context? = null
     private var catalog: ResourceCatalog? = null
     private var checking = false
@@ -64,7 +68,9 @@ object ResourcePreparation {
         }
         languages.forEach { language ->
             entries.put(JSONObject().put("id", "ink-$language").put("group", "ink").put("title", "手写 $language")
-                .put("state", if (inkReady[language] == true) "ready" else if (language in inkDownloading) "downloading" else if (language in inkErrors) "error" else "pending")
+                .put("state", if (inkReady[language] == true) "ready" else if (language in inkDownloading) {
+                    if (app?.let { ResourceNetworkPolicy.allowed(it) } == false) "waiting_wifi" else "downloading"
+                } else if (language in inkErrors) "error" else "pending")
                 .put("bytesDownloaded", 0).put("bytesTotal", -1).put("percent", -1).put("ready", inkReady[language] == true)
                 .put("indeterminate", true).put("source", "Google ML Kit 官方模型服务 · 无兼容镜像")
                 .put("error", inkErrors[language].orEmpty()))
@@ -73,7 +79,8 @@ object ResourcePreparation {
             .put("error", error).put("failedStage", failedStage).put("running", running).put("consented", consented)
             .put("canFinish", rime).put("current", current).put("bytesDownloaded", downloaded).put("bytesTotal", total)
             .put("percent", if (total > 0) ((downloaded * 100) / total).toInt() else -1)
-            .put("source", if (phase == "ink") "Google ML Kit 官方模型服务 · 无兼容镜像" else active?.source.orEmpty())
+            .put("source", if (phase == "waiting_wifi") "等待 Wi-Fi，已保留下载断点" else if (phase == "ink") "Google ML Kit 官方模型服务 · 无兼容镜像" else active?.source.orEmpty())
+            .put("wifiOnly", app?.let { ResourceNetworkPolicy.wifiOnly(it) } ?: true)
             .put("tasks", entries)
             .put("pauseNotice", if (inkDownloading.isNotEmpty()) "暂停保留词库/语音断点；Google SDK 已开始的手写下载由系统管理，无法强制取消。" else "暂停保留已下载字节，继续时校验断点。")
     }
@@ -153,10 +160,20 @@ object ResourcePreparation {
     }
     fun pause(context: Context) {
         preferences(context).edit().putBoolean("paused", true).commit()
-        cancellation.set(true); downloader.cancel()
+        cancellation.set(true); activeTransferCancellation?.set(true); downloader.cancel()
+        synchronized(networkSignal) { networkSignal.notifyAll() }
         waitingInk = false
         if (phase == "ink") running = false
         phase = "paused"; changed()
+    }
+    internal fun networkChanged(rebind: Boolean = false) {
+        val context = app ?: return
+        if (!running) return
+        if (rebind || !ResourceNetworkPolicy.allowed(context)) {
+            activeTransferCancellation?.set(true); downloader.cancel()
+        }
+        synchronized(networkSignal) { networkSignal.notifyAll() }
+        changed()
     }
 
     /** Service entry point; a system recreation cannot manufacture consent or unpause a task. */
@@ -169,18 +186,46 @@ object ResourcePreparation {
         worker.execute {
             val failures = mutableListOf<Pair<String, String>>()
             fun stopped() { if (cancelled.get()) throw DownloadPaused() }
+            fun awaitNetwork(group: String, spec: DownloadSpec) {
+                var waiting = false
+                while (!ResourceNetworkPolicy.allowed(context)) {
+                    stopped()
+                    if (!waiting) {
+                        waiting = true
+                        val bytes = File(resources.destination(spec).path + ".part").length().coerceAtMost(spec.bytes)
+                        publish(spec, TransferProgress("waiting_wifi", bytes, spec.bytes, "等待 Wi-Fi，已保留下载断点"), true)
+                        post { phase = "waiting_wifi"; changed() }
+                    }
+                    synchronized(networkSignal) { networkSignal.wait(1000) }
+                }
+                stopped()
+                if (waiting) post { phase = group; changed() }
+            }
             fun group(name: String) {
                 stopped(); post { phase = name; changed() }
                 resources.specs.filter { it.group == name }.forEach { spec ->
                     stopped()
                     if (resources.installed(spec) == null) {
-                        try { downloader.fetch(spec, resources.destination(spec), cancelled) { publish(spec, it, it.state != "downloading") } }
-                        catch (pause: DownloadPaused) { throw pause }
-                        catch (failure: Exception) {
-                            val message = failure.message ?: "资源下载失败，请联网后重试"
-                            failures.add(name to message)
-                            publish(spec, TransferProgress("error", File(resources.destination(spec).path + ".part").length(), spec.bytes, error = message), true)
-                            if (name == "dictionary") throw failure
+                        while (true) {
+                            awaitNetwork(name, spec)
+                            val transferCancelled = AtomicBoolean(cancelled.get())
+                            activeTransferCancellation = transferCancelled
+                            stopped()
+                            if (!ResourceNetworkPolicy.allowed(context)) { activeTransferCancellation = null; continue }
+                            try {
+                                downloader.fetch(spec, resources.destination(spec), transferCancelled) { publish(spec, it, it.state != "downloading") }
+                                stopped(); break
+                            } catch (_: DownloadPaused) {
+                                stopped() // User pause exits; a network change waits/rebinds and resumes.
+                            } catch (failure: Exception) {
+                                stopped()
+                                if (!ResourceNetworkPolicy.allowed(context)) continue
+                                val message = failure.message ?: "资源下载失败，请联网后重试"
+                                failures.add(name to message)
+                                publish(spec, TransferProgress("error", File(resources.destination(spec).path + ".part").length(), spec.bytes, error = message), true)
+                                if (name == "dictionary") throw failure
+                                break
+                            } finally { activeTransferCancellation = null }
                         }
                     } else publish(spec, TransferProgress("ready", spec.bytes, spec.bytes, "复用已校验的本地资源"), true)
                 }
@@ -250,6 +295,6 @@ object ResourcePreparation {
             finishInkQueue()
         }
         if (preferences(context).getBoolean("paused", false)) { inkDownloading.remove(language); changed(); return }
-        runCatching { ink.download(language, ::finish) }.onFailure { finish(false) }
+        runCatching { ink.download(language, ResourceNetworkPolicy.wifiOnly(context), ::finish) }.onFailure { finish(false) }
     }
 }

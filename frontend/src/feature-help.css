@@ -1,0 +1,702 @@
+.feature-help {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  vertical-align: middle;
+}
+.feature-help-trigger {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.feature-help-trigger:hover {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.feature-help-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+.base-modal:has(.feature-help-content) {
+  width: min(400px, calc(100vw - 24px));
+}
+.base-modal:has(.feature-help-content) .modal-header {
+  padding: 14px 15px 14px 20px;
+  gap: 8px;
+}
+.base-modal:has(.feature-help-content) .modal-header h2 {
+  font-size: 20px;
+}
+.base-modal:has(.feature-help-content) .modal-body {
+  padding: 18px 20px 20px;
+}
+.base-modal:has(.feature-help-content) .modal-footer {
+  padding: 13px 20px;
+}
+.feature-help-content {
+  min-width: 0;
+}
+.feature-help-subtitle {
+  margin: 0 0 16px;
+  font-size: 12px;
+  line-height: 1.85;
+  color: var(--muted);
+}
+.feature-help-figure {
+  margin: 0;
+}
+.feature-help-motion {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: hidden;
+  color: var(--accent);
+}
+.feature-help-motion text {
+  font-family: var(--sans);
+  font-weight: 400;
+}
+.feature-help-figure figcaption {
+  padding-top: 8px;
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.65;
+}
+.feature-help-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 7px;
+}
+.feature-help-controls > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 64px;
+  padding: 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+}
+.feature-help-controls > button:hover {
+  background: var(--tint);
+}
+.feature-help-controls > button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.feature-help-motion-state {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+.feature-help-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.feature-help-steps li {
+  display: flex;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+.feature-help-steps li:last-child {
+  border-bottom: 0;
+}
+.feature-help-steps li > span {
+  color: var(--accent);
+  font-family: var(--display-font);
+  font-size: 17px;
+  flex: none;
+  line-height: 1.45;
+}
+.feature-help-steps p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text);
+  line-height: 1.85;
+}
+.feature-help-note {
+  margin: 12px 0 0;
+  padding: 11px 12px;
+  border-left: 2px solid var(--accent);
+  background: var(--tint);
+  font-size: 10px;
+  line-height: 1.85;
+  color: var(--muted);
+}
+.fh-canvas {
+  fill: var(--bg);
+  stroke: var(--line);
+}
+.fh-input {
+  fill: var(--surface);
+  stroke: var(--line);
+}
+.fh-caption,
+.fh-pinyin,
+.fh-placeholder {
+  fill: var(--muted);
+  font-size: 11px;
+}
+.fh-placeholder {
+  font-size: 13px;
+}
+.fh-pinyin {
+  font-size: 9px;
+}
+.fh-body {
+  fill: var(--text);
+  font-size: 13px;
+}
+.fh-ghost {
+  fill: var(--muted);
+  font-size: 13px;
+}
+.fh-accent-text {
+  fill: var(--accent);
+  font-size: 11px;
+}
+.fh-bottom {
+  fill: var(--muted);
+  font-size: 10px;
+}
+.fh-cursor {
+  stroke: var(--accent);
+  stroke-width: 1.3;
+}
+.fh-suggestion rect {
+  fill: var(--tint);
+  stroke: var(--accent);
+  stroke-width: 0.6;
+}
+.fh-suggestion path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.2;
+}
+.fh-suggestion text {
+  fill: var(--accent);
+  font-size: 12px;
+}
+.fh-candidate-bar path {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.fh-candidate-bar > rect {
+  fill: var(--tint);
+}
+.fh-mini-keys rect {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 0.7;
+}
+.fh-mini-keys text {
+  fill: var(--muted);
+  font-size: 11px;
+}
+.fh-function-key rect {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 0.7;
+}
+.fh-function-key path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.fh-tap {
+  pointer-events: none;
+}
+.fh-tap circle:first-child {
+  fill: color-mix(in srgb, var(--accent) 10%, transparent);
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+.fh-tap circle:last-child {
+  fill: var(--accent);
+  stroke: none;
+}
+.fh-assistant-tabs > rect:first-child {
+  fill: var(--surface);
+  stroke: var(--line);
+}
+.fh-assistant-tab-indicator {
+  fill: var(--tint);
+}
+.fh-assistant-tabs text {
+  fill: var(--accent);
+  font-size: 11px;
+}
+.fh-assistant-panel {
+  fill: var(--surface);
+  stroke: var(--line);
+}
+.fh-reply-card {
+  fill: var(--tint);
+}
+
+/* SVG diagrams explain exact UI states. Only mounted while the modal is open. */
+.fh-spelling-cursor {
+  animation: fh-spelling-before 8s linear infinite;
+}
+.fh-spelling-pinyin {
+  animation: fh-spelling-pinyin 8s linear infinite;
+}
+.fh-spelling-suggestion {
+  animation: fh-spelling-suggestion 8s linear infinite;
+}
+.fh-spelling-accepted {
+  animation: fh-spelling-accepted 8s linear infinite;
+}
+.fh-spelling-tap {
+  animation: fh-spelling-tap 8s linear infinite;
+}
+@keyframes fh-spelling-before {
+  0%,
+  49%,
+  92%,
+  100% {
+    opacity: 1;
+  }
+  50%,
+  91% {
+    opacity: 0;
+  }
+}
+@keyframes fh-spelling-pinyin {
+  0%,
+  5%,
+  55%,
+  100% {
+    opacity: 0;
+  }
+  12%,
+  49% {
+    opacity: 1;
+  }
+}
+@keyframes fh-spelling-suggestion {
+  0%,
+  23%,
+  55%,
+  100% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  30%,
+  49% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes fh-spelling-accepted {
+  0%,
+  50%,
+  91%,
+  100% {
+    opacity: 0;
+  }
+  54%,
+  87% {
+    opacity: 1;
+  }
+}
+@keyframes fh-spelling-tap {
+  0%,
+  41%,
+  56%,
+  100% {
+    opacity: 0;
+  }
+  46%,
+  51% {
+    opacity: 1;
+  }
+}
+.fh-prediction-pinyin {
+  animation: fh-prediction-pinyin 9s linear infinite;
+}
+.fh-prediction-choice {
+  animation: fh-prediction-choice 9s linear infinite;
+}
+.fh-prediction-committed {
+  animation: fh-prediction-committed 9s linear infinite;
+}
+.fh-prediction-suggestion {
+  animation: fh-prediction-suggestion 9s linear infinite;
+}
+.fh-prediction-accepted {
+  animation: fh-prediction-accepted 9s linear infinite;
+}
+.fh-prediction-first-tap {
+  animation: fh-prediction-first-tap 9s linear infinite;
+}
+.fh-prediction-second-tap {
+  animation: fh-prediction-second-tap 9s linear infinite;
+}
+@keyframes fh-prediction-pinyin {
+  0%,
+  17% {
+    opacity: 1;
+  }
+  22%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes fh-prediction-choice {
+  0%,
+  9%,
+  24%,
+  100% {
+    opacity: 0;
+  }
+  13%,
+  19% {
+    opacity: 1;
+  }
+}
+@keyframes fh-prediction-committed {
+  0%,
+  18%,
+  97%,
+  100% {
+    opacity: 0;
+  }
+  23%,
+  91% {
+    opacity: 1;
+  }
+}
+@keyframes fh-prediction-suggestion {
+  0%,
+  38%,
+  72%,
+  100% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  44%,
+  66% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes fh-prediction-accepted {
+  0%,
+  67%,
+  97%,
+  100% {
+    opacity: 0;
+  }
+  72%,
+  91% {
+    opacity: 1;
+  }
+}
+@keyframes fh-prediction-first-tap {
+  0%,
+  9%,
+  25%,
+  100% {
+    opacity: 0;
+  }
+  14%,
+  19% {
+    opacity: 1;
+  }
+}
+@keyframes fh-prediction-second-tap {
+  0%,
+  59%,
+  75%,
+  100% {
+    opacity: 0;
+  }
+  64%,
+  69% {
+    opacity: 1;
+  }
+}
+.fh-completion-ghost {
+  animation: fh-completion-ghost 12s linear infinite;
+}
+.fh-completion-accepted {
+  animation: fh-completion-accepted 12s linear infinite;
+}
+.fh-completion-accept-tap {
+  animation: fh-completion-accept-tap 12s linear infinite;
+}
+.fh-completion-discard-tap {
+  animation: fh-completion-discard-tap 12s linear infinite;
+}
+.fh-pencil-key {
+  animation: fh-completion-pencil 12s linear infinite;
+}
+.fh-backspace-key {
+  animation: fh-completion-backspace 12s linear infinite;
+}
+.fh-completion-step-a {
+  animation: fh-completion-step-a 12s linear infinite;
+}
+.fh-completion-step-b {
+  animation: fh-completion-step-b 12s linear infinite;
+}
+.fh-completion-step-c {
+  animation: fh-completion-step-c 12s linear infinite;
+}
+@keyframes fh-completion-ghost {
+  0%,
+  8%,
+  40%,
+  57%,
+  83%,
+  100% {
+    opacity: 0;
+  }
+  15%,
+  35%,
+  65%,
+  78% {
+    opacity: 1;
+  }
+}
+@keyframes fh-completion-accepted {
+  0%,
+  35%,
+  57%,
+  100% {
+    opacity: 0;
+  }
+  41%,
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes fh-completion-accept-tap {
+  0%,
+  27%,
+  43%,
+  100% {
+    opacity: 0;
+  }
+  32%,
+  37% {
+    opacity: 1;
+  }
+}
+@keyframes fh-completion-discard-tap {
+  0%,
+  70%,
+  86%,
+  100% {
+    opacity: 0;
+  }
+  75%,
+  81% {
+    opacity: 1;
+  }
+}
+@keyframes fh-completion-pencil {
+  0%,
+  24%,
+  44%,
+  100% {
+    fill: var(--surface);
+  }
+  30%,
+  38% {
+    fill: var(--tint);
+  }
+}
+@keyframes fh-completion-backspace {
+  0%,
+  69%,
+  86%,
+  100% {
+    fill: var(--surface);
+  }
+  75%,
+  81% {
+    fill: var(--tint);
+  }
+}
+@keyframes fh-completion-step-a {
+  0%,
+  25% {
+    opacity: 1;
+  }
+  26%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes fh-completion-step-b {
+  0%,
+  25%,
+  57%,
+  100% {
+    opacity: 0;
+  }
+  26%,
+  56% {
+    opacity: 1;
+  }
+}
+@keyframes fh-completion-step-c {
+  0%,
+  56% {
+    opacity: 0;
+  }
+  57%,
+  100% {
+    opacity: 1;
+  }
+}
+.fh-assistant-tab-indicator {
+  animation: fh-assistant-tab 16s steps(1, end) infinite;
+}
+.fh-assistant-reply {
+  animation: fh-assistant-reply 16s steps(1, end) infinite;
+}
+.fh-assistant-writing {
+  animation: fh-assistant-writing 16s steps(1, end) infinite;
+}
+.fh-assistant-polish {
+  animation: fh-assistant-polish 16s steps(1, end) infinite;
+}
+.fh-assistant-translate {
+  animation: fh-assistant-translate 16s steps(1, end) infinite;
+}
+@keyframes fh-assistant-tab {
+  0% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(81px);
+  }
+  50% {
+    transform: translateX(162px);
+  }
+  75% {
+    transform: translateX(243px);
+  }
+}
+@keyframes fh-assistant-reply {
+  0% {
+    opacity: 1;
+  }
+  25%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes fh-assistant-writing {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes fh-assistant-polish {
+  0% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  75%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes fh-assistant-translate {
+  0% {
+    opacity: 0;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.feature-help-motion.is-paused * {
+  animation-play-state: paused !important;
+}
+.feature-help-motion.is-reduced * {
+  animation: none !important;
+}
+.feature-help-motion.is-reduced .fh-tap {
+  display: none;
+}
+.feature-help-motion.is-reduced .fh-spelling-cursor,
+.feature-help-motion.is-reduced .fh-spelling-pinyin,
+.feature-help-motion.is-reduced .fh-spelling-suggestion,
+.feature-help-motion.is-reduced .fh-prediction-committed,
+.feature-help-motion.is-reduced .fh-prediction-suggestion,
+.feature-help-motion.is-reduced .fh-completion-ghost,
+.feature-help-motion.is-reduced .fh-completion-step-a,
+.feature-help-motion.is-reduced .fh-assistant-reply {
+  opacity: 1;
+  transform: none;
+}
+.feature-help-motion.is-reduced .fh-spelling-accepted,
+.feature-help-motion.is-reduced .fh-prediction-pinyin,
+.feature-help-motion.is-reduced .fh-prediction-choice,
+.feature-help-motion.is-reduced .fh-prediction-accepted,
+.feature-help-motion.is-reduced .fh-completion-accepted,
+.feature-help-motion.is-reduced .fh-completion-step-b,
+.feature-help-motion.is-reduced .fh-completion-step-c,
+.feature-help-motion.is-reduced .fh-assistant-writing,
+.feature-help-motion.is-reduced .fh-assistant-polish,
+.feature-help-motion.is-reduced .fh-assistant-translate {
+  opacity: 0;
+}
+@media (max-width: 380px) {
+  .base-modal:has(.feature-help-content) .modal-body {
+    padding: 16px;
+  }
+  .base-modal:has(.feature-help-content) .modal-header {
+    padding: 12px 10px 12px 16px;
+  }
+  .base-modal:has(.feature-help-content) .modal-header h2 {
+    font-size: 18px;
+  }
+  .feature-help-steps p {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .feature-help-motion * {
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+}

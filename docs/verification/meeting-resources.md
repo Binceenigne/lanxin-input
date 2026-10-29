@@ -8,6 +8,10 @@
 
 原生 `ResourceDownloadService` 使用私有 `dataSync` 前台服务持有任务，通知可回到引导或暂停。离开 Activity 不取消任务。系统重建服务时，只在已有资源许可且未暂停的情况下继续。`pause(context)` 取消当前 HTTP 请求并保留断点；继续/重试复用同一资源版本的断点，校验后才能安装。没有在前台服务禁止的系统启动广播里启动下载。
 
+`downloadWifi` 默认开启：自有 HTTP 任务在非 Wi-Fi 时显示 `waiting_wifi`，不发送资源请求；前台服务通过默认网络回调等待恢复。Wi-Fi 模式下 DNS 和 socket 同时绑定到当次 Wi-Fi `Network`，连接丢失后不会由系统路由悄悄切到移动网络；切网取消当前传输并保留断点，恢复 Wi-Fi 自动继续。用户关闭仅 Wi-Fi 时才允许正常默认网络下载。Google SDK 的新任务使用同一偏好的 `DownloadConditions`；SDK 开始后不能改变条件，界面和桥接在手写任务期间暂时锁定该开关。`ACCESS_NETWORK_STATE` 为普通状态权限，不授权发送输入。
+
+Android 13+ 若未授予通知许可，只使用前台服务启动时系统管理的通知；后续 `NotificationManager.notify` 有真实权限判断，不为更新进度强迫用户授予通知许可。应用内仍显示全部进度。
+
 顺序是词库四文件 → 真实 Rime 初始化 → 可选语法 → 离线语音 → 用户选择的手写语言。词库成功即可完成引导和使用基础中文输入，语法、语音、手写分别以真实就绪状态解锁。语法下载失败不删除词库，语法失败后仍尝试准备语音。所有来源失败则保留明确错误，重试由用户操作触发。
 
 资源 JSON 保留 `phase/rime/speech/error/failedStage`，增加 `grammar/consented/running/canFinish/current/bytesDownloaded/bytesTotal/percent/source/tasks`。每个任务有 `id/group/title/state/bytesDownloaded/bytesTotal/percent/source/error/ready/indeterminate`。固定文件的总字节为 675,083,556，手写未知字节不计入这个数字。`phase=ink` 使用不定进度，不能把固定文件的 100% 解释为全部手写模型完成。
@@ -19,6 +23,8 @@
 `VerifiedDownloader` 限制预期长度，验证 `Content-Range` 的起点和总长，服务器忽略 Range 时从零重写。不同来源重新开始，避免坏镜像的半个文件污染原站续传；同来源的新下载器实例可以恢复已保存的断点。SHA 不匹配先删除坏临时文件再切源，成功后用同文件系统的原子替换安装，失败不覆盖之前的安装。断点 SHA 和来源存于应用私有目录，不保存用户输入。
 
 旧版 `rime-shared/` 与 `speech/` 先验证固定摘要后复用。Rime 安装以私有临时目录校验后交换，重建中断可恢复 `.old`；不可变语法文件优先使用私有硬链接以避免再复制约 418MB。词库就绪而语法未就绪时，部署的 schema 移除尚不可用的 grammar 配置，正常保留本地句子搜索。没有微型样例词库或伪造识别结果。
+
+二次审查确认当前 `PACK.files` 只有四份词库、`han_readings.tsv` 和语法，不含 schema，部署时移除语法配置不与其摘要冲突。部署 stamp 另外覆盖实际 schema 内容。安装快路径也会核对实际 shared 文件、schema、PACK 与小 metadata，不能因为下载缓存有效或 `.installed` 存在便跳过损坏的 shared 文件；成功交换后中断的 `.old/.new` 残留会清理。文件 SHA 缓存增加设备号、inode、纳秒级 mtime/ctime，并确认哈希前后的身份一致，拒绝同长同毫秒时间戳的原子替换或硬链接改写误命中。安装交换与 `RimeNative.initialize` 共用同一个资源锁，原生唯一队列抓取的是该次初始化实际使用的版本。
 
 `RimeEngine.resourcesNeedReload()` 表示新资源已安装但原生引擎仍使用旧版本。主流程只在空组合且无待提交的边界调用 `reloadResources(callback)`；该方法在 Rime 唯一有序队列上增加 `sessionGeneration`、重启原生引擎并重新建立会话。资源部署不参与宿主写入。
 
@@ -51,7 +57,22 @@ Google 手写仍由 [ML Kit 官方 RemoteModelManager](https://developers.google
 - HF-Mirror 和 Hugging Face 原站各完整获取 315,894 字节 `tokens.txt`，均匹配 `f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc`。
 - 语法 GH-Proxy、Ghfast、GitHub 原站各返回真实 65,536 字节，`206` 与 `Content-Range .../418078764` 正确，前缀与已锁定缓存一致。这是分片探测，不是本轮三次完整语法下载证明。
 - 语音 HF-Mirror 与原站各返回真实 65,536 字节，`206` 与 `Content-Range .../239233841` 正确，前缀与已锁定缓存一致。
+- 随后单独进行两次完整语音权重传输：HF-Mirror 与原站各为 HTTP 200、239,233,841 字节，SHA-256 均为 `c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51`，与固定提交及旧 APK 模型一致。两请求同时运行，分别耗时 186.922 / 184.235 秒；这是本机网络观察，不代表国内所有运营商或手机速度。权重流式校验后丢弃，没有新增权重文件进入 Git。
 - 构建 Octagram 源码：GH-Proxy、修正后的 Ghfast archive 地址各完整返回 5,860 字节，摘要均为 `7b9c77bcf17566b64204791b72cdb1b4471e22efec5eef9b79ca764ab99a1576`。Ghfast 原 `codeload` 形式确实返回 403，未隐藏此失败。
 - sherpa runtime 的 GH-Proxy 实际返回 65,536 字节及 `.../38577050`；Ghfast 此 runtime URL 返回 403。构建器继续固定摘要的原站回退，不据此宣称每家代理都可用。
 
-`app/src/test/.../VerifiedDownloaderTest.kt` 另有 7 个 Android 工程的 JVM 测试，覆盖 HTTP/摘要错误、暂停/取消后新实例恢复与原子安装。其实际执行结果须以本轮 Gradle 结果填写。网络检查可用 `python tools/verify_resource_sources.py` 重现，`--full-speech` 才请求对两来源完整权重计算 SHA；默认大模型只读 64KiB，输出会明确区分。
+`app/src/test/.../VerifiedDownloaderTest.kt` 的 7 个 JVM 测试已用项目缓存 Kotlin 2.1.20 编译器与固定 OkHttp/MockWebServer/JUnit 依赖实际编译执行，**7/7 通过，0.602 秒**，覆盖 HTTP/摘要错误、暂停/取消后新实例恢复与原子安装。首轮有 6 项失败，原因是 MockWebServer 本机 canonical hostname 不属于测试专用明文回环许可；夹具改为显式绑定 `127.0.0.1` 并固定回环 URL 后通过，生产 HTTPS 约束未放宽。这个独立 JVM 运行没有启动 Gradle，也不是完整 Android 类型检查或 native 编译证明；本轮 Gradle 结果另记。
+
+Wi-Fi 约束加入后又补了“网络策略拒绝时保留断点、不得自动尝试另一镜像”的用例，独立编译与 JUnit 最终 **8/8 通过，0.563 秒**；Python 下载测试再次 **7/7 通过，0.131 秒**。没有以该用例冒称实测了手机 Wi-Fi/蜂窝切换。
+
+网络检查可用 `python tools/verify_resource_sources.py` 重现，`--full-speech` 才请求对两来源完整权重计算 SHA；默认大模型只读 64KiB，输出会明确区分。
+
+公开资源的聚合原始证据：[下载源探测](meeting-resources/source-probes.json)、[完整语音传输](meeting-resources/speech-full.json)、[构建来源探测](meeting-resources/build-sources.json)。这些文件只包含资源标识、来源主机、HTTP 状态、字节数、摘要和耗时，没有输入/按键/音频或密钥。
+
+## 隔离 Android 资源测试
+
+新增 `ResourceDeploymentTest` 六项仪器测试：首次无语法时四个 schema 的真实 native 初始化、全拼/九键真实“你好”候选与提交；旧版 `.old` 中断恢复且保留用户目录；有效 stamp 不掩盖 shared 损坏及交换后的清理；同尺寸同时间戳原子替换/硬链接改写使校验缓存失效；并行安装不能进入原生初始化窗口；Android 私有文件系统上的取消与新实例 Range 恢复。
+
+`stageResourceTestFixtures` 只把构建缓存中四份固定官方词库放入测试 APK 的 generated assets，主 APK 的词库/模型排除不变。`ResourceTestFixtures` 在隔离 `resource-test-*` 目录中逐份校验官方 SHA，再以私有硬链接复用；files、cache、database 和命名 preferences 均隔离，不读取真实用户词库。`internal withIsolatedRuntimeForTest` 仅供该类测试在 Rime 唯一队列同步调用 JNI，finally 关闭 native 并失效旧 handle，不暴露给界面或 JS。
+
+这些新源码与测试已使用 Kotlin 编译器、Android 35 与项目固定依赖做独立类型编译通过；本记录尚不将其计为仪器测试通过。主控将单独运行此测试类，避免影响其它进程级 Rime 回归。

@@ -30,6 +30,7 @@ android {
     packaging { jniLibs { useLegacyPackaging = false } }
     // A separate source tree retains schema dictionaries and metadata while omitting large packs.
     sourceSets.getByName("main").assets.setSrcDirs(listOf(layout.buildDirectory.dir("generated/slimAssets")))
+    sourceSets.getByName("androidTest").assets.srcDir(layout.buildDirectory.dir("generated/resourceTestFixtures"))
 }
 dependencies {
     implementation(project(":core"))
@@ -63,3 +64,10 @@ val stageRuntimeAssets by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("generated/slimAssets"))
 }
 tasks.named("preBuild") { dependsOn(verifyPacks, stageRuntimeAssets) }
+val stageResourceTestFixtures by tasks.registering(Sync::class) {
+    // Official pinned dictionary fixture bytes are test-APK-only, never main runtime assets.
+    from("src/main/assets/rime/cn_dicts") { into("resources/rime/cn_dicts") }
+    include("**/*.dict.yaml")
+    into(layout.buildDirectory.dir("generated/resourceTestFixtures"))
+}
+tasks.matching { it.name == "preDebugAndroidTestBuild" }.configureEach { dependsOn(stageResourceTestFixtures) }

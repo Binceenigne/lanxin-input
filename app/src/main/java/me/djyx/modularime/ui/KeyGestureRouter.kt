@@ -1,0 +1,87 @@
+package me.djyx.modularime.ui
+
+import android.os.Handler
+import android.os.Looper
+import android.view.MotionEvent
+import me.djyx.modularime.core.TouchpadMotion
+import me.djyx.modularime.data.AppPrefs
+import kotlin.math.abs
+
+/** Space and delete own one pointer for their whole gesture, including hold-to-talk release. */
+class KeyGestureRouter(private val key:KeyView,private val prefs:AppPrefs,private val feedback:Feedback,private val action:(String)->Unit) {
+    private val handler=Handler(Looper.getMainLooper())
+    private val d=key.resources.displayMetrics.density
+    private val motion=TouchpadMotion()
+    private var pointer=-1
+    private var startX=0f;private var startY=0f;private var x=0f;private var y=0f
+    private var moved=false;private var voice=false;private var cancelVoice=false;private var swiped=false;private var repeated=false
+    private var select=false;private var lastTap=-1000L;private var lastSwipe=-1000L
+    private var cursorActive=false
+    private val voiceHold=Runnable {
+        if(pointer>=0&&!moved&&prefs.flag("spaceHoldVoice",true)){
+            voice=true;feedback.tap(key,"flick");action("hold_voice_start")
+        }
+    }
+    private val repeat=object:Runnable{override fun run(){
+        if(pointer<0||moved||swiped)return
+        repeated=true;action("backspace");feedback.tap(key);handler.postDelayed(this,65)
+    }}
+    fun onTouch(e:MotionEvent):Boolean {
+        if(key.spec.action !in setOf("space","backspace"))return false
+        val space=key.spec.action=="space"
+        when(e.actionMasked){
+            MotionEvent.ACTION_DOWN->{
+                dispose();pointer=e.getPointerId(0);startX=e.x;startY=e.y;x=e.x;y=e.y
+                moved=false;voice=false;cancelVoice=false;swiped=false;repeated=false
+                select=space&&prefs.flag("spaceDoubleSwipeSelect",true)&&e.eventTime-lastTap in 1..320
+                motion.reset();key.gesturePressed(true);feedback.tap(key);key.parent?.requestDisallowInterceptTouchEvent(true)
+                if(space&&prefs.flag("spaceHoldVoice",true))handler.postDelayed(voiceHold,1000)
+                if(!space)handler.postDelayed(repeat,360)
+            }
+            MotionEvent.ACTION_MOVE->{
+                val index=e.findPointerIndex(pointer);if(index<0)return true
+                val px=e.getX(index);val py=e.getY(index)
+                if(voice){
+                    val cancel=py-startY < -54*d
+                    if(cancel!=cancelVoice){cancelVoice=cancel;feedback.tap(key,"flick");action(if(cancel)"hold_voice_cancel_on"else"hold_voice_cancel_off")}
+                }else if(space&&prefs.flag("spaceTouchpad",true)){
+                    if(!moved&&(abs(px-startX)>12*d||abs(py-startY)>16*d)){
+                        moved=true;cursorActive=true;handler.removeCallbacks(voiceHold);action(if(select)"cursor_select_begin"else"cursor_begin");feedback.tap(key,"flick")
+                    }
+                    if(moved){val step=motion.move((px-x)/d,(py-y)/d);dispatch(step)}
+                }else if(space){
+                    // Turning off the touchpad does not turn a drag into a stationary hold.
+                    if(abs(px-startX)>12*d||abs(py-startY)>16*d){moved=true;handler.removeCallbacks(voiceHold)}
+                }else if((prefs.flag("swipeDeletePreedit",true)||prefs.flag("doubleSwipeDeleteAll",false))&&!swiped&&TouchpadMotion.deleteSwipe((px-startX)/d,(py-startY)/d)){
+                    swiped=true;moved=true;handler.removeCallbacks(repeat);feedback.tap(key,"flick")
+                    if(prefs.flag("doubleSwipeDeleteAll",false)&&e.eventTime-lastSwipe in 1..550){action("gesture_delete_all");lastSwipe=-1000L}
+                    else {if(prefs.flag("swipeDeletePreedit",true))action("gesture_clear_preedit");lastSwipe=e.eventTime}
+                }
+                if(!space&&(abs(px-startX)>24*d||abs(py-startY)>24*d))handler.removeCallbacks(repeat)
+                x=px;y=py
+            }
+            MotionEvent.ACTION_UP->{
+                if(pointer<0)return true
+                handler.removeCallbacksAndMessages(null);pointer=-1;key.gesturePressed(false)
+                when {
+                    voice->action(if(cancelVoice)"hold_voice_cancel"else"hold_voice_end")
+                    cursorActive->action("cursor_end")
+                    !moved&&!swiped&&!repeated->{action(if(space)"space"else"backspace");if(space)lastTap=e.eventTime}
+                };voice=false;moved=false;cursorActive=false
+            }
+            MotionEvent.ACTION_CANCEL->dispose()
+            MotionEvent.ACTION_POINTER_DOWN->{/* Never transfer ownership to a second finger. */}
+            MotionEvent.ACTION_POINTER_UP->if(e.getPointerId(e.actionIndex)==pointer)dispose()
+        }
+        return true
+    }
+    private fun dispatch(step:Pair<Int,Int>){
+        repeat(kotlin.math.abs(step.first)){action(if(step.first>0)"cursor_right"else"cursor_left")}
+        repeat(kotlin.math.abs(step.second)){action(if(step.second>0)"cursor_down"else"cursor_up")}
+    }
+    fun dispose(){
+        handler.removeCallbacksAndMessages(null)
+        if(pointer>=0){if(voice)action("hold_voice_cancel")else if(cursorActive)action("cursor_end")}
+        pointer=-1;voice=false;moved=false;cursorActive=false;key.gesturePressed(false)
+    }
+}

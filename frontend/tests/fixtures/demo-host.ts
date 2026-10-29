@@ -1,5 +1,5 @@
 import { shallowRef } from 'vue'
-import type { Asset, PromptKind } from './controller.ts'
+import type { Asset, PromptKind } from './demo-controller.ts'
 
 export const prompt = shallowRef<PromptKind | null>(null)
 let resolvePrompt: ((value: boolean) => void) | null = null

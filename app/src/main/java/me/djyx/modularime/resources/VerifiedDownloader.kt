@@ -24,7 +24,8 @@ class DownloadPaused : IOException("下载已暂停，已保留断点")
 class VerifiedDownloader(
     private val client: OkHttpClient = OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS).followSslRedirects(false).build(),
-    private val allowInsecureForTests: Boolean = false
+    private val allowInsecureForTests: Boolean = false,
+    private val clientProvider: ((OkHttpClient) -> OkHttpClient)? = null
 ) {
     @Volatile private var call: Call? = null
     fun cancel() { call?.cancel() }
@@ -73,7 +74,7 @@ class VerifiedDownloader(
                 val request = Request.Builder().url(url).header("Accept-Encoding", "identity")
                     .header("User-Agent", "LanxinIME-resource/1")
                     .apply { if (offset > 0) header("Range", "bytes=$offset-") }.build()
-                val active = client.newCall(request); call = active
+                val active = (clientProvider?.invoke(client) ?: client).newCall(request); call = active
                 paused()
                 active.execute().use { response ->
                     check(response.request.url.isHttps || allowInsecureForTests) { "拒绝非 HTTPS 重定向" }
@@ -114,6 +115,7 @@ class VerifiedDownloader(
                 progress(TransferProgress("ready", spec.bytes, spec.bytes, source.label))
                 return destination
             } catch (failure: IOException) {
+                if (failure is DownloadPaused) throw failure
                 paused()
                 failures.add("${source.label}：${failure.message ?: "连接失败"}")
                 progress(TransferProgress("retrying", part.length(), spec.bytes, source.label, failures.last()))

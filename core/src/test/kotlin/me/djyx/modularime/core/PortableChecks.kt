@@ -46,12 +46,12 @@ object PortableChecks {
         test("unicode context limit preserves codepoints"){eq("😀界",TextSafety.tailCodePoints("你好😀界",2));eq("你好😀",TextSafety.headCodePoints("你好😀界",3));eq("",TextSafety.tailCodePoints("你好",0))}
         test("partial surrogate withheld"){eq("a",TextSafety.stablePrefix("a\uD83D",false));eq("a😀",TextSafety.stablePrefix("a😀",false))}
         test("partial ZWJ withheld"){eq("a",TextSafety.stablePrefix("a👨\u200d",false));eq("a👨‍💻",TextSafety.stablePrefix("a👨‍💻",true))}
-        test("secret detector common tokens"){for(s in listOf("sk-abcdefghijklmnopqrstuvwxyz","Bearer tokenvalue","密码：hello","验证码1234"," 123456 ","-----BEGIN RSA PRIVATE KEY"))check(TextSafety.looksSecret(s));check(!TextSafety.looksSecret("明天下午开会"))}
+        test("secret detector common tokens"){for(s in listOf(("sk-"+('a'..'z').joinToString("")),"Bearer tokenvalue","密码：hello","验证码1234"," 123456 ","-----BEGIN RSA PRIVATE KEY"))check(TextSafety.looksSecret(s));check(!TextSafety.looksSecret("明天下午开会"))}
         test("control characters removed"){eq("ab\n",TextSafety.safeDelta("a\u0000\u0001b\n"))}
         test("English adjacent typo"){eq(1,EnglishEngine.distance("teh","the"));eq(1,EnglishEngine.distance("helo","hello"));eq(0,EnglishEngine.distance("hello","hello"))}
         test("English preserves raw and offers correction"){val e=EnglishEngine(listOf("hello","help","world","the"));val results=e.suggest("helo");eq("helo",results.first());check("hello" in results);check("the" in e.suggest("teh"))}
         test("English learns explicit custom words"){val e=EnglishEngine(listOf("help","hello"));check("helium" in e.suggest("hel",mapOf("helium" to 9)));eq("Hel",e.suggest("Hel").first());eq(emptyList<String>(),e.suggest(""))}
-        test("theme eight presets and blue default"){eq(8,ThemeTokens.presets.size);eq("blue",ThemeTokens.get("unknown").id);eq(0xff066cf7L,ThemeTokens.get("blue").canvas)}
+        test("theme eight presets four light four dark and legacy compatibility"){eq(8,ThemeTokens.presets.size);eq(4,ThemeTokens.presets.count {it.dark});eq("porcelain",ThemeTokens.get("unknown").id);eq(0xff066cf7L,ThemeTokens.get("blue").canvas)}
         test("theme accepts RGB ARGB"){eq(0xff112233L,ThemeTokens.color("#112233"));eq(0x66112233L,ThemeTokens.color("66112233"));eq(0xffffffffL,ThemeTokens.color("#FFFFFF"))}
         test("theme invalid hex rejected"){for(v in listOf("#12345","#123456789","#GGHHII","-12345","","0x1234","123456;"))eq(null,ThemeTokens.color(v))}
         test("Emoji aliases match English Chinese and pinyin"){

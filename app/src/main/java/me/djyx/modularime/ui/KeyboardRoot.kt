@@ -2,8 +2,6 @@ package me.djyx.modularime.ui
 
 import android.content.Context
 import android.graphics.Color
-import android.graphics.BitmapFactory
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -30,12 +28,78 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     private val accessory=LinearLayout(context)
     private var accessorySignature=""
     private var canvas:LinearLayout?=null
+    var hardwareMode=false
+        set(value){if(field!=value){field=value;if(value)panel="";applySurfaceVisibility();applyWidth();renderAccessory();if(value)frame(lastFrame);requestLayout();onFloatingGeometryChanged()}}
+    var featureAvailability:(String)->Boolean={true}
+        set(value){field=value;refreshAvailability()}
+    private val gatedActions=setOf("voice","ink","ink_half","ink_full")
+    fun refreshAvailability(){
+        fun visit(view:View){
+            val id=if(view is KeyView)view.spec.action else view.tag as? String
+            if(id in gatedActions){val enabled=featureAvailability(id!!);if(!enabled&&view is KeyView){view.gestureCleanup?.invoke();view.resetTransientState()};view.isEnabled=enabled;view.alpha=if(enabled)1f else .35f}
+            if(view is android.view.ViewGroup)for(i in 0 until view.childCount)visit(view.getChildAt(i))
+        };visit(this)
+    }
+    private var hardwareCaretX=Float.NaN
+    private var hardwareCaretTop=Float.NaN
+    private var hardwareCaretBottom=Float.NaN
+    fun hardwareAnchor(info:android.view.inputmethod.CursorAnchorInfo?){
+        if(info==null){hardwareCaretX=Float.NaN;hardwareCaretTop=Float.NaN;hardwareCaretBottom=Float.NaN;requestLayout();return}
+        val points=floatArrayOf(info.insertionMarkerHorizontal,info.insertionMarkerTop,info.insertionMarkerHorizontal,info.insertionMarkerBottom)
+        info.matrix.mapPoints(points)
+        val ours=IntArray(2);getLocationOnScreen(ours)
+        hardwareCaretX=points[0]-ours[0];hardwareCaretTop=points[1]-ours[1];hardwareCaretBottom=points[3]-ours[1]
+        requestLayout();onFloatingGeometryChanged()
+    }
+    private fun hardwareCandidatesVisible()=lastFrame.raw.isNotEmpty()||aiCandidateText.isNotEmpty()
+    private fun applySurfaceVisibility(){
+        ghosts.visibility=if(hardwareMode)GONE else VISIBLE
+        body.visibility=if(hardwareMode)GONE else VISIBLE
+        accessory.visibility=if(hardwareMode)GONE else VISIBLE
+        floatingHandle.visibility=if(floatingMode)VISIBLE else GONE
+        slot.visibility=if(!hardwareMode||hardwareCandidatesVisible())VISIBLE else INVISIBLE
+    }
+    private var globalInk:GlobalInkArea?=null
+    var onGlobalInkStarted:(InkCanvas)->Unit={}
+    var onGlobalInkStrokes:(InkCanvas,List<List<me.djyx.modularime.handwriting.InkProvider.Point>>)->Unit={_,_->}
+    fun endGlobalInk(){globalInk?.endInk()}
+    val floatingMode get()=prefs.text("layout","full")=="floating"&&!hardwareMode&&!captureCompact&&!fullInk
+    var onFloatingGeometryChanged:()->Unit={}
+    private var floatingViewport=0
+    private var floatingAdjusting=false
+    private var floatTop=0
+    private var dragStartX=50;private var dragStartY=0;private var resizeStartWidth=70;private var resizeStartHeight=100
+    private val floatingHandle=FloatingKeyboardHandle(context,{dragStartX=prefs.number("floatX",50);dragStartY=prefs.number("floatY",0)},{dx,dy->moveFloating(dx,dy)},{setFloatingAdjusting(!floatingAdjusting)})
+    private val floatingResize=FloatingKeyboardResize(context,{resizeStartWidth=prefs.number("floatWidth",70);resizeStartHeight=prefs.number("floatHeight",100)}){dx,dy->resizeFloating(dx,dy)}
+    fun setFloatingViewportHeight(value:Int){if(floatingViewport!=value){floatingViewport=value;requestLayout()}}
+    fun refreshLayoutGeometry(){applyWidth();renderAccessory();if(canvas!=null)body.layoutParams.height=dp(keyboardHeight());requestLayout();onFloatingGeometryChanged()}
+    fun setFloatingAdjusting(value:Boolean){
+        floatingAdjusting=value
+        if(floatingMode&&value&&floatingResize.parent==null)body.addView(floatingResize,FrameLayout.LayoutParams(dp(40),dp(40),Gravity.RIGHT or Gravity.BOTTOM))
+        else if(!value)(floatingResize.parent as? android.view.ViewGroup)?.removeView(floatingResize)
+        body.foreground=if(floatingMode&&value)GradientDrawable().apply {setColor(Color.TRANSPARENT);setStroke(dp(2),theme.accent.toInt())}else null
+        floatingHandle.adjusting=value;floatingHandle.invalidate();requestLayout()
+    }
+    private fun moveFloating(dx:Float,dy:Float){
+        val spareX=(width-slot.width).coerceAtLeast(1)
+        val content=ghosts.height+floatingHandle.height+slot.height+body.height+accessory.height
+        val spareY=(height-content).coerceAtLeast(1)
+        prefs.put("floatX",(dragStartX+dx*100/spareX).toInt().coerceIn(0,100))
+        prefs.put("floatY",(dragStartY-dy*100/spareY).toInt().coerceIn(0,100))
+        applyWidth();requestLayout();onFloatingGeometryChanged()
+    }
+    private fun resizeFloating(dx:Float,dy:Float){
+        prefs.put("floatWidth",(resizeStartWidth+dx*100/floatingBaseWidth()).toInt().coerceIn(45,90))
+        prefs.put("floatHeight",(resizeStartHeight+dy*100/dp(rowHeight()*4).coerceAtLeast(1)).toInt().coerceIn(65,125))
+        refreshLayoutGeometry()
+    }
     private val imageWorker=java.util.concurrent.Executors.newSingleThreadExecutor()
     private val main=android.os.Handler(android.os.Looper.getMainLooper())
     private var imageTicket=0L
     private var disposed=false
     private var imageStamp=-1L
-    private var imageCache:android.graphics.Bitmap?=null
+    private var imageLoadingStamp=-1L
+    private var imageCache:KeyboardBackground?=null
     fun dispose(){completionPreview("");disposed=true;imageTicket++;heightMotion.cancel();imageWorker.shutdown();imageCache=null;main.removeCallbacksAndMessages(null)}
     var onHeightMotion: (Boolean)->Unit = {}
     private val heightMotion=HeightMotion(this){onHeightMotion(it)}
@@ -100,12 +164,22 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
             }
             setOnClickListener {val valid=downBinding==null||downBinding==binding;downBinding=null;if(valid){feedback.tap(this,"candidate");cell?.tap?.invoke()}}
             setOnLongClickListener {val valid=downBinding==null||downBinding==binding;downBinding=null;if(valid)cell?.hold?.invoke();true}
+            setOnHoverListener {_,event->
+                if(hardwareMode){
+                    val hover=event.actionMasked!=android.view.MotionEvent.ACTION_HOVER_EXIT
+                    background=if(hover)GradientDrawable().apply {cornerRadius=dp(4).toFloat();setColor((theme.accent.toInt() and 0xffffff) or 0x20000000)}else null
+                    val color=if(hover)theme.accent else cell?.color?.toLong()?.and(0xffffffffL)?:theme.label
+                    setTextColor(ThemeContrast.readable(color,listOf(theme.candidate),4.5).toInt())
+                };false
+            }
         }
         override fun onDetachedFromWindow(){downBinding=null;super.onDetachedFromWindow()}
         fun bind(value:Cell,revision:Long){
+            typeface=android.graphics.Typeface.create(if(prefs.texture()==KeyboardTexture.LAN)"serif"else"sans-serif",android.graphics.Typeface.NORMAL)
             cell=value;binding=revision;visibility=VISIBLE
             if(text.toString()!=value.text)text=value.text
-            if(currentTextColor!=value.color)setTextColor(value.color)
+            val color=ThemeContrast.readable(value.color.toLong() and 0xffffffffL,listOf(theme.candidate),4.5).toInt()
+            if(currentTextColor!=color)setTextColor(color)
             if(contentDescription!=value.description)contentDescription=value.description
             if(value.ai){
                 if(star==null)star=context.getDrawable(me.djyx.modularime.R.drawable.lucide_sparkles)!!.mutate().apply {setBounds(0,0,dp(15),dp(15))}
@@ -116,19 +190,22 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         }
     }
     fun touchRegion():android.graphics.Region {
-        val region=android.graphics.Region(0,solidTop,width,height)
+        if(hardwareMode)return if(slot.visibility==VISIBLE)android.graphics.Region(slot.left,slot.top,slot.right,slot.bottom)else android.graphics.Region()
+        val region=android.graphics.Region()
+        for(view in listOf(slot,body,accessory,floatingHandle))if(view.visibility==VISIBLE&&view.width>0&&view.height>0)region.op(view.left,view.top,view.right,view.bottom,android.graphics.Region.Op.UNION)
         if(fullInk)region.op(0,0,width,solidTop,android.graphics.Region.Op.UNION)
         else ghosts.touchRects().forEach {rect->rect.offset(ghosts.left,ghosts.top);region.op(rect,android.graphics.Region.Op.UNION)}
         return region
     }
-    val solidTop:Int get()=ghosts.bottom
+    val solidTop:Int get()=if(floatingMode||hardwareMode)height else ghosts.bottom
     fun rowHeight()=prefs.number("rowHeight",62).coerceIn(40,76)
-    fun keyboardHeight()=minOf(rowHeight()*4,maxOf(140,(resources.displayMetrics.heightPixels/d).toInt()-190))
+    fun keyboardHeight()=minOf(rowHeight()*4*(if(floatingMode)prefs.number("floatHeight",100).coerceIn(65,125)else 100)/100,maxOf(140,(resources.displayMetrics.heightPixels/d).toInt()-190))
     fun dp(n:Int)=(n*d+.5f).toInt()
     init {
         orientation=VERTICAL;setBackgroundColor(Color.TRANSPARENT)
         ghosts.setBackgroundColor(Color.TRANSPARENT)
         addView(ghosts,LayoutParams(-1,dp(40)));addView(slot,LayoutParams(-1,dp(42)));addView(body,LayoutParams(-1,dp(248)));addView(accessory,LayoutParams(-1,dp(36)))
+        addView(floatingHandle,LayoutParams(-1,dp(24)));floatingHandle.visibility=GONE
         refreshTheme()
         setOnApplyWindowInsetsListener {_,insets->
             applyNavigationInsets(insets);insets
@@ -154,68 +231,146 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         }
         if(reserved!=navigationInset){navigationInset=reserved;renderAccessory()}
     }
-    fun refreshTheme(){theme=prefs.theme();slot.setBackgroundColor(theme.candidate.toInt());body.setBackgroundColor(theme.canvas.toInt());accessory.setBackgroundColor(theme.canvas.toInt());renderAccessory()}
+    fun refreshTheme(){
+        theme=prefs.theme();slot.setBackgroundColor(theme.candidate.toInt());body.setBackgroundColor(theme.canvas.toInt());accessory.setBackgroundColor(prefs.bottomBarColor())
+        fun visit(view:View){if(view is KeyView)view.updateAppearance(theme);if(view is android.view.ViewGroup)for(i in 0 until view.childCount)visit(view.getChildAt(i))}
+        visit(body);visit(slot);floatingHandle.color=theme.muted.toInt();floatingResize.color=theme.accent.toInt();renderAccessory()
+        if(panel.isEmpty())renderCandidateSlot()
+    }
     fun renderAccessory(){
-        if(captureCompact)return
+        if(captureCompact||hardwareMode){if(hardwareMode)accessory.visibility=GONE;return}
         accessory.orientation=HORIZONTAL;accessory.gravity=Gravity.CENTER_VERTICAL
         // The system may draw IME navigation INSIDE our window on edge-to-edge OEMs.
         // Reserve its own strip even when no custom accessories are selected.
         accessory.visibility=VISIBLE
         val custom=prefs.text("bottomMode","system")!="system"
-        val systemHeight=if(custom)navigationInset else maxOf(dp(42),navigationInset)
+        val systemHeight=if(floatingMode)0 else if(custom)navigationInset else maxOf(dp(42),navigationInset)
         val margin=prefs.number("bottomMargin",16).coerceIn(0,64)
         val barHeight=prefs.number("bottomHeight",54).coerceIn(42,96)
-        accessory.setPadding(if(custom)dp(margin)else 0,0,if(custom)dp(margin)else 0,if(custom)navigationInset+dp(6)else 0)
+        accessory.setPadding(if(custom)dp(margin)else 0,0,if(custom)dp(margin)else 0,if(custom)(if(floatingMode)0 else navigationInset)+dp(6)else 0)
         val targetHeight=systemHeight+if(custom)dp(barHeight)else 0
         if(accessory.layoutParams.height!=targetHeight)accessory.layoutParams=LayoutParams(-1,targetHeight)
         val actions=prefs.actionList("bottomActions",listOf("ime","hide"),6)
-        val signature="$custom:$actions:$theme"
+        val signature="$custom:$actions:$theme:${prefs.texture()}:${prefs.bottomBarColor()}"
         if(signature==accessorySignature){for(i in 0 until accessory.childCount)accessory.getChildAt(i).invalidate();return}
         accessorySignature=signature;accessory.removeAllViews()
         if(!custom)return
         actions.forEachIndexed {i,id ->
             if(actions.size==2 && i==1)accessory.addView(Space(context),LayoutParams(0,1,1f))
-            accessory.addView(KeyView(context,KeySpec(Layouts.actions[id].orEmpty(),id,icon=id),theme.copy(label=theme.muted),prefs,feedback,action).apply {accessoryIcon=true},LayoutParams(if(actions.size==2)dp(54)else 0,-1,if(actions.size==2)0f else 1f))
+            val bar=ThemeContrast.readable(theme.muted,listOf(prefs.bottomBarColor().toLong() and 0xffffffffL),4.5)
+            accessory.addView(keyView(KeySpec(Layouts.actions[id].orEmpty(),id,icon=id),theme.copy(label=bar,muted=bar)).apply {accessoryIcon=true},LayoutParams(if(actions.size==2)dp(54)else 0,-1,if(actions.size==2)0f else 1f))
         }
     }
     fun keyboard(mode:InputMode,shift:Boolean=false,enter:String="完成") {
         val animate=panel in setOf("clipboard","clipboard_actions","emoji","symbols","assistant","capture","toolbar","bottom_adjust","menu")
         leaveCapture()
         panel="";this.mode=mode;this.shift=shift;this.enter=enter
+        floatingHandle.visibility=if(floatingMode)VISIBLE else GONE
+        renderAccessory()
         resetGhosts()
+        globalInk?.endInk();globalInk=null
         body.removeAllViews();val rows=LinearLayout(context).apply {orientation=VERTICAL;isMotionEventSplittingEnabled=true}
         val height=keyboardHeight()
-        animateHeights(listOf(body to dp(height)),animate);body.addView(rows,FrameLayout.LayoutParams(-1,-1));canvas=rows
-        val image=File(context.filesDir,"keyboard-background")
-        val ticket=++imageTicket
-        fun applyImage(bitmap:android.graphics.Bitmap){rows.background=BitmapDrawable(resources,bitmap).apply {alpha=prefs.number("imageOpacity",60).coerceIn(0,100)*255/100;gravity=Gravity.FILL}}
-        if(image.isFile && !disposed){
-            val stamp=image.lastModified();val cached=imageCache
-            if(cached!=null && stamp==imageStamp)applyImage(cached)
-            else imageWorker.execute {
-                val bitmap=runCatching {BitmapFactory.decodeFile(image.path)}.getOrNull()
-                main.post {if(!disposed && ticket==imageTicket && bitmap!=null){imageCache=bitmap;imageStamp=stamp;applyImage(bitmap)}}
-            }
-        }
-        Layouts.rows(mode,shift,enter,Layouts.hints(prefs.text(if(mode==InputMode.EN26)"flickMapEnglish"else"flickMap"),mode)).forEach {specs->
-            val row=TypingRow(context,specs.map {it.weight})
+        animateHeights(listOf(body to dp(height)),animate)
+        if(mode==InputMode.ZH26){
+            val area=GlobalInkArea(context,prefs,feedback,{onGlobalInkStarted(it)},{ink,strokes->onGlobalInkStrokes(ink,strokes)})
+            area.addView(rows,FrameLayout.LayoutParams(-1,-1));body.addView(area,FrameLayout.LayoutParams(-1,-1));globalInk=area
+        }else body.addView(rows,FrameLayout.LayoutParams(-1,-1))
+        canvas=rows
+        Layouts.rows(mode,shift,enter,Layouts.hints(prefs.text(if(mode==InputMode.EN26)"flickMapEnglish"else"flickMap"),mode)).forEachIndexed {index,original->
+            val split=if(prefs.text("layout","full")=="split")SplitKeyboard.row(mode,index,original)else null
+            val specs=split?.keys?:original
+            val row=TypingRow(context,specs.map {it.weight},split?.left?.size?:0,prefs.number("splitGap",18),prefs.number("keyWidthPercent",100),prefs.number("keyHeightPercent",100))
             specs.forEach {spec->row.addView(keyView(spec).apply {
+                typingKey=true
                 isSelected=(spec.action=="shift"&&shift)||(spec.action=="english_word"&&prefs.flag("englishWordMode"))
                 if(spec.action=="shift")contentDescription=if(shift)"Shift，大写已开启"else"Shift，小写"
                 if(spec.action=="english_word")contentDescription=if(isSelected)"单词模式，已开启"else"单词模式，已关闭"
             })}
             rows.addView(row,LayoutParams(-1,0,1f))
-        };applyWidth();frame(lastFrame)
+        };applySurfaceVisibility();applyWidth();loadBackground();setFloatingAdjusting(floatingAdjusting);frame(lastFrame)
+    }
+    private fun applyBackground(image:KeyboardBackground){
+        val rows=canvas?:return
+        rows.background=KeyboardImageDrawable(image,prefs.number("imageOpacity",60),prefs.number("imageScale",100),prefs.number("imageOffsetX",50),prefs.number("imageOffsetY",50),prefs.texture()){
+            val caps=mutableListOf<android.graphics.RectF>()
+            for(i in 0 until rows.childCount){val row=rows.getChildAt(i) as? android.view.ViewGroup?:continue
+                for(j in 0 until row.childCount){val key=row.getChildAt(j) as? KeyView?:continue;if(key.spec.action=="spacer")continue
+                    val rect=key.capBounds();val gap=prefs.number("gapDp",2).coerceIn(0,8)*d;rect.inset(gap,gap);rect.offset((row.left+key.left).toFloat(),(row.top+key.top).toFloat());caps.add(rect)
+                }
+            };caps
+        }.apply {resourcesDensity=d}
+    }
+    private fun loadBackground(){
+        if(!prefs.hasBackground()||disposed){canvas?.background=null;return}
+        val file=File(context.filesDir,"keyboard-background");val stamp=file.lastModified()*31+file.length()
+        val cached=imageCache
+        if(cached!=null&&stamp==imageStamp){applyBackground(cached);return}
+        if(imageLoadingStamp==stamp)return
+        imageLoadingStamp=stamp;val ticket=++imageTicket
+        val targetWidth=resources.displayMetrics.widthPixels;val targetHeight=dp(keyboardHeight())
+        imageWorker.execute {
+            val image=KeyboardBackground.load(file,targetWidth,targetHeight)
+            main.post {
+                if(!disposed&&ticket==imageTicket){
+                    imageLoadingStamp=-1L
+                    if(image!=null&&prefs.hasBackground()){
+                        imageCache=image;imageStamp=stamp
+                        val average="#%06X".format(image.average and 0xffffff);val bottom="#%06X".format(image.bottomAverage and 0xffffff)
+                        if(prefs.text("backgroundAverage")!=average||prefs.text("backgroundBottomAverage")!=bottom)prefs.raw.edit().putString("backgroundAverage",average).putString("backgroundBottomAverage",bottom).apply()
+                        refreshTheme();applyBackground(image)
+                    }
+                }
+            }
+        }
     }
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){super.onSizeChanged(w,h,oldw,oldh);applyWidth();post {syncNavigationInsets()}}
+    private fun floatingBaseWidth()=minOf(width.coerceAtLeast(1),dp(560))
     private fun applyWidth(){
         if(width==0)return
-        val available=(width*(100-prefs.number("keyboardWidth",100).coerceIn(65,100))/100f).toInt()
-        val left=available*prefs.number("keyboardOffset",50).coerceIn(0,100)/100
-        for(view in listOf(slot,body)){val p=view.layoutParams as LayoutParams;if(p.leftMargin!=left||p.rightMargin!=available-left){p.leftMargin=left;p.rightMargin=available-left;view.layoutParams=p}}
+        val oneHand=prefs.text("layout","full")=="one-handed"
+        val percent=when {floatingMode->prefs.number("floatWidth",70).coerceIn(45,90);oneHand->prefs.number("oneHandWidth",75).coerceIn(55,90);else->prefs.number("keyboardWidth",100).coerceIn(65,100)}
+        val available=if(floatingMode)width-floatingBaseWidth()*percent/100 else (width*(100-percent)/100f).toInt()
+        val position=when {floatingMode->prefs.number("floatX",50).coerceIn(0,100);oneHand->if(prefs.text("oneHandSide","right")=="left")0 else 100;else->prefs.number("keyboardOffset",50).coerceIn(0,100)}
+        val left=available*position/100
+        for(view in listOf(slot,body,accessory,floatingHandle,ghosts)){
+            val align=when(view){accessory,ghosts->floatingMode;else->true}
+            val start=if(align&&!hardwareMode)left else 0;val end=if(align&&!hardwareMode)available-left else 0
+            val p=view.layoutParams as LayoutParams;if(p.leftMargin!=start||p.rightMargin!=end){p.leftMargin=start;p.rightMargin=end;view.layoutParams=p}
+        }
+    }
+    override fun onMeasure(widthSpec:Int,heightSpec:Int){
+        applySurfaceVisibility()
+        val params=slot.layoutParams as LayoutParams
+        val desiredWidth=if(hardwareMode)minOf(dp(480),(MeasureSpec.getSize(widthSpec)-dp(16)).coerceAtLeast(dp(80)))else -1
+        if(params.width!=desiredWidth){params.width=desiredWidth;slot.layoutParams=params}
+        super.onMeasure(widthSpec,heightSpec)
+        if(floatingMode||hardwareMode){
+            val limit=if(floatingViewport>0)floatingViewport else (resources.displayMetrics.heightPixels-dp(24)).coerceAtLeast(measuredHeight)
+            val allowed=if(MeasureSpec.getMode(heightSpec)==MeasureSpec.UNSPECIFIED)limit else minOf(limit,MeasureSpec.getSize(heightSpec))
+            setMeasuredDimension(measuredWidth,maxOf(measuredHeight,allowed))
+        }
+    }
+    override fun onLayout(changed:Boolean,left:Int,top:Int,right:Int,bottom:Int){
+        super.onLayout(changed,left,top,right,bottom)
+        if(hardwareMode){
+            val margin=dp(8);val x=(if(hardwareCaretX.isFinite())hardwareCaretX.toInt()else margin).coerceIn(margin,maxOf(margin,width-slot.measuredWidth-margin))
+            val desired=if(hardwareCaretBottom.isFinite())hardwareCaretBottom.toInt()+dp(4)else height-slot.measuredHeight-margin
+            val y=(if(desired+slot.measuredHeight>height-margin&&hardwareCaretTop.isFinite())hardwareCaretTop.toInt()-slot.measuredHeight-dp(4)else desired).coerceIn(margin,maxOf(margin,height-slot.measuredHeight-margin))
+            slot.layout(x,y,x+slot.measuredWidth,y+slot.measuredHeight)
+            if(changed)onFloatingGeometryChanged()
+        }else if(floatingMode){
+            val children=listOf(ghosts,floatingHandle,slot,body,accessory)
+            val content=children.sumOf {it.measuredHeight}
+            floatTop=((height-content).coerceAtLeast(0)*(100-prefs.number("floatY",0).coerceIn(0,100))/100)
+            var y=floatTop
+            children.forEach {view->view.layout(view.left,y,view.right,y+view.measuredHeight);y+=view.measuredHeight}
+            if(changed)onFloatingGeometryChanged()
+        }
     }
     fun frame(value:EngineFrame,holdCandidates:Boolean=false) {
         lastFrame=value;ghosts.frame(value)
+        if(hardwareMode){applySurfaceVisibility();requestLayout();onFloatingGeometryChanged()}
         if(panel.isNotEmpty())return
         if(holdCandidates){pendingCandidates();return}
         candidateSlot={if(value.candidates.isEmpty())toolbar()else candidates(value)}
@@ -250,7 +405,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     private fun candidates(value:EngineFrame) {
         val cells=value.candidates.map {word->Cell(word.text,if(word.index==0)theme.accent.toInt()else theme.label.toInt(),word.text+" "+word.comment,
             {action("candidate:${value.candidateVersion}:${word.index}")},{Toast.makeText(context,word.comment.ifEmpty {word.text},Toast.LENGTH_SHORT).show()})}
-        bindCandidates(cells,"candidates",value.raw)
+        bindCandidates(cells,if(hardwareMode)""else"candidates",value.raw)
     }
     private fun mountSlot(view:View){
         if(slot.childCount==1&&slot.getChildAt(0)===view)return
@@ -285,11 +440,13 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         aiCandidateTap=onTap
         if(text==aiCandidateText&&first==aiCandidateFirst)return
         aiCandidateText=text;aiCandidateFirst=first
+        if(hardwareMode){applySurfaceVisibility();requestLayout();onFloatingGeometryChanged()}
         if(panel.isEmpty() || panel=="ink")renderCandidateSlot()
     }
     fun clearAiCandidate(){
         if(aiCandidateText.isEmpty())return
         aiCandidateText="";aiCandidateTap=null;aiCandidateFirst=false
+        if(hardwareMode){applySurfaceVisibility();requestLayout();onFloatingGeometryChanged()}
         if(candidateSlot!=null && (panel.isEmpty() || panel=="ink"))renderCandidateSlot()
     }
     /** Update existing enter keys in place, including the handwriting panel. */
@@ -299,11 +456,14 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         fun visit(view:View){if(view is KeyView)view.setGhostAvailable(available);if(view is android.view.ViewGroup)for(i in 0 until view.childCount)visit(view.getChildAt(i))}
         visit(body)
     }
-    private fun keyView(spec:KeySpec)=KeyView(context,spec,theme,prefs,feedback,action).apply {
+    private fun keyView(spec:KeySpec,colors:ThemeTokens=theme)=KeyView(context,spec,colors,prefs,feedback,action).apply {
+        val router=KeyGestureRouter(this,prefs,feedback,action)
+        gestureDelegate=router::onTouch;gestureCleanup=router::dispose
         setGhostAvailable(this@KeyboardRoot.aiGhostAvailable)
+        if(spec.action in gatedActions){isEnabled=featureAvailability(spec.action);alpha=if(isEnabled)1f else .35f}
         toggleState(spec.action)?.let { enabled->isSelected=enabled;contentDescription=Layouts.actions[spec.action]+if(enabled)"，已开启"else"，已关闭" }
     }
-    fun toggleState(action:String):Boolean?=when(action){"ai_mode"->prefs.flag("aiInputMode");"private"->prefs.flag("private");"night"->theme.id=="dark";else->null}
+    fun toggleState(action:String):Boolean?=when(action){"ai_mode"->prefs.flag("aiInputMode");"private"->prefs.flag("private");"night"->theme.dark;else->null}
     fun customHeader(view:View){slot.removeAllViews();slot.addView(view,FrameLayout.LayoutParams(-1,-1))}
     fun aiText(text:String,done:Boolean,kind:String="spell"){ghosts.aiText(text,done,kind);requestLayout()}
     fun clearAi(){aiText("",false)}
@@ -314,11 +474,11 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         listOf("取消" to "ai_prompt_cancel","语音" to "voice","手写" to "ink","生成 ↵" to "ai_prompt_send").forEach {(label,id)->row.addView(button(label){action(id)}.apply {textSize=14f},LayoutParams(0,-1,1f))}
         slot.addView(row,FrameLayout.LayoutParams(-1,-1))
     }
-    fun label(text:String,size:Float=17f)=TextView(context).apply {this.text=text;textSize=size;setTextColor(theme.label.toInt());gravity=Gravity.CENTER_VERTICAL;setPadding(dp(12),0,dp(12),0)}
+    fun label(text:String,size:Float=17f)=TextView(context).apply {this.text=text;textSize=size;typeface=android.graphics.Typeface.create(if(prefs.texture()==KeyboardTexture.LAN)"serif"else"sans-serif",android.graphics.Typeface.NORMAL);setTextColor(theme.label.toInt());gravity=Gravity.CENTER_VERTICAL;setPadding(dp(12),0,dp(12),0)}
     fun button(text:String,click:()->Unit)=label(text).apply {gravity=Gravity.CENTER;isClickable=true;isFocusable=true;minHeight=dp(40);setOnClickListener {feedback.tap(this);click()};background=android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((theme.label.toInt() and 0xffffff) or 0x26000000),null,android.graphics.drawable.ColorDrawable(Color.WHITE))}
     fun panel(title:String,id:String,heightDp:Int=keyboardHeight()):LinearLayout {
         val entering=panel!=id
-        leaveCapture();panel=id;slot.removeAllViews();body.removeAllViews()
+        leaveCapture();panel=id;globalInk?.endInk();globalInk=null;canvas=null;slot.removeAllViews();body.removeAllViews()
         val target=heightDp+if(id in setOf("clipboard","clipboard_actions","clipboard_parts","emoji","symbols"))32 else 0
         animateHeights(listOf(body to dp(minOf(target.coerceIn(if(id=="ink")88 else 180,540),maxOf(140,(resources.displayMetrics.heightPixels/d).toInt()-130)))),entering)
         val bar=LinearLayout(context)
@@ -347,6 +507,16 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     fun surface(view:View,radius:Int=6){
         view.background=android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((theme.label.toInt() and 0xffffff) or 0x26000000),GradientDrawable().apply {cornerRadius=dp(radius).toFloat();setColor((theme.label.toInt() and 0xffffff) or 0x16000000)},null)
     }
+    fun selectionCard(view:View,selected:Boolean){
+        view.isSelected=selected
+        val drawable=GradientDrawable().apply {
+            cornerRadius=dp(6).toFloat();setColor(if(selected)(theme.accent.toInt() and 0xffffff) or 0x24000000 else (theme.label.toInt() and 0xffffff) or 0x10000000)
+            setStroke(dp(if(selected)2 else 1),if(selected)theme.accent.toInt()else (theme.border.toInt() and 0xffffff) or 0x70000000)
+        }
+        view.background=android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((theme.accent.toInt() and 0xffffff) or 0x28000000),drawable,null)
+        if(android.os.Build.VERSION.SDK_INT>=30)view.stateDescription=if(selected)"已选中"else"未选中"
+        view.accessibilityDelegate=object:View.AccessibilityDelegate(){override fun onInitializeAccessibilityNodeInfo(host:View,info:android.view.accessibility.AccessibilityNodeInfo){super.onInitializeAccessibilityNodeInfo(host,info);info.isCheckable=true;info.isChecked=selected;info.isSelected=selected}}
+    }
     fun inputModes(selected:String="mode:${mode.name}"){
         val box=panel("输入方式","layout")
         val scroll=ScrollView(context);val grid=LinearLayout(context).apply {orientation=VERTICAL;gravity=Gravity.CENTER}
@@ -356,9 +526,10 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
             val row=LinearLayout(context)
             chunk.forEach {item->
                 val tile=object:LinearLayout(context){override fun onMeasure(w:Int,h:Int){super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(View.MeasureSpec.getSize(w),View.MeasureSpec.EXACTLY))}}.apply {
-                    orientation=VERTICAL;gravity=Gravity.CENTER;isClickable=true;isFocusable=true;contentDescription=item[2]
+                    orientation=VERTICAL;gravity=Gravity.CENTER;isClickable=true;isFocusable=true;contentDescription=item[2];tag=item[3]
+                    isEnabled=featureAvailability(item[3]);alpha=if(isEnabled)1f else .35f
                     background=android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((theme.label.toInt() and 0xffffff) or 0x26000000),null,android.graphics.drawable.ColorDrawable(Color.WHITE))
-                    setOnClickListener {feedback.tap(this);action(item[3])}
+                    setOnClickListener {if(isEnabled){feedback.tap(this);action(item[3])}}
                 }
                 val active=item[3]==selected
                 tile.isSelected=active
@@ -386,7 +557,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         val box=panel(title,id,if(large)(resources.displayMetrics.heightPixels/d*.57f).toInt().coerceIn(260,540)else keyboardHeight())
         val scroll=ScrollView(context);val grid=LinearLayout(context).apply {orientation=VERTICAL};scroll.addView(grid);box.addView(scroll,LayoutParams(-1,-1))
         items.chunked(columns).forEach {chunk->val row=LinearLayout(context);chunk.forEach {(text,act)->
-            val tile=LinearLayout(context).apply {orientation=VERTICAL;gravity=Gravity.CENTER;setPadding(dp(3),dp(4),dp(3),dp(4));isClickable=true;isFocusable=true;contentDescription=text;setOnClickListener {feedback.tap(this);action(act)}}
+            val tile=LinearLayout(context).apply {orientation=VERTICAL;gravity=Gravity.CENTER;setPadding(dp(3),dp(4),dp(3),dp(4));isClickable=true;isFocusable=true;contentDescription=text;tag=act;if(act in gatedActions){isEnabled=featureAvailability(act);alpha=if(isEnabled)1f else .35f};setOnClickListener {if(isEnabled){feedback.tap(this);action(act)}}}
             if(act in Layouts.actions){tile.addView(keyView(KeySpec("",act,icon=act)).apply {isClickable=false;isFocusable=false;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO},LayoutParams(-1,dp(34)))}
             toggleState(act)?.let {enabled->tile.isSelected=enabled;tile.contentDescription="$text，"+if(enabled)"已开启"else"已关闭"}
             tile.addView(label(text,if(id=="emoji")27f else 15f).apply {gravity=Gravity.CENTER;setPadding(0,0,0,0);if(id!="emoji"){maxLines=1;setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP)}},LayoutParams(-1,dp(36)))
@@ -441,9 +612,11 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         val box=panel("文字编辑","edit");val row=LinearLayout(context);box.addView(row,LayoutParams(-1,-1))
         val left=LinearLayout(context).apply {orientation=VERTICAL};row.addView(left,LayoutParams(dp(56),-1))
         listOf("全选" to "select_all","复制" to "copy","粘贴" to "paste","剪切" to "cut").forEach {(label,id)->left.addView(actionKey(label,id),LayoutParams(-1,0,1f))}
-        val pad=EditorDirectionPad(this,action)
-        row.addView(pad,LayoutParams(0,-1,1f))
-        selectionButton=pad.selection;updateSelection(selecting)
+        if(prefs.flag("editTouchpad",false)){
+            val pad=CursorTouchpad(this,action);row.addView(pad,LayoutParams(0,-1,1f));selectionButton=null
+        }else{
+            val pad=EditorDirectionPad(this,action);row.addView(pad,LayoutParams(0,-1,1f));selectionButton=pad.selection;updateSelection(selecting)
+        }
         val right=LinearLayout(context).apply {orientation=VERTICAL};row.addView(right,LayoutParams(dp(48),-1))
         right.addView(actionKey("删除","backspace","backspace"),LayoutParams(-1,0,1f));right.addView(actionKey("回车","enter","enter"),LayoutParams(-1,0,1f))
     }
@@ -545,6 +718,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         }
     }
     fun adjustKeyboard(){
+        if(floatingMode){setFloatingAdjusting(true);return}
         keyboard(mode,shift,enter);panel="resize"
         body.addView(KeyboardAdjustView(context,theme,{kind,value->
             when(kind){"height"->prefs.put("rowHeight",value);"width"->prefs.put("keyboardWidth",value);"offset"->prefs.put("keyboardOffset",value)}
@@ -557,6 +731,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         preedit.visibility=INVISIBLE;ai.visibility=INVISIBLE
         ghosts.removeAllViews();ghosts.layoutParams=LayoutParams(-1,maxOf(dp(160),resources.displayMetrics.heightPixels-body.layoutParams.height-dp(42)-accessory.layoutParams.height-dp(28)))
         ghosts.setBackgroundColor(0x26000000);ghosts.addView(ink,FrameLayout.LayoutParams(-1,-1))
+        applySurfaceVisibility();applyWidth();renderAccessory();requestLayout()
     }
     fun resetGhosts(){completionPreview("");fullInk=false;ghosts.setBackgroundColor(Color.TRANSPARENT);ghosts.reset();ghosts.layoutParams=LayoutParams(-1,dp(40))}
     fun notice(message:String){Toast.makeText(context,message,Toast.LENGTH_SHORT).show()}

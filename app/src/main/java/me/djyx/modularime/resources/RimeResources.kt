@@ -12,6 +12,12 @@ object RimeResources {
     @Volatile var dictionaryReady = false; private set
     @Volatile var grammarReady = false; private set
 
+    /** Installing a newer pack cannot exchange shared paths during native initialization. */
+    @Synchronized fun <T> withInstalled(context: Context, operation: (File, String) -> T): T {
+        val shared = install(context)
+        return operation(shared, installedRevision)
+    }
+
     @Synchronized fun install(context: Context): File {
         val shared = File(context.filesDir, "rime-shared")
         val old = File(context.filesDir, "rime-shared.old")
@@ -32,14 +38,23 @@ object RimeResources {
             if (hasGrammar) text else text.replace(Regex("(?s)\\ngrammar:\\n.*$"), "\n")
         }
         val stamp = digest(manifest + contents.entries.joinToString("\n") { it.key + it.value } + hasGrammar)
+        val files = JSONObject(manifest).getJSONObject("files")
+        val resourceNames = located.keys.map { it.path.removePrefix("rime/") }.toSet()
+        val metadataNames = files.keys().asSequence().filter { it !in resourceNames && !it.endsWith(".gram") }.toList()
+        val temp = File(context.filesDir, "rime-shared.new")
         val marker = File(shared, ".installed")
-        if (marker.isFile && marker.readText() == stamp) {
+        val sharedMatches = marker.isFile && marker.readText() == stamp &&
+            located.keys.all { spec -> ResourceCatalog.verifiedCached(ResourceCatalog.confined(shared, spec.path.removePrefix("rime/")), spec) } &&
+            contents.all { (name, text) -> File(shared, name).isFile && File(shared, name).readText() == text } &&
+            File(shared, "PACK.json").let { it.isFile && it.readText() == manifest } &&
+            metadataNames.all { name -> ResourceCatalog.confined(shared, name).let { it.isFile && VerifiedDownloader.sha256(it) == files.getString(name) } }
+        if (sharedMatches) {
+            // A process death after the successful swap can leave either cleanup directory.
+            check(!temp.exists() || temp.deleteRecursively())
+            check(!old.exists() || old.deleteRecursively())
             dictionaryReady = true; grammarReady = hasGrammar; installedRevision = stamp
             return shared
         }
-        val temp = File(context.filesDir, "rime-shared.new")
-        // Recover the previous successful installation if process death interrupted the rename.
-        if (!shared.exists() && old.exists()) check(old.renameTo(shared))
         check(!temp.exists() || temp.deleteRecursively())
         check(temp.mkdirs()) { "无法建立词库安装目录" }
         try {
@@ -63,7 +78,6 @@ object RimeResources {
                 runCatching { Os.link(source.absolutePath, target.absolutePath) }.getOrElse { source.copyTo(target, overwrite = true) }
                 check(ResourceCatalog.verifiedCached(target, spec)) { "词库安装校验失败" }
             }
-            val files = JSONObject(manifest).getJSONObject("files")
             files.keys().forEach { name ->
                 if (!name.endsWith(".gram") || hasGrammar) {
                     val file = ResourceCatalog.confined(temp, name)

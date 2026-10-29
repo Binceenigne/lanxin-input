@@ -115,14 +115,37 @@ class RimeEngine(private val context: Context) {
 
         private fun ensureReady(context:Context) {
             if(ready)return
-            RimeNative.load();val shared=installAssets(context)
+            RimeNative.load()
             val user=File(context.filesDir,"rime-user").apply {mkdirs()}
-            RimeNative.initialize(shared.absolutePath,user.absolutePath)
-            activeResourcesRevision=RimeResources.installedRevision
-            ready=true
+            RimeResources.withInstalled(context) { shared, revision ->
+                RimeNative.initialize(shared.absolutePath,user.absolutePath)
+                activeResourcesRevision=revision
+                ready=true
+            }
         }
 
-        private fun installAssets(context:Context):File = RimeResources.install(context)
+        /** Instrumentation only: synchronous JNI actions on the same exclusive production queue.
+         * The caller supplies an isolated test files directory, never the live user dictionary.
+         */
+        internal fun <T> withIsolatedRuntimeForTest(context:Context, action:(File)->T, result:(Result<T>)->Unit) {
+            require(context.filesDir.name.startsWith("resource-test-"))
+            val main=Handler(Looper.getMainLooper())
+            worker.execute {
+                val outcome=runCatching {
+                    RimeNative.load();sessionGeneration++;RimeNative.shutdown();ready=false;activeResourcesRevision=""
+                    try {
+                        RimeResources.withInstalled(context) { shared, _ ->
+                            val user=File(context.filesDir,"rime-user").apply {mkdirs()}
+                            RimeNative.initialize(shared.absolutePath,user.absolutePath)
+                            action(shared)
+                        }
+                    } finally {
+                        RimeNative.shutdown();ready=false;activeResourcesRevision="";sessionGeneration++
+                    }
+                }
+                main.post {result(outcome)}
+            }
+        }
     }
     private val main=Handler(Looper.getMainLooper())
     @Volatile private var handle=0L

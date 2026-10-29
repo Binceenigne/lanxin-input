@@ -22,6 +22,19 @@ import java.util.zip.ZipOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class PreferenceBundleTest {
+    @Test fun explicitPersonalVocabularyRoundTripsAndMalformedEntriesBlockAllWrites()=isolated {context->
+        val prefs=context.getSharedPreferences("preferences",0)
+        val entry=JSONObject().put("id","word_fixture").put("word","海边").put("code","hai bian").put("language","zh").put("frequency",12)
+        val words=JSONArray().put(entry).toString();prefs.edit().putString("personalWords",words).commit()
+        val archive=encoded(PreferenceBundle.snapshot(context,setOf("dictionaries")))
+        prefs.edit().putString("personalWords","[]").commit()
+        PreferenceBundle.restore(context,PreferenceBundle.read(archive.inputStream()),setOf("dictionaries"))
+        assertEquals(words,prefs.getString("personalWords",null))
+        val invalid=JSONObject().put("englishCounts",JSONObject()).put("personalWords",JSONArray().put(JSONObject(entry.toString()).put("frequency",10000)).toString())
+        val contents=PreferenceBundle.Contents(mapOf("settings" to JSONObject().put("rowHeight",70),"dictionaries" to invalid))
+        prefs.edit().putInt("rowHeight",54).commit();mustReject {PreferenceBundle.restore(context,contents,setOf("settings","dictionaries"))}
+        assertEquals(54,prefs.getInt("rowHeight",0));assertEquals(words,prefs.getString("personalWords",null))
+    }
     @Test fun correctionHabitsAndPermanentWeightsRoundTripAndClearWithPersonalLearning()=isolated {context->
         var time=0L;val memory=me.djyx.modularime.data.CorrectionMemory(context,now={time})
         repeat(15){time=it*86_400_000L;memory.record(listOf("sbn","tne"),true)}

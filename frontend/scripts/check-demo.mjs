@@ -13,5 +13,6 @@ assert(!html.includes('type="module"'),'Double-click demo must not depend on ES 
 assert(!/\b(?:fetch|XMLHttpRequest|WebSocket)\s*\(/.test(js),'Demo must not perform network requests')
 const names = await readdir(resolve(root,'dist-demo/package/frontend-source'))
 assert(!names.includes('node_modules') && !names.includes('app') && !names.includes('core') && !names.includes('.env'))
-assert(js.includes('不保存密钥内容'),'Demo must not mislabel Keystore behavior')
-console.log('PASS: self-contained HTML, matching CSP hash, no network client or native files, explicit simulation')
+assert(js.includes('不模拟成功'),'Preview must explicitly disclose unavailable native capabilities')
+assert(!js.includes('jiayu-vue-interactive-demo-v1') && !js.includes('正在演示连接等待状态'),'Test-only simulation fixtures must not enter the public preview')
+console.log('PASS: self-contained HTML, matching CSP hash, no network client or native files, no simulated native success')

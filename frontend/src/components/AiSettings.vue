@@ -5,7 +5,8 @@ import Control from './SettingControl.vue'
 import { announce, native, prefs, send, setPref, state } from '../state'
 import { aiFeatureOptions, allowedApps, defaultWakeRules, scenarioFor, scenarioOptions, serializeWakeRules, wakeActionOptions, wakeRules, withScenario, type WakeRule } from '../ai'
 
-const props = defineProps<{ feature?: string; navigationId?: number }>()
+const props = defineProps<{ feature?: string; navigationId?: number; pageScoped?: boolean }>()
+const emit=defineEmits<{feature:[feature:string]}>()
 const wakeDraft = ref<WakeRule[]>(wakeRules(prefs.aiWakeRules)), wakeError = ref('')
 watch(() => prefs.aiWakeRules, value => { wakeDraft.value = wakeRules(value); wakeError.value = '' })
 function saveWakeRules() {
@@ -14,6 +15,7 @@ function saveWakeRules() {
 }
 function restoreWakeRules() { wakeDraft.value = defaultWakeRules.map(rule => ({ ...rule })); saveWakeRules() }
 async function focusFeature(feature = props.feature) {
+  if(props.pageScoped&&feature){emit('feature',feature);return}
   if (feature === 'panel') feature = 'proofread'
   if (!feature || !aiFeatureOptions.some(([id]) => id === feature)) return
   await nextTick()
@@ -21,8 +23,8 @@ async function focusFeature(feature = props.feature) {
   target?.scrollIntoView({ block: 'start', behavior: 'instant' })
   target?.focus({ preventScroll: true })
 }
-onMounted(() => { void focusFeature(); if (native.value) send('aiSettingsOpened') })
-watch(() => [props.feature, props.navigationId], () => { void focusFeature() })
+onMounted(() => { if(!props.pageScoped)void focusFeature(); if (native.value) send('aiSettingsOpened') })
+watch(() => [props.feature, props.navigationId], () => { if(!props.pageScoped)void focusFeature() })
 watch(() => prefs.aiKeywordReview, value => { if (value && native.value) send('aiSettingsOpened') })
 const apiKey = ref(''), showKey = ref(false), search = ref('')
 const allowed = computed(() => allowedApps(prefs.aiApps))
@@ -50,6 +52,7 @@ function saveKey() { if (send('saveKey', { value: apiKey.value })) { apiKey.valu
 </script>
 
 <template>
+  <div class="ai-native-content">
   <div class="privacy-banner"><LockKeyhole/><p>云端 AI 默认关闭。需先开启总授权，再逐个允许应用。密码、数字、验证码、私密和禁止学习字段始终拦截。</p></div>
   <div class="surface"><Control name="aiConsent" label="允许云端 AI" detail="仅在已授权应用中发送当前输入与有限上下文；请确认服务商的数据政策。"/></div>
   <nav class="ai-feature-nav" aria-label="AI 功能设置"><button v-for="[id, label] of aiFeatureOptions" :key="id" :class="{ active: feature === id }" @click="focusFeature(id)">{{ label }}</button></nav>
@@ -105,7 +108,7 @@ function saveKey() { if (send('saveKey', { value: apiKey.value })) { apiKey.valu
       </div>
     </div>
   </section>
-  <div class="section-heading"><h2>截图方式</h2><span>{{ state?.accessibilityCaptureReady ? '无障碍已连接' : '系统逐次确认' }}</span></div>
+  <div class="ai-capture-section"><div class="section-heading"><h2>截图方式</h2><span>{{ state?.accessibilityCaptureReady ? '无障碍已连接' : '系统逐次确认' }}</span></div>
   <div class="surface"><div class="setting-field">
     <p class="setting-label">开启一次，主动截图免重复确认</p>
     <p class="setting-detail">在系统无障碍中开启“蓝心 · 主动截图回复”。之后点击截屏回复才取一张当前画面，发送给已配置的 AI。只需截图能力，不读取界面文字节点或监听按键；当前应用仍须获得 AI 授权。</p>
@@ -113,7 +116,7 @@ function saveKey() { if (send('saveKey', { value: apiKey.value })) { apiKey.valu
     <p v-else class="setting-detail">{{ state?.accessibilityCaptureReady ? '服务已连接，可在这里进入系统设置随时关闭。' : '未连接时使用系统截图确认；开启服务后返回本页查看状态。' }}</p>
     <button class="button secondary" :disabled="!native || !state?.accessibilityCaptureSupported" @click="send('openAccessibilityCapture')">{{ state?.accessibilityCaptureReady ? '管理无障碍截图' : '开启无障碍截图' }}<ExternalLink/></button>
   </div></div>
-  <div class="section-heading"><h2>应用与场景</h2><span>{{ allowed.length }} 个已允许</span></div>
+  </div><div class="ai-authorization-section"><div class="section-heading"><h2>应用与场景</h2><span>{{ allowed.length }} 个已允许</span></div>
   <div class="surface">
     <div class="setting-field">
       <label class="setting-label" for="ai-app-search">查找本机应用</label>
@@ -131,7 +134,8 @@ function saveKey() { if (send('saveKey', { value: apiKey.value })) { apiKey.valu
     </div>
     <details class="app-manual"><summary>手动填写应用包名</summary><Control name="aiApps" label="允许的应用包名" kind="area" detail="每行一个精确包名，不支持通配符。留空即不允许任何应用。" placeholder="me.djyx.modularime"/></details>
   </div>
-  <div class="section-heading"><h2>模型服务</h2><span>Chat Completions</span></div>
+  </div><div class="ai-service-section"><div class="section-heading"><h2>模型服务</h2><span>Chat Completions</span></div>
   <div class="surface"><Control name="apiBase" label="HTTPS Base URL" kind="text" placeholder="https://nl.easyclin.cn/v1" detail="默认 https://nl.easyclin.cn/v1；不含账号、查询参数或片段。"/><div class="setting-field"><label class="setting-label" for="ai-model">模型名称</label><input id="ai-model" value="deepseek-flash" readonly aria-describedby="ai-model-detail"><p id="ai-model-detail" class="setting-detail">当前版本统一使用 deepseek-flash。</p></div><div class="setting-field"><div class="field-heading"><label for="api-key">API Key</label><span class="key-status">{{ state?.apiKeyConfigured ? '已加密保存' : '尚未配置' }}</span></div><div class="key-input"><input id="api-key" v-model="apiKey" :type="showKey ? 'text' : 'password'" :disabled="!native" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8192" placeholder="输入新密钥，留空保存可清除"><button class="text-button" :disabled="!native" @click="showKey = !showKey">{{ showKey ? '隐藏' : '显示' }}</button></div><p class="setting-detail">通过 Android Keystore 加密保存；已保存的密钥不会回传页面，也不包含在 .bset 备份中。</p><button class="button secondary" :disabled="!native" @click="saveKey"><LockKeyhole/>加密保存</button></div></div>
-  <div class="section-heading"><h2>连接测试</h2></div><div class="surface"><div class="setting-field"><p class="setting-detail">发送固定测试句“你好，今天”。需配置密钥、开启云端总授权并允许蓝心输入法；不会读取测试框内容。</p><div class="button-row"><button class="button secondary" :disabled="!canTest" @click="send('testAi')">测试连接<ExternalLink/></button><button class="text-button" :disabled="!native" @click="send('cancelAi')">取消请求</button></div></div></div>
+  <div class="section-heading"><h2>连接测试</h2></div><div class="surface"><div class="setting-field"><p class="setting-detail">发送固定测试句“你好，今天”。需配置密钥、开启云端总授权并允许蓝心输入法；不会读取测试框内容。</p><button v-if="!allowed.includes('me.djyx.modularime')" class="text-button" :disabled="!native" @click="allowApp('me.djyx.modularime',true)">允许蓝心应用使用 AI 进行连接测试<ArrowRight/></button><div class="button-row"><button class="button secondary" :disabled="!canTest" @click="send('testAi')">测试连接<ExternalLink/></button><button class="text-button" :disabled="!native" @click="send('cancelAi')">取消请求</button></div></div></div>
+</div></div>
 </template>

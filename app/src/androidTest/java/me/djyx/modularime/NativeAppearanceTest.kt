@@ -1,0 +1,101 @@
+package me.djyx.modularime
+
+import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.Matrix
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.CursorAnchorInfo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import me.djyx.modularime.core.*
+import me.djyx.modularime.data.*
+import me.djyx.modularime.ui.*
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class NativeAppearanceTest {
+    private fun isolated(block:(AppPrefs,KeyboardRoot)->Unit){
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val base=instrumentation.targetContext;val name="appearance-${UUID.randomUUID()}";val names=mutableSetOf<String>()
+            val directory=File(base.cacheDir,name).apply {check(mkdirs())}
+            val context=object:ContextWrapper(base){
+                override fun getFilesDir()=directory
+                override fun getSharedPreferences(key:String,mode:Int)=base.getSharedPreferences("$name-$key",mode).also {names+="$name-$key"}
+            }
+            val prefs=AppPrefs(context);prefs.put("animations",false)
+            val feedback=Feedback(context,prefs);val root=KeyboardRoot(context,prefs,feedback){}
+            try {block(prefs,root)}finally{root.dispose();feedback.close();names.forEach {base.deleteSharedPreferences(it)};check(directory.canonicalFile.parentFile==base.cacheDir.canonicalFile);directory.deleteRecursively()}
+        }
+    }
+    private fun layout(root:KeyboardRoot,width:Int=1200){repeat(2){root.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(2400,View.MeasureSpec.AT_MOST));root.layout(0,0,root.measuredWidth,root.measuredHeight)}}
+    private fun keys(view:View):List<KeyView> = if(view is KeyView)listOf(view)else if(view is ViewGroup)(0 until view.childCount).flatMap {keys(view.getChildAt(it))}else emptyList()
+    @Test fun splitPreservesEveryActionAndAnEmptyCentreTouchGap()=isolated {prefs,root->
+        prefs.put("layout","split");prefs.put("splitGap",30);root.keyboard(InputMode.ZH26);layout(root)
+        val typing=keys(root.getChildAt(2));assertEquals(2,typing.count {it.spec.action=="g"});assertEquals(2,typing.count {it.spec.action=="v"})
+        val q=typing.single {it.spec.action=="q"};val p=typing.single {it.spec.action=="p"}
+        assertTrue(q.left<p.left);assertTrue(q.width<root.width/10)
+        val row=q.parent as ViewGroup
+        for(i in 0 until row.childCount){val key=row.getChildAt(i);assertFalse(key.left<row.width/2&&key.right>row.width/2)}
+        assertEquals(root.dp(42),root.getChildAt(1).height)
+    }
+    @Test fun oneHandAndFloatingLeaveTheirOutsideAreaUntouchable()=isolated {prefs,root->
+        prefs.put("layout","one-handed");prefs.put("oneHandSide","left");prefs.put("oneHandWidth",60)
+        root.keyboard(InputMode.EN26);layout(root)
+        val body=root.getChildAt(2);assertEquals(720,body.width);assertEquals(0,body.left)
+        assertFalse(root.touchRegion().contains(1100,body.top+body.height/2))
+        prefs.put("layout","floating");prefs.put("floatWidth",60);prefs.put("floatX",50);prefs.put("floatY",50);root.setFloatingViewportHeight(2400)
+        root.keyboard(InputMode.EN26);layout(root)
+        val slot=root.getChildAt(1)
+        val floatingWidth=minOf(1200,root.dp(560))*60/100
+        assertEquals(2400,root.height);assertEquals(floatingWidth,slot.width);assertEquals((1200-floatingWidth)/2,slot.left);assertTrue(slot.top>0)
+        assertFalse(root.touchRegion().contains(5,slot.top+slot.height/2));assertFalse(root.touchRegion().contains(600,5))
+        assertTrue(root.touchRegion().contains(600,slot.top+slot.height/2));assertEquals(root.height,root.solidTop)
+    }
+    @Test fun hardwareCandidateLayerClampsToCaretAndDisappearsWhenCompositionEnds()=isolated {_,root->
+        root.keyboard(InputMode.ZH26);root.hardwareMode=true;root.setFloatingViewportHeight(2400)
+        root.hardwareAnchor(CursorAnchorInfo.Builder().setMatrix(Matrix()).setInsertionMarkerLocation(1180f,2290f,2300f,2320f,CursorAnchorInfo.FLAG_HAS_VISIBLE_REGION).build())
+        root.frame(EngineFrame(raw="ni",preedit="ni",candidates=listOf(Candidate("你"))))
+        layout(root);val slot=root.getChildAt(1)
+        assertTrue(slot.right<=root.width);assertTrue(slot.bottom<=root.height);assertEquals(root.dp(42),slot.height)
+        assertEquals(View.GONE,root.getChildAt(2).visibility);assertEquals(View.GONE,root.getChildAt(3).visibility)
+        assertTrue(root.touchRegion().contains(slot.left+8,slot.top+8));assertFalse(root.touchRegion().contains(1,1))
+        root.frame(EngineFrame());layout(root);assertTrue(root.touchRegion().isEmpty)
+        root.setAiCandidate("建议"){};layout(root);assertFalse(root.touchRegion().isEmpty)
+        root.clearAiCandidate();layout(root);assertTrue(root.touchRegion().isEmpty)
+    }
+    @Test fun tabletFloatingKeyboardUsesThe560DpBaseAndKeepsItsOutsideAreaTransparent()=isolated {prefs,root->
+        prefs.put("layout","floating");prefs.put("floatWidth",70);prefs.put("floatX",50);prefs.put("floatY",50)
+        root.setFloatingViewportHeight(2400);root.keyboard(InputMode.EN26);layout(root,2560)
+        val body=root.getChildAt(2);val expected=minOf(2560,root.dp(560))*70/100
+        assertEquals(expected,body.width);assertEquals((2560-expected)/2,body.left)
+        assertTrue(body.width<=root.dp(392)+1)
+        val y=body.top+body.height/2
+        assertFalse(root.touchRegion().contains(1,y));assertFalse(root.touchRegion().contains(2559,y))
+        assertTrue(root.touchRegion().contains(body.left+body.width/2,y))
+    }
+    @Test fun namedPalettesRoundTripWhileTemporaryPreviewAndConsentStayOutOfBackup()=isolated {prefs,root->
+        val colors=JSONObject();ThemeTokens.colorSlots.forEach {colors.put(it,"#DDEEFF")};colors.put("label","#172235")
+        val item=JSONObject().put("id","custom_ocean").put("name","海边").put("dark",false).put("colors",colors)
+        val themes=AppearancePreferences.validateCustomThemes(JSONArray().put(item).toString())
+        prefs.put("customThemes",themes);prefs.put("theme","custom_ocean");prefs.put("themeLight","custom_ocean");prefs.put("texture","glass")
+        prefs.put("settingsAppearancePreview",true);prefs.put("settingsThemePreview",JSONObject(item.toString()).apply {remove("id")}.toString())
+        val snapshot=PreferenceBundle.snapshot(prefs.context,setOf("settings"))
+        val settings=snapshot.sections.getValue("settings");assertFalse(settings.has("settingsThemePreview"));assertFalse(settings.has("settingsAppearancePreview"))
+        val out=ByteArrayOutputStream();PreferenceBundle.write(snapshot,out)
+        prefs.put("theme","porcelain");prefs.put("customThemes","[]");prefs.put("aiConsent",true)
+        PreferenceBundle.restore(prefs.context,PreferenceBundle.read(out.toByteArray().inputStream()),setOf("settings"))
+        assertEquals("custom_ocean",prefs.text("theme"));assertEquals(themes,prefs.text("customThemes"));assertFalse(prefs.flag("aiConsent"))
+        prefs.put("settingsAppearancePreview",false);root.refreshTheme();assertEquals("custom_ocean",root.theme.id)
+        val duplicate=JSONArray().put(item).put(item)
+        try {AppearancePreferences.validateCustomThemes(duplicate.toString());fail("duplicate palette accepted")}catch(expected:IllegalArgumentException){}
+    }
+}

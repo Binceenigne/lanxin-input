@@ -6,7 +6,7 @@ const sections = [
   { id: 'settings', label: '设置', detail: '键盘外观、布局、触感、工具与 AI 生成偏好；不含图片和音频文件。' },
   { id: 'phrases', label: '常用语', detail: '你保存的常用短句。' },
   { id: 'usage', label: '符号与表情习惯', detail: '累计使用次数与近期热度，不含逐次输入记录。' },
-  { id: 'dictionaries', label: '个人词库', detail: 'Rime 中文用户词库与英文词频。恢复时中文词库按 Rime 规则合并，英文词频覆盖。' },
+  { id: 'dictionaries', label: '个人词库', detail: '手动词语、Rime 中文用户词库与英文词频。中文词库按 Rime 规则合并，手动词语和英文词频覆盖。' },
 ]
 const selected = ref(['settings', 'phrases', 'usage', 'dictionaries'])
 const confirmation = ref<HTMLDialogElement | null>(null)

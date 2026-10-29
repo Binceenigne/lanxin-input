@@ -1,0 +1,306 @@
+/* The default 2 × 2 picker is 172px high, including its 44px continuation row.
+   Card corners remain square; only the keyboard samples vary by texture. */
+.texture-picker {
+  container-type: inline-size;
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.texture-picker .texture-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.texture-picker .texture-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 66px;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 58px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+.texture-picker .texture-choice.selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--tint) 34%, var(--surface));
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.texture-picker .texture-choice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+.texture-picker .texture-choice-copy {
+  min-width: 0;
+}
+.texture-picker .texture-choice-copy strong {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.texture-picker .texture-choice-copy strong > svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.texture-picker .texture-choice-copy small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 8px;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.texture-picker .texture-mini {
+  --bg: var(--keyboard-canvas, #eff1f5);
+  --surface: var(--keyboard-fill, #ffffff);
+  --text: var(--keyboard-label, #353b4b);
+  --muted: var(--keyboard-muted, #687082);
+  --accent: var(--keyboard-accent, #274a7e);
+  --accent2: var(--keyboard-accent2, #7b91b5);
+  --on-accent: var(--keyboard-on-accent, #ffffff);
+  --line: var(--keyboard-border, #d8dce5);
+  --soft: color-mix(in srgb, var(--accent2) 14%, var(--surface));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 66px;
+  height: 42px;
+  min-width: 0;
+  padding: 4px;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--soft);
+  color: var(--text);
+}
+.texture-picker .texture-mini-row {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  min-height: 0;
+  flex: 1;
+}
+.texture-picker .texture-mini-key {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  font: 500 7px/1 var(--sans);
+  letter-spacing: 0;
+}
+.texture-picker .texture-mini-bottom {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 15px;
+  gap: 3px;
+  height: 8px;
+  flex-shrink: 0;
+}
+.texture-picker .texture-mini-space,
+.texture-picker .texture-mini-return {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  font: 500 5px/1 var(--sans);
+}
+/* Jelly: transparent keys; color belongs to the lettering. */
+.texture-picker .texture-mini-jelly {
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  color: var(--accent);
+}
+.texture-picker .texture-mini-jelly .texture-mini-key,
+.texture-picker .texture-mini-jelly .texture-mini-space,
+.texture-picker .texture-mini-jelly .texture-mini-return {
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+}
+.texture-picker .texture-mini-jelly .texture-mini-space {
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.texture-picker .texture-choice-jelly:active .texture-mini-key {
+  transform: translateY(1px) scale(0.94);
+}
+/* Material: separate pastel keys, slight lift, and a stronger action key. */
+.texture-picker .texture-mini-material {
+  background: color-mix(in srgb, var(--soft) 76%, var(--surface));
+}
+.texture-picker .texture-mini-material .texture-mini-key,
+.texture-picker .texture-mini-material .texture-mini-space {
+  border-radius: 2px;
+  background: var(--surface);
+  box-shadow: 0 1px 1px color-mix(in srgb, var(--text) 16%, transparent);
+}
+.texture-picker
+  .texture-mini-material
+  .texture-mini-row:nth-child(2)
+  .texture-mini-key:first-child {
+  background: color-mix(in srgb, var(--accent2) 35%, var(--surface));
+}
+.texture-picker .texture-mini-material .texture-mini-return {
+  border-radius: 2px;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 1px 1px color-mix(in srgb, var(--text) 16%, transparent);
+}
+/* Glass sample: a flat, lightly frosted panel, no glossy diagonal streaks. */
+.texture-picker .texture-mini-glass {
+  background:color-mix(in srgb, var(--bg) 81%, var(--accent2));
+}
+.texture-picker .texture-mini-glass .texture-mini-key,
+.texture-picker .texture-mini-glass .texture-mini-space,
+.texture-picker .texture-mini-glass .texture-mini-return {
+  border:1px solid color-mix(in srgb, var(--line) 55%, var(--surface));
+  border-radius:2px;
+  background:color-mix(in srgb, var(--surface) 57%, transparent);
+  box-shadow:0 1px 1px color-mix(in srgb, var(--text) 9%, transparent);
+}
+.texture-picker .texture-mini-glass .texture-mini-return {
+  color:var(--on-accent);
+  background:color-mix(in srgb, var(--accent) 85%, var(--surface));
+}
+/* Lan: square, fine borders, a quiet solid surface. */
+.texture-picker .texture-mini-lan {
+  background: var(--bg);
+}
+.texture-picker .texture-mini-lan .texture-mini-key,
+.texture-picker .texture-mini-lan .texture-mini-space {
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: none;
+}
+.texture-picker .texture-mini-lan .texture-mini-return {
+  border: 1px solid var(--accent);
+  border-radius: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.texture-picker .texture-picker-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+}
+.texture-picker .texture-current {
+  flex: 1;
+  min-width: 0;
+  padding-left: 1px;
+  color: var(--accent);
+  font-size: 10px;
+  line-height: 1.4;
+}
+.texture-picker .texture-current > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.texture-picker .texture-current > span > span {
+  color: var(--muted);
+  font-size: 9px;
+}
+.texture-picker .texture-current small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 8px;
+  white-space: nowrap;
+}
+.texture-picker .texture-continue {
+  min-height: 44px;
+  flex-shrink: 0;
+  gap: 10px;
+  padding: 9px 12px;
+  font-size: 11px;
+}
+@container (min-width: 560px) {
+  .texture-picker .texture-picker-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .texture-picker .texture-choice {
+    height: 66px;
+    grid-template-columns: minmax(0, 1fr) 60px;
+    gap: 5px;
+  }
+  .texture-picker .texture-mini {
+    width: 60px;
+    height: 44px;
+  }
+  .texture-picker .texture-choice-copy small {
+    font-size: 8px;
+  }
+}
+@media (hover: hover) {
+  .texture-picker .texture-choice:hover {
+    border-color: color-mix(in srgb, var(--accent) 66%, var(--line));
+    background: color-mix(in srgb, var(--tint) 25%, var(--surface));
+  }
+  .texture-picker .texture-choice.selected:hover {
+    border-color: var(--accent);
+  }
+}
+@media (max-width: 359px) {
+  .texture-picker .texture-choice {
+    padding-inline: 6px;
+    grid-template-columns: minmax(0, 1fr) 58px;
+    gap: 4px;
+  }
+  .texture-picker .texture-mini {
+    width: 58px;
+  }
+  .texture-picker .texture-choice-copy strong {
+    font-size: 10px;
+  }
+  .texture-picker .texture-continue {
+    padding-inline: 9px;
+    gap: 6px;
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .texture-picker .texture-choice {
+    transition: none;
+  }
+  .texture-picker .texture-choice-jelly:active .texture-mini-key {
+    transform: none;
+  }
+}
+html[data-reduced="true"] .texture-picker .texture-choice {
+  transition: none;
+}
+html[data-reduced="true"]
+  .texture-picker
+  .texture-choice-jelly:active
+  .texture-mini-key {
+  transform: none;
+}
+
+.texture-picker .texture-mini-lan .texture-mini-key,
+.texture-picker .texture-mini-lan .texture-mini-space { font-family:var(--serif); }
+.texture-picker .texture-choice-lan .texture-choice-copy strong { font-family:var(--serif); }
+.texture-picker .texture-choice:not(.texture-choice-lan) .texture-choice-copy strong { font-family:var(--sans); }

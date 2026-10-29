@@ -1,7 +1,7 @@
-import { serializeWakeRules, validKeywords } from '../src/ai.ts'
-import { defaults, type NativeState, type PrefValue } from '../src/state.ts'
-import { normalizeToolbarForImport, validToolbar } from '../src/toolbar.ts'
-import { choices, colorKeys, demoActions, demoThemes, ranges } from './data.ts'
+import { serializeWakeRules, validKeywords } from '../../src/ai.ts'
+import { defaults, type NativeState, type PrefValue } from '../../src/state.ts'
+import { normalizeToolbarForImport, validToolbar } from '../../src/toolbar.ts'
+import { choices, colorKeys, demoActions, demoThemes, ranges } from './demo-data.ts'
 
 export const storageKey = 'jiayu-vue-interactive-demo-v1'
 export type Asset = { name: string; url: string }

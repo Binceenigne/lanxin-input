@@ -1,0 +1,148 @@
+{
+  "sessionDate": "2026-10-30",
+  "results": [
+    {
+      "id": "dictionary-8105",
+      "label": "国内加速 · GH-Proxy",
+      "host": "gh-proxy.com",
+      "status": 200,
+      "contentRange": null,
+      "readBytes": 99367,
+      "fullShaVerified": true,
+      "sameCachedPrefix": null,
+      "seconds": 1.453
+    },
+    {
+      "id": "dictionary-8105",
+      "label": "备用加速 · Ghfast",
+      "host": "ghfast.top",
+      "status": 200,
+      "contentRange": null,
+      "readBytes": 99367,
+      "fullShaVerified": true,
+      "sameCachedPrefix": null,
+      "seconds": 1.469
+    },
+    {
+      "id": "dictionary-base",
+      "label": "国内加速 · GH-Proxy",
+      "host": "gh-proxy.com",
+      "status": 200,
+      "contentRange": null,
+      "readBytes": 9937947,
+      "fullShaVerified": true,
+      "sameCachedPrefix": null,
+      "seconds": 14.984
+    },
+    {
+      "id": "dictionary-base",
+      "label": "备用加速 · Ghfast",
+      "host": "ghfast.top",
+      "status": 200,
+      "contentRange": null,
+      "readBytes": 9937947,
+      "fullShaVerified": true,
+      "sameCachedPrefix": null,
+      "seconds": 12.344
+    },
+    {
+      "id": "dictionary-ext",
+      "label": "国内加速 · GH-Proxy",
+      "host": "gh-proxy.com",
+      "status": 200,
+      "contentRange": null,
+      "readBytes": 7711375,
+      "fullShaVerified": true,
+      "sameCachedPrefix": null,
+      "seconds": 13.75
+    },
+    {
+      "id": "dictionary-ext",
+      "label": "备用加速 · Ghfast",
+      "host": "ghfast.top",
+      "status": 200,
+      "contentRange": null,
+      "readBytes": 7711375,
+      "fullShaVerified": true,
+      "sameCachedPrefix": null,
+      "seconds": 12.266
+    },
+    {
+      "id": "dictionary-others",
+      "label": "国内加速 · GH-Proxy",
+      "host": "gh-proxy.com",
+      "status": 200,
+      "contentRange": null,
+      "readBytes": 22262,
+      "fullShaVerified": true,
+      "sameCachedPrefix": null,
+      "seconds": 1.36
+    },
+    {
+      "id": "dictionary-others",
+      "label": "备用加速 · Ghfast",
+      "host": "ghfast.top",
+      "status": 200,
+      "contentRange": null,
+      "readBytes": 22262,
+      "fullShaVerified": true,
+      "sameCachedPrefix": null,
+      "seconds": 1.328
+    },
+    {
+      "id": "grammar",
+      "label": "国内加速 · GH-Proxy",
+      "host": "gh-proxy.com",
+      "status": 206,
+      "contentRange": "bytes 0-65535/418078764",
+      "readBytes": 65536,
+      "fullShaVerified": false,
+      "sameCachedPrefix": true,
+      "seconds": 2.047
+    },
+    {
+      "id": "grammar",
+      "label": "备用加速 · Ghfast",
+      "host": "ghfast.top",
+      "status": 206,
+      "contentRange": "bytes 0-65535/418078764",
+      "readBytes": 65536,
+      "fullShaVerified": false,
+      "sameCachedPrefix": true,
+      "seconds": 2.156
+    },
+    {
+      "id": "grammar",
+      "label": "GitHub 原站",
+      "host": "github.com",
+      "status": 206,
+      "contentRange": "bytes 0-65535/418078764",
+      "readBytes": 65536,
+      "fullShaVerified": false,
+      "sameCachedPrefix": true,
+      "seconds": 2.89
+    },
+    {
+      "id": "speech",
+      "label": "国内镜像 · HF-Mirror",
+      "host": "hf-mirror.com",
+      "status": 206,
+      "contentRange": "bytes 0-65535/239233841",
+      "readBytes": 65536,
+      "fullShaVerified": false,
+      "sameCachedPrefix": true,
+      "seconds": 4.344
+    },
+    {
+      "id": "speech",
+      "label": "Hugging Face 原站",
+      "host": "huggingface.co",
+      "status": 206,
+      "contentRange": "bytes 0-65535/239233841",
+      "readBytes": 65536,
+      "fullShaVerified": false,
+      "sameCachedPrefix": true,
+      "seconds": 2.985
+    }
+  ]
+}

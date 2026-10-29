@@ -1,0 +1,46 @@
+package me.djyx.modularime.core
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class KeyboardAppearanceTest {
+    @Test fun everyPresetHasReadableInkLabelsAndActionLettering(){
+        assertEquals(4,ThemeTokens.presets.count {it.dark});assertEquals(4,ThemeTokens.presets.count {!it.dark})
+        ThemeTokens.presets.forEach {preset->
+            val theme=preset.readable()
+            assertTrue(preset.id,ThemeContrast.ratio(theme.label,theme.canvas)>=4.5)
+            assertTrue(preset.id,ThemeContrast.ratio(theme.label,theme.candidate)>=4.5)
+            assertTrue(preset.id,ThemeContrast.ratio(ThemeContrast.textOn(theme.accent),theme.accent)>=4.5)
+            assertEquals(preset.canvas,theme.canvas)
+        }
+    }
+    @Test fun unreadableCustomTextGetsAnAutomaticRenderingFallback(){
+        val light=ThemeTokens.get("porcelain").copy(label=0xffeff1f5,muted=0xffeff1f5).readable()
+        val dark=ThemeTokens.get("ink").copy(label=0xff282c34,muted=0xff282c34).readable()
+        assertTrue(ThemeContrast.ratio(light.label,light.canvas)>=4.5)
+        assertTrue(ThemeContrast.ratio(dark.label,dark.canvas)>=4.5)
+        assertEquals(0xff000000L,ThemeContrast.textOn(0xffffffff));assertEquals(0xffffffffL,ThemeContrast.textOn(0xff000000))
+    }
+    @Test fun everyKeyboardModeRetainsAllActionsAndSplitsSpaceIntoBothHands(){
+        InputMode.entries.forEach {mode->Layouts.rows(mode,false,"↵").forEachIndexed {index,original->
+            val split=SplitKeyboard.row(mode,index,original)
+            assertTrue(split.left.isNotEmpty());assertTrue(split.right.isNotEmpty())
+            assertTrue(split.left.all {it.weight>0});assertTrue(split.right.all {it.weight>0})
+            assertTrue(split.keys.map {it.action}.containsAll(original.map {it.action}))
+            if(original.any {it.action=="space"}){
+                assertTrue(split.left.any {it.action=="space"});assertTrue(split.right.any {it.action=="space"})
+                assertEquals(original.filter {it.action=="space"}.sumOf {it.weight.toDouble()},split.keys.filter {it.action=="space"}.sumOf {it.weight.toDouble()},.001)
+            }
+        }}
+        val rows=Layouts.rows(InputMode.ZH26,false,"↵")
+        assertEquals(2,SplitKeyboard.row(InputMode.ZH26,1,rows[1]).keys.count {it.action=="g"})
+        assertEquals(2,SplitKeyboard.row(InputMode.ZH26,2,rows[2]).keys.count {it.action=="v"})
+    }
+    @Test fun capAdjustmentNeverExpandsOutsideTheOwnedTouchPitch(){
+        for(pitch in listOf(20f,40f,90f))for(percent in listOf(80,100,110)){
+            val inset=KeyCapGeometry.inset(pitch,pitch*.07f,percent)
+            assertTrue(inset>0);assertTrue(pitch-2*inset>pitch*.5f);assertTrue(pitch-2*inset<pitch)
+        }
+        assertEquals(KeyboardTexture.JELLY,KeyboardTexture.get("unknown"));assertEquals(0f,KeyboardTexture.LAN.radiusDp,0f)
+    }
+}

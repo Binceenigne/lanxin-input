@@ -1,41 +1,38 @@
-# 甲鱼设置与引导
+# 蓝心设置工作区
 
-Vue 单文件组件编写，Vite 编译后直接输出到 `app/src/main/assets/settings/`。Android 只加载这三个已编译文件，不需要运行 Node 服务。IME 始终由原生 Android View 承载。
+按提供的 `lanxin-input` Vue Demo 复刻首页、外观与设置三导航、首页双页、六个外观分区、设置搜索和四步引导。原品牌插画、布局与动效保留；所有原生状态读取 Android snapshot，键盘仍为 Android View。
 
-当前锁定 Vue 3.5.44、Vite 8.3.5、Vue 插件 6.0.10、`@lucide/vue` 1.63.0、TypeScript 5.9.3、vue-tsc 3.1.5。`lucide-vue-next` 已被官方标为弃用，因此使用同一官方仓库的新包名 `@lucide/vue`。不要手写图标路径。
+锁定 Vue 3.5.44、Vite 8.3.5、TypeScript 5.9.3、vue-tsc 3.1.5、Lucide Vue 1.63.0 与 Phosphor Vue 2.2.1。插画随脚本内联，没有远程字体、CDN、遥测或页面网络客户端。
 
-在项目根目录执行（本轮使用 Windows Node 22.22.2 / npm 10.9.7）：
+在仓库根目录运行：
 
 ```powershell
 npm.cmd --prefix frontend ci
-npm.cmd --prefix frontend run test
+npm.cmd --prefix frontend test
 npm.cmd --prefix frontend run build
 npm.cmd --prefix frontend run check:assets
-npm.cmd --prefix frontend run preview -- --port 4175 --strictPort
+npm.cmd --prefix frontend run build:demo
+node frontend/scripts/check-demo.mjs
 ```
 
-Node 至少需要 22.12。Android 构建使用仓库内编译产物；修改 Vue 后必须重跑 `build`。`check:assets` 检查三文件约定、CSP、本地脚本、无 eval 和存储边界。
+Node 22.12+。`build` 输出 Android 仅允许的 `index.html`、`app.js`、`app.css` 三个文件；Android/native 编译和设备测试由主控统一运行。
 
-## 界面
+## 原生连接
 
-系统字体；Catppuccin Latte 浅色、OneDark 深色。设置页主题由 `appTheme` 控制，键盘主题保留原生八套 preset。主导航为开始、键盘、工具、更多。小屏底栏与大屏侧栏共享状态；页面切换、主题与控件有短过渡，遵守系统减少动画与 `animations` 偏好。工具排序支持 Pointer Events 把手及独立上移/下移按钮。
+`state.ts` 保留 `window.Jiayu.postMessage`、`onNativeState`、`onNativeNotice`、`onNativeBack` 的固定本地来源连接。`workspace.ts` 仅管理界面导航并读取原生偏好，不存浏览器设置。MainActivity 二次校验键、范围、枚举、主题八色和个人词条。
 
-所有设置由 native snapshot 读取；在本地浏览器中显示明确的预览提示，禁用需要原生持久化的控件。没有浏览器 localStorage、在线字体、CDN、遥测或示例引擎输出。测试文字仅保留在当前 textarea，支持多行。
+外观页进入时由 MainActivity 底部原生 AppCompatEditText 呼出实际蓝心 IME，离开或暂停释放。没有 HTML 键盘。质感、配色、背景、尺寸、布局与反馈调整实时更新；尺寸按钮经包内广播打开原生拖动或底栏调节。
 
-## 桥接边界
+手动/万象配色使用独立编辑页。临时八色只写 `settingsThemePreview`，命名保存后写有界 `customThemes`；保存动作收到原生 `lastOperation` 成功确认后才关闭编辑器。照片由原生裁剪页按当前键盘真实宽高取景；背景 AI 只发送意象与两种平均色，不上传照片。
 
-`window.Jiayu.postMessage(JSON.stringify({action,...}))` 由 AndroidX WebMessageListener 注入。原生同时限制来源和主文档。回传为 `window.onNativeState(state)` / `window.onNativeNotice(message)`，系统返回键调用 `window.onNativeBack()`。
+资源页展示真实摘要校验与下载进度、Wi-Fi 等待和 SDK 不定进度。词库就绪即可结束引导，其他引擎继续后台准备；相关动作在模型未就绪时禁用。资源下载许可与云端 AI 授权独立。
 
-允许动作仅为 `ready`、`set`、`prepare`、`requireInk`、`downloadInk`、`finishOnboarding`、`enable`、`select`、`microphone`、`saveKey`、`testAi`、`cancelAi`、`importImage`、`importAudio`、`removeImage`、`removeAudio`、`resetToolbar`、`clearClips`、`resetLearning`、`close`。`set` 的键、枚举、数值范围、颜色和工具 ID 在原生再次验证。桥接没有任意 URL、文件路径、JavaScript 执行或读取密钥动作。
+个人词语使用 `PersonalLexicon` 的单一原生数据源，支持搜索、中英筛选、编辑、删除和 SAF TSV 转移。Rime 原生用户词库仍通过 `.bset` 分组备份。密钥不回传页面，不进入备份。
 
-引导完成需要 Rime 和 SenseVoice 的真实准备成功、本次所选手写语言包全部下载完成、系统启用并选中甲鱼；前端与原生均校验。可选语言选择持久化为 `settingsRequiredInk`。资源接口只提供阶段，因此显示阶段活动状态，不估算百分比。
+## 浏览器预览
 
-## 隔离 QA
+`build:demo` 生成 `dist-demo/package/index.html`，可双击离线打开，同时包含完整前端源码。预览使用同一工作区，不注入 Jiayu 模拟连接；原生键盘、权限、下载、密钥保存、AI 和原生持久化均明确不可用，不模拟成功。设置和搜索页面可浏览，未连接能力保持禁用。
 
-```powershell
-npm.cmd --prefix frontend run qa
-```
+历史模拟控制器只保留在 `tests/fixtures/` 用于状态单元测试，不进入公开预览或 Android 资源。`check-demo.mjs` 核对单 HTML、准确 CSP 哈希、无网络客户端及无模拟成功代码。
 
-`http://127.0.0.1:4176/` 是测试服务：在编译后的页面外注入模拟桥接和醒目的 QA 标签，可控制错误/就绪并观察命令。它不会接触 Android、不连接模型服务，也不会被 Vite 或 APK 打包。它只用于验证 UI 与桥接契约，不可作为模型部署、加密、语音识别或设备测试证据。
-
-实际记录和截图见 `docs/APP-REBUILD-HANDOFF.md`。Android/native 完整构建、安装、仪器测试由主控统一执行，避免并发 Gradle。
+会议映射、桥接合同与本轮实际检查见 `docs/verification/meeting-vue-app.md`。

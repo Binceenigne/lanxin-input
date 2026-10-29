@@ -13,8 +13,9 @@ class InkProvider {
         val id=DigitalInkRecognitionModelIdentifier.fromLanguageTag(lang)?:error("Unsupported handwriting language")
         return DigitalInkRecognitionModel.builder(id).build()
     }
-    fun download(lang:String,callback:(Boolean)->Unit) {
-        RemoteModelManager.getInstance().download(model(lang),DownloadConditions.Builder().requireWifi().build())
+    fun download(lang:String,wifiOnly:Boolean=true,callback:(Boolean)->Unit) {
+        val conditions=DownloadConditions.Builder().apply {if(wifiOnly)requireWifi()}.build()
+        RemoteModelManager.getInstance().download(model(lang),conditions)
             .addOnSuccessListener {callback(true)}.addOnFailureListener {callback(false)}
     }
     fun ready(lang:String,callback:(Boolean)->Unit) {
