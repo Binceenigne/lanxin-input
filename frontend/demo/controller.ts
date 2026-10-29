@@ -1,5 +1,6 @@
 import { serializeWakeRules, validKeywords } from '../src/ai.ts'
 import { defaults, type NativeState, type PrefValue } from '../src/state.ts'
+import { normalizeToolbarForImport, validToolbar } from '../src/toolbar.ts'
 import { choices, colorKeys, demoActions, demoThemes, ranges } from './data.ts'
 
 export const storageKey = 'jiayu-vue-interactive-demo-v1'
@@ -17,7 +18,7 @@ export interface DemoEnvironment {
 export interface DemoSnapshot { state: NativeState; image: Asset | null; audio: Asset | null; storageAvailable: boolean; aiBusy: boolean }
 const languages = ['zh-Hans', 'en-US']
 const colorPattern = /^color\.(blue|light|mint|lavender|coral|cream|dark|amber)\.(canvas|candidate|label|muted|accent|accent2|fill|border)$/
-function validPref(key: string, value: unknown): PrefValue {
+function validPref(key: string, value: unknown, importing = false): PrefValue {
   if (key in ranges) {
     if (typeof value !== 'number' || !Number.isFinite(value)) throw Error('数值无效')
     const [min,max] = ranges[key]; return Math.round(Math.max(min,Math.min(max,value)))
@@ -28,7 +29,11 @@ function validPref(key: string, value: unknown): PrefValue {
   if (key === 'aiKeywords' && !validKeywords(value)) throw Error('关键词需为不超过 512 个字符的文字')
   if (key === 'aiWakeRules') serializeWakeRules(JSON.parse(value))
   if (key in choices && !choices[key].includes(value)) throw Error('选项无效')
-  if (key === 'toolbar' || key === 'bottomActions') {
+  if (key === 'toolbar') {
+    if (importing) return normalizeToolbarForImport(value, Object.keys(demoActions))
+    if (!validToolbar(value, Object.keys(demoActions))) throw Error('工具栏两端固定，中间最多 5 项')
+  }
+  if (key === 'bottomActions') {
     const items = value.split(',')
     if (items.length < 1 || items.length > 6 || new Set(items).size !== items.length || items.some(item => !(item in demoActions))) throw Error('工具栏需保留 1–6 个不同工具')
   }
@@ -61,7 +66,7 @@ export function createDemoController(env: DemoEnvironment) {
     if (text) {
       const saved = JSON.parse(text)
       for (const [key,value] of Object.entries(saved.prefs ?? {})) {
-        try { current.prefs[key] = validPref(key, value) } catch { /* Ignore invalid stored preferences. */ }
+        try { current.prefs[key] = validPref(key, value, true) } catch { /* Ignore invalid stored preferences. */ }
       }
       current.onboarded = saved.onboarded === true
       current.enabled = saved.enabled === true; current.selected = current.enabled && saved.selected === true

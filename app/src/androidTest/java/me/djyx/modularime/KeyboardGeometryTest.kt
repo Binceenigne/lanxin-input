@@ -67,13 +67,14 @@ class KeyboardGeometryTest {
             try {
                 root.keyboard(InputMode.ZH26)
                 val accessory=root.getChildAt(3) as ViewGroup
-                assertEquals(root.dp(36),accessory.layoutParams.height)
-                assertEquals(0,accessory.paddingBottom)
+                assertEquals(root.dp(54),accessory.layoutParams.height)
+                assertEquals(root.dp(6),accessory.paddingBottom)
+                assertEquals(root.dp(16),accessory.paddingLeft);assertEquals(root.dp(16),accessory.paddingRight)
                 if(android.os.Build.VERSION.SDK_INT>=30){
                     val inset=root.dp(24)
                     root.dispatchApplyWindowInsets(android.view.WindowInsets.Builder().setInsets(android.view.WindowInsets.Type.navigationBars(),android.graphics.Insets.of(0,0,0,inset)).build())
                     root.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(2400,View.MeasureSpec.AT_MOST));root.layout(0,0,root.measuredWidth,root.measuredHeight)
-                    assertEquals(root.dp(36)+inset,accessory.height);assertEquals(inset,accessory.paddingBottom)
+                    assertEquals(root.dp(54)+inset,accessory.height);assertEquals(inset+root.dp(6),accessory.paddingBottom)
                     for(n in 0 until accessory.childCount)assertTrue(accessory.getChildAt(n).bottom<=accessory.height-inset)
                     assertFalse(root.touchRegion().contains(540,root.solidTop/2))
                     assertTrue(root.touchRegion().contains(540,accessory.top+root.dp(18)))
@@ -102,7 +103,7 @@ class KeyboardGeometryTest {
             }finally{root.dispose();feedback.close()}
         }
     }
-    @Test fun starredPredictionKeepsNativeAndAssociationChoicesIndependent(){
+    @Test fun explicitKeywordEntryKeepsNativeAndAssociationChoicesIndependent(){
         val i=InstrumentationRegistry.getInstrumentation()
         i.runOnMainSync {
             val prefs=AppPrefs(i.targetContext);val feedback=Feedback(i.targetContext,prefs);val actions=mutableListOf<String>();val root=KeyboardRoot(i.targetContext,prefs,feedback){actions.add(it)}
@@ -115,7 +116,7 @@ class KeyboardGeometryTest {
                 val slot=root.getChildAt(1);val text=labels(slot)
                 assertEquals(listOf("你","好吗","拟"),text.map {it.text.toString()})
                 text[0].performClick();text[2].performClick();text[1].performClick();assertEquals(listOf("candidate:7","candidate:12"),actions);assertEquals(1,aiTaps);assertEquals(frame,root.lastFrame)
-                text[1].performLongClick();assertEquals("ai_settings:inline",actions.last())
+                text[1].performLongClick();assertEquals("ai_settings:wake",actions.last())
                 var association="";root.candidateOnly(listOf("本地联想"),true){association=it}
                 assertEquals(listOf("本地联想","好吗"),labels(slot).map {it.text.toString()})
                 root.clearAiCandidate();assertEquals(listOf("本地联想"),labels(slot).map {it.text.toString()})

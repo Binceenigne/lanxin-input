@@ -6,6 +6,7 @@ import ResourceStatus from './components/ResourceStatus.vue'
 import ToolOrder from './components/ToolOrder.vue'
 import AiSettings from './components/AiSettings.vue'
 import BackupSettings from './components/BackupSettings.vue'
+import PhraseSettings from './components/PhraseSettings.vue'
 import { prefs, state, native, connecting, send, setPref, notice, allResourcesReady, previewTheme } from './state'
 
 const page = ref('home'), guideStep = ref(0), reviewGuide = ref(false)
@@ -154,7 +155,7 @@ const previewStyle = computed(() => ({ '--preview-background': selectedTheme.val
               <div class="section-heading"><h2>顶部工具栏</h2></div><div class="surface"><ToolOrder name="toolbar" label="顶部工具排序"/></div>
               <div class="section-heading"><h2>底部功能栏</h2></div><div class="surface"><Control name="bottomMode" label="显示方式" kind="choice" :options="[['accessory','自定义底栏'],['system','系统底栏']]" detail="自定义底栏显示输入法功能键；系统底栏使用 Android 导航与切换入口。系统提供的图标与导航方式由设备设置决定。"/><div v-if="prefs.bottomMode === 'accessory'" class="setting-field"><button class="text-button" :disabled="!native" @click="setPref('bottomMode', 'system')">关闭自定义底栏，使用系统底栏</button></div><ToolOrder v-if="prefs.bottomMode === 'accessory'" name="bottomActions" label="底部工具排序"/></div><button class="text-button reset-tools" :disabled="!native" @click="send('resetToolbar')"><RotateCcw/>恢复默认工具栏</button>
               <div class="section-heading"><h2>输入动作</h2></div><div class="surface"><Control name="flick" label="上滑输入副字符"/><Control name="longPressHints" label="长按输入副字符"/><Control name="flickDp" label="上滑触发距离" kind="range" :min="12" :max="32" unit="dp"/><Control name="flickMap" label="自定义上滑映射" kind="area" placeholder="q=1&#10;w=2" detail="每行一个字母映射，例如 q=1；未设置的键使用默认副字符。"/></div>
-              <div class="section-heading"><h2>常用语</h2></div><div class="surface"><Control name="phrases" label="我的常用语" kind="area" detail="每行一条，保存在本机。"/></div>
+              <div class="section-heading"><h2>常用语</h2></div><PhraseSettings/>
             </template>
 
             <template v-else-if="page === 'more'">
@@ -172,8 +173,8 @@ const previewStyle = computed(() => ({ '--preview-background': selectedTheme.val
 
             <template v-else-if="page === 'privacy'">
               <div class="privacy-banner"><ShieldCheck/><p>云端默认关闭。密码、数字、验证码与禁止学习字段会启用额外隐私限制。</p></div>
-              <div class="section-heading"><h2>输入隐私</h2></div><div class="surface"><Control name="private" label="私密输入" detail="关闭云端、学习、剪贴板、语音与手写。"/><Control name="learning" label="本地词频学习" detail="Rime 用户词频与英文词条计数仅保存在手机，不上传输入。"/><Control name="clipboardHistory" label="保留剪贴板历史" detail="默认关闭；仅主动打开面板时读取，最多 100 条，加密保存。"/><Control name="excludedApps" label="排除应用包名" kind="area" detail="每行一个精确包名，这些应用中启用隐私限制。" placeholder="com.example.app"/></div>
-              <div class="section-heading"><h2>本机数据</h2></div><div class="surface"><button class="link-row" :disabled="!native" @click="confirm('clearClips','清空剪贴板历史？','删除蓝心保存在本机的历史条目，不影响系统当前剪贴板。此操作不可撤销。')"><span class="row-copy"><strong>清空剪贴板历史</strong><small>删除应用保存的历史条目</small></span><ChevronRight/></button><button class="link-row" :disabled="!native" @click="confirm('resetLearning','重置个人词频？','删除英文计数，并在下次中文会话安全重建 Rime 个人词频。原始词库会保留，此操作不可撤销。')"><span class="row-copy"><strong>重置个人词频</strong><small>下次中文会话生效</small></span><ChevronRight/></button></div><p class="footnote">API 密钥与剪贴板通过 Android Keystore 加密；Rime 用户词库保存在应用私有目录。没有后台输入、按键或音频日志。</p>
+              <div class="section-heading"><h2>输入隐私</h2></div><div class="surface"><Control name="private" label="私密输入" detail="关闭云端、学习、剪贴板、语音与手写。"/><Control name="learning" label="本地词频学习" detail="Rime 用户词频与英文词条计数仅保存在手机，不上传输入。"/><Control name="excludedApps" label="排除应用包名" kind="area" detail="每行一个精确包名，这些应用中启用隐私限制。" placeholder="com.example.app"/></div>
+              <div class="section-heading"><h2>本机数据</h2></div><div class="surface"><button class="link-row" :disabled="!native" @click="confirm('clearClips','清空系统剪贴板？','清空系统当前剪贴板。此操作不可撤销。')"><span class="row-copy"><strong>清空系统剪贴板</strong><small>清空系统当前内容</small></span><ChevronRight/></button><button class="link-row" :disabled="!native" @click="confirm('resetLearning','重置个人词频？','删除英文计数，并在下次中文会话安全重建 Rime 个人词频。原始词库会保留，此操作不可撤销。')"><span class="row-copy"><strong>重置个人词频</strong><small>下次中文会话生效</small></span><ChevronRight/></button></div><p class="footnote">API 密钥通过 Android Keystore 加密；剪贴板仅展示系统当前内容，不保存历史；Rime 用户词库保存在应用私有目录。没有后台输入、按键或音频日志。</p>
             </template>
 
             <template v-else-if="page === 'ai'"><AiSettings :feature="state?.navigation?.feature" :navigation-id="state?.navigation?.id"/></template>

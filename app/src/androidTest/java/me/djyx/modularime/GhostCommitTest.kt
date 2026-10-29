@@ -18,6 +18,15 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class GhostCommitTest {
+    @Test fun longClipboardCommitsAllTextWithoutSplittingSurrogatePairs(){
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val editor=Editor("prefix");val writer=CommitController {editor}
+            val text="甲".repeat(8191)+"😊"+"多行\n内容".repeat(7000)
+            assertTrue(writer.commitChecked(text));assertEquals("prefix"+text,editor.content.toString())
+            assertTrue(editor.commits>1)
+            editor.rejectCommit=true;assertFalse(writer.commitChecked("不应写入"));assertEquals("prefix"+text,editor.content.toString())
+        }
+    }
     private class Editor(initial:String) : BaseInputConnection(
         View(InstrumentationRegistry.getInstrumentation().targetContext), true
     ) {

@@ -32,6 +32,22 @@ class PaletteUsage(serialized:String="",private val capacity:Int=512,private val
         if(s.count<Long.MAX_VALUE)s.count++
         return true
     }
+    /** Keep aggregate history when an explicitly saved item is renamed or merged. */
+    fun rename(from:String,to:String):Boolean {
+        if(from==to || !valid(to))return false
+        val source=stats[from]?:return false
+        val target=stats[to]
+        val merged=if(target==null)source else {
+            val time=maxOf(bucket(),source.bucket,target.bucket)
+            val count=if(Long.MAX_VALUE-source.count<target.count)Long.MAX_VALUE else source.count+target.count
+            Stat(count,(heat(source,time)+heat(target,time)).coerceAtMost(6.0),time)
+        }
+        val updated=linkedMapOf<String,Stat>()
+        stats.forEach {(key,value)->when(key){from,to->updated.putIfAbsent(to,merged);else->updated[key]=value}}
+        stats.clear();stats.putAll(updated)
+        return true
+    }
+    fun retainKeys(keys:Set<String>){stats.keys.retainAll(keys)}
     /** Rank on panel entry, never while the user is tapping; stable ties preserve muscle memory. */
     fun ranked(defaults:List<String>,limit:Int=60):List<String> {
         val time=bucket()

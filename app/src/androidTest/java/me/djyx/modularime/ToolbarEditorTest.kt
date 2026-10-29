@@ -1,0 +1,66 @@
+package me.djyx.modularime
+
+import android.content.ContextWrapper
+import android.view.View
+import android.view.ViewGroup
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import me.djyx.modularime.core.InputMode
+import me.djyx.modularime.core.ToolbarConfig
+import me.djyx.modularime.data.AppPrefs
+import me.djyx.modularime.ui.Feedback
+import me.djyx.modularime.ui.KeyboardRoot
+import me.djyx.modularime.ui.KeyView
+import me.djyx.modularime.ui.ToolbarEditor
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ToolbarEditorTest {
+    private fun views(v:View):List<View> = listOf(v)+(if(v is ViewGroup)(0 until v.childCount).flatMap {views(v.getChildAt(it))}else emptyList())
+    @Test fun editorKeepsEndsAndPersistsFiveMiddleItemsAcrossReentry(){
+        val i=InstrumentationRegistry.getInstrumentation();val base=i.targetContext;val name="toolbar-${java.util.UUID.randomUUID()}"
+        i.runOnMainSync {
+            val ctx=object:ContextWrapper(base){override fun getSharedPreferences(n:String,m:Int)=base.getSharedPreferences(name,m)}
+            val prefs=AppPrefs(ctx);prefs.put("animations",false);prefs.put("haptic",false)
+            val feedback=Feedback(ctx,prefs);val ui=KeyboardRoot(ctx,prefs,feedback){}
+            fun click(prefix:String)=views(ui).first {it.contentDescription?.startsWith(prefix)==true}.performClick()
+            try {
+                ToolbarEditor(ui){};assertEquals(ToolbarConfig.defaultItems,prefs.toolbarItems())
+                click("AI 输入，长按拖到工具栏")
+                // The editor posts hierarchy updates until the current drag dispatch has ended.
+                assertEquals(listOf("menu","clipboard","emoji","edit","voice","ai_mode","hide"),prefs.toolbarItems())
+                click("AI 助手，长按拖到工具栏")
+                assertEquals(7,prefs.toolbarItems().size)
+                ToolbarEditor(ui){}
+                click("移除 剪贴板")
+                assertFalse("clipboard" in prefs.toolbarItems());assertEquals("menu",prefs.toolbarItems().first());assertEquals("hide",prefs.toolbarItems().last())
+                for(title in listOf("表情","文字编辑","离线语音","AI 输入"))click("移除 $title")
+                assertEquals(listOf("menu","hide"),prefs.toolbarItems())
+                assertTrue(views(ui).filter {it.contentDescription?.contains("固定位置")==true}.all {!it.isClickable})
+                views(ui).filterIsInstance<android.widget.TextView>().first {it.text=="恢复默认"}.performClick()
+                assertEquals(ToolbarConfig.defaultItems,prefs.toolbarItems())
+                ui.keyboard(InputMode.ZH26);ToolbarEditor(ui){}
+                assertEquals(ToolbarConfig.defaultItems,prefs.toolbarItems())
+            }finally {ui.dispose();feedback.close();base.deleteSharedPreferences(name)}
+        }
+    }
+    @Test fun toggleStateIsCheckableWhileAiFunctionRemainsAnAction(){
+        val i=InstrumentationRegistry.getInstrumentation();val base=i.targetContext;val name="toolbar-state-${java.util.UUID.randomUUID()}"
+        i.runOnMainSync {
+            val ctx=object:ContextWrapper(base){override fun getSharedPreferences(n:String,m:Int)=base.getSharedPreferences(name,m)}
+            val prefs=AppPrefs(ctx);prefs.put("toolbar","menu,ai_mode,private,night,ai,hide");prefs.put("aiInputMode",true);prefs.put("private",true);prefs.put("colorMode","dark")
+            val feedback=Feedback(ctx,prefs);val ui=KeyboardRoot(ctx,prefs,feedback){}
+            try {
+                ui.keyboard(InputMode.ZH26)
+                for(id in listOf("ai_mode","private","night")){
+                    val key=views(ui).filterIsInstance<KeyView>().first {it.spec.action==id}
+                    assertTrue(key.isSelected);val info=android.view.accessibility.AccessibilityNodeInfo.obtain();key.onInitializeAccessibilityNodeInfo(info)
+                    assertTrue(info.isCheckable);assertTrue(info.isChecked);info.recycle()
+                }
+                assertFalse(views(ui).filterIsInstance<KeyView>().first {it.spec.action=="ai"}.isSelected)
+            }finally{ui.dispose();feedback.close();base.deleteSharedPreferences(name)}
+        }
+    }
+}

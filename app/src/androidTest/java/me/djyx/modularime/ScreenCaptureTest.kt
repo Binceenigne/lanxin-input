@@ -86,6 +86,9 @@ class ScreenCaptureTest {
                 ScreenCaptureBroker.complete(old, Result.success(late))
                 assertArrayEquals(ByteArray(3), late)
                 ScreenCaptureBroker.permissionGranted(current)
+                ScreenCaptureBroker.activityFinished(current)
+                val layout = ScreenCaptureBroker.beginLayout(current)!!
+                assertTrue(ScreenCaptureBroker.layoutReady(current, layout, 0))
                 assertTrue(ScreenCaptureBroker.consumeWhenReady(current))
                 ScreenCaptureBroker.complete(current, Result.success(queued))
                 // Even an already queued callback is invalidated before the next main-loop turn.
@@ -111,6 +114,8 @@ class ScreenCaptureTest {
             ScreenCaptureBroker.attachService(token, { starts++ }, { stops++ })
             ScreenCaptureBroker.permissionGranted(token)
             ScreenCaptureBroker.activityFinished(token)
+            val layout = ScreenCaptureBroker.beginLayout(token)!!
+            assertTrue(ScreenCaptureBroker.layoutReady(token, layout, 42))
             // The original editor has not returned: no capture is authorized.
         }
         Thread.sleep(450)
@@ -136,10 +141,13 @@ class ScreenCaptureTest {
         instrumentation.runOnMainSync {
             token = ScreenCaptureBroker.begin(NoActivityContext(instrumentation.targetContext), allowAccessibility = false) {}
             ScreenCaptureBroker.attachService(token, { starts++; started.countDown() }, { stops++ })
+            val layout = ScreenCaptureBroker.beginLayout(token)!!
             ScreenCaptureBroker.permissionGranted(token)
             assertTrue(ScreenCaptureBroker.consumeWhenReady(token))
+            assertFalse(ScreenCaptureBroker.layoutReady(token, layout, 42))
             assertEquals("the permission window is still present", 0, starts)
             ScreenCaptureBroker.activityFinished(token)
+            assertTrue(ScreenCaptureBroker.layoutReady(token, layout, 42))
         }
         try {
             assertTrue(started.await(2, TimeUnit.SECONDS))

@@ -43,11 +43,22 @@ test('demo keys never enter storage, and AI cancellation prevents late success',
 test('settings clamp ranges, reject unknown actions and restore a saved toolbar',async()=>{
   const {controller:c,values,notices}=setup()
   await c.dispatch({action:'set',key:'keyboardWidth',value:3}); assert.equal(c.snapshot().state.prefs.keyboardWidth,65)
-  await c.dispatch({action:'set',key:'toolbar',value:'menu,menu'}); assert.equal(c.snapshot().state.prefs.toolbar,'menu,clipboard,emoji,edit,voice,ai_mode')
-  await c.dispatch({action:'set',key:'toolbar',value:'clipboard,menu,voice'}); assert.equal(c.snapshot().state.prefs.toolbar,'clipboard,menu,voice')
+  await c.dispatch({action:'set',key:'toolbar',value:'menu,menu'}); assert.equal(c.snapshot().state.prefs.toolbar,'menu,clipboard,emoji,edit,voice,hide')
+  await c.dispatch({action:'set',key:'toolbar',value:'menu,clipboard,voice,hide'}); assert.equal(c.snapshot().state.prefs.toolbar,'menu,clipboard,voice,hide')
   const restored=createDemoController({storage:{getItem:key=>values.get(key),setItem(){},removeItem(){}},notify(){}})
-  assert.equal(restored.snapshot().state.prefs.toolbar,'clipboard,menu,voice')
+  assert.equal(restored.snapshot().state.prefs.toolbar,'menu,clipboard,voice,hide')
   await c.dispatch({action:'readFile',path:'not-allowed'}); assert(notices.some(message=>message.includes('不支持')))
+})
+test('saved legacy toolbars migrate while new commands cannot move fixed ends',async()=>{
+  const storage={getItem:()=>JSON.stringify({prefs:{toolbar:'menu,clipboard,emoji,edit,voice,ai_mode'}}),setItem(){},removeItem(){}}
+  const c=createDemoController({storage,notify(){}})
+  assert.equal(c.snapshot().state.prefs.toolbar,'menu,clipboard,emoji,edit,voice,hide')
+  await c.dispatch({action:'set',key:'toolbar',value:'menu,hide'})
+  assert.equal(c.snapshot().state.prefs.toolbar,'menu,hide')
+  await c.dispatch({action:'set',key:'toolbar',value:'hide,menu'})
+  assert.equal(c.snapshot().state.prefs.toolbar,'menu,hide')
+  await c.dispatch({action:'set',key:'toolbar',value:'menu,clipboard,emoji,edit,voice,ai_mode,hide'})
+  assert.equal(c.snapshot().state.prefs.toolbar,'menu,clipboard,emoji,edit,voice,ai_mode,hide')
 })
 test('reset cancels pending work and restores an unconfigured demo',async()=>{
   const {controller:c,flush}=setup()

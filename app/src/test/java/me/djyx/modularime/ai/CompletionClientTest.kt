@@ -141,6 +141,41 @@ class CompletionClientTest {
         assertEquals("xin xiang shi cheng", payload.getString("rawSpelling"))
         assertEquals("界".repeat(160), payload.getString("context"))
         assertFalse(payload.has("domainKeywords"))
+        assertTrue(events.events.filterIsInstance<CompletionClient.Event.Text>().all { it.done })
+    }
+
+    @Test fun phrasePredictionEmitsOnlyOneValidatedFinalItem() {
+        val engine = client()
+        server.enqueue(stream(frame("前后端") + frame("联调") + frame(finish = "stop") + "data: [DONE]\n\n"))
+        val phrase = Recorder()
+        engine.requestWork(config, work.copy(context = "界".repeat(200), input = "", task = CompletionClient.Task.PHRASE), phrase::emit)
+        assertEquals(CompletionClient.Event.Text("前后端联调", true), phrase.terminal())
+        assertEquals(listOf(CompletionClient.Event.Text("前后端联调", true)), phrase.events)
+        val body = JSONObject(server.takeRequest(2, TimeUnit.SECONDS)!!.body.readUtf8())
+        val payload = JSONObject(body.getJSONArray("messages").getJSONObject(1).getString("content"))
+        assertEquals("界".repeat(80), payload.getString("context"))
+
+        server.enqueue(success("thank you very much"))
+        val english = Recorder()
+        engine.requestWork(config, work.copy(task = CompletionClient.Task.PHRASE, language = "en"), english::emit)
+        assertEquals(CompletionClient.Event.Text("thank you very much", true), english.terminal())
+        assertEquals(listOf(CompletionClient.Event.Text("thank you very much", true)), english.events)
+    }
+
+    @Test fun malformedPhraseAndUnfinishedSpellNeverEmitPartialSuggestions() {
+        val engine = client()
+        for (answer in listOf("好", "一句过长的完整句子内容", "联调。", "说明：联调", "联调\n测试", "联调\r测试", "联调\u0000测试", "\"联调\"")) {
+            server.enqueue(success(answer))
+            val events = Recorder()
+            engine.requestWork(config, work.copy(task = CompletionClient.Task.PHRASE), events::emit)
+            assertTrue(answer, events.terminal() is CompletionClient.Event.Error)
+            assertTrue(answer, events.events.none { it is CompletionClient.Event.Text })
+        }
+        server.enqueue(stream(frame("金渐") + frame(finish = "length") + "data: [DONE]\n\n"))
+        val spelling = Recorder()
+        engine.requestWork(config, work.copy(task = CompletionClient.Task.SPELL, input = "", rawSpelling = "jjc"), spelling::emit)
+        assertTrue(spelling.terminal() is CompletionClient.Event.Error)
+        assertTrue(spelling.events.none { it is CompletionClient.Event.Text })
     }
 
     @Test fun sourceRequirementsAndHintBoundsFailBeforeNetworkTransmission() {

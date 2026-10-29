@@ -1,5 +1,15 @@
 # 组件与页面索引
 
+工具栏：`ToolbarConfig`与`AppPrefs.toolbarItems`统一固定两端/中间最多五项；原生`ToolbarEditor`实现升高面板、工具卡长按拖入、插入重排与点按删除。Vue `ToolOrder`与备份兼容同一约束。Lucide `text-cursor`区分AI输入与`sparkles`助手，开关选中态来自真实偏好。
+
+当前修订：`core/PredictionEligibility.kt`区分真实输入与AI灰色预览；`AiSuggestionRules.kt`限定短语与跨区域去重；`PinyinReadingValidator.kt`用随包真实读音逐字校验拼写建议。`setKeywordEntry`只作为手动AI入口；短语预测回归右上浮层，不再进入候选栏。`KeyboardRoot.collapseForCapture`与Broker布局版本门禁控制截图前收缩。
+
+剪贴板只读取系统`primaryClip`，不维护历史/置顶/加密缓存；`PhraseStore`独立保存多行常用语，复用`PaletteUsage`的衰减频率并支持置顶，`.bset` v3保留元数据并兼容v1/v2。`PhraseSettings.vue`管理原编辑顺序，键盘面板使用三列卡片。英文/Emoji词库及拼写校验读音在后台载入，避免IME启动阻塞。最新验证见[本轮报告](verification/ai/phrase-clipboard.md)。
+
+剪贴板/常用语的操作底栏仅在长按复选时出现；`PhraseStore.addAll/setPinned/removeAll`一次持久化批量动作。系统数据复制/保存前再次检查有效性与敏感标记。普通常用语面板使用顶部加号新增。
+
+拼写分节：`cpp/cmake/PatchedSyllabifier.cmake`校验上游源码SHA后生成本地编译副本，`rime_min_abbreviation.h`保护完整音节并减少无谓拆分，`rime_adjacent_correction.h`提供有界QWERTY邻键纠错与完整词优先；不修改依赖缓存。`PreeditMapping`将真实读音差异对齐回实际错字母，简拼和合法音节不凭候选读音画线。
+
 离线语法：`third_party/grammar.lock.json`固定万象LTS模型；`tools/prepare.py`准备模型、署名及PACK；`cpp/CMakeLists.txt`静态编入Octagram对象，`rime_jni.cpp`显式加载模块。四个全拼/九键schema保留各自学习策略并共享语法评分；`RimeEngine.installAssets`沿用清单校验与原子部署。独立AI业务不受其接管。见[语法模型验收](verification/grammar.md)。
 
 AI分流修订：`core/AiPrompts.kt`集中七类简短提示词，`core/AiSpelling.kt`提取未确认音节并保留已选前缀。`ModularImeService.scheduleAi/scheduleInline`分别协调拼写/灰色补全与上屏后预测，`KeyboardRoot.setAiCandidate`保持候选索引、`KeyView`处理笔形回车采用/刷新。`data/AiPreferences.kt`校验领域词与唤醒规则；Vue `AiSettings.vue`及MainActivity提供分功能直达和可选已有词库整理。`KeyboardRoot.syncNavigationInsets`处理冷启动导航重叠。验收、截图和边界见[AI分流报告](verification/ai/routes.md)。

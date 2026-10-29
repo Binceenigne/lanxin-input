@@ -52,7 +52,10 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
     private var suggestion=""
     private var ready=false
     private var prompt=false
+    private var kind="spell"
     var fullscreenMode=false
+    private var captureCollapsed=false
+    fun collapseForCapture(value:Boolean){captureCollapsed=value;if(value){left.visibility=INVISIBLE;right.visibility=INVISIBLE;collapse.visibility=INVISIBLE}else render()}
     private fun dp(n:Int)=(n*resources.displayMetrics.density+.5f).toInt()
     init {
         for(t in listOf(preedit,ai)){t.setTextColor(Color.WHITE);t.gravity=Gravity.CENTER_VERTICAL;t.setPadding(dp(10),0,dp(10),0);t.includeFontPadding=false}
@@ -61,22 +64,22 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
         left.setBackgroundColor(0x88808080.toInt());right.setBackgroundColor(0x88808080.toInt())
         preedit.contentDescription="拼音预编辑，点按展开编辑"
         preedit.setOnClickListener {if(expanded!=1){expanded=1;render()}}
-        ai.setOnClickListener {if(prompt){expanded=if(expanded==2)0 else 2;render()}else if(ready)action("accept_ai")}
-        ai.setOnLongClickListener {if(prompt){expanded=2;render()}else if(suggestion.isNotEmpty())action("ai_settings:spell");true}
+        ai.setOnClickListener {if(prompt){expanded=if(expanded==2)0 else 2;render()}else if(ready)action(if(kind=="inline")"accept_phrase"else"accept_spelling")}
+        ai.setOnLongClickListener {if(prompt){expanded=2;render()}else if(suggestion.isNotEmpty())action("ai_settings:$kind");true}
         collapse.setImageResource(R.drawable.lucide_circle_minus);collapse.setColorFilter(Color.WHITE);collapse.setBackgroundColor(Color.TRANSPARENT)
         collapse.contentDescription="收起拼写或联想详情";collapse.setOnClickListener {expanded=0;render()}
         reset()
     }
     fun reset(){fullscreenMode=false;expanded=0;removeAllViews();addView(left);addView(right);addView(collapse);render()}
     fun frame(value:EngineFrame){frame=value;if(value.preedit.isEmpty() && expanded==1)expanded=0;render()}
-    fun aiText(text:String,done:Boolean){prompt=false;suggestion=text;ready=done&&text.isNotEmpty();if(text.isEmpty()&&expanded==2)expanded=0;render()}
+    fun aiText(text:String,done:Boolean,kind:String="spell"){this.kind=kind;prompt=false;suggestion=text;ready=done&&text.isNotEmpty();if(text.isEmpty()&&expanded==2)expanded=0;render()}
     fun promptText(text:String){suggestion=text;ready=false;prompt=true;render()}
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){super.onSizeChanged(w,h,oldw,oldh);if(!fullscreenMode)render()}
-    fun touchRects():List<Rect> = listOf(left,right,collapse).filter {
+    fun touchRects():List<Rect> = if(captureCollapsed)emptyList()else listOf(left,right,collapse).filter {
         it.visibility==VISIBLE && (it!==right || ready || prompt)
     }.map {Rect(it.left,it.top,it.right,it.bottom)}
     private fun render(){
-        if(fullscreenMode)return
+        if(fullscreenMode||captureCollapsed)return
         val w=if(width>0)width else resources.displayMetrics.widthPixels
         left.visibility=if(frame.preedit.isNotEmpty()&&expanded!=2)VISIBLE else INVISIBLE
         right.visibility=if(suggestion.isNotEmpty()&&expanded!=1)VISIBLE else INVISIBLE

@@ -58,8 +58,8 @@ function saveKey() { if (send('saveKey', { value: apiKey.value })) { apiKey.valu
     <div class="surface"><Control name="aiInputMode" label="AI 输入模式" detail="在宿主输入框显示灰色补全；点笔形回车键采用、长按刷新，退格舍弃。不会自动上屏。"/><Control name="aiDelay" label="灰色补全停顿时间" kind="range" :min="200" :max="2000" unit="ms"/><Control name="aiLength" label="补全长度" kind="range" :min="20" :max="300" unit="字" detail="限制输入框内灰色补全的长度。"/></div>
   </section>
   <section id="ai-feature-inline" class="ai-feature-section" tabindex="-1" :class="{ targeted: feature === 'inline' }" aria-labelledby="ai-inline-title">
-    <div class="section-heading"><h2 id="ai-inline-title">内联预测</h2><span>候选栏建议</span></div>
-    <div class="surface"><Control name="aiInline" label="上屏后预测" detail="仅在文字已上屏后，按有限上下文生成候选栏续写建议；点选才采用。拼音组合或手写未结束时不请求。"/><Control name="aiInlineDelay" label="上屏后等待时间" kind="range" :min="200" :max="2000" unit="ms"/></div>
+    <div class="section-heading"><h2 id="ai-inline-title">短语预测</h2><span>右上角短语建议</span></div>
+    <div class="surface"><Control name="aiInline" label="上屏后预测" detail="只在你输入或选词上屏后，生成简短短语并显示在右上角；点按才采用。不会因聚焦、幽灵文本预览或采用补全而触发，重复建议自动隐藏。"/><Control name="aiInlineDelay" label="上屏后等待时间" kind="range" :min="200" :max="2000" unit="ms"/></div>
   </section>
   <section id="ai-feature-spell" class="ai-feature-section" tabindex="-1" :class="{ targeted: feature === 'spell' }" aria-labelledby="ai-spell-title">
     <div class="section-heading"><h2 id="ai-spell-title">拼写联想</h2><span>默认停顿 1 秒</span></div>
@@ -83,7 +83,7 @@ function saveKey() { if (send('saveKey', { value: apiKey.value })) { apiKey.valu
   </section>
   <section id="ai-feature-wake" class="ai-feature-section" tabindex="-1" :class="{ targeted: feature === 'wake' }" aria-labelledby="ai-wake-title">
     <div class="section-heading"><h2 id="ai-wake-title">关键词唤醒</h2><span>统一动作规则</span></div>
-    <div class="surface"><Control name="aiWake" label="允许关键词唤醒" detail="输入、手写或主动录音识别到已启用关键词时，执行对应动作。普通面板唤醒仅打开助手，不会直接生成写作；不会在后台监听。"/>
+    <div class="surface"><Control name="aiWake" label="允许关键词唤醒" detail="拼音或手写候选匹配关键词时，在候选栏提供 AI 入口；点按入口后才执行对应动作。普通选词和空格不会自动打开 AI。"/>
       <div class="setting-field"><p class="setting-detail">“小蓝”“小兰”默认打开面板，“写作”进入写作，“回复”进入回复。每条规则可单独关闭；仍遵守应用授权与敏感输入限制。</p>
         <div v-for="(rule, index) of wakeDraft" :key="index" class="wake-rule">
           <label class="sr-only" :for="`wake-word-${index}`">唤醒词 {{ index + 1 }}</label><input :id="`wake-word-${index}`" v-model="rule.word" :disabled="!native" maxlength="24" placeholder="唤醒词" autocomplete="off">

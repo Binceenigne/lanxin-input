@@ -32,7 +32,7 @@ object LucideIcons {
         "pencil" to R.drawable.lucide_pencil,
         "private" to R.drawable.lucide_shield,
         "ai" to R.drawable.lucide_sparkles,
-        "ai_mode" to R.drawable.lucide_sparkles,
+        "ai_mode" to R.drawable.lucide_text_cursor,
         "theme" to R.drawable.lucide_palette,
         "phrases" to R.drawable.lucide_messages_square,
         "resize" to R.drawable.lucide_move,

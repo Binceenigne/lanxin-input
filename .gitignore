@@ -8,6 +8,7 @@ third_party/src/
 third_party/archives/
 app/src/main/assets/rime/cn_dicts/
 app/src/main/assets/rime/PACK.json
+app/src/main/assets/rime/han_readings.tsv
 app/src/main/assets/licenses/
 *.jks
 *.keystore

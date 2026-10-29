@@ -37,7 +37,7 @@ object Layouts {
     val englishHints = "1234567890~!@#%\\&*?()-_:;/"
     val letters = "qwertyuiopasdfghjklzxcvbnm"
     val actions = linkedMapOf("menu" to "更多", "clipboard" to "剪贴板", "emoji" to "表情", "edit" to "文字编辑", "voice" to "离线语音", "hide" to "收起", "layout" to "输入方式", "ink" to "手写", "ai" to "AI 助手", "ai_mode" to "AI 输入", "settings" to "设置", "theme" to "主题", "private" to "私密", "ime" to "系统输入法", "left" to "光标左", "right" to "光标右", "phrases" to "常用语", "resize" to "键盘调节", "haptics" to "音效与振动", "toolbar" to "定制工具栏", "night" to "夜间模式")
-    val defaultToolbar=listOf("menu","clipboard","emoji","edit","voice","ai_mode")
+    val defaultToolbar=ToolbarConfig.defaultItems
     fun hints(custom: String,mode:InputMode=InputMode.ZH26): Map<Char,String> {
         val values=if(mode==InputMode.EN26)englishHints else hints
         val map=letters.mapIndexed { i,c -> c to values[i].toString() }.toMap().toMutableMap()

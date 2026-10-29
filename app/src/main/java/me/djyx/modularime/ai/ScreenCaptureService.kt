@@ -40,7 +40,6 @@ class ScreenCaptureService : Service() {
     private val worker = HandlerThread("OneShotScreenCapture")
     private lateinit var imageHandler: Handler
     private var token = -1L
-    private var excludeBottomPx = 0
     private var capturePortrait: Boolean? = null
     private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
@@ -94,8 +93,7 @@ class ScreenCaptureService : Service() {
             }
             projection = getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK, permission)
             projection?.registerCallback(projectionCallback, main)
-            val crop = ScreenCaptureBroker.attachService(token, ::captureOneFrame, ::abort)
-            if (crop == null) abort() else excludeBottomPx = crop
+            if (!ScreenCaptureBroker.attachService(token, ::captureOneFrame, ::abort)) abort()
         } catch (_: Exception) {
             finishCapture(Result.failure(ScreenCaptureException("系统拒绝本次截图，请重新授权")))
         }
@@ -119,7 +117,7 @@ class ScreenCaptureService : Service() {
         else startForeground(NOTIFICATION_ID, notification.build())
     }
 
-    private fun captureOneFrame() {
+    private fun captureOneFrame(excludeBottomPx: Int) {
         if (finished || display != null || !ScreenCaptureBroker.isPending(token)) return
         try {
             val (screenWidth, screenHeight) = screenSize()

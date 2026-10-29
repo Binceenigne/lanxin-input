@@ -44,12 +44,13 @@ test('offline defaults and native preference contract are preserved', () => {
   assert.equal(defaults.aiLength, 60)
   assert.equal(defaults.aiVariants, 3)
   assert.equal(defaults.aiThinking, 'low')
-  assert.equal(defaults.clipboardHistory, false)
+  assert.equal(defaults.clipboardHistory, undefined)
   assert.equal(defaults.haptic, true)
   assert.equal(defaults.vibrationPolicy, 'follow_dnd')
   assert.equal(defaults.rowHeight, 54)
   assert.equal(defaults.keyboardWidth, 100)
   assert.equal(defaults.bottomMode, 'system')
+  assert.equal(defaults.toolbar, 'menu,clipboard,emoji,edit,voice,hide')
   const messages = []
   window.Jiayu = { postMessage: message => messages.push(JSON.parse(message)) }
   setPref('vibrationPolicy', 'always')

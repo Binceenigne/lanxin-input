@@ -87,6 +87,12 @@ object PortableChecks {
             val usage=PaletteUsage("5\t6.0\t100\t😊\n3\tNaN\t0\tbad",now={0L});usage.record("😊",true)
             eq(listOf("😊"),usage.ranked(emptyList()));check(!usage.serialize().contains("NaN"))
         }
+        test("palette rename merges frequency and decayed heat without overflow"){
+            val usage=PaletteUsage("9223372036854775807\t6.0\t0\told\n2\t2.0\t12\tnew",now={12*1_800_000L})
+            check(usage.rename("old","new"));eq("9223372036854775807\t5.0\t12\tnew",usage.serialize())
+            check(!usage.rename("missing","new"));check(!usage.rename("new","bad\nkey"))
+            usage.retainKeys(emptySet());eq("",usage.serialize())
+        }
         test("reference Chinese and English flick punctuation"){
             eq("~!@#%\"\"*?","asdfghjkl".map {Layouts.hints("")[it]}.joinToString(""))
             eq("~!@#%\\&*?","asdfghjkl".map {Layouts.hints("",InputMode.EN26)[it]}.joinToString(""))
@@ -103,7 +109,7 @@ object PortableChecks {
         }
         test("correction markers use real reading differences, excluding abbreviations and umlaut aliases"){
             fun frame(input:String,reading:String)=EngineFrame(raw=input,preedit=input,selectionEnd=input.length,candidates=listOf(Candidate("词",reading)))
-            eq(listOf(0..3),PreeditMapping.correctedRanges(frame("zhon","zong")))
+            eq(listOf(1..1),PreeditMapping.correctedRanges(frame("zhon","zong")))
             eq(emptyList<IntRange>(),PreeditMapping.correctedRanges(frame("zh","zhong")))
             eq(emptyList<IntRange>(),PreeditMapping.correctedRanges(frame("nüe","nue")))
             eq(emptyList<IntRange>(),PreeditMapping.correctedRanges(frame("ni'hao","")))
@@ -117,7 +123,7 @@ object PortableChecks {
             eq(emptyList<IntRange>(),PreeditMapping.correctedRanges(frame("n","en","na")))
             eq(emptyList<IntRange>(),PreeditMapping.correctedRanges(frame("nhao","en'hao","ni hao")))
             eq(emptyList<IntRange>(),PreeditMapping.correctedRanges(frame("nihao","ni'hao","ni hao")))
-            eq(listOf(3..6),PreeditMapping.correctedRanges(frame("nizhon","ni'zhon","ni zong")))
+            eq(listOf(4..4),PreeditMapping.correctedRanges(frame("nizhon","ni'zhon","ni zong")))
         }
         test("v is restricted to compatible pinyin initials"){
             listOf("v","va","vu","vnihao","love","nvv").forEach {check(PreeditMapping.hasInvalidUmlautInput(it))}

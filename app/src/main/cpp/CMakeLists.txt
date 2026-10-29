@@ -25,6 +25,8 @@ file(GLOB OPENCC_HEADERS "${DEPS}/opencc/src/*.hpp")
 file(COPY ${OPENCC_HEADERS} DESTINATION "${CMAKE_BINARY_DIR}/opencc-include/opencc")
 set(X11Keysym "${DEPS}/librime/include")
 add_subdirectory("${DEPS}/librime" librime EXCLUDE_FROM_ALL)
+include(PatchedSyllabifier)
+modular_patch_rime_syllabifier(rime-static "${DEPS}/librime")
 # Use the pinned source and the exact same includes/no-logging configuration as Rime.
 # Object files are linked directly so the module's static registration is not discarded.
 get_target_property(RIME_INCLUDES rime-static INCLUDE_DIRECTORIES)

@@ -14,6 +14,17 @@ import android.widget.TextView;
 
 /** Test APK only. Pure Java so the host also runs without an instrumentation classloader. */
 public class ImeHostActivity extends Activity {
+    @Override public void onWindowFocusChanged(boolean focused){
+        super.onWindowFocusChanged(focused);
+        String fixture=getIntent().getStringExtra("clipboardFixture");
+        if(focused && fixture!=null){
+            getIntent().removeExtra("clipboardFixture");
+            String[] parts=fixture.split("\\|",-1);
+            android.content.ClipData clip=android.content.ClipData.newPlainText("Synthetic test fixture",parts[0]);
+            for(int n=1;n<parts.length;n++)clip.addItem(new android.content.ClipData.Item(parts[n]));
+            getSystemService(android.content.ClipboardManager.class).setPrimaryClip(clip);
+        }
+    }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         float d=getResources().getDisplayMetrics().density;

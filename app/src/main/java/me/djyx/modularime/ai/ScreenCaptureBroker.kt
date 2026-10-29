@@ -13,8 +13,9 @@ import java.lang.ref.WeakReference
  *
  * The IME owns the editor/session/privacy binding. It must preserve the returned token while
  * the system consent activity covers the editor, then call [consumeWhenReady] only after
- * revalidating the original editor. It must revalidate again in [begin]'s result callback.
- * A consent result alone never starts capture or uploads anything.
+ * revalidating the original editor. It must also call [beginLayout] and then [layoutReady] once
+ * the collapsed toolbar and host insets have settled. It must revalidate again in [begin]'s
+ * result callback. Consent, editor focus, and layout readiness are independent capture gates.
  */
 object ScreenCaptureBroker {
     internal const val EXTRA_TOKEN = "capture_generation"
@@ -25,7 +26,7 @@ object ScreenCaptureBroker {
     private class Pending(
         val token: Long,
         val context: Context,
-        val excludeBottomPx: Int,
+        var excludeBottomPx: Int,
         val callback: (Result<ByteArray>) -> Unit,
     ) {
         var activity: WeakReference<Activity>? = null
@@ -33,7 +34,10 @@ object ScreenCaptureBroker {
         var activityFinished = false
         var finishedAt = 0L
         var originalEditorReady = false
-        var start: (() -> Unit)? = null
+        var layoutRevision = 0L
+        var layoutReady = false
+        var layoutReadyAt = 0L
+        var start: ((Int) -> Unit)? = null
         var stop: (() -> Unit)? = null
         var started = false
         var result: Result<ByteArray>? = null
@@ -55,14 +59,14 @@ object ScreenCaptureBroker {
             request.permissionResolved = true
             request.activityFinished = true
             armTimeout(request, 10_000L, "未能完成无障碍截图，请重试")
-            request.start = {
+            request.start = { bottom ->
                 try {
-                    request.stop = AccessibilityCaptureService.request(request.excludeBottomPx) { complete(request.token, it) }
+                    request.stop = AccessibilityCaptureService.request(bottom) { complete(request.token, it) }
                 } catch (_: Exception) {
                     complete(request.token, Result.failure(ScreenCaptureException("无障碍截图服务未连接，请检查系统设置")))
                 }
             }
-            // The same editor gate still authorizes the frame; enabling the service alone does not.
+            // Both editor and layout gates apply even when no projection consent window is needed.
             return request.token
         }
         armTimeout(request, 60_000L, "屏幕授权已超时，请重试")
@@ -81,8 +85,52 @@ object ScreenCaptureBroker {
         return pending?.token == token
     }
 
+    /** True only once the single frame has been requested; layout updates no longer affect it. */
+    fun isCapturing(token: Long): Boolean {
+        requireMainThread()
+        return pending?.let { it.token == token && it.started } == true
+    }
+
     /**
-     * Called by the IME after the original editor returns. Authorizes one capture and delivery.
+     * Starts a new collapsed-layout confirmation. Pass the returned revision to [layoutReady]
+     * from the animation/layout callback. Calling again invalidates that previous callback.
+     * A finished or already capturing request returns null without changing/stopping anything.
+     */
+    fun beginLayout(token: Long): Long? {
+        requireMainThread()
+        val request = pending?.takeIf { it.token == token && !it.started } ?: return null
+        invalidateLayout(request)
+        return request.layoutRevision
+    }
+
+    /**
+     * Reports measured screen pixels below the settled toolbar's top, including bottom insets.
+     * Call only after the collapse animation and subsequent layout frames have completed.
+     *
+     * False means stale revision, unfinished permission UI, invalid size, or a finished/started
+     * request. Retry a new layout confirmation after returning to the original editor only while
+     * [isPending] is true and [isCapturing] is false; do not restart an animation already in flight.
+     */
+    fun layoutReady(token: Long, revision: Long, excludeBottomPx: Int): Boolean {
+        requireMainThread()
+        val request = pending?.takeIf {
+            it.token == token && !it.started && revision > 0 && it.layoutRevision == revision &&
+                it.permissionResolved && it.activityFinished
+        } ?: return false
+        if (excludeBottomPx < 0) return false
+        if (!request.layoutReady || request.excludeBottomPx != excludeBottomPx) {
+            cancelScheduledStart(request)
+            request.excludeBottomPx = excludeBottomPx
+            request.layoutReady = true
+            request.layoutReadyAt = SystemClock.uptimeMillis()
+        }
+        maybeStart(request)
+        if (request.originalEditorReady) request.result?.let { deliver(request, it) }
+        return true
+    }
+
+    /**
+     * Called by the IME after revalidating the original editor. Layout must be confirmed separately.
      * Failures are delivered even without this call, so denial cannot leave a spinner pending.
      */
     fun consumeWhenReady(token: Long): Boolean {
@@ -90,7 +138,7 @@ object ScreenCaptureBroker {
         val request = pending?.takeIf { it.token == token && it.permissionResolved } ?: return false
         request.originalEditorReady = true
         maybeStart(request)
-        request.result?.let { deliver(request, it) }
+        if (request.layoutReady) request.result?.let { deliver(request, it) }
         return true
     }
 
@@ -107,6 +155,10 @@ object ScreenCaptureBroker {
     internal fun activityStarted(token: Long, activity: Activity): Boolean {
         requireMainThread()
         val request = pending?.takeIf { it.token == token } ?: return false
+        if (request.started) return false
+        invalidateLayout(request)
+        request.activityFinished = false
+        request.finishedAt = 0L
         request.activity = WeakReference(activity)
         return true
     }
@@ -128,13 +180,13 @@ object ScreenCaptureBroker {
         maybeStart(request)
     }
 
-    internal fun attachService(token: Long, start: () -> Unit, stop: () -> Unit): Int? {
+    internal fun attachService(token: Long, start: (Int) -> Unit, stop: () -> Unit): Boolean {
         requireMainThread()
-        val request = pending?.takeIf { it.token == token } ?: return null
+        val request = pending?.takeIf { it.token == token && !it.started } ?: return false
         request.start = start
         request.stop = stop
         maybeStart(request)
-        return request.excludeBottomPx
+        return true
     }
 
     internal fun complete(token: Long, result: Result<ByteArray>) {
@@ -144,7 +196,7 @@ object ScreenCaptureBroker {
             result.getOrNull()?.fill(0)
             return
         }
-        if (result.isFailure || request.originalEditorReady) deliver(request, result)
+        if (result.isFailure || (request.originalEditorReady && request.layoutReady)) deliver(request, result)
         else {
             request.result?.getOrNull()?.fill(0)
             request.result = result
@@ -153,16 +205,36 @@ object ScreenCaptureBroker {
 
     private fun maybeStart(request: Pending) {
         if (request.started || request.scheduledStart != null || request.start == null ||
-            !request.activityFinished || !request.originalEditorReady || !request.permissionResolved) return
+            !request.activityFinished || !request.originalEditorReady || !request.permissionResolved || !request.layoutReady) return
+        val layoutRevision = request.layoutRevision
         val action = Runnable {
             request.scheduledStart = null
-            if (pending !== request || request.started) return@Runnable
+            if (pending !== request || request.started || !request.permissionResolved ||
+                !request.activityFinished || !request.originalEditorReady || !request.layoutReady ||
+                request.layoutRevision != layoutRevision) return@Runnable
             request.started = true
-            request.start?.invoke()
+            // Freeze the final measured crop only now, never when the projection service attaches.
+            request.start?.invoke(request.excludeBottomPx)
         }
         request.scheduledStart = action
-        // Let the finished consent window and system transition disappear before creating a surface.
-        main.postDelayed(action, (request.finishedAt + 350L - SystemClock.uptimeMillis()).coerceAtLeast(0L))
+        // Preserve the consent-window settling delay and allow the final layout report to render.
+        val readyAt = maxOf(request.finishedAt + 350L, request.layoutReadyAt + 32L)
+        main.postDelayed(action, (readyAt - SystemClock.uptimeMillis()).coerceAtLeast(0L))
+    }
+
+    private fun invalidateLayout(request: Pending) {
+        cancelScheduledStart(request)
+        request.layoutRevision++
+        request.layoutReady = false
+        request.layoutReadyAt = 0L
+        request.originalEditorReady = false
+        request.result?.getOrNull()?.fill(0)
+        request.result = null
+    }
+
+    private fun cancelScheduledStart(request: Pending) {
+        request.scheduledStart?.let(main::removeCallbacks)
+        request.scheduledStart = null
     }
 
     private fun armTimeout(request: Pending, delayMs: Long, message: String) {
@@ -185,7 +257,7 @@ object ScreenCaptureBroker {
 
     private fun release(request: Pending) {
         request.timeout?.let(main::removeCallbacks)
-        request.scheduledStart?.let(main::removeCallbacks)
+        cancelScheduledStart(request)
         request.activity?.get()?.finish()
         request.activity = null
         request.stop?.invoke()

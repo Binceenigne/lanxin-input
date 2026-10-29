@@ -6,6 +6,7 @@ import me.djyx.modularime.core.InputMode
 import me.djyx.modularime.core.Layouts
 import me.djyx.modularime.core.PaletteUsage
 import me.djyx.modularime.core.ThemeTokens
+import me.djyx.modularime.core.ToolbarConfig
 import me.djyx.modularime.engine.RimeEngine
 import org.json.JSONArray
 import org.json.JSONObject
@@ -53,7 +54,8 @@ object PreferenceBundle {
             key in strings->{
                 require(value is String && value.length<=8192)
                 if(key in choices)require(value in choices.getValue(key))
-                if(key=="toolbar" || key=="bottomActions"){val items=value.split(',');require(items.size in 1..6 && items.size==items.distinct().size && items.all {it in Layouts.actions})}
+                if(key=="toolbar")return ToolbarConfig.normalizeForImport(value)
+                if(key=="bottomActions"){val items=value.split(',');require(items.size in 1..6 && items.size==items.distinct().size && items.all {it in Layouts.actions})}
                 if(key=="aiWakeWord")require(value.isNotBlank() && value.length<=24 && value.none {it.isISOControl()})
                 if(key=="aiScenarios")validateScenarios(value)
                 if(key=="aiWakeRules")AiPreferences.validateWakeRules(value)
@@ -81,7 +83,7 @@ object PreferenceBundle {
         val prefs=context.getSharedPreferences("preferences",Context.MODE_PRIVATE)
         val result=linkedMapOf<String,JSONObject>()
         if("settings" in selected)result["settings"]=settingsSnapshot(prefs)
-        if("phrases" in selected)result["phrases"]=JSONObject().put("phrases",prefs.getString("phrases","你好\n谢谢\n稍后回复你").orEmpty())
+        if("phrases" in selected)result["phrases"]=PhraseStore(context).snapshot()
         if("usage" in selected)result["usage"]=JSONObject().also {obj->usageKeys.forEach {obj.put(it,PaletteUsage(prefs.getString(it,"").orEmpty()).serialize())}}
         if("dictionaries" in selected){
             val counts=LocalStore(context).englishCounts();require(counts.size<=5000)
@@ -93,7 +95,7 @@ object PreferenceBundle {
         require(contents.sections.isNotEmpty() && contents.sections.keys.all {it in groups})
         contents.sections.forEach {(group,obj)->when(group){
             "settings"->{require(obj.length()<=160);obj.keys().forEach {validateSetting(it,obj.get(it))}}
-            "phrases"->{require(obj.length()==1 && obj.get("phrases") is String && obj.getString("phrases").length<=8192)}
+            "phrases"->{PhraseStore.fromSnapshot(obj)}
             "usage"->{require(obj.length()==usageKeys.size && obj.keys().asSequence().toSet()==usageKeys);usageKeys.forEach {key->
                 require(obj.get(key) is String);val value=obj.getString(key);require(value.length<=100000)
                 // Parse bounded aggregate statistics; invalid individual entries never reach preferences.
@@ -113,7 +115,7 @@ object PreferenceBundle {
         validate(contents)
         val entries=contents.sections.mapKeys {filenames.getValue(it.key)}.mapValues {it.value.toString().toByteArray(Charsets.UTF_8)}
         require(entries.values.all {it.size<=MAX_ENTRY_BYTES} && entries.values.sumOf {it.size}<=MAX_ARCHIVE_BYTES)
-        val manifest=JSONObject().put("format","blueheart-bset").put("version",1).put("entries",JSONObject().also {obj->entries.forEach {(name,bytes)->obj.put(name,JSONObject().put("size",bytes.size).put("sha256",digest(bytes)))}})
+        val manifest=JSONObject().put("format","blueheart-bset").put("version",3).put("entries",JSONObject().also {obj->entries.forEach {(name,bytes)->obj.put(name,JSONObject().put("size",bytes.size).put("sha256",digest(bytes)))}})
         ZipOutputStream(output).use {zip->
             (mapOf("manifest.json" to manifest.toString().toByteArray(Charsets.UTF_8))+entries).forEach {(name,bytes)->zip.putNextEntry(ZipEntry(name));zip.write(bytes);zip.closeEntry()}
         }
@@ -129,7 +131,7 @@ object PreferenceBundle {
             total+=bytes.size;require(total<=MAX_ARCHIVE_BYTES);entries[entry.name]=bytes;zip.closeEntry()
         }}
         val manifest=JSONObject(decode(entries.remove("manifest.json")?:error("Missing manifest")))
-        require(manifest.getString("format")=="blueheart-bset" && manifest.get("version")==1)
+        require(manifest.getString("format")=="blueheart-bset" && manifest.get("version") in setOf(1,2,3))
         val checks=manifest.getJSONObject("entries");require(checks.keys().asSequence().toSet()==entries.keys)
         val sections=linkedMapOf<String,JSONObject>()
         entries.forEach {(name,bytes)->
@@ -150,19 +152,39 @@ object PreferenceBundle {
         require(selected.isNotEmpty() && selected.all {it in groups});validate(contents)
         val restored=contents.sections.keys.intersect(selected);require(restored.isNotEmpty())
         val prefs=context.getSharedPreferences("preferences",Context.MODE_PRIVATE)
-        val edit=prefs.edit()
-        restored.filter {it!="dictionaries"}.forEach {group->contents.sections.getValue(group).let {obj->obj.keys().forEach {key->when(val value=obj.get(key)){
-            is Boolean->edit.putBoolean(key,value);is Int->edit.putInt(key,value);is String->edit.putString(key,value)
-        }}}}
+        val changes=linkedMapOf<String,Any>()
+        restored.filter {it!="dictionaries" && it!="phrases"}.forEach {group->contents.sections.getValue(group).let {obj->obj.keys().forEach {key->changes[key]=if(group=="settings")validateSetting(key,obj.get(key))else obj.get(key)}}}
         // Restoring automatic AI modes must require a new deliberate global authorization.
-        if("settings" in restored)edit.putBoolean("aiConsent",false).putString("aiApps","")
-        if("usage" in restored)edit.putInt("paletteLearningReset",prefs.getInt("resetLearning",0))
-        if("dictionaries" in restored){
-            val personal=context.getSharedPreferences("personal",Context.MODE_PRIVATE)
-            val words=contents.sections.getValue("dictionaries").getJSONObject("englishCounts")
-            val personalEdit=personal.edit();personal.all.keys.filter {it.startsWith("en.")}.forEach {personalEdit.remove(it)}
-            words.keys().forEach {personalEdit.putInt("en.$it",words.getInt(it))};check(personalEdit.commit())
+        if("settings" in restored){changes["aiConsent"]=false;changes["aiApps"]=""}
+        if("usage" in restored)changes["paletteLearningReset"]=prefs.getInt("resetLearning",0)
+        val personal=context.getSharedPreferences("personal",Context.MODE_PRIVATE)
+        val oldSettings=changes.keys.associateWith {prefs.all[it]}
+        val oldWords=personal.all.filterKeys {it.startsWith("en.")}
+        val words=if("dictionaries" in restored)contents.sections.getValue("dictionaries").getJSONObject("englishCounts")else null
+        val wordChanges=if(words==null)emptyMap()else (oldWords.keys+words.keys().asSequence().map {"en.$it"}.toSet()).associateWith {key->if(words.has(key.removePrefix("en.")))words.getInt(key.removePrefix("en."))else null}
+        fun writeLocalGroups():Set<String>{
+            var wordsAttempted=false;var settingsAttempted=false
+            try{
+                if(words!=null){wordsAttempted=true;putValues(personal,wordChanges)}
+                if(changes.isNotEmpty()){settingsAttempted=true;putValues(prefs,changes)}
+                return restored
+            }catch(error:Throwable){
+                // Best-effort recovery for local write failures; not a Rime or crash transaction.
+                if(settingsAttempted)runCatching {putValues(prefs,oldSettings)}.exceptionOrNull()?.let {error.addSuppressed(it)}
+                if(wordsAttempted)runCatching {putValues(personal,wordChanges.keys.associateWith {oldWords[it]})}.exceptionOrNull()?.let {error.addSuppressed(it)}
+                throw error
+            }
         }
-        check(edit.commit());return restored
+        return if("phrases" in restored)PhraseStore(context).replaceForRestore(PhraseStore.fromSnapshot(contents.sections.getValue("phrases")),::writeLocalGroups)else writeLocalGroups()
+    }
+    private fun putValues(prefs:SharedPreferences,values:Map<String,Any?>){
+        val edit=prefs.edit()
+        values.forEach {(key,value)->when(value){
+            null->edit.remove(key);is Boolean->edit.putBoolean(key,value);is Int->edit.putInt(key,value);is String->edit.putString(key,value)
+            is Long->edit.putLong(key,value);is Float->edit.putFloat(key,value)
+            is Set<*>->{require(value.all {it is String});edit.putStringSet(key,value.filterIsInstance<String>().toSet())}
+            else->error("Unsupported preference value")
+        }}
+        check(edit.commit()){"本地备份分组保存失败"}
     }
 }

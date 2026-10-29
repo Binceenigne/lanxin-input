@@ -62,7 +62,7 @@ class MainActivity:ComponentActivity() {
     private var inputMethodReceiverRegistered=false
     private val resourceListener:()->Unit={publish()}
     private val preferenceListener=SharedPreferences.OnSharedPreferenceChangeListener {_,key->
-        if(key in setOf("aiConsent","aiKeywordReview","private","learning","aiApps","excludedApps","apiBase","model","phrases","resetLearning","aiKeywords"))cancelKeywordReview()
+        if(key in setOf("aiConsent","aiKeywordReview","private","learning","aiApps","excludedApps","apiBase","model","phrasesRevision","resetLearning","aiKeywords"))cancelKeywordReview()
         publish()
     }
     private val inputMethodReceiver=object:BroadcastReceiver(){
@@ -72,10 +72,10 @@ class MainActivity:ComponentActivity() {
     private val audioPicker=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)importAsset(uri,false)}
     private val bundleExport=registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")){uri->bundlePickerPending=false;if(uri!=null)transferBundle(uri,true)else {bundleBusy=false;publish()}}
     private val bundleImport=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->bundlePickerPending=false;if(uri!=null)transferBundle(uri,false)else {bundleBusy=false;publish()}}
-    private val flags=mapOf("animations" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"private" to false,"learning" to true,"clipboardHistory" to false)
+    private val flags=mapOf("animations" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"private" to false,"learning" to true)
     private val ranges=mapOf("rowHeight" to Triple(40,76,54),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiInlineDelay" to Triple(200,2000,500),"aiSpellDelay" to Triple(200,3000,1000),"aiWriteVariants" to Triple(1,3,1),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3))
     private val choices=mapOf("appTheme" to listOf("system","light","dark"),"colorMode" to listOf("custom","system","light","dark"),"theme" to ThemeTokens.presets.map {it.id},"keyStyle" to listOf("bare","outline","filled"),"bottomMode" to listOf("accessory","system"),"vibrationPolicy" to listOf("follow_dnd","always"),"mode" to InputMode.values().map {it.name},"aiThinking" to listOf("disabled","low","medium","high"))
-    private val texts=mapOf("appTheme" to "system","colorMode" to "custom","theme" to "blue","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","phrases" to "你好\n谢谢\n稍后回复你","apiBase" to "https://nl.easyclin.cn/v1","model" to "deepseek-flash","aiApps" to "","aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "")
+    private val texts=mapOf("appTheme" to "system","colorMode" to "custom","theme" to "blue","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","apiBase" to "https://nl.easyclin.cn/v1","model" to "deepseek-flash","aiApps" to "","aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "")
 
     override fun onCreate(state:Bundle?) {
         setTheme(R.style.SettingsTheme)
@@ -113,7 +113,7 @@ class MainActivity:ComponentActivity() {
         container.appearance(dark)
     }
     private fun snapshot():JSONObject {
-        val p=JSONObject();flags.forEach {(k,v)->p.put(k,prefs.flag(k,v))};ranges.forEach {(k,v)->p.put(k,prefs.number(k,v.third))};texts.forEach {(k,v)->p.put(k,prefs.text(k,v))};p.put("model","deepseek-flash")
+        val p=JSONObject();flags.forEach {(k,v)->p.put(k,prefs.flag(k,v))};ranges.forEach {(k,v)->p.put(k,prefs.number(k,v.third))};texts.forEach {(k,v)->p.put(k,prefs.text(k,v))};p.put("model","deepseek-flash");p.put("toolbar",prefs.toolbarItems().joinToString(","))
         ThemeTokens.presets.forEach {theme->for(key in listOf("canvas","candidate","label","muted","accent","accent2","fill","border"))p.put("color.${theme.id}.$key",prefs.text("color.${theme.id}.$key"))}
         val imm=getSystemService(InputMethodManager::class.java)
         val enabled=imm.enabledInputMethodList.any {it.packageName==packageName}
@@ -123,7 +123,8 @@ class MainActivity:ComponentActivity() {
             mapOf("canvas" to theme.canvas,"candidate" to theme.candidate,"label" to theme.label,"muted" to theme.muted,"accent" to theme.accent,"accent2" to theme.accent2,"fill" to theme.fill,"border" to theme.border).forEach {(key,value)->colors.put(key,"#%06X".format(value and 0xffffff))}
             JSONObject().put("id",theme.id).put("title",theme.title).put("colors",colors)
         })
-        return JSONObject().put("prefs",p).put("version",BuildConfig.VERSION_NAME).put("resources",ResourcePreparation.json())
+        val phrases=runCatching {PhraseStore(this).all()}.getOrDefault(emptyList())
+        return JSONObject().put("phrasePreviews",JSONArray(phrases.map {TextSafety.headCodePoints(it,100)})).put("phraseRevision",prefs.number("phrasesRevision",0)).put("prefs",p).put("version",BuildConfig.VERSION_NAME).put("resources",ResourcePreparation.json())
             .put("onboarded",prefs.number("onboardingVersion",0)>=2).put("enabled",enabled).put("selected",selected)
             .put("ink",ResourcePreparation.inkJson()).put("inkDownloading",ResourcePreparation.downloadsJson())
             .put("inkErrors",ResourcePreparation.inkErrorsJson()).put("requiredInk",JSONArray(requiredInk()))
@@ -146,13 +147,20 @@ class MainActivity:ComponentActivity() {
     private fun command(data:JSONObject){
         when(data.getString("action")) {
             "ready"->publish()
+            "editPhrase"->{
+                val original=if(data.has("index")&&!data.isNull("index")){
+                    require(data.optInt("revision",-1)==prefs.number("phrasesRevision",0)){"常用语已更新，请重新打开"}
+                    PhraseStore(this).all().getOrNull(data.getInt("index"))?:error("常用语已更新")
+                }else null
+                cancelKeywordReview();startActivity(Intent(this,PhraseEditorActivity::class.java).putExtra("original",original))
+            }
             "openAccessibilityCapture"->startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             "set"->{
                 val k=data.getString("key")
                 when {
                     k in flags->prefs.put(k,data.getBoolean("value"))
                     k in ranges->{val r=ranges.getValue(k);prefs.put(k,data.getInt("value").coerceIn(r.first,r.second))}
-                    k in texts->{val v=data.getString("value");require(v.length<=8192);if(k in choices)require(v in choices.getValue(k));if(k=="toolbar"||k=="bottomActions"){val items=v.split(',');require(items.size in 1..6 && items.distinct().size==items.size && items.all {it in Layouts.actions})};if(k=="aiScenarios")PreferenceBundle.validateScenarios(v);if(k=="aiWakeRules")AiPreferences.validateWakeRules(v);if(k=="aiKeywords")AiPreferences.validateKeywords(v);if(k=="aiApps")require(v.lineSequence().all {it.isBlank() || PreferenceBundle.validPackage(it.trim())});if(k=="aiWakeWord")require(v.isNotBlank() && v.length<=24 && v.none {it.isISOControl()});prefs.put(k,v)}
+                    k in texts->{val v=data.getString("value");require(v.length<=8192);if(k in choices)require(v in choices.getValue(k));if(k=="toolbar")ToolbarConfig.validateCanonical(v);if(k=="bottomActions"){val items=v.split(',');require(items.size in 1..6 && items.distinct().size==items.size && items.all {it in Layouts.actions})};if(k=="aiScenarios")PreferenceBundle.validateScenarios(v);if(k=="aiWakeRules")AiPreferences.validateWakeRules(v);if(k=="aiKeywords")AiPreferences.validateKeywords(v);if(k=="aiApps")require(v.lineSequence().all {it.isBlank() || PreferenceBundle.validPackage(it.trim())});if(k=="aiWakeWord")require(v.isNotBlank() && v.length<=24 && v.none {it.isISOControl()});prefs.put(k,v)}
                     k.matches(Regex("color\\.(blue|light|mint|lavender|coral|cream|dark|amber)\\.(canvas|candidate|label|muted|accent|accent2|fill|border)"))->{val v=data.getString("value");require(v.isEmpty() || ThemeTokens.color(v)!=null);prefs.put(k,v)}
                     else->error("Unknown preference")
                 }
@@ -212,7 +220,11 @@ class MainActivity:ComponentActivity() {
             "removeImage"->{val file=File(filesDir,"keyboard-background");check(!file.exists()||file.delete());notifyUser("已移除背景");publish()}
             "removeAudio"->{val file=File(filesDir,"key-sound");check(!file.exists()||file.delete());notifyUser("已恢复系统音效");publish()}
             "resetToolbar"->{prefs.resetToolbar();publish()}
-            "clearClips"->{LocalStore(this).clearClips();notifyUser("已清空剪贴板历史")}
+            "clearClips"->{
+                val clipboard=getSystemService(android.content.ClipboardManager::class.java)
+                if(android.os.Build.VERSION.SDK_INT>=28)clipboard.clearPrimaryClip()else clipboard.setPrimaryClip(android.content.ClipData.newPlainText("",""))
+                LocalStore(this).clearClips();notifyUser("已清空系统剪贴板")
+            }
             "resetLearning"->{LocalStore(this).clearEnglish();prefs.put("resetLearning",prefs.number("resetLearning",0)+1);notifyUser("个人词频将在下次中文会话重置")}
             "close"->finish()
             else->error("Unknown action")
@@ -239,7 +251,7 @@ class MainActivity:ComponentActivity() {
         io.execute {
             val prepared=runCatching {
                 // Only existing aggregate vocabulary and explicitly saved phrases; never inspect host text or record input.
-                val phrases=if(prefs.raw.contains("phrases"))prefs.text("phrases").lineSequence().map {it.trim()}.filter {it.length in 2..80}.toList()else emptyList()
+                val phrases=PhraseStore(this).all().map {it.trim()}.filter {it.length in 2..80}
                 val words=LocalStore(this).englishCounts().entries.sortedByDescending {it.value}.map {it.key}.filter {it.length>=2}
                 var length=0
                 val source=(phrases+words).distinct().filter {it.isNotBlank() && !TextSafety.looksSecret(it)}.take(64).filter {entry->

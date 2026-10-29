@@ -2,7 +2,8 @@ package me.djyx.modularime.core
 
 /** Conservative suggestions only. Does not silently rewrite the user's text. */
 class EnglishEngine(words:List<String>) {
-    private val words=words.map { it.trim().lowercase() }.filter { it.matches(Regex("[a-z']{1,32}")) }.distinct()
+    private val words=words.map { it.trim().lowercase(java.util.Locale.ROOT) }
+        .filter { it.length in 1..32 && it.all { letter -> letter in 'a'..'z' || letter=='\'' } }.distinct()
     private val byInitial=this.words.groupBy {it.first()}
     fun suggest(raw:String, learned:Map<String,Int> = emptyMap()):List<String> {
         if(raw.isBlank()) return emptyList()

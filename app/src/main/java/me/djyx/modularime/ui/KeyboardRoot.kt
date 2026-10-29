@@ -30,7 +30,38 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     private var disposed=false
     private var imageStamp=-1L
     private var imageCache:android.graphics.Bitmap?=null
-    fun dispose(){disposed=true;imageTicket++;imageWorker.shutdown();imageCache=null;main.removeCallbacksAndMessages(null)}
+    fun dispose(){disposed=true;imageTicket++;heightAnimation?.cancel();imageWorker.shutdown();imageCache=null;main.removeCallbacksAndMessages(null)}
+    private var heightAnimation:android.animation.ValueAnimator?=null
+    var captureCompact=false;private set
+    private var heightRevision=0L
+    private fun animateHeights(targets:List<Pair<View,Int>>,animate:Boolean=true,done:()->Unit={}){
+        heightRevision++;val revision=heightRevision;heightAnimation?.cancel();heightAnimation=null
+        val starts=targets.map {it.first.layoutParams.height.coerceAtLeast(0)}
+        fun apply(fraction:Float){targets.forEachIndexed {i,(view,end)->view.layoutParams=view.layoutParams.apply {height=(starts[i]+(end-starts[i])*fraction).toInt()}}}
+        fun settled(){postOnAnimation {postOnAnimation {if(!disposed&&revision==heightRevision)done()}}}
+        if(!animate||!isLaidOut||!prefs.flag("animations",true)||!android.animation.ValueAnimator.areAnimatorsEnabled()||targets.indices.all {starts[it]==targets[it].second}){apply(1f);settled();return}
+        heightAnimation=android.animation.ValueAnimator.ofFloat(0f,1f).apply {
+            duration=240;interpolator=android.view.animation.DecelerateInterpolator()
+            addUpdateListener {if(revision==heightRevision)apply(it.animatedValue as Float)}
+            addListener(object:android.animation.AnimatorListenerAdapter(){override fun onAnimationEnd(animation:android.animation.Animator){if(revision==heightRevision){heightAnimation=null;settled()}}})
+            start()
+        }
+    }
+    /** Resize the actual IME window, so adjustResize hosts reveal their conversation. */
+    fun collapseForCapture(done:()->Unit){
+        captureCompact=true;panel="capture";ghosts.collapseForCapture(true);clearAi();ghosts.frame(EngineFrame());slot.removeAllViews()
+        val bar=LinearLayout(context)
+        bar.addView(label("正在准备截图…",14f),LayoutParams(0,-1,1f))
+        bar.addView(actionKey("取消截图","capture_cancel","return"),LayoutParams(dp(48),-1))
+        slot.addView(bar,FrameLayout.LayoutParams(-1,-1))
+        animateHeights(listOf(body to 0,ghosts to 0,accessory to 0)){val settled=heightRevision;postDelayed({if(captureCompact&&!disposed&&settled==heightRevision)done()},120)}
+    }
+    private fun leaveCapture(){if(captureCompact){captureCompact=false;ghosts.collapseForCapture(false);resetGhosts();renderAccessory()}}
+    fun captureCropHeight():Int {
+        val xy=IntArray(2);slot.getLocationOnScreen(xy)
+        val bottom=if(android.os.Build.VERSION.SDK_INT>=30)context.getSystemService(android.view.WindowManager::class.java).currentWindowMetrics.bounds.bottom else resources.displayMetrics.heightPixels
+        return (bottom-xy[1]).coerceAtLeast(height)
+    }
     var panel="";private set
     var lastFrame=EngineFrame();private set
     private var mode=InputMode.ZH26;private var shift=false;private var enter="完成"
@@ -84,27 +115,30 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     }
     fun refreshTheme(){theme=prefs.theme();slot.setBackgroundColor(theme.candidate.toInt());body.setBackgroundColor(theme.canvas.toInt());accessory.setBackgroundColor(theme.canvas.toInt());renderAccessory()}
     fun renderAccessory(){
+        if(captureCompact)return
         accessory.removeAllViews();accessory.orientation=HORIZONTAL;accessory.gravity=Gravity.CENTER_VERTICAL
         // The system may draw IME navigation INSIDE our window on edge-to-edge OEMs.
         // Reserve its own strip even when no custom accessories are selected.
         accessory.visibility=VISIBLE
         val custom=prefs.text("bottomMode","system")!="system"
         val systemHeight=if(custom)navigationInset else maxOf(dp(42),navigationInset)
-        accessory.setPadding(0,0,0,if(custom)navigationInset else 0)
-        accessory.layoutParams=LayoutParams(-1,systemHeight+if(custom)dp(36)else 0)
+        accessory.setPadding(if(custom)dp(16)else 0,0,if(custom)dp(16)else 0,if(custom)navigationInset+dp(6)else 0)
+        accessory.layoutParams=LayoutParams(-1,systemHeight+if(custom)dp(54)else 0)
         if(prefs.text("bottomMode","system")=="system")return
         val actions=prefs.actionList("bottomActions",listOf("ime","hide"),6)
         actions.forEachIndexed {i,id ->
             if(actions.size==2 && i==1)accessory.addView(Space(context),LayoutParams(0,1,1f))
-            accessory.addView(KeyView(context,KeySpec(Layouts.actions[id].orEmpty(),id,icon=id),theme.copy(label=theme.muted),prefs,feedback,action),LayoutParams(if(actions.size==2)dp(54)else 0,-1,if(actions.size==2)0f else 1f))
+            accessory.addView(KeyView(context,KeySpec(Layouts.actions[id].orEmpty(),id,icon=id),theme.copy(label=theme.muted),prefs,feedback,action).apply {accessoryIcon=true},LayoutParams(if(actions.size==2)dp(54)else 0,-1,if(actions.size==2)0f else 1f))
         }
     }
     fun keyboard(mode:InputMode,shift:Boolean=false,enter:String="完成") {
+        val animate=panel in setOf("clipboard","clipboard_actions","emoji","symbols","assistant","capture","toolbar","menu")
+        leaveCapture()
         panel="";this.mode=mode;this.shift=shift;this.enter=enter
         resetGhosts()
         body.removeAllViews();val rows=LinearLayout(context).apply {orientation=VERTICAL;isMotionEventSplittingEnabled=true;setPadding(dp(2),0,dp(2),0)}
         val height=keyboardHeight()
-        body.layoutParams=LayoutParams(-1,dp(height));body.addView(rows,FrameLayout.LayoutParams(-1,-1));canvas=rows
+        animateHeights(listOf(body to dp(height)),animate);body.addView(rows,FrameLayout.LayoutParams(-1,-1));canvas=rows
         val image=File(context.filesDir,"keyboard-background")
         val ticket=++imageTicket
         fun applyImage(bitmap:android.graphics.Bitmap){rows.background=BitmapDrawable(resources,bitmap).apply {alpha=prefs.number("imageOpacity",60).coerceIn(0,100)*255/100;gravity=Gravity.FILL}}
@@ -152,8 +186,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     }
     private fun toolbar(){
         if(aiCandidateText.isNotEmpty()){renderCandidateOnly(emptyList(),true){};return}
-        val row=LinearLayout(context);val items=prefs.actionList("toolbar",Layouts.defaultToolbar,6).toMutableList()
-        if("menu" !in items && "settings" !in items){if(items.size>=6)items.removeAt(items.lastIndex);items.add("menu")}
+        val row=LinearLayout(context);val items=prefs.toolbarItems()
         items.forEach {id->row.addView(keyView(KeySpec("",id,icon=id)),LayoutParams(0,-1,1f))};slot.addView(row,FrameLayout.LayoutParams(-1,-1))
     }
     private fun candidates(items:List<Candidate>,more:Boolean) {
@@ -165,6 +198,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         slot.addView(KeyView(context,KeySpec("","candidates",icon="right"),theme,prefs,feedback,action),FrameLayout.LayoutParams(dp(38),-1,Gravity.RIGHT))
     }
     /** Separate AI item; real-engine indices, local order and the fixed 42dp slot are untouched. */
+    fun setKeywordEntry(text:String,onTap:()->Unit)=setAiCandidate(text,onTap)
     fun setAiCandidate(text:String,onTap:()->Unit){
         if(text.isEmpty()){clearAiCandidate();return}
         aiCandidateTap=onTap
@@ -182,9 +216,9 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         row.addView(label(aiCandidateText,21f).apply {
             setTextColor(theme.accent2.toInt());setPadding(dp(12),0,dp(12),0)
             val icon=context.getDrawable(me.djyx.modularime.R.drawable.lucide_sparkles)!!.mutate();icon.setTint(theme.accent2.toInt());icon.setBounds(0,0,dp(15),dp(15));setCompoundDrawables(icon,null,null,null);compoundDrawablePadding=dp(4)
-            contentDescription="AI 预测：$aiCandidateText，长按设置"
+            contentDescription="AI 入口：$aiCandidateText，点按打开，长按设置"
             setOnClickListener {feedback.tap(this,"candidate");aiCandidateTap?.invoke()}
-            setOnLongClickListener {feedback.tap(this,"flick");action("ai_settings:inline");true}
+            setOnLongClickListener {feedback.tap(this,"flick");action("ai_settings:wake");true}
         },minOf(1,row.childCount),LayoutParams(-2,-1))
     }
     /** Update existing enter keys in place, including the handwriting panel. */
@@ -195,9 +229,11 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     }
     private fun keyView(spec:KeySpec)=KeyView(context,spec,theme,prefs,feedback,action).apply {
         setGhostAvailable(this@KeyboardRoot.aiGhostAvailable)
-        if(spec.action=="ai_mode"){isSelected=prefs.flag("aiInputMode");contentDescription=if(isSelected)"AI 输入，已开启"else"AI 输入，已关闭"}
+        toggleState(spec.action)?.let { enabled->isSelected=enabled;contentDescription=Layouts.actions[spec.action]+if(enabled)"，已开启"else"，已关闭" }
     }
-    fun aiText(text:String,done:Boolean){ghosts.aiText(text,done);requestLayout()}
+    fun toggleState(action:String):Boolean?=when(action){"ai_mode"->prefs.flag("aiInputMode");"private"->prefs.flag("private");"night"->theme.id=="dark";else->null}
+    fun customHeader(view:View){slot.removeAllViews();slot.addView(view,FrameLayout.LayoutParams(-1,-1))}
+    fun aiText(text:String,done:Boolean,kind:String="spell"){ghosts.aiText(text,done,kind);requestLayout()}
     fun clearAi(){aiText("",false)}
     fun promptControls(text:String){
         ghosts.promptText("指令 · "+text.ifBlank {"输入要求"});requestLayout()
@@ -210,7 +246,9 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     fun button(text:String,click:()->Unit)=label(text).apply {gravity=Gravity.CENTER;isClickable=true;isFocusable=true;minHeight=dp(40);setOnClickListener {feedback.tap(this);click()};background=android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((theme.label.toInt() and 0xffffff) or 0x26000000),null,android.graphics.drawable.ColorDrawable(Color.WHITE))}
     fun panel(title:String,id:String,heightDp:Int=keyboardHeight()):LinearLayout {
         val entering=panel!=id
-        panel=id;slot.removeAllViews();body.removeAllViews();body.layoutParams=LayoutParams(-1,dp(minOf(heightDp.coerceIn(if(id=="ink")88 else 180,540),maxOf(140,(resources.displayMetrics.heightPixels/d).toInt()-130))))
+        leaveCapture();panel=id;slot.removeAllViews();body.removeAllViews()
+        val target=heightDp+if(id in setOf("clipboard","clipboard_actions","clipboard_parts","emoji","symbols"))32 else 0
+        animateHeights(listOf(body to dp(minOf(target.coerceIn(if(id=="ink")88 else 180,540),maxOf(140,(resources.displayMetrics.heightPixels/d).toInt()-130)))),entering)
         val bar=LinearLayout(context)
         bar.addView(label(title),LayoutParams(0,-1,1f));bar.addView(KeyView(context,KeySpec("返回","back_panel",icon="return"),theme,prefs,feedback,action),LayoutParams(dp(52),-1));slot.addView(bar,FrameLayout.LayoutParams(-1,-1))
         val box=LinearLayout(context).apply {orientation=VERTICAL;setPadding(dp(6),dp(4),dp(6),dp(4))};body.addView(box,FrameLayout.LayoutParams(-1,-1));applyWidth()
@@ -222,6 +260,12 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         val bar=LinearLayout(context);slot.removeAllViews();slot.addView(bar,FrameLayout.LayoutParams(-1,-1))
         tabs(bar,items,selected,choose=choose)
         bar.addView(actionKey("返回","back_panel","return"),LayoutParams(dp(48),-1))
+    }
+    fun clipboardHeader(selected:String,add:(()->Unit)?=null,choose:(String)->Unit){
+        val bar=LinearLayout(context);slot.removeAllViews();slot.addView(bar,FrameLayout.LayoutParams(-1,-1))
+        tabs(bar,listOf("剪贴板","常用语"),selected,choose=choose)
+        if(add!=null)bar.addView(KeyView(context,KeySpec("添加常用语","add_phrase",icon="plus"),theme,prefs,feedback){add()}.apply {contentDescription="添加常用语"},LayoutParams(dp(42),-1))
+        bar.addView(actionKey("关闭","back_panel","return"),LayoutParams(dp(48),-1))
     }
     fun centerHeader(text:String,expanded:Boolean=false,choose:()->Unit){
         val bar=FrameLayout(context);slot.removeAllViews();slot.addView(bar,FrameLayout.LayoutParams(-1,-1))
@@ -271,7 +315,8 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         val scroll=ScrollView(context);val grid=LinearLayout(context).apply {orientation=VERTICAL};scroll.addView(grid);box.addView(scroll,LayoutParams(-1,-1))
         items.chunked(columns).forEach {chunk->val row=LinearLayout(context);chunk.forEach {(text,act)->
             val tile=LinearLayout(context).apply {orientation=VERTICAL;gravity=Gravity.CENTER;setPadding(dp(3),dp(4),dp(3),dp(4));isClickable=true;isFocusable=true;contentDescription=text;setOnClickListener {feedback.tap(this);action(act)}}
-            if(act in Layouts.actions){tile.addView(KeyView(context,KeySpec("",act,icon=act),theme,prefs,feedback,action),LayoutParams(-1,dp(34)))}
+            if(act in Layouts.actions){tile.addView(keyView(KeySpec("",act,icon=act)).apply {isClickable=false;isFocusable=false;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO},LayoutParams(-1,dp(34)))}
+            toggleState(act)?.let {enabled->tile.isSelected=enabled;tile.contentDescription="$text，"+if(enabled)"已开启"else"已关闭"}
             tile.addView(label(text,if(id=="emoji")27f else 15f).apply {gravity=Gravity.CENTER;setPadding(0,0,0,0);if(id!="emoji"){maxLines=1;setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP)}},LayoutParams(-1,dp(36)))
             row.addView(tile,LayoutParams(0,dp(if(id=="emoji")55 else 82),1f).apply {setMargins(dp(2),dp(2),dp(2),dp(2))})
         };repeat(columns-chunk.size){row.addView(Space(context),LayoutParams(0,dp(60),1f))};grid.addView(row)}

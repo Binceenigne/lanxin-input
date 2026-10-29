@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import me.djyx.modularime.core.AiContracts
 import me.djyx.modularime.core.AiPrompts
+import me.djyx.modularime.core.AiSuggestionRules
 import me.djyx.modularime.core.BoundedLines
 import me.djyx.modularime.core.SessionStamp
 import me.djyx.modularime.core.SseDecoder
@@ -33,7 +34,7 @@ class CompletionClient internal constructor(
         val model: String = "deepseek-flash"
     )
     data class Query(val stamp: SessionStamp, val context: String, val base: String, val language: String)
-    enum class Task { COMPLETE, REPLY, WRITE, PROOFREAD, TRANSLATE, SPELL, KEYWORDS }
+    enum class Task { COMPLETE, REPLY, WRITE, PROOFREAD, TRANSLATE, SPELL, KEYWORDS, PHRASE }
     data class Work(
         val context: String,
         val input: String,
@@ -117,7 +118,7 @@ class CompletionClient internal constructor(
         val endpoint = if (base.encodedPath.endsWith("/chat/completions")) base
             else base.newBuilder().addPathSegments("chat/completions").build()
         val context = TextSafety.tailCodePoints(work.context, when (work.task) {
-            Task.COMPLETE -> 80
+            Task.COMPLETE, Task.PHRASE -> 80
             Task.SPELL -> 160
             Task.KEYWORDS -> 0 // Vocabulary extraction uses only its explicitly supplied source.
             else -> 2000
@@ -196,7 +197,9 @@ class CompletionClient internal constructor(
                                         if (work.task == Task.COMPLETE && !completionShape(content)) {
                                             throw StreamFailure("补全必须是单行短语，且不能包含过量连续空白")
                                         }
-                                        full.append(TextSafety.safeDelta(content))
+                                        // PHRASE is validated as received: sanitizing a control character
+                                        // could turn malformed multiline output into an accepted phrase.
+                                        full.append(if (work.task == Task.PHRASE) content else TextSafety.safeDelta(content))
                                         if (work.task == Task.COMPLETE && !completionShape(full)) {
                                             throw StreamFailure("补全必须是单行短语，且不能包含过量连续空白")
                                         }
@@ -205,7 +208,8 @@ class CompletionClient internal constructor(
                                             throw StreamFailure("模型结果超出字数限制；请缩短请求后重试")
                                         }
                                         val time = now()
-                                        if (lastEmit == Long.MIN_VALUE || time - lastEmit >= 16) {
+                                        if (work.task != Task.PHRASE && work.task != Task.SPELL &&
+                                            (lastEmit == Long.MIN_VALUE || time - lastEmit >= 16)) {
                                             val prefix = TextSafety.stablePrefix(full.toString(), false)
                                             val stable = if (work.task == Task.COMPLETE) prefix else prefix.trimStart()
                                             if (stable.isNotBlank()) {
@@ -231,8 +235,11 @@ class CompletionClient internal constructor(
                                 if (current(job)) decoder.finish()
                             }
                             if (current(job)) {
-                                val result = if (work.task == Task.COMPLETE) boundedCompletion(full.toString(), work.maxChars)
-                                    else AiContracts.boundedText(full.toString(), work.maxChars)
+                                val result = when (work.task) {
+                                    Task.COMPLETE -> boundedCompletion(full.toString(), work.maxChars)
+                                    Task.PHRASE -> AiSuggestionRules.phrase(full.toString(), work.language)
+                                    else -> AiContracts.boundedText(full.toString(), work.maxChars)
+                                }
                                 if (stopped && result != null) out(Event.Text(result, true))
                                 else out(Event.Error("未收到完整流式结果；本次结果不可采用"))
                             }

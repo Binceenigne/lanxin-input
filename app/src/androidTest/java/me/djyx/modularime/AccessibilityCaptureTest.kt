@@ -58,6 +58,8 @@ class AccessibilityCaptureTest {
             var result: Result<ByteArray>? = null
             inst.runOnMainSync {
                 val token = ScreenCaptureBroker.begin(context, 0) { result = it; done.countDown() }
+                val layout = ScreenCaptureBroker.beginLayout(token)!!
+                assertTrue(ScreenCaptureBroker.layoutReady(token, layout, 0))
                 assertTrue("Enabled accessibility must not wait for a projection permission", ScreenCaptureBroker.consumeWhenReady(token))
             }
             try {

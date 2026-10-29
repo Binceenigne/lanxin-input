@@ -15,6 +15,68 @@ import me.djyx.modularime.settings.MainActivity
 /** Requires fetched dictionary and compiled JNI. This test is not a fake word-table test. */
 @RunWith(AndroidJUnit4::class)
 class RimeIntegrationTest {
+    @Test fun adjacentKeyMistapUsesARealWordAndMarksOnlyTheWrongLetter(){
+        val engine=RimeEngine(InstrumentationRegistry.getInstrumentation().targetContext);var revision=0L;var epoch=520L
+        fun command(op:Int,value:Int=0)=await {engine.command(SessionStamp(epoch,++revision),op,value,it)}
+        try {
+            for(learn in listOf(false,true)){
+                epoch++;revision=0
+                await {engine.start(SessionStamp(epoch,0),InputMode.ZH26,learn,result=it)}
+                for(raw in listOf("shebgqi","shebg'qi","shehgqi")){
+                    command(4);raw.forEach {command(1,it.code)}
+                    val frame=command(0)
+                    assertEquals("A single adjacent-key mistap must reach the existing word", "生气",frame.candidates.first().text)
+                    val plain=raw.replace("'","")
+                    assertEquals(plain.take(5)+"'"+plain.drop(5),frame.preedit)
+                    assertEquals(listOf(3..3),PreeditMapping.correctedRanges(frame))
+                    assertEquals(raw,command(7).commit)
+                }
+                for((raw,wanted) in listOf("shengqi" to "生气","shenqi" to "神奇","nhao" to "你好")){
+                    command(4);raw.forEach {command(1,it.code)};val frame=command(0)
+                    assertEquals(wanted,frame.candidates.first().text)
+                    assertTrue(PreeditMapping.correctedRanges(frame).isEmpty())
+                    assertEquals(raw,command(7).commit)
+                }
+                for(raw in listOf("b","n","nb","zhg","shengq","nv","nve","lve")){
+                    command(4);raw.forEach {command(1,it.code)};val frame=command(0)
+                    assertTrue(frame.candidates.isNotEmpty())
+                    assertTrue("Legitimate shorthand/umlaut/completion must not get a wave",PreeditMapping.correctedRanges(frame).isEmpty())
+                    assertEquals(raw,command(7).commit)
+                }
+            }
+        }finally{engine.close()}
+    }
+    @Test fun mixedInitialSpellingUsesRealDictionaryEvidence(){
+        val engine=RimeEngine(InstrumentationRegistry.getInstrumentation().targetContext);var revision=0L
+        fun command(op:Int,value:Int=0)=await {engine.command(SessionStamp(510,++revision),op,value,it)}
+        try {
+            await {engine.start(SessionStamp(510,0),InputMode.ZH26,false,result=it)}
+            for(raw in listOf("jinjianceng","jjianceng","jjc","j'jian'ceng")){
+                command(4);raw.forEach {command(1,it.code)}
+                val frame=command(0)
+                assertEquals(raw,frame.raw);assertTrue(frame.candidates.isNotEmpty())
+                val expected=when(raw){"jinjianceng"->"jin'jian'ceng";"jjc"->"j'j'c";else->"j'jian'ceng"}
+                assertEquals("Mixed spelling must retain the full ceng syllable",expected,frame.preedit)
+                // Only these fixed synthetic fixtures enter diagnostic status, never user text.
+                InstrumentationRegistry.getInstrumentation().sendStatus(2,android.os.Bundle().apply {putString("stream","fixture $raw: ${frame.preedit} / ${frame.candidates.take(5).map {it.text}}\n")})
+                assertEquals(raw,command(7).commit)
+            }
+        }finally{engine.close()}
+    }
+    @Test fun fullSpellingAmbiguityAbbreviationsAndCorrectionRemainAvailable(){
+        val engine=RimeEngine(InstrumentationRegistry.getInstrumentation().targetContext);var revision=0L
+        fun command(op:Int,value:Int=0)=await {engine.command(SessionStamp(511,++revision),op,value,it)}
+        try {
+            await {engine.start(SessionStamp(511,0),InputMode.ZH26,false,result=it)}
+            for((raw,wanted) in listOf("xian" to listOf("先","西安"),"xi'an" to listOf("西安"),
+                "nh" to listOf("你好"),"zhg" to listOf("中国"),"nihso" to listOf("你好"))){
+                command(4);raw.forEach {command(1,it.code)}
+                val frame=command(0)
+                for(text in wanted)assertTrue("Missing real candidate $text for synthetic $raw",frame.candidates.any {it.text==text})
+                assertEquals(raw,command(7).commit)
+            }
+        }finally{engine.close()}
+    }
     @Test fun offlineGrammarDisambiguatesWithoutLearningAndPreservesRawCommit(){
         val engine=RimeEngine(InstrumentationRegistry.getInstrumentation().targetContext)
         var revision=0L;var epoch=200L

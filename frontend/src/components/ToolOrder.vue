@@ -1,43 +1,66 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { GripVertical, ChevronUp, ChevronDown, X, Plus } from '@lucide/vue'
+import { GripVertical, ChevronUp, ChevronDown, X, Plus, Lock } from '@lucide/vue'
 import { native, prefs, setPref, state } from '../state'
+import { maxToolbarMiddle, normalizeToolbar } from '../toolbar'
 const props = defineProps<{ name: string; label: string }>()
-const fallback = { menu: '更多', clipboard: '剪贴板', emoji: '表情', edit: '文字编辑', voice: '语音', hide: '收起', layout: '输入方式', ink: '手写', ai: 'AI 补全', settings: '设置', theme: '主题', private: '私密', ime: '系统输入法', left: '光标左', right: '光标右', phrases: '常用语' }
+const fallback = { menu: '更多', clipboard: '剪贴板', emoji: '表情', edit: '文字编辑', voice: '语音', hide: '收起', layout: '输入方式', ink: '手写', ai: 'AI 助手', ai_mode: 'AI 输入', settings: '设置', theme: '主题', private: '私密', ime: '系统输入法', left: '光标左', right: '光标右', phrases: '常用语', resize: '键盘调节', haptics: '音效与振动', toolbar: '定制工具栏', night: '夜间模式' }
 const actions = computed<Record<string, string>>(() => state.value?.actions ?? fallback)
+const fixedEnds = computed(() => props.name === 'toolbar')
+const limit = computed(() => fixedEnds.value ? maxToolbarMiddle : 6)
 const items = ref<string[]>([])
 const dragging = ref('')
 const original = ref<string[]>([])
-const addValue = ref('')
+const fromAvailable = ref(false)
 let dragPointer = -1
-watch(() => prefs[props.name], value => { if (!dragging.value) items.value = String(value).split(',').filter(id => actions.value[id]) }, { immediate: true })
-const remaining = computed(() => Object.entries(actions.value).filter(([id]) => !items.value.includes(id)))
-function save() { setPref(props.name, items.value.join(',')) }
+let startX = 0, startY = 0, moved = false, suppressAddClick = false
+watch(() => prefs[props.name], value => {
+  if (dragging.value) return
+  items.value = fixedEnds.value ? normalizeToolbar(typeof value === 'string' ? value : undefined, Object.keys(actions.value)).slice(1, -1)
+    : [...new Set(String(value).split(',').filter(id => actions.value[id]))].slice(0, 6)
+}, { immediate: true })
+const remaining = computed(() => Object.entries(actions.value).filter(([id]) => (!items.value.includes(id) || (fromAvailable.value && dragging.value === id)) && (!fixedEnds.value || (id !== 'menu' && id !== 'hide'))))
+function save() { setPref(props.name, (fixedEnds.value ? ['menu', ...items.value, 'hide'] : items.value).join(',')) }
+function add(id: string) {
+  if (suppressAddClick) return
+  if (!native.value || !actions.value[id] || items.value.includes(id) || items.value.length >= limit.value || (fixedEnds.value && (id === 'menu' || id === 'hide'))) return
+  items.value.push(id); save()
+}
+function remove(index: number) {
+  if (!native.value || (!fixedEnds.value && items.value.length <= 1)) return
+  items.value.splice(index, 1); save()
+}
 function move(index: number, offset: number) {
   const to = index + offset
-  if (to < 0 || to >= items.value.length) return
+  if (!native.value || to < 0 || to >= items.value.length) return
   const [item] = items.value.splice(index, 1)
-  items.value.splice(to, 0, item)
-  save()
+  items.value.splice(to, 0, item); save()
 }
-function start(event: PointerEvent, id: string) {
-  if (!native.value || event.button !== 0 || dragging.value) return
-  original.value = [...items.value]; dragging.value = id
+function start(event: PointerEvent, id: string, available = false) {
+  if (!native.value || event.button !== 0 || dragging.value || (available && items.value.length >= limit.value)) return
+  original.value = [...items.value]; dragging.value = id; fromAvailable.value = available
+  startX = event.clientX; startY = event.clientY; moved = false; suppressAddClick = false
   dragPointer = event.pointerId
-  // Moving keyed DOM nodes can release element pointer capture. Window listeners survive the
-  // reorder and guarantee that pointerup saves it, with cancellation restoring the original list.
+  // Window listeners survive keyed DOM movement and restore the original list on cancellation.
   window.addEventListener('pointermove', drag)
   window.addEventListener('pointerup', finishDrag)
   window.addEventListener('pointercancel', cancelDrag)
   window.addEventListener('blur', cancelDrag)
   ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
 }
+function zoneAt(event: PointerEvent) { return document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>(`[data-order-zone="${props.name}"]`) }
 function drag(event: PointerEvent) {
   if (!dragging.value || event.pointerId !== dragPointer) return
+  moved ||= Math.hypot(event.clientX - startX, event.clientY - startY) > 6
+  if (!moved) return
+  const zone = zoneAt(event)
   const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>(`[data-order="${props.name}"]`)
-  if (target?.dataset.id && target.dataset.id !== dragging.value) {
-    const from = items.value.indexOf(dragging.value), to = items.value.indexOf(target.dataset.id)
-    items.value.splice(to, 0, items.value.splice(from, 1)[0])
+  if (zone) {
+    const from = items.value.indexOf(dragging.value)
+    const index = target?.dataset.id ? items.value.indexOf(target.dataset.id) : items.value.length
+    const to = Math.max(0, index)
+    if (from < 0 && fromAvailable.value && items.value.length < limit.value) items.value.splice(to, 0, dragging.value)
+    else if (from >= 0 && target?.dataset.id && target.dataset.id !== dragging.value) items.value.splice(to, 0, items.value.splice(from, 1)[0])
   }
   if (event.clientY < 100) window.scrollBy(0, -8)
   if (event.clientY > window.innerHeight - 100) window.scrollBy(0, 8)
@@ -45,29 +68,42 @@ function drag(event: PointerEvent) {
 function drop(cancel = false) {
   if (!dragging.value) return
   if (cancel) items.value = original.value
-  dragging.value = ''
-  dragPointer = -1
+  dragging.value = ''; fromAvailable.value = false; dragPointer = -1
   window.removeEventListener('pointermove', drag)
   window.removeEventListener('pointerup', finishDrag)
   window.removeEventListener('pointercancel', cancelDrag)
   window.removeEventListener('blur', cancelDrag)
   if (!cancel) save()
 }
-function finishDrag(event: PointerEvent) { if (event.pointerId === dragPointer) drop() }
+function finishDrag(event: PointerEvent) {
+  if (event.pointerId !== dragPointer) return
+  suppressAddClick = fromAvailable.value && moved
+  drop(fromAvailable.value && !zoneAt(event))
+  setTimeout(() => { suppressAddClick = false }, 0)
+}
 function cancelDrag() { drop(true) }
 onBeforeUnmount(cancelDrag)
 </script>
 
 <template>
-  <div class="order-list" role="list" :aria-label="label">
+  <div class="order-list" :data-order-zone="name" role="list" :aria-label="label">
+    <div v-if="fixedEnds" class="order-row fixed-tool" role="listitem"><Lock aria-hidden="true"/><span class="order-label">{{ actions.menu }}</span><span>固定左侧</span></div>
     <div v-for="(id, index) of items" :key="id" class="order-row" :class="{ dragging: dragging === id }" :data-order="name" :data-id="id" role="listitem">
       <button class="drag-handle icon-button" :aria-label="`拖动${actions[id]}；也可使用右侧上移下移`" :disabled="!native" @pointerdown="start($event, id)"><GripVertical/></button>
       <span class="order-number">{{ String(index + 1).padStart(2, '0') }}</span><span class="order-label">{{ actions[id] }}</span>
       <button class="icon-button" :disabled="!native || index === 0" :aria-label="`上移${actions[id]}`" @click="move(index, -1)"><ChevronUp/></button>
       <button class="icon-button" :disabled="!native || index === items.length - 1" :aria-label="`下移${actions[id]}`" @click="move(index, 1)"><ChevronDown/></button>
-      <button class="icon-button" :disabled="!native || items.length === 1" :aria-label="`移除${actions[id]}`" @click="items.splice(index, 1); save()"><X/></button>
+      <button class="icon-button" :disabled="!native || (!fixedEnds && items.length === 1)" :aria-label="`移除${actions[id]}`" @click="remove(index)"><X/></button>
     </div>
+    <p v-if="items.length === 0" class="empty-middle">可从下方拖入或点按添加工具</p>
+    <div v-if="fixedEnds" class="order-row fixed-tool" role="listitem"><Lock aria-hidden="true"/><span class="order-label">{{ actions.hide }}</span><span>固定右侧</span></div>
   </div>
-  <div class="order-add"><label class="sr-only" :for="`add-${name}`">选择要添加的工具</label><select :id="`add-${name}`" v-model="addValue" :disabled="!native || items.length >= 6"><option value="" disabled>添加一个工具</option><option v-for="[id, title] of remaining" :key="id" :value="id">{{ title }}</option></select><button class="button secondary" :disabled="!native || !addValue || items.length >= 6" @click="items.push(addValue); save(); addValue = ''"><Plus/>添加</button></div>
-  <p class="footnote compact-note">{{ items.length }} / 6 项 · 拖动左侧把手排序，也可使用上下按钮。</p>
+  <p class="footnote compact-note">{{ fixedEnds ? '中间' : '' }} {{ items.length }} / {{ limit }} 项 · 拖动把手排序，也可使用上下按钮。{{ fixedEnds ? '更多与收起固定在两端。' : '' }}</p>
+  <div class="available-tools" :aria-label="`可加入${label}的工具`">
+    <button v-for="[id, title] of remaining" :key="id" class="available-tool" :disabled="!native || items.length >= limit" :aria-label="`添加${title}，也可拖入上方列表`" @pointerdown="start($event, id, true)" @click="add(id)"><Plus aria-hidden="true"/>{{ title }}</button>
+  </div>
 </template>
+
+<style scoped>
+.fixed-tool{padding-inline:18px;gap:14px;color:var(--muted)}.fixed-tool>svg{width:16px;height:16px}.fixed-tool>span:last-child{font-size:10px}.empty-middle{padding:20px 18px;font-size:12px;color:var(--muted);text-align:center}.available-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 18px 18px}.available-tool{display:flex;align-items:center;justify-content:center;gap:5px;min-height:42px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:11px;touch-action:none}.available-tool>svg{width:13px;height:13px;flex-shrink:0}.available-tool:not(:disabled):hover{border-color:var(--accent);color:var(--accent)}
+</style>

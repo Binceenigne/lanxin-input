@@ -17,6 +17,7 @@ class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,pri
     private var downX=0f;private var downY=0f;private var cursorX=0f
     private var pointer=-1;private var flick=false;private var repeated=false;private var movedCursor=false
     private var held=false;private var visual=0f
+    var accessoryIcon=false
     var aiGhostAvailable=false;private set
     private var baseDescription=""
     private var aiCharge=0f;private var aiDownAt=0L;private var aiPulse=0
@@ -48,7 +49,7 @@ class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,pri
         if(spec.action=="enter")contentDescription=if(aiGhostAvailable)"采用 AI 建议，长按刷新"else baseDescription
         invalidate()
     }
-    override fun onInitializeAccessibilityNodeInfo(info:AccessibilityNodeInfo){super.onInitializeAccessibilityNodeInfo(info);info.className="android.widget.Button";if(spec.action in setOf("shift","english_word","ai_mode")){info.isCheckable=true;info.isChecked=isSelected}}
+    override fun onInitializeAccessibilityNodeInfo(info:AccessibilityNodeInfo){super.onInitializeAccessibilityNodeInfo(info);info.className="android.widget.Button";if(spec.action in setOf("shift","english_word","ai_mode","private","night")){info.isCheckable=true;info.isChecked=isSelected}}
     override fun setSelected(selected:Boolean){super.setSelected(selected);invalidate()}
     private fun transition(value:Float){
         animate().cancel()
@@ -63,6 +64,10 @@ class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,pri
         val rect=RectF(gap,gap,width-gap,height-gap)
         val radius=prefs.number("radiusDp",8).coerceIn(0,24)*d
         p.style=Paint.Style.FILL
+        if(isSelected && spec.action in setOf("ai_mode","private","night")){
+            val half=minOf(width/2f-gap,19*d);p.color=(theme.accent.toInt() and 0xffffff) or 0x30000000
+            c.drawRoundRect(RectF(width/2f-half,gap,width/2f+half,height-gap),8*d,8*d,p)
+        }
         if(visual>0){p.color=(theme.label.toInt() and 0xffffff) or 0x26000000;c.drawRoundRect(rect,radius,radius,p)}
         p.textAlign=Paint.Align.CENTER;p.typeface=regularTypeface;p.textSkewX=0f;p.isFakeBoldText=false
         p.color=if(spec.action=="enter" || isSelected)theme.accent.toInt()else theme.label.toInt()
@@ -76,8 +81,8 @@ class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,pri
         }
         else if(spec.icon.isNotEmpty() || aiGhostAvailable){
             if(spec.action in setOf("shift","english_word") && !isSelected)p.alpha=145
-            LucideIcons.draw(context,c,p,if(aiGhostAvailable)"pencil"else spec.icon,width/2f,center,minOf(if(spec.icon=="space")34*d else 24*d,width*.72f,height*.57f));p.alpha=255
-            if(isSelected && spec.action in setOf("shift","english_word","ai_mode")){p.strokeWidth=2*d;c.drawLine(width/2f-6*d,height*.83f,width/2f+6*d,height*.83f,p)}
+            LucideIcons.draw(context,c,p,if(aiGhostAvailable)"pencil"else spec.icon,width/2f,center,minOf(if(accessoryIcon)28*d else if(spec.icon=="space")34*d else 24*d,width*.72f,height*.64f));p.alpha=255
+            if(isSelected && spec.action in setOf("shift","english_word","ai_mode","private","night")){p.strokeWidth=2*d;c.drawLine(width/2f-6*d,height*.83f,width/2f+6*d,height*.83f,p)}
         }
         else {
             val label=if(flick)spec.hint else spec.label

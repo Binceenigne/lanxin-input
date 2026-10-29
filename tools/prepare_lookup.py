@@ -35,7 +35,7 @@ aliases={'menu':'grid-2x2','clipboard':'scissors','emoji':'smile','edit':'text-c
 aliases['menu']='layout-grid'
 aliases['clipboard']='clipboard-list'
 aliases['edit']='text-cursor-input'
-aliases.update({'close_associations':'circle-x','collapse_preedit':'circle-minus','english_word':'book-a'})
+aliases.update({'close_associations':'circle-x','collapse_preedit':'circle-minus','english_word':'book-a','ai_mode':'text-cursor','pencil':'pencil'})
 license_dir=ROOT/'app/src/main/assets/licenses';license_dir.mkdir(exist_ok=True)
 drawable_dir=ROOT/'app/src/main/res/drawable'
 originals=ROOT/'app/src/main/assets/icons';originals.mkdir(exist_ok=True)

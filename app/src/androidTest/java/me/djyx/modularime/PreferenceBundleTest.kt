@@ -2,14 +2,19 @@ package me.djyx.modularime
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.SharedPreferences
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import me.djyx.modularime.data.PreferenceBundle
+import me.djyx.modularime.data.PhraseStore
+import me.djyx.modularime.core.ToolbarConfig
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -20,10 +25,12 @@ class PreferenceBundleTest {
     private fun isolated(block:(Context)->Unit){
         val base=InstrumentationRegistry.getInstrumentation().targetContext
         val prefix="bundle-test-${UUID.randomUUID()}-";val names=mutableSetOf<String>()
+        val directory=File(base.cacheDir,prefix).apply {check(mkdirs())}
         val context=object:ContextWrapper(base){
+            override fun getFilesDir()=directory
             override fun getSharedPreferences(name:String,mode:Int)=base.getSharedPreferences(prefix+name,mode).also {names+=prefix+name}
         }
-        try{block(context)}finally{names.forEach {base.deleteSharedPreferences(it)}}
+        try{block(context)}finally{names.forEach {base.deleteSharedPreferences(it)};check(directory.canonicalFile.parentFile==base.cacheDir.canonicalFile);directory.deleteRecursively()}
     }
     private fun zipped(entries:Map<String,ByteArray>)=ByteArrayOutputStream().also {out->ZipOutputStream(out).use {zip->entries.forEach {(name,bytes)->zip.putNextEntry(ZipEntry(name));zip.write(bytes);zip.closeEntry()}}}.toByteArray()
     private fun entries(bytes:ByteArray):MutableMap<String,ByteArray> {
@@ -47,7 +54,7 @@ class PreferenceBundleTest {
         for(key in listOf("apiKey","apiBase","model","aiConsent","aiApps","excludedApps","private","learning","clipboardHistory"))assertFalse(key,settings.has(key))
         assertEquals(12,data.sections.getValue("dictionaries").getJSONObject("englishCounts").getInt("hello"))
         PreferenceBundle.restore(context,data,PreferenceBundle.groups)
-        assertEquals(63,prefs.getInt("rowHeight",0));assertEquals("我的常用语",prefs.getString("phrases",""))
+        assertEquals(63,prefs.getInt("rowHeight",0));assertEquals(listOf("我的常用语"),PhraseStore(context).all());assertFalse(prefs.contains("phrases"))
         assertEquals("low",prefs.getString("aiThinking",""))
         assertFalse(prefs.getBoolean("aiConsent",true));assertEquals("",prefs.getString("aiApps","x"))
         assertEquals("com.example.private",prefs.getString("excludedApps",""));assertTrue(prefs.getBoolean("private",false))
@@ -57,7 +64,7 @@ class PreferenceBundleTest {
         val prefs=context.getSharedPreferences("preferences",0);prefs.edit().putInt("rowHeight",70).putBoolean("aiConsent",true).putString("phrases","before").commit()
         val contents=PreferenceBundle.Contents(mapOf("settings" to JSONObject().put("rowHeight",42),"phrases" to JSONObject().put("phrases","after")))
         assertEquals(setOf("phrases"),PreferenceBundle.restore(context,contents,setOf("phrases")))
-        assertEquals(70,prefs.getInt("rowHeight",0));assertTrue(prefs.getBoolean("aiConsent",false));assertEquals("after",prefs.getString("phrases",""))
+        assertEquals(70,prefs.getInt("rowHeight",0));assertTrue(prefs.getBoolean("aiConsent",false));assertEquals(listOf("after"),PhraseStore(context).all())
     }
     @Test fun rejectsChangedPayloadChecksum(){
         val archive=entries(encoded(PreferenceBundle.Contents(mapOf("phrases" to JSONObject().put("phrases","before")))))
@@ -91,5 +98,105 @@ class PreferenceBundleTest {
         val dictionary=JSONObject().put("englishCounts",JSONObject()).put("rimeUserDictionary","你好\tni hao\tnot-a-count\n")
         val data=PreferenceBundle.Contents(mapOf("phrases" to JSONObject().put("phrases","wrong"),"dictionaries" to dictionary))
         mustReject {PreferenceBundle.restore(context,data,setOf("phrases"))};assertEquals("unchanged",prefs.getString("phrases",""))
+    }
+    @Test fun multilineAndTenThousandCodePointPhrasesRoundTripWithoutSplitting()=isolated {context->
+        val values=listOf("  第一行\n第二行\n🙂  ","😀".repeat(10000))
+        PhraseStore(context).replaceAll(values)
+        val archive=encoded(PreferenceBundle.snapshot(context,setOf("phrases")))
+        assertEquals(3,JSONObject(entries(archive).getValue("manifest.json").toString(Charsets.UTF_8)).getInt("version"))
+        PhraseStore(context).replaceAll(listOf("temporary"))
+        PreferenceBundle.restore(context,PreferenceBundle.read(archive.inputStream()),setOf("phrases"))
+        assertEquals(values,PhraseStore(context).all())
+    }
+    @Test fun versionOneNewlinePhraseBackupsStillRestore()=isolated {context->
+        val archive=entries(encoded(PreferenceBundle.Contents(mapOf("phrases" to JSONObject().put("phrases","旧第一条\n旧第二条")))))
+        archive["manifest.json"]=JSONObject(archive.getValue("manifest.json").toString(Charsets.UTF_8)).put("version",1).toString().toByteArray()
+        PreferenceBundle.restore(context,PreferenceBundle.read(zipped(archive).inputStream()),setOf("phrases"))
+        assertEquals(listOf("旧第一条","旧第二条"),PhraseStore(context).all())
+    }
+    @Test fun versionTwoPhraseArraysRestoreWithoutInventingRankingMetadata()=isolated {context->
+        val values=listOf("第一行\n第二行","😀".repeat(10000))
+        val archive=entries(encoded(PreferenceBundle.Contents(mapOf("phrases" to JSONObject().put("items",JSONArray(values))))))
+        archive["manifest.json"]=JSONObject(archive.getValue("manifest.json").toString(Charsets.UTF_8)).put("version",2).toString().toByteArray()
+        val store=PhraseStore(context);store.replaceAll(values);store.togglePin(values.last());store.recordUse(values.last(),true)
+        PreferenceBundle.restore(context,PreferenceBundle.read(zipped(archive).inputStream()),setOf("phrases"))
+        assertEquals(values,store.all());assertEquals(values,store.ranked());assertFalse(store.isPinned(values.last()))
+    }
+    @Test fun phrasePinAndAggregateUsageSurviveVersionThreeBackup()=isolated {context->
+        var time=0L;val store=PhraseStore(context,now={time});val values=listOf("普通多行\n仍为一条","常用","手动置顶")
+        store.replaceAll(values);repeat(3){store.recordUse("常用",true)};store.togglePin("手动置顶")
+        val before=PreferenceBundle.snapshot(context,setOf("phrases"));val archive=encoded(before)
+        store.replaceAll(listOf("临时"));PreferenceBundle.restore(context,PreferenceBundle.read(archive.inputStream()),setOf("phrases"))
+        assertEquals(values,store.all());assertEquals(listOf("手动置顶","常用",values.first()),store.ranked())
+        assertEquals(before.sections.getValue("phrases").toString(),PreferenceBundle.snapshot(context,setOf("phrases")).sections.getValue("phrases").toString())
+        time+=48*60*60*1000L;assertTrue(PhraseStore(context,now={time}).isPinned("手动置顶"))
+    }
+    @Test fun malformedPhraseMetadataRejectsAllGroupsBeforeWriting()=isolated {context->
+        val store=PhraseStore(context);store.replaceAll(listOf("保留\n原文"));store.togglePin("保留\n原文")
+        val prefs=context.getSharedPreferences("preferences",0);prefs.edit().putInt("rowHeight",54).commit()
+        val before=PreferenceBundle.snapshot(context,setOf("phrases")).sections.getValue("phrases").toString()
+        fun phrase()=JSONObject().put("items",JSONArray(listOf("新内容"))).put("pinned",JSONArray()).put("usage","")
+        for(invalid in listOf(phrase().put("pinned",JSONArray(listOf("unknown"))),phrase().put("usage","1\tNaN\t0\tunknown"),phrase().put("usage","1\t1.0\t0\tunknown"),phrase().put("pinned",JSONArray(listOf("same","same"))))){
+            val contents=PreferenceBundle.Contents(mapOf("phrases" to invalid,"settings" to JSONObject().put("rowHeight",70)))
+            mustReject {PreferenceBundle.restore(context,contents,setOf("phrases","settings"))}
+            assertEquals(54,prefs.getInt("rowHeight",0));assertEquals(before,PreferenceBundle.snapshot(context,setOf("phrases")).sections.getValue("phrases").toString())
+        }
+    }
+    @Test fun oversizedIndividualPhraseRejectsTheWholeRestoreBeforeWriting()=isolated {context->
+        val store=PhraseStore(context);store.replaceAll(listOf("保留原文\n完整保留"))
+        val prefs=context.getSharedPreferences("preferences",0);prefs.edit().putInt("rowHeight",54).commit()
+        val contents=PreferenceBundle.Contents(mapOf("settings" to JSONObject().put("rowHeight",70),"phrases" to JSONObject().put("items",JSONArray(listOf("好".repeat(10001))))))
+        mustReject {PreferenceBundle.restore(context,contents,setOf("settings","phrases"))}
+        assertEquals(54,prefs.getInt("rowHeight",0));assertEquals(listOf("保留原文\n完整保留"),store.all())
+    }
+    @Test fun localWriteFailureRestoresPhraseFileSettingsAndEnglishCounts()=isolated {context->
+        val store=PhraseStore(context);val original=listOf("原始第一行\n原始第二行","😀".repeat(10000));store.replaceAll(original)
+        store.togglePin(original.first());store.recordUse(original.last(),true)
+        val originalPhrases=PreferenceBundle.snapshot(context,setOf("phrases")).sections.getValue("phrases").toString()
+        val prefs=context.getSharedPreferences("preferences",0);prefs.edit().putInt("rowHeight",54).putBoolean("aiConsent",true).putString("aiApps","com.example.allowed").commit()
+        val revision=prefs.getInt("phrasesRevision",0)
+        val personal=context.getSharedPreferences("personal",0);personal.edit().putInt("en.before",3).commit()
+        var failNext=true
+        val failing=object:ContextWrapper(context){
+            override fun getSharedPreferences(name:String,mode:Int):SharedPreferences {
+                val target=context.getSharedPreferences(name,mode)
+                if(name!="preferences")return target
+                return object:SharedPreferences by target {
+                    override fun edit():SharedPreferences.Editor {
+                        val edit=target.edit();var changesHeight=false
+                        return object:SharedPreferences.Editor by edit {
+                            override fun putInt(key:String?,value:Int):SharedPreferences.Editor {if(key=="rowHeight"&&value==70)changesHeight=true;edit.putInt(key,value);return this}
+                            override fun commit():Boolean {val saved=edit.commit();return if(changesHeight&&failNext){failNext=false;false}else saved}
+                        }
+                    }
+                }
+            }
+        }
+        val contents=PreferenceBundle.Contents(mapOf(
+            "settings" to JSONObject().put("rowHeight",70),
+            "phrases" to JSONObject().put("items",JSONArray(listOf("新内容\n应回滚"))),
+            "dictionaries" to JSONObject().put("englishCounts",JSONObject().put("after",5))))
+        mustReject {PreferenceBundle.restore(failing,contents,setOf("settings","phrases","dictionaries"))}
+        assertEquals(original,store.all());assertEquals(revision,prefs.getInt("phrasesRevision",0))
+        assertEquals(originalPhrases,PreferenceBundle.snapshot(context,setOf("phrases")).sections.getValue("phrases").toString())
+        assertEquals(54,prefs.getInt("rowHeight",0));assertTrue(prefs.getBoolean("aiConsent",false));assertEquals("com.example.allowed",prefs.getString("aiApps",null))
+        assertEquals(3,personal.getInt("en.before",0));assertFalse(personal.contains("en.after"))
+    }
+    @Test fun toolbarBackupsNormalizeLegacyAndPreserveEmptyOrFiveMiddleButtons()=isolated {context->
+        val prefs=context.getSharedPreferences("preferences",0)
+        for((value,expected) in listOf(
+            "menu,clipboard,emoji,edit,voice,ai_mode" to ToolbarConfig.defaultItems.joinToString(","),
+            "ai_mode,menu,voice" to "menu,ai_mode,voice,hide",
+            "menu,hide" to "menu,hide",
+            "menu,clipboard,emoji,edit,voice,ai_mode,hide" to "menu,clipboard,emoji,edit,voice,ai_mode,hide")){
+            val contents=PreferenceBundle.Contents(mapOf("settings" to JSONObject().put("toolbar",value)))
+            PreferenceBundle.restore(context,PreferenceBundle.read(encoded(contents).inputStream()),setOf("settings"))
+            assertEquals(expected,prefs.getString("toolbar",null))
+        }
+        val before=prefs.getString("toolbar",null)
+        for(value in listOf("menu,menu","menu,unknown,hide","menu,clipboard,emoji,edit,voice,ai,ai_mode,hide")){
+            mustReject {PreferenceBundle.restore(context,PreferenceBundle.Contents(mapOf("settings" to JSONObject().put("toolbar",value))),setOf("settings"))}
+            assertEquals(before,prefs.getString("toolbar",null))
+        }
     }
 }

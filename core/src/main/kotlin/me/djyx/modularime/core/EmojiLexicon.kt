@@ -17,5 +17,8 @@ class EmojiLexicon(lines:List<String>) {
             .distinctBy {it.second.replace("\uFE0F","")}.take(limit).map {it.second}
     }
     fun all()=entries.map {it.emoji}
-    companion object { fun normalize(text:String)=text.lowercase().replace(Regex("[\\s_'’:-]"),"") }
+    companion object {
+        private val separators=Regex("[\\s_'’:-]")
+        fun normalize(text:String)=text.lowercase(java.util.Locale.ROOT).replace(separators,"")
+    }
 }

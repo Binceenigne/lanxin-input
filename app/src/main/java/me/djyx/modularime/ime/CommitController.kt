@@ -48,7 +48,24 @@ class CommitController(private val connection:()->InputConnection?) {
     fun compose(text:String){val c=connection()?:return;if(text==composing)return
         if(text.isEmpty()){if(composing.isNotEmpty())c.setComposingText("",1);c.finishComposingText()}else c.setComposingText(text,1);composing=text
     }
-    fun commit(text:String){if(text.isEmpty())return;connection()?.commitText(text,1);composing=""}
+    fun commit(text:String){commitChecked(text)}
+    /** Keep large clipboard entries intact without a single oversized Binder transaction. */
+    fun commitChecked(text:String):Boolean {
+        if(text.isEmpty())return true
+        val c=connection()?:return false
+        c.beginBatchEdit()
+        try {
+            var from=0
+            while(from<text.length){
+                if(connection()!==c)return false
+                var end=minOf(from+8192,text.length)
+                if(end<text.length&&Character.isHighSurrogate(text[end-1]))end--
+                if(!c.commitText(text.substring(from,end),1))return false
+                composing="";from=end
+            }
+            return true
+        }finally {c.endBatchEdit()}
+    }
     fun finish(){if(hasGhost){discardGhost();return};connection()?.finishComposingText();composing=""}
     fun forget(){composing="";ghostState=null;selectionMode(false)}
     fun delete(){val c=connection()?:return

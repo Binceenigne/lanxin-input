@@ -86,6 +86,16 @@ def main():
         source=src/'frost/cn_dicts'/f'{name}.dict.yaml'
         if not source.is_file(): raise RuntimeError('Pinned dictionary layout changed: '+str(source))
         dest=rime/'cn_dicts'/source.name; shutil.copyfile(source,dest); copied['cn_dicts/'+source.name]=sha(dest)
+    # Same pinned dictionary evidence, used only to validate an AI spelling result.
+    readings={}
+    for path in sorted((rime/'cn_dicts').glob('*.dict.yaml')):
+        for line in path.read_text(encoding='utf-8').splitlines():
+            fields=line.split('\t')
+            if len(fields)>=2 and len(fields[0])==1 and fields[1].isascii() and fields[1].isalpha():
+                readings.setdefault(fields[0],set()).add(fields[1].lower())
+    reading_file=rime/'han_readings.tsv'
+    reading_file.write_text(''.join(char+'\t'+','.join(sorted(values))+'\n' for char,values in sorted(readings.items())),encoding='utf-8')
+    copied[reading_file.name]=sha(reading_file)
     license_dir=assets/'licenses'; license_dir.mkdir(exist_ok=True)
     for d in lock['archives']:
         for name in ['LICENSE','LICENSE.txt','LICENSE.md','COPYING','COPYING.txt','COPYING.md','LICENSE_1_0.txt']:

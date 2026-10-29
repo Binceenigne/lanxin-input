@@ -59,7 +59,9 @@ class CompositionOverlayTest {
             assertEquals("你",overlay.ai.text.toString());assertNotNull(overlay.ai.compoundDrawables[0])
             assertEquals((12*i.targetContext.resources.displayMetrics.density+.5f).toInt(),overlay.ai.compoundDrawables[0].bounds.width())
             overlay.ai.performLongClick();assertEquals(listOf("ai_settings:spell"),actions)
-            overlay.ai.performClick();assertEquals("accept_ai",actions.last())
+            overlay.ai.performClick();assertEquals("accept_spelling",actions.last())
+            overlay.aiText("可以试试",true,"inline");overlay.ai.performClick();assertEquals("accept_phrase",actions.last())
+            overlay.ai.performLongClick();assertEquals("ai_settings:inline",actions.last())
             overlay.promptText("指令 · 写一句话");assertNull(overlay.ai.compoundDrawables[0])
         }
     }
