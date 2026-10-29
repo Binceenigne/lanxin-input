@@ -1,7 +1,7 @@
 package me.djyx.modularime.data
 
 import android.content.Context
-/** Personal English counts. Clipboard content is read from the system and never retained here. */
+/** Personal counts share the reset boundary with adopted AI words. Clipboard is never retained here. */
 class LocalStore(context:Context) {
     private val secrets=SecretStore(context)
     private val prefs=context.getSharedPreferences("personal",Context.MODE_PRIVATE)
@@ -9,5 +9,6 @@ class LocalStore(context:Context) {
     fun clearClips()=secrets.remove("clips")
     fun englishCounts():Map<String,Int> = prefs.all.mapNotNull {(k,v)->if(k.startsWith("en.") && v is Int)k.removePrefix("en.") to v else null}.toMap()
     fun learnEnglish(text:String){if(!text.matches(Regex("[A-Za-z']{1,32}")))return;val k="en."+text.lowercase();prefs.edit().putInt(k,(prefs.getInt(k,0)+1).coerceAtMost(100000)).apply()}
+    /** Legacy name: clear every personal learning item, including AI adoption counters and words. */
     fun clearEnglish(){prefs.edit().clear().apply()}
 }

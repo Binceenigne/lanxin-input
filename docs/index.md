@@ -1,6 +1,10 @@
 # 组件与页面索引
 
-工具栏：`ToolbarConfig`与`AppPrefs.toolbarItems`统一固定两端/中间最多五项；原生`ToolbarEditor`实现升高面板、工具卡长按拖入、插入重排与点按删除。Vue `ToolOrder`与备份兼容同一约束。Lucide `text-cursor`区分AI输入与`sparkles`助手，开关选中态来自真实偏好。
+右上AI建议学习：`core/AiWordHistory`以有界个人词和聚合曝光/采用次数记录学习；`data/AiWordMemory`接入本地频率存储、实际读音检索、备份和清除。`CommitController`将宿主提交与可验证采纳分开，只有确认写入的建议才进入记忆。隐私或关闭学习时不写入也不提供个人候选。
+
+幽灵文本：`CommitController.ghost`默认只暂存建议与宿主快照，`acceptGhost`是采用写入点；可选`aiPreviewMode=composing`保留旧组合区实现。`ui/CompletionPreview.kt`根据CursorAnchorInfo绘制不可触摸的IME子窗口，`CompositionOverlay.completionText`提供安全回退。Vue AI设置、原生设置白名单与PreferenceBundle统一默认`visual`。见[专项验证](verification/ai/ghost-preview.md)。
+
+工具栏：`ToolbarConfig`与`AppPrefs.toolbarItems`统一固定两端/中间最多五项；原生`ToolbarEditor`实现升高面板、工具卡长按拖入、插入重排与点按删除。Vue `ToolOrder`与备份兼容同一约束；底部栏独立允许重复功能并按位置编辑，全部工具目录仍唯一。Lucide `wand-sparkles`区分AI输入与`sparkles`助手，剪贴板保留`clipboard-list`，开关选中态来自真实偏好。
 
 当前修订：`core/PredictionEligibility.kt`区分真实输入与AI灰色预览；`AiSuggestionRules.kt`限定短语与跨区域去重；`PinyinReadingValidator.kt`用随包真实读音逐字校验拼写建议。`setKeywordEntry`只作为手动AI入口；短语预测回归右上浮层，不再进入候选栏。`KeyboardRoot.collapseForCapture`与Broker布局版本门禁控制截图前收缩。
 

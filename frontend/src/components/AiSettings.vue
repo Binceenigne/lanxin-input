@@ -55,7 +55,7 @@ function saveKey() { if (send('saveKey', { value: apiKey.value })) { apiKey.valu
   <nav class="ai-feature-nav" aria-label="AI 功能设置"><button v-for="[id, label] of aiFeatureOptions" :key="id" :class="{ active: feature === id }" @click="focusFeature(id)">{{ label }}</button></nav>
   <section id="ai-feature-ghost" class="ai-feature-section" tabindex="-1" :class="{ targeted: feature === 'ghost' }" aria-labelledby="ai-ghost-title">
     <div class="section-heading"><h2 id="ai-ghost-title">灰色补全</h2><span>输入框内预览</span></div>
-    <div class="surface"><Control name="aiInputMode" label="AI 输入模式" detail="在宿主输入框显示灰色补全；点笔形回车键采用、长按刷新，退格舍弃。不会自动上屏。"/><Control name="aiDelay" label="灰色补全停顿时间" kind="range" :min="200" :max="2000" unit="ms"/><Control name="aiLength" label="补全长度" kind="range" :min="20" :max="300" unit="字" detail="限制输入框内灰色补全的长度。"/></div>
+    <div class="surface"><Control name="aiInputMode" label="AI 输入模式" detail="灰色建议点笔形回车键采用、长按刷新，退格舍弃。默认独立预览，不写入输入框。"/><Control name="aiPreviewMode" label="预览方式" kind="select" :options="[['visual','独立预览（默认）'],['composing','输入框组合文本（兼容）']]" detail="独立预览仅绘制灰字，点按接受才写入。兼容模式沿用原组合文本实现，应用直接发送时可能包含未接受的建议。"/><Control name="aiDelay" label="灰色补全停顿时间" kind="range" :min="200" :max="2000" unit="ms"/><Control name="aiLength" label="补全长度" kind="range" :min="20" :max="300" unit="字" detail="限制灰色补全建议的长度。"/></div>
   </section>
   <section id="ai-feature-inline" class="ai-feature-section" tabindex="-1" :class="{ targeted: feature === 'inline' }" aria-labelledby="ai-inline-title">
     <div class="section-heading"><h2 id="ai-inline-title">短语预测</h2><span>右上角短语建议</span></div>

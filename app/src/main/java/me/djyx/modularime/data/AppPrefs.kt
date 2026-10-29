@@ -30,7 +30,7 @@ class AppPrefs(val context:Context) {
         set(value){put("mode",value.name)}
     fun toolbarItems():List<String> = ToolbarConfig.normalize(raw.getString("toolbar",null))
     fun actionList(key:String,default:List<String>,max:Int=8):List<String> = if(key=="toolbar")toolbarItems()else text(key,default.joinToString(","))
-        .split(',').map {it.trim()}.filter {it in Layouts.actions}.distinct().take(max).ifEmpty {default}
+        .split(',').map {it.trim()}.filter {it in Layouts.actions}.let {if(key=="bottomActions")it else it.distinct()}.take(max).ifEmpty {default}
     fun theme():ThemeTokens {
         val dark=(context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES
         val id=when(text("colorMode","custom")){"dark"->"dark";"light"->text("theme","blue");"system"->if(dark) "dark" else text("theme","blue");else->text("theme","blue")}

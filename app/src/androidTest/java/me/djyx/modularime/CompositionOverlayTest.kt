@@ -13,6 +13,19 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class CompositionOverlayTest {
+    @Test fun completionFallbackIsSeparateFromCandidatesAndNeverInterceptsHostTouches(){
+        val i=InstrumentationRegistry.getInstrumentation()
+        i.runOnMainSync {
+            val actions=mutableListOf<String>();val overlay=CompositionOverlay(i.targetContext){actions.add(it)}
+            overlay.completionText("未接受的建议")
+            overlay.measure(android.view.View.MeasureSpec.makeMeasureSpec(1080,android.view.View.MeasureSpec.EXACTLY),android.view.View.MeasureSpec.makeMeasureSpec(200,android.view.View.MeasureSpec.EXACTLY));overlay.layout(0,0,1080,200)
+            assertTrue(overlay.preedit.text.toString().contains("未接受的建议"))
+            assertTrue(overlay.touchRects().isEmpty());overlay.preedit.performClick();assertTrue(actions.isEmpty())
+            overlay.aiText("另一短语",true,"inline")
+            assertEquals(1,overlay.touchRects().size)
+            overlay.completionText("");overlay.aiText("",false);assertTrue(overlay.touchRects().isEmpty())
+        }
+    }
     @Test fun edgeSizingOverflowAndHiddenTouchRegions(){
         val i=InstrumentationRegistry.getInstrumentation()
         i.runOnMainSync {

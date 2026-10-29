@@ -44,9 +44,20 @@ class CommitController(private val connection:()->InputConnection?) {
         ownSelections.add(anchor to head)
         if(c.setSelection(anchor,head)){selectionHead=head}else key(code,select)
     }
+    private data class OwnedComposition(val owner:InputConnection,val anchor:Snapshot,val first:Int,val last:Int,val text:String)
+    private var ownedComposition:OwnedComposition?=null
     var composing="";private set
     fun compose(text:String){val c=connection()?:return;if(text==composing)return
-        if(text.isEmpty()){if(composing.isNotEmpty())c.setComposingText("",1);c.finishComposingText()}else c.setComposingText(text,1);composing=text
+        // One anchor per composition, never two whole-editor readbacks on every typed letter.
+        val before=if(text.isNotEmpty() && composing.isEmpty())snapshot(c,true)else null
+        val previous=ownedComposition
+        val prior=composing
+        val accepted=if(text.isEmpty()){if(composing.isNotEmpty())c.setComposingText("",1);c.finishComposingText()}else c.setComposingText(text,1)
+        composing=text;ownedComposition=null
+        if(text.isNotEmpty() && accepted && connection()===c){
+            ownedComposition=if(prior.isNotEmpty())previous?.takeIf {it.owner===c && it.text==prior}?.copy(text=text)
+                else before?.let {OwnedComposition(c,it,minOf(it.absoluteStart,it.absoluteEnd),maxOf(it.absoluteStart,it.absoluteEnd),text)}
+        }
     }
     fun commit(text:String){commitChecked(text)}
     /** Keep large clipboard entries intact without a single oversized Binder transaction. */
@@ -61,13 +72,30 @@ class CommitController(private val connection:()->InputConnection?) {
                 var end=minOf(from+8192,text.length)
                 if(end<text.length&&Character.isHighSurrogate(text[end-1]))end--
                 if(!c.commitText(text.substring(from,end),1))return false
-                composing="";from=end
+                composing="";ownedComposition=null;from=end
             }
             return true
         }finally {c.endBatchEdit()}
     }
-    fun finish(){if(hasGhost){discardGhost();return};connection()?.finishComposingText();composing=""}
-    fun forget(){composing="";ghostState=null;selectionMode(false)}
+    data class ObservedCommit(val submitted:Boolean,val verified:Boolean)
+    /** Host compatibility uses the normal commit path; only a complete exact readback permits learning. */
+    fun commitObserved(text:String):ObservedCommit {
+        if(text.isEmpty() || hasGhost)return ObservedCommit(false,false)
+        val c=connection()?:return ObservedCommit(false,false)
+        val before=snapshot(c,true)
+        val owned=ownedComposition
+        val range=if(before==null)null else if(composing.isEmpty())
+            minOf(before.absoluteStart,before.absoluteEnd) to maxOf(before.absoluteStart,before.absoluteEnd)
+        else owned?.takeIf {it.owner===c && it.text==composing && replacementObserved(it.anchor,before,it.first,it.last,it.text)}
+            ?.let {it.first to it.first+it.text.length}
+        if(connection()!==c)return ObservedCommit(false,false)
+        val submitted=commitChecked(text)
+        val verified=submitted && range!=null && before!=null && connection()===c &&
+            replacementObserved(before,snapshot(c,true),range.first,range.second,text)
+        return ObservedCommit(submitted,verified)
+    }
+    fun finish(){if(hasGhost){discardGhost();return};connection()?.finishComposingText();composing="";ownedComposition=null}
+    fun forget(){composing="";ownedComposition=null;ghostState=null;hostGhostState=null;selectionMode(false)}
     fun delete(){val c=connection()?:return
         val selected=c.getSelectedText(0)
         if(!selected.isNullOrEmpty()){c.commitText("",1);return}
@@ -89,7 +117,7 @@ class CommitController(private val connection:()->InputConnection?) {
             if(!c.performEditorAction(if(info.actionId!=0)info.actionId else action))c.commitText("\n",1)
         }else c.commitText("\n",1)
     }
-    private data class Ghost(val owner:InputConnection,val start:Int,val text:String)
+    private data class Ghost(val owner:InputConnection,val anchor:Snapshot,val text:String)
     private data class Snapshot(val text:String,val offset:Int,val start:Int,val end:Int) {
         val absoluteStart get()=offset+start
         val absoluteEnd get()=offset+end
@@ -99,10 +127,14 @@ class CommitController(private val connection:()->InputConnection?) {
                 text.substring(relative,last-offset)==expected
         }
     }
+    private data class HostGhost(val owner:InputConnection,val start:Int,val text:String)
+    private var hostGhostState:HostGhost?=null
+    val hasHostGhost get()=hostGhostState!=null
     private var ghostState:Ghost?=null
-    val hasGhost get()=ghostState!=null
-    private fun snapshot(c:InputConnection):Snapshot? {
+    val hasGhost get()=ghostState!=null||hasHostGhost
+    private fun snapshot(c:InputConnection,complete:Boolean=false):Snapshot? {
         val value=c.getExtractedText(ExtractedTextRequest(),0)?:return null
+        if(complete && (value.startOffset!=0 || value.partialStartOffset>=0 || value.partialEndOffset>=0))return null
         val text=value.text?.toString()?:return null
         if(value.startOffset<0 || value.startOffset.toLong()+text.length>Int.MAX_VALUE ||
             value.selectionStart !in 0..text.length || value.selectionEnd !in 0..text.length)return null
@@ -112,22 +144,51 @@ class CommitController(private val connection:()->InputConnection?) {
         after!=null && after.offset==before.offset &&
             after.text==before.text.replaceRange(first-before.offset,last-before.offset,replacement) &&
             after.absoluteStart==first+replacement.length && after.absoluteEnd==first+replacement.length
-    private fun matchesGhost(value:Snapshot,state:Ghost,requireCaret:Boolean)=
+    val ghostStart:Int? get()=ghostState?.anchor?.absoluteEnd
+    /** Pending suggestions are memory only: composing text is already host-owned text. */
+    fun ghost(text:String,hostComposition:Boolean=false):Boolean {
+        if(hostComposition)return if(ghostState==null)hostGhost(text)else false
+        if(hasHostGhost)return false
+        if(text.isEmpty()||composing.isNotEmpty())return false
+        val c=connection()?:return false
+        val value=snapshot(c)?:return false
+        if(value.start!=value.end)return false
+        val previous=ghostState
+        if(previous!=null&&(previous.owner!==c||previous.anchor!=value))return false
+        ghostState=Ghost(c,value,text)
+        return true
+    }
+    fun acceptGhost():Boolean {
+        if(hasHostGhost)return acceptHostGhost()
+        val state=ghostState?:return false
+        val c=connection()
+        if(c!==state.owner||snapshot(c)!=state.anchor){ghostState=null;return false}
+        // Revalidate after any editor-side composition cleanup; only acceptance writes.
+        if(!c.finishComposingText())return false
+        if(connection()!==c||snapshot(c)!=state.anchor){ghostState=null;return false}
+        val committed=c.commitText(state.text,1)
+        val after=snapshot(c)
+        val accepted=committed&&replacementObserved(state.anchor,after,state.anchor.absoluteEnd,state.anchor.absoluteEnd,state.text)
+        if(accepted||after!=state.anchor)ghostState=null
+        return accepted
+    }
+    fun discardGhost():Boolean {ghostState=null;return if(hasHostGhost)discardHostGhost()else true}
+    private fun matchesHostGhost(value:Snapshot,state:HostGhost,requireCaret:Boolean)=
         value.rangeMatches(state.start,state.start+state.text.length,state.text) &&
             (!requireCaret || value.absoluteStart==state.start+state.text.length && value.absoluteEnd==state.start+state.text.length)
-    private fun clearGhost(state:Ghost){
-        if(ghostState===state)ghostState=null
+    private fun clearHostGhost(state:HostGhost){
+        if(hostGhostState===state)hostGhostState=null
         if(composing==state.text)composing=""
     }
     /** A reversible host preview; the model never owns any text outside this exact range. */
-    fun ghost(text:String,color:Int):Boolean {
+    private fun hostGhost(text:String,color:Int=0xff8a8f98.toInt()):Boolean {
         if(text.isEmpty() || (composing.isNotEmpty()&&!hasGhost))return false
         val c=connection()?:return false
-        val previous=ghostState
+        val previous=hostGhostState
         if(previous!=null && previous.owner!==c)return false
         val value=snapshot(c)?:return false
         if(value.start!=value.end)return false
-        if(previous!=null && !matchesGhost(value,previous,true))return false
+        if(previous!=null && !matchesHostGhost(value,previous,true))return false
         val start=previous?.start?:value.absoluteEnd
         if(start.toLong()+text.length>Int.MAX_VALUE)return false
         val styled=android.text.SpannableString(text).apply {setSpan(android.text.style.ForegroundColorSpan(color),0,length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)}
@@ -139,39 +200,39 @@ class CommitController(private val connection:()->InputConnection?) {
             if(previous!=null){
                 if(!c.finishComposingText() || !c.setSelection(start,last))return false
                 val selected=snapshot(c)?:return false
-                if(selected.absoluteStart!=start || selected.absoluteEnd!=last || !matchesGhost(selected,previous,false))return false
+                if(selected.absoluteStart!=start || selected.absoluteEnd!=last || !matchesHostGhost(selected,previous,false))return false
             }
             if(!c.setComposingText(styled,1))return false
-            val next=Ghost(c,start,text)
-            ghostState=next;composing=text
+            val next=HostGhost(c,start,text)
+            hostGhostState=next;composing=text
             val after=snapshot(c)
             if(!replacementObserved(value,after,start,last,text)){
-                if(after!=null && !matchesGhost(after,next,false)){
-                    ghostState=previous;composing=previous?.text.orEmpty()
+                if(after!=null && !matchesHostGhost(after,next,false)){
+                    hostGhostState=previous;composing=previous?.text.orEmpty()
                 }
                 return false
             }
             return true
         }finally{c.endBatchEdit()}
     }
-    fun acceptGhost():Boolean {
-        val state=ghostState?:return false
+    private fun acceptHostGhost():Boolean {
+        val state=hostGhostState?:return false
         val c=connection()
-        if(c!==state.owner){clearGhost(state);return false}
+        if(c!==state.owner){clearHostGhost(state);return false}
         val value=snapshot(c)?:return false
-        if(!matchesGhost(value,state,true))return false
+        if(!matchesHostGhost(value,state,true))return false
         if(!c.finishComposingText())return false
         val after=snapshot(c)?:return false
-        if(!matchesGhost(after,state,true))return false
-        clearGhost(state);return true
+        if(!matchesHostGhost(after,state,true))return false
+        clearHostGhost(state);return true
     }
-    fun discardGhost():Boolean {
-        val state=ghostState?:return true
+    private fun discardHostGhost():Boolean {
+        val state=hostGhostState?:return true
         val c=connection()
         // onStartInput can already expose the new editor before an old cancellation arrives.
-        if(c!==state.owner){clearGhost(state);return false}
+        if(c!==state.owner){clearHostGhost(state);return false}
         val value=snapshot(c)?:return false
-        if(!matchesGhost(value,state,false)){clearGhost(state);return false}
+        if(!matchesHostGhost(value,state,false)){clearHostGhost(state);return false}
         val last=state.start+state.text.length
         fun adjusted(position:Int)=if(position<=state.start)position else if(position>=last)position-state.text.length else state.start
         c.beginBatchEdit()
@@ -180,7 +241,7 @@ class CommitController(private val connection:()->InputConnection?) {
             if(!c.setSelection(state.start,last))return false
             val selected=snapshot(c)?:return false
             if(selected.absoluteStart!=state.start || selected.absoluteEnd!=last ||
-                !matchesGhost(selected,state,false) || c.getSelectedText(0)?.toString()!=state.text)return false
+                !matchesHostGhost(selected,state,false) || c.getSelectedText(0)?.toString()!=state.text)return false
             if(!c.commitText("",1)) {
                 c.setSelection(value.absoluteStart,value.absoluteEnd)
                 return false
@@ -189,7 +250,7 @@ class CommitController(private val connection:()->InputConnection?) {
                 c.setSelection(value.absoluteStart,value.absoluteEnd)
                 return false
             }
-            clearGhost(state)
+            clearHostGhost(state)
             c.setSelection(adjusted(value.absoluteStart),adjusted(value.absoluteEnd))
             return true
         }finally{c.endBatchEdit()}

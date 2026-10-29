@@ -34,4 +34,10 @@ class ToolbarPrefsTest {
         assertEquals(listOf("menu","voice","ai","edit","emoji","clipboard","hide"),prefs.toolbarItems())
         prefs.resetToolbar();assertEquals(ToolbarConfig.defaultItems,prefs.toolbarItems());assertEquals("ime,hide",prefs.text("bottomActions"))
     }
+    @Test fun repeatedBottomActionsSurviveReloadWithoutRepeatingMainToolbar()=isolated {context->
+        val prefs=AppPrefs(context);prefs.put("bottomActions","clipboard,hide,clipboard")
+        assertEquals(listOf("clipboard","hide","clipboard"),AppPrefs(context).actionList("bottomActions",listOf("ime","hide"),6))
+        prefs.put("toolbar","menu,clipboard,clipboard,hide")
+        assertEquals(listOf("menu","clipboard","hide"),prefs.toolbarItems())
+    }
 }

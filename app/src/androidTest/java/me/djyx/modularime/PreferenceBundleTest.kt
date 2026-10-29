@@ -22,6 +22,12 @@ import java.util.zip.ZipOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class PreferenceBundleTest {
+    @Test fun repeatedBottomActionsSurviveBackupRestore()=isolated {context->
+        val contents=PreferenceBundle.Contents(mapOf("settings" to JSONObject().put("bottomActions","clipboard,hide,clipboard")))
+        val decoded=PreferenceBundle.read(encoded(contents).inputStream())
+        PreferenceBundle.restore(context,decoded,setOf("settings"))
+        assertEquals("clipboard,hide,clipboard",context.getSharedPreferences("preferences",0).getString("bottomActions",null))
+    }
     private fun isolated(block:(Context)->Unit){
         val base=InstrumentationRegistry.getInstrumentation().targetContext
         val prefix="bundle-test-${UUID.randomUUID()}-";val names=mutableSetOf<String>()
@@ -181,6 +187,17 @@ class PreferenceBundleTest {
         assertEquals(originalPhrases,PreferenceBundle.snapshot(context,setOf("phrases")).sections.getValue("phrases").toString())
         assertEquals(54,prefs.getInt("rowHeight",0));assertTrue(prefs.getBoolean("aiConsent",false));assertEquals("com.example.allowed",prefs.getString("aiApps",null))
         assertEquals(3,personal.getInt("en.before",0));assertFalse(personal.contains("en.after"))
+    }
+    @Test fun ghostPreviewModeDefaultsToVisualAndRoundTripsOnlyKnownModes()=isolated {context->
+        assertEquals("visual",PreferenceBundle.snapshot(context,setOf("settings")).sections.getValue("settings").getString("aiPreviewMode"))
+        val prefs=context.getSharedPreferences("preferences",0)
+        for(mode in listOf("composing","visual")){
+            val contents=PreferenceBundle.Contents(mapOf("settings" to JSONObject().put("aiPreviewMode",mode)))
+            PreferenceBundle.restore(context,PreferenceBundle.read(encoded(contents).inputStream()),setOf("settings"))
+            assertEquals(mode,prefs.getString("aiPreviewMode",null))
+        }
+        mustReject {PreferenceBundle.restore(context,PreferenceBundle.Contents(mapOf("settings" to JSONObject().put("aiPreviewMode","unsafe"))),setOf("settings"))}
+        assertEquals("visual",prefs.getString("aiPreviewMode",null))
     }
     @Test fun toolbarBackupsNormalizeLegacyAndPreserveEmptyOrFiveMiddleButtons()=isolated {context->
         val prefs=context.getSharedPreferences("preferences",0)

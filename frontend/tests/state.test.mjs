@@ -36,6 +36,7 @@ test('offline defaults and native preference contract are preserved', () => {
   assert.equal(defaults.apiBase, 'https://nl.easyclin.cn/v1')
   assert.equal(defaults.model, 'deepseek-flash')
   assert.equal(defaults.aiWakeWord, '小蓝')
+  assert.equal(defaults.aiPreviewMode, 'visual')
   assert.equal(defaults.aiDelay, 500)
   assert.equal(defaults.aiInlineDelay, 500)
   assert.equal(defaults.aiSpellDelay, 1000)

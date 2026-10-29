@@ -18,6 +18,11 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     val d=resources.displayMetrics.density
     var theme=prefs.theme();private set
     private val ghosts=CompositionOverlay(context,action)
+    private val completion=CompletionPreview(this)
+    private var completionText=""
+    fun completionPreview(text:String){completionText=text;completion.clear();ghosts.completionText(text)}
+    fun completionCursor(info:android.view.inputmethod.CursorAnchorInfo?){ghosts.completionText(if(completion.show(completionText,info))""else completionText)}
+    override fun onDetachedFromWindow(){completionPreview("");super.onDetachedFromWindow()}
     val preedit get()=ghosts.preedit
     val ai get()=ghosts.ai
     private val slot=FrameLayout(context)
@@ -30,7 +35,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     private var disposed=false
     private var imageStamp=-1L
     private var imageCache:android.graphics.Bitmap?=null
-    fun dispose(){disposed=true;imageTicket++;heightAnimation?.cancel();imageWorker.shutdown();imageCache=null;main.removeCallbacksAndMessages(null)}
+    fun dispose(){completionPreview("");disposed=true;imageTicket++;heightAnimation?.cancel();imageWorker.shutdown();imageCache=null;main.removeCallbacksAndMessages(null)}
     private var heightAnimation:android.animation.ValueAnimator?=null
     var captureCompact=false;private set
     private var heightRevision=0L
@@ -224,6 +229,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     /** Update existing enter keys in place, including the handwriting panel. */
     fun setGhostAvailable(available:Boolean){
         aiGhostAvailable=available
+        if(!available)completionPreview("")
         fun visit(view:View){if(view is KeyView)view.setGhostAvailable(available);if(view is android.view.ViewGroup)for(i in 0 until view.childCount)visit(view.getChildAt(i))}
         visit(body)
     }
@@ -474,6 +480,6 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         ghosts.removeAllViews();ghosts.layoutParams=LayoutParams(-1,maxOf(dp(160),resources.displayMetrics.heightPixels-body.layoutParams.height-dp(42)-accessory.layoutParams.height-dp(28)))
         ghosts.setBackgroundColor(0x26000000);ghosts.addView(ink,FrameLayout.LayoutParams(-1,-1))
     }
-    fun resetGhosts(){fullInk=false;ghosts.setBackgroundColor(Color.TRANSPARENT);ghosts.reset();ghosts.layoutParams=LayoutParams(-1,dp(40))}
+    fun resetGhosts(){completionPreview("");fullInk=false;ghosts.setBackgroundColor(Color.TRANSPARENT);ghosts.reset();ghosts.layoutParams=LayoutParams(-1,dp(40))}
     fun notice(message:String){Toast.makeText(context,message,Toast.LENGTH_SHORT).show()}
 }

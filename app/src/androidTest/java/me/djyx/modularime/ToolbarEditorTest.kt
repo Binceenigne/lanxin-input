@@ -19,6 +19,21 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ToolbarEditorTest {
     private fun views(v:View):List<View> = listOf(v)+(if(v is ViewGroup)(0 until v.childCount).flatMap {views(v.getChildAt(it))}else emptyList())
+    @Test fun duplicateBottomButtonsDoNotDuplicateToolGrid(){
+        val i=InstrumentationRegistry.getInstrumentation();val base=i.targetContext;val name="bottom-tools-${java.util.UUID.randomUUID()}"
+        i.runOnMainSync {
+            val ctx=object:ContextWrapper(base){override fun getSharedPreferences(n:String,m:Int)=base.getSharedPreferences(name,m)}
+            val prefs=AppPrefs(ctx);prefs.put("bottomMode","accessory");prefs.put("bottomActions","clipboard,clipboard");prefs.put("animations",false)
+            val feedback=Feedback(ctx,prefs);val ui=KeyboardRoot(ctx,prefs,feedback){}
+            try {
+                ui.keyboard(InputMode.ZH26)
+                ui.grid("工具","menu",me.djyx.modularime.core.Layouts.actions.filterKeys {it!="menu"}.map {it.value to it.key},4,true)
+                val keys=views(ui).filterIsInstance<KeyView>()
+                assertEquals(3,keys.count {it.spec.action=="clipboard"}) // Two bottom slots, one catalog entry.
+                assertEquals(1,keys.count {it.spec.action=="ai_mode"})
+            }finally{ui.dispose();feedback.close();base.deleteSharedPreferences(name)}
+        }
+    }
     @Test fun editorKeepsEndsAndPersistsFiveMiddleItemsAcrossReentry(){
         val i=InstrumentationRegistry.getInstrumentation();val base=i.targetContext;val name="toolbar-${java.util.UUID.randomUUID()}"
         i.runOnMainSync {

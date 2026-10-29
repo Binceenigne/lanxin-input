@@ -51,7 +51,7 @@ export const defaults: Record<string, PrefValue> = {
   amplitude: 80, sound: false, volume: 25, flick: true, longPressHints: true, flickDp: 16,
   animations: true, flickMap: '', aiConsent: false,
   apiBase: 'https://nl.easyclin.cn/v1', model: 'deepseek-flash', aiApps: '', aiDelay: 500, excludedApps: '', private: false,
-  aiInline: false, aiInputMode: false, aiProofread: false, aiWake: false, aiWakeWord: '小蓝',
+  aiPreviewMode: 'visual', aiInline: false, aiInputMode: false, aiProofread: false, aiWake: false, aiWakeWord: '小蓝',
   aiInlineDelay: 500, aiSpellDelay: 1000, aiWriteVariants: 1, aiKeywords: '', aiKeywordReview: false,
   aiWakeRules: '[{"word":"小蓝","action":"panel","enabled":true},{"word":"小兰","action":"panel","enabled":true},{"word":"写作","action":"write","enabled":true},{"word":"回复","action":"reply","enabled":true}]',
   aiLength: 60, aiVariants: 3, aiThinking: 'low', aiScenarios: '{}',

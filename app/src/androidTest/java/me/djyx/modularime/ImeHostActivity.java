@@ -52,7 +52,13 @@ public class ImeHostActivity extends Activity {
         root.addView(editor,new LinearLayout.LayoutParams(-1,0,1));
         Button clear=new Button(this);clear.setText("清空测试文字");
         clear.setOnClickListener(v->{editor.getText().clear();editor.requestFocus();});
-        root.addView(clear);setContentView(root);editor.requestFocus();
+        root.addView(clear);
+        if(getIntent().getBooleanExtra("sendFixture",false)){
+            TextView sent=new TextView(this);sent.setId(android.R.id.text1);sent.setText("尚未发送");root.addView(sent);
+            Button send=new Button(this);send.setText("发送测试文字");
+            send.setOnClickListener(v->{sent.setText("已发送："+editor.getText().toString());editor.getText().clear();editor.requestFocus();});root.addView(send);
+        }
+        setContentView(root);editor.requestFocus();
         if(android.os.Build.VERSION.SDK_INT>=30)root.setOnApplyWindowInsetsListener((view,insets)->{
             android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars());
             android.graphics.Insets ime=insets.getInsets(WindowInsets.Type.ime());

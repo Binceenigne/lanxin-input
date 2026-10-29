@@ -53,6 +53,8 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
     private var ready=false
     private var prompt=false
     private var kind="spell"
+    private var completion=""
+    fun completionText(text:String){completion=text;render()}
     var fullscreenMode=false
     private var captureCollapsed=false
     fun collapseForCapture(value:Boolean){captureCollapsed=value;if(value){left.visibility=INVISIBLE;right.visibility=INVISIBLE;collapse.visibility=INVISIBLE}else render()}
@@ -63,7 +65,7 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
         left.addView(preedit,FrameLayout.LayoutParams(-1,-2));right.addView(ai,FrameLayout.LayoutParams(-1,-2))
         left.setBackgroundColor(0x88808080.toInt());right.setBackgroundColor(0x88808080.toInt())
         preedit.contentDescription="拼音预编辑，点按展开编辑"
-        preedit.setOnClickListener {if(expanded!=1){expanded=1;render()}}
+        preedit.setOnClickListener {if(frame.preedit.isNotEmpty()&&expanded!=1){expanded=1;render()}}
         ai.setOnClickListener {if(prompt){expanded=if(expanded==2)0 else 2;render()}else if(ready)action(if(kind=="inline")"accept_phrase"else"accept_spelling")}
         ai.setOnLongClickListener {if(prompt){expanded=2;render()}else if(suggestion.isNotEmpty())action("ai_settings:$kind");true}
         collapse.setImageResource(R.drawable.lucide_circle_minus);collapse.setColorFilter(Color.WHITE);collapse.setBackgroundColor(Color.TRANSPARENT)
@@ -76,12 +78,13 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
     fun promptText(text:String){suggestion=text;ready=false;prompt=true;render()}
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){super.onSizeChanged(w,h,oldw,oldh);if(!fullscreenMode)render()}
     fun touchRects():List<Rect> = if(captureCollapsed)emptyList()else listOf(left,right,collapse).filter {
-        it.visibility==VISIBLE && (it!==right || ready || prompt)
+        it.visibility==VISIBLE && (it!==right || ready || prompt) && (it!==left || frame.preedit.isNotEmpty())
     }.map {Rect(it.left,it.top,it.right,it.bottom)}
     private fun render(){
         if(fullscreenMode||captureCollapsed)return
         val w=if(width>0)width else resources.displayMetrics.widthPixels
-        left.visibility=if(frame.preedit.isNotEmpty()&&expanded!=2)VISIBLE else INVISIBLE
+        val preview=frame.preedit.isEmpty()&&completion.isNotEmpty()
+        left.visibility=if((frame.preedit.isNotEmpty()||preview)&&expanded!=2)VISIBLE else INVISIBLE
         right.visibility=if(suggestion.isNotEmpty()&&expanded!=1)VISIBLE else INVISIBLE
         preedit.visibility=left.visibility;ai.visibility=right.visibility;ai.isEnabled=ready||prompt
         preedit.textSize=if(expanded==1)27f else 18f;ai.textSize=if(expanded==2)25f else 16f
@@ -100,6 +103,9 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
             override fun updateDrawState(ds:android.text.TextPaint){ds.isUnderlineText=false}
         },range.first,range.last+1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         preedit.movementMethod=if(expanded==1)LinkMovementMethod.getInstance()else null;preedit.text=styled
+        if(preview){preedit.text="预览 · $completion";preedit.ellipsize=TextUtils.TruncateAt.END}
+        preedit.setTextColor(if(preview)0xffdce0e8.toInt()else Color.WHITE)
+        preedit.contentDescription=if(preview)"AI补全预览，尚未输入；点键盘铅笔采用"else"拼音预编辑，点按展开编辑"
         val sparkle=if(prompt || suggestion.isEmpty())null else context.getDrawable(R.drawable.lucide_sparkles)!!.mutate().apply {setTint(Color.WHITE);setBounds(0,0,dp(12),dp(12))}
         ai.setCompoundDrawables(sparkle,null,null,null);ai.compoundDrawablePadding=dp(4)
         ai.text=suggestion;ai.contentDescription=if(prompt)"写作指令，点按展开查看"else if(ready)"采用 AI 建议，长按设置"else"AI 正在生成"
@@ -108,7 +114,7 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
         layoutParams?.let {if(it.height!=height){it.height=height;layoutParams=it}}
         val rightWidth=if(right.visibility!=VISIBLE)0 else if(expanded==2)w else (ai.paint.measureText(suggestion)+dp(if(sparkle==null)20 else 36)).toInt().coerceIn(dp(52),w/2)
         val leftMax=if(rightWidth>0)w-rightWidth-dp(8) else w
-        val leftWidth=if(expanded==1)w else (preedit.paint.measureText(frame.preedit)+dp(20)).toInt().coerceIn(dp(36),leftMax.coerceAtLeast(dp(36)))
+        val leftWidth=if(expanded==1)w else (preedit.paint.measureText(preedit.text.toString())+dp(20)).toInt().coerceIn(dp(36),leftMax.coerceAtLeast(dp(36)))
         left.layoutParams=LayoutParams(leftWidth,if(expanded==1)height else dp(32),Gravity.LEFT or Gravity.BOTTOM)
         right.layoutParams=LayoutParams(rightWidth.coerceAtLeast(1),if(expanded==2)height else dp(40),Gravity.RIGHT or Gravity.BOTTOM)
         collapse.visibility=if(expanded==0)GONE else VISIBLE
