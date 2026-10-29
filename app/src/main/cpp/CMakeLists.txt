@@ -3,6 +3,12 @@ project(modularime LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+# A debuggable APK still needs an optimized decoder under sustained composition.
+# Keep debug symbols and normal floating-point semantics; Release keeps its flags.
+option(IME_OPTIMIZE_NATIVE "Optimize native engines in debuggable builds" ON)
+if(IME_OPTIMIZE_NATIVE)
+  add_compile_options("$<$<CONFIG:Debug>:-O2>")
+endif()
 get_filename_component(DEPS "${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/src" ABSOLUTE)
 if(NOT EXISTS "${DEPS}/librime/src/rime_api.h")
   message(FATAL_ERROR "Pinned source dependencies missing; run python3 tools/prepare.py")
