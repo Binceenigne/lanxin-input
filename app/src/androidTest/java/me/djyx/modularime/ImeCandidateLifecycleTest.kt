@@ -58,11 +58,15 @@ class ImeCandidateLifecycleTest {
         root.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(2400,View.MeasureSpec.AT_MOST))
         root.layout(0,0,root.measuredWidth,root.measuredHeight)
     }
-    private inner class Fixture(val mode:InputMode){
+    private inner class Fixture(val mode:InputMode,ordinaryEditor:Boolean=false){
         val base=instrumentation.targetContext
         val prefix="ime-lifecycle-${UUID.randomUUID()}-";val names=mutableSetOf<String>()
         val context=object:ContextWrapper(base){override fun getSharedPreferences(name:String,mode:Int)=base.getSharedPreferences(prefix+name,mode).also {names+=prefix+name}}
-        val service=ModularImeService()
+        val service=if(ordinaryEditor)object:ModularImeService(){
+            override fun getCurrentInputEditorInfo()=EditorInfo().apply {
+                inputType=android.text.InputType.TYPE_CLASS_TEXT;packageName=base.packageName
+            }
+        }else ModularImeService()
         val prefs=AppPrefs(context)
         val feedback=Feedback(context,prefs)
         val engine=RimeEngine(base)
@@ -101,8 +105,8 @@ class ImeCandidateLifecycleTest {
             names.forEach {base.deleteSharedPreferences(it)}
         }
     }
-    private fun fixture(mode:InputMode,block:(Fixture)->Unit){
-        val fixture=main {Fixture(mode)}
+    private fun fixture(mode:InputMode,ordinaryEditor:Boolean=false,block:(Fixture)->Unit){
+        val fixture=main {Fixture(mode,ordinaryEditor)}
         try{block(fixture)}finally{main {fixture.close()}}
     }
     private fun startRime(fixture:Fixture){
@@ -135,8 +139,11 @@ class ImeCandidateLifecycleTest {
         waitFor("Resumed native selection or the next ordered key was lost"){fixture.editor.text.toString()=="你好"&&fixture.frame.raw=="n"&&fixture.pending()==0}
         assertEquals(handle,handleField.getLong(fixture.engine))
     }
-    @Test fun confirmedWordLeavesNoOldCandidateWhileAssociationsAreStillLoading()=fixture(InputMode.ZH26){fixture->
+    @Test fun confirmedWordLeavesNoOldCandidateWhileAssociationsAreStillLoading()=fixture(InputMode.ZH26,true){fixture->
+        // Avoid unrelated speech/ink prewarming, then exercise a normal text field.
+        main {fixture.prefs.put("private",true)}
         startRime(fixture)
+        main {fixture.prefs.put("private",false)}
         val release=CountDownLatch(1)
         val worker=AssociationEngine::class.java.getDeclaredField("worker").apply {isAccessible=true}.get(fixture.associations) as ExecutorService
         worker.execute {release.await(20,TimeUnit.SECONDS)}

@@ -23,7 +23,7 @@ import me.djyx.modularime.settings.MainActivity
 import me.djyx.modularime.speech.*
 import me.djyx.modularime.ui.*
 
-class ModularImeService:InputMethodService() {
+open class ModularImeService:InputMethodService() {
     private lateinit var prefs:AppPrefs
     private lateinit var feedback:Feedback
     private lateinit var engine:RimeEngine
