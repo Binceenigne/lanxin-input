@@ -11,11 +11,14 @@
 #include <vector>
 #include <stdexcept>
 #include <cstring>
+#include "rime_correction_weights.h"
 namespace {
 std::mutex lock;
 RimeApi* api=nullptr;
 bool initialized=false;
 std::string shared_dir,user_dir;
+struct WeightedSession { bool learning; modular_ime::CorrectionWeights weights; };
+std::map<RimeSessionId,WeightedSession> weighted_sessions;
 std::string fromJava(JNIEnv* env,jstring value) {
   if(!value) return {};
   // Paths/schema IDs are ASCII or UTF-8. Convert via Java UTF-8 instead of modified UTF-8.
@@ -145,7 +148,8 @@ Java_me_djyx_modularime_engine_RimeNative_createSession(JNIEnv* env,jobject,jstr
   if(!initialized){error(env,"Rime is not initialized");return 0;}
   auto s=api->create_session();auto id=fromJava(env,schema);
   if(!s||!api->select_schema(s,id.c_str())){if(s)api->destroy_session(s);error(env,"Rime schema unavailable; deployment may have failed");return 0;}
-  api->set_option(s,"ascii_mode",false);return (jlong)s;
+  api->set_option(s,"ascii_mode",false);
+  weighted_sessions[s]={id=="modular_zh",{}};return (jlong)s;
 }
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_me_djyx_modularime_engine_RimeNative_command(JNIEnv* env,jobject,jlong handle,jint op,jint value) {
@@ -153,6 +157,8 @@ Java_me_djyx_modularime_engine_RimeNative_command(JNIEnv* env,jobject,jlong hand
   auto s=(RimeSessionId)handle;
   if(!initialized||!s||!api->find_session(s)){error(env,"Expired input session");return nullptr;}
   try {
+    const auto weights=weighted_sessions.find(s);
+    modular_ime::CorrectionWeightsScope learned(weights==weighted_sessions.end()?nullptr:&weights->second.weights);
     bool handled=true;std::string raw_commit;
     switch(op) {
       case 0: break;
@@ -184,7 +190,26 @@ Java_me_djyx_modularime_engine_RimeNative_command(JNIEnv* env,jobject,jlong hand
 }
 extern "C" JNIEXPORT void JNICALL
 Java_me_djyx_modularime_engine_RimeNative_destroySession(JNIEnv*,jobject,jlong handle) {
-  std::lock_guard<std::mutex> guard(lock);if(initialized && handle)api->destroy_session((RimeSessionId)handle);
+  std::lock_guard<std::mutex> guard(lock);weighted_sessions.erase((RimeSessionId)handle);if(initialized && handle)api->destroy_session((RimeSessionId)handle);
+}
+extern "C" JNIEXPORT jint JNICALL
+Java_me_djyx_modularime_engine_RimeNative_setCorrectionWeights(JNIEnv* env,jobject,jlong handle,jstring serialized) {
+  std::lock_guard<std::mutex> guard(lock);
+  try {
+    auto found=weighted_sessions.find((RimeSessionId)handle);
+    if(!initialized||found==weighted_sessions.end()||!api->find_session((RimeSessionId)handle))throw std::runtime_error("Expired correction session");
+    auto parsed=modular_ime::ParseCorrectionWeights(fromJava(env,serialized));
+    found->second.weights=found->second.learning?std::move(parsed):modular_ime::CorrectionWeights{};
+    return (jint)found->second.weights.size();
+  }catch(...){error(env,"Invalid correction learning state");return -1;}
+}
+extern "C" JNIEXPORT jdouble JNICALL
+Java_me_djyx_modularime_engine_RimeNative_correctionBoost(JNIEnv* env,jobject,jlong handle,jstring rule) {
+  std::lock_guard<std::mutex> guard(lock);
+  auto found=weighted_sessions.find((RimeSessionId)handle);const auto key=fromJava(env,rule);
+  if(found==weighted_sessions.end()||!modular_ime::ValidCorrectionRule(key))return 0;
+  modular_ime::CorrectionWeightsScope learned(&found->second.weights);
+  return modular_ime::CorrectionBoost(key[0],key[1],key[2]);
 }
 extern "C" JNIEXPORT jint JNICALL
 Java_me_djyx_modularime_engine_RimeNative_exportUserDictionary(JNIEnv* env,jobject,jstring file) {
@@ -192,7 +217,7 @@ Java_me_djyx_modularime_engine_RimeNative_exportUserDictionary(JNIEnv* env,jobje
   try {
     // Kotlin has invalidated every handle before entering this call; release sessions even if
     // a later API/path precondition fails, so no unreachable live session retains a database.
-    if(initialized)api->cleanup_all_sessions();
+    if(initialized)api->cleanup_all_sessions();weighted_sessions.clear();
     auto levers=user_dictionary_api();auto destination=private_transfer_file(env,file);
     // No learned database is an honest empty export, not a fabricated starter dictionary.
     if(!user_dictionary_exists(levers))return 0;
@@ -208,7 +233,7 @@ extern "C" JNIEXPORT jint JNICALL
 Java_me_djyx_modularime_engine_RimeNative_importUserDictionary(JNIEnv* env,jobject,jstring file) {
   std::lock_guard<std::mutex> guard(lock);
   try {
-    if(initialized)api->cleanup_all_sessions();
+    if(initialized)api->cleanup_all_sessions();weighted_sessions.clear();
     auto levers=user_dictionary_api();auto source=private_transfer_file(env,file);
     if(std::filesystem::file_size(source)>kMaxUserDictionaryBytes)throw std::runtime_error("Import limit");
     int count=levers->import_user_dict("modular_zh",source.c_str());
@@ -218,5 +243,5 @@ Java_me_djyx_modularime_engine_RimeNative_importUserDictionary(JNIEnv* env,jobje
 }
 extern "C" JNIEXPORT void JNICALL
 Java_me_djyx_modularime_engine_RimeNative_shutdown(JNIEnv*,jobject) {
-  std::lock_guard<std::mutex> guard(lock);if(initialized){api->cleanup_all_sessions();api->finalize();initialized=false;}
+  std::lock_guard<std::mutex> guard(lock);weighted_sessions.clear();if(initialized){api->cleanup_all_sessions();api->finalize();initialized=false;}
 }

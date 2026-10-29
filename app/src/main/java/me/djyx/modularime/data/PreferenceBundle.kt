@@ -87,7 +87,7 @@ object PreferenceBundle {
         if("usage" in selected)result["usage"]=JSONObject().also {obj->usageKeys.forEach {obj.put(it,PaletteUsage(prefs.getString(it,"").orEmpty()).serialize())}}
         if("dictionaries" in selected){
             val counts=LocalStore(context).englishCounts();require(counts.size<=5000)
-            result["dictionaries"]=JSONObject().put("englishCounts",JSONObject(counts)).put("aiWordMemory",AiWordMemory(context).snapshot())
+            result["dictionaries"]=JSONObject().put("englishCounts",JSONObject(counts)).put("aiWordMemory",AiWordMemory(context).snapshot()).put("correctionMemory",CorrectionMemory(context).snapshot())
         }
         return Contents(result).also {validate(it)}
     }
@@ -103,11 +103,12 @@ object PreferenceBundle {
             }}
             "dictionaries"->{
                 val keys=obj.keys().asSequence().toSet()
-                require("englishCounts" in keys && keys.all {it in setOf("englishCounts","rimeUserDictionary","aiWordMemory")})
+                require("englishCounts" in keys && keys.all {it in setOf("englishCounts","rimeUserDictionary","aiWordMemory","correctionMemory")})
                 val words=obj.getJSONObject("englishCounts");require(words.length()<=5000)
                 words.keys().forEach {word->require(word.matches(Regex("[a-z']{1,32}")));val count=words.get(word);require(count is Int && count in 1..100000)}
                 if(obj.has("rimeUserDictionary")){require(obj.get("rimeUserDictionary") is String);RimeEngine.validateUserDictionary(obj.getString("rimeUserDictionary"))}
                 if(obj.has("aiWordMemory"))AiWordMemory.validateSnapshot(obj.getJSONObject("aiWordMemory"))
+                if(obj.has("correctionMemory")){require(obj.get("correctionMemory") is String);CorrectionMemory.validate(obj.getString("correctionMemory"))}
             }
         }}
     }
@@ -161,12 +162,13 @@ object PreferenceBundle {
         if("usage" in restored)changes["paletteLearningReset"]=prefs.getInt("resetLearning",0)
         val personal=context.getSharedPreferences("personal",Context.MODE_PRIVATE)
         val oldSettings=changes.keys.associateWith {prefs.all[it]}
-        val oldWords=personal.all.filterKeys {it.startsWith("en.") || it==AiWordMemory.PREF_KEY}
+        val oldWords=personal.all.filterKeys {it.startsWith("en.") || it==AiWordMemory.PREF_KEY || it==CorrectionMemory.PREF_KEY}
         val dictionary=if("dictionaries" in restored)contents.sections.getValue("dictionaries")else null
         val words=dictionary?.getJSONObject("englishCounts")
         val wordChanges:Map<String,Any?> = if(words==null)emptyMap()else
-            (oldWords.keys+words.keys().asSequence().map {"en.$it"}.toSet()+AiWordMemory.PREF_KEY).associateWith {key->
+            (oldWords.keys+words.keys().asSequence().map {"en.$it"}.toSet()+AiWordMemory.PREF_KEY+CorrectionMemory.PREF_KEY).associateWith {key->
                 if(key==AiWordMemory.PREF_KEY)dictionary?.optJSONObject("aiWordMemory")?.toString()
+                else if(key==CorrectionMemory.PREF_KEY)dictionary?.optString("correctionMemory")?.takeIf {dictionary.has("correctionMemory")}
                 else if(words.has(key.removePrefix("en.")))words.getInt(key.removePrefix("en."))else null
             }
         fun writeLocalGroups():Set<String>{

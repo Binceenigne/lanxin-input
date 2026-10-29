@@ -58,15 +58,22 @@ class LongInputPerformanceTest {
         val rounds=(args.getString("longInputRounds")?.toIntOrNull()?:1).coerceIn(1,3)
         val maxLength=(args.getString("longInputMax")?.toIntOrNull()?:96).coerceIn(32,192)
         val stage=args.getString("longInputStage","all");require(stage in setOf("all","jni","queue"))
+        val correctionMode=args.getString("longInputCorrectionWeights","none");require(correctionMode in setOf("none","empty","full"))
         val metrics=Metrics();val fingerprints=JSONObject();val engine=RimeEngine(instrumentation.targetContext)
         val epoch=99_700_000L;var revision=0L
         val overall=SystemClock.elapsedRealtimeNanos()
         try {
-            await<EngineFrame> {engine.start(SessionStamp(epoch,revision),InputMode.ZH26,false,result=it)}
+            await<EngineFrame> {engine.start(SessionStamp(epoch,revision),InputMode.ZH26,correctionMode!="none",result=it)}
             val field=RimeEngine::class.java.getDeclaredField("handle").apply {isAccessible=true}
             val handle=field.getLong(engine);assertTrue(handle!=0L)
             // Start/clear all execute on the ordered worker before direct JNI timing begins.
             await<EngineFrame> {engine.command(SessionStamp(epoch,++revision),4,result=it)}
+            if(correctionMode!="none"){
+                val rules=if(correctionMode=="empty")""else (0 until 26).flatMap {first->(1..5).map {delta->
+                    "${if((first+delta)%2==0)'s'else't'}${'a'+first}${'a'+(first+delta)%26}\t2.0"
+                }}.take(128).joinToString("\n")
+                assertEquals(if(correctionMode=="empty")0 else 128,RimeNative.setCorrectionWeights(handle,rules))
+            }
             "nihao".forEach {RimeNative.command(handle,1,it.code)};RimeNative.command(handle,7,0)
             if(stage!="queue"){
                 val before=stats();val phase=SystemClock.elapsedRealtimeNanos()
@@ -126,7 +133,7 @@ class LongInputPerformanceTest {
             }
         }finally {engine.close()}
         metrics.ms("total_ms",SystemClock.elapsedRealtimeNanos()-overall)
-        val report=JSONObject().put("schema",1).put("max_length",maxLength).put("rounds",rounds).put("stage",stage)
+        val report=JSONObject().put("schema",1).put("max_length",maxLength).put("rounds",rounds).put("stage",stage).put("correction_weights",correctionMode)
             .put("debuggable",BuildConfig.DEBUG).put("abi",android.os.Build.SUPPORTED_ABIS[0])
             .put("candidate_fingerprints",fingerprints).put("metrics",metrics.json())
         instrumentation.sendStatus(2,Bundle().apply {putString("stream","LONG_INPUT_PERF_JSON $report\n")})

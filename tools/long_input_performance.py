@@ -16,6 +16,7 @@ def main():
     parser.add_argument('--stage', choices=('all', 'jni', 'queue'), default='all')
     parser.add_argument('--length', type=int, default=96, choices=range(32,193))
     parser.add_argument('--rounds', type=int, default=1, choices=(1,2,3))
+    parser.add_argument('--correction-weights', choices=('none','empty','full'), default='none', help='none: existing private-schema baseline; empty/full: same learning schema with zero/128 aggregate rules')
     parser.add_argument('--timeout', type=int, default=900)
     parser.add_argument('--apk',type=Path,default=ROOT/'app/build/outputs/apk/debug/app-debug.apk',help='Actual installed APK; IDE ABI builds use intermediates/apk, not outputs/apk')
     args = parser.parse_args()
@@ -35,7 +36,7 @@ def main():
     run('shell','am','force-stop','me.djyx.modularime')
     output=run('shell','am','instrument','-w','-r','-e','class','me.djyx.modularime.LongInputPerformanceTest',
         '-e','benchmarkLongInput','true','-e','longInputStage',args.stage,'-e','longInputMax',str(args.length),
-        '-e','longInputRounds',str(args.rounds),'me.djyx.modularime.test/androidx.test.runner.AndroidJUnitRunner',timeout=args.timeout)
+        '-e','longInputRounds',str(args.rounds),'-e','longInputCorrectionWeights',args.correction_weights,'me.djyx.modularime.test/androidx.test.runner.AndroidJUnitRunner',timeout=args.timeout)
     payload=[line.split('LONG_INPUT_PERF_JSON ',1)[1] for line in output.splitlines() if 'LONG_INPUT_PERF_JSON ' in line]
     if len(payload)!=1 or 'FAILURES!!!' in output or not re.search(r'OK \(\d+ tests?\)',output):
         raise RuntimeError('Diagnostic failed; arbitrary device output was not persisted')

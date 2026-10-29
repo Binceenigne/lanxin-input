@@ -77,6 +77,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     private var selectionButton:TextView?=null
     private var aiGhostAvailable=false
     private var aiCandidateText=""
+    private var aiCandidateFirst=false
     private var aiCandidateTap:(()->Unit)?=null
     private var candidateSlot:(()->Unit)?=null
     private val candidateLayer=FrameLayout(context)
@@ -260,7 +261,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     }
     private fun bindCandidates(items:List<Cell>,end:String,raw:String){
         val cells=items.toMutableList()
-        if(aiCandidateText.isNotEmpty())cells.add(minOf(1,cells.size),Cell(aiCandidateText,theme.accent2.toInt(),"AI 入口：$aiCandidateText，点按打开，长按设置",{aiCandidateTap?.invoke()},{feedback.tap(this,"flick");action("ai_settings:wake")},true))
+        if(aiCandidateText.isNotEmpty())cells.add(if(aiCandidateFirst)0 else minOf(1,cells.size),Cell(aiCandidateText,theme.accent2.toInt(),"AI 入口：$aiCandidateText，点按打开，长按设置",{aiCandidateTap?.invoke()},{feedback.tap(this,"flick");action("ai_settings:wake")},true))
         candidateBinding++
         if(candidateScroll.parent==null)candidateLayer.addView(candidateScroll,FrameLayout.LayoutParams(-1,-1))
         while(candidateLabels.size<cells.size){val label=CandidateLabel();candidateLabels.add(label);candidateRow.addView(label,LayoutParams(-2,-1))}
@@ -278,17 +279,18 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     }
     private fun resetCandidateScroll(){candidateScroll.fling(0);candidateScroll.computeScroll();candidateScroll.scrollTo(0,0)}
     /** Separate AI item; real-engine indices, local order and the fixed 42dp slot are untouched. */
-    fun setKeywordEntry(text:String,onTap:()->Unit)=setAiCandidate(text,onTap)
-    fun setAiCandidate(text:String,onTap:()->Unit){
+    fun setKeywordEntry(text:String,onTap:()->Unit)=bindAiCandidate(text,onTap,true)
+    fun setAiCandidate(text:String,onTap:()->Unit)=bindAiCandidate(text,onTap,false)
+    private fun bindAiCandidate(text:String,onTap:()->Unit,first:Boolean){
         if(text.isEmpty()){clearAiCandidate();return}
         aiCandidateTap=onTap
-        if(text==aiCandidateText)return
-        aiCandidateText=text
+        if(text==aiCandidateText&&first==aiCandidateFirst)return
+        aiCandidateText=text;aiCandidateFirst=first
         if(panel.isEmpty() || panel=="ink")renderCandidateSlot()
     }
     fun clearAiCandidate(){
         if(aiCandidateText.isEmpty())return
-        aiCandidateText="";aiCandidateTap=null
+        aiCandidateText="";aiCandidateTap=null;aiCandidateFirst=false
         if(candidateSlot!=null && (panel.isEmpty() || panel=="ink"))renderCandidateSlot()
     }
     /** Update existing enter keys in place, including the handwriting panel. */

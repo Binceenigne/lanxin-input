@@ -178,7 +178,9 @@ class RimeEngine(private val context: Context) {
                 destroyHandle()
                 val schema="modular_"+(if(mode==InputMode.ZH9) "t9" else "zh")+(if(learn) "" else "_private")
                 handle=RimeNative.createSession(schema);epoch=stamp.epoch;handleGeneration=sessionGeneration
-                check(handle!=0L);decode(RimeNative.command(handle,0,0))
+                check(handle!=0L)
+                RimeNative.setCorrectionWeights(handle,me.djyx.modularime.data.CorrectionMemory(context).nativeWeights(learn&&mode==InputMode.ZH26))
+                decode(RimeNative.command(handle,0,0))
             }
             busy=false
             val generation=sessionGeneration
@@ -195,6 +197,13 @@ class RimeEngine(private val context: Context) {
             }
             val generation=sessionGeneration
             main.post {if(!closed.get() && generation==sessionGeneration)result(outcome)}
+        }
+    }
+    fun updateCorrectionWeights(stamp:SessionStamp,serialized:String){
+        if(closed.get())return
+        worker.execute {
+            if(stamp.epoch==epoch&&handle!=0L&&handleGeneration==sessionGeneration)
+                runCatching {RimeNative.setCorrectionWeights(handle,serialized)}
         }
     }
     fun finish() {

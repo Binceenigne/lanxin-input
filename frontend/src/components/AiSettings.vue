@@ -83,8 +83,8 @@ function saveKey() { if (send('saveKey', { value: apiKey.value })) { apiKey.valu
   </section>
   <section id="ai-feature-wake" class="ai-feature-section" tabindex="-1" :class="{ targeted: feature === 'wake' }" aria-labelledby="ai-wake-title">
     <div class="section-heading"><h2 id="ai-wake-title">关键词唤醒</h2><span>统一动作规则</span></div>
-    <div class="surface"><Control name="aiWake" label="允许关键词唤醒" detail="拼音或手写候选匹配关键词时，在候选栏提供 AI 入口；点按入口后才执行对应动作。普通选词和空格不会自动打开 AI。"/>
-      <div class="setting-field"><p class="setting-detail">“小蓝”“小兰”默认打开面板，“写作”进入写作，“回复”进入回复。每条规则可单独关闭；仍遵守应用授权与敏感输入限制。</p>
+    <div class="surface"><Control name="aiWake" label="允许关键词唤醒" detail="拼音或手写在候选首位提供带星标的 AI 入口，点按后才激活。主动语音以唤醒词开头时接管后续要求，识别结束后开始生成；指令不写入聊天框。仍需当前应用的 AI 授权。"/>
+      <div class="setting-field"><p class="setting-detail">支持“小蓝”“小兰”和“你好小兰”等称呼。“助手指令”与“写作”会收集后续要求，流式写入一条结果；停止保留已写入文字。每条规则可单独关闭，不在后台监听。</p>
         <div v-for="(rule, index) of wakeDraft" :key="index" class="wake-rule">
           <label class="sr-only" :for="`wake-word-${index}`">唤醒词 {{ index + 1 }}</label><input :id="`wake-word-${index}`" v-model="rule.word" :disabled="!native" maxlength="24" placeholder="唤醒词" autocomplete="off">
           <label class="sr-only" :for="`wake-action-${index}`">对应动作 {{ index + 1 }}</label><select :id="`wake-action-${index}`" v-model="rule.action" :disabled="!native"><option v-for="[id, label] of wakeActionOptions" :key="id" :value="id">{{ label }}</option></select>

@@ -22,6 +22,29 @@ import java.util.zip.ZipOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class PreferenceBundleTest {
+    @Test fun correctionHabitsAndPermanentWeightsRoundTripAndClearWithPersonalLearning()=isolated {context->
+        var time=0L;val memory=me.djyx.modularime.data.CorrectionMemory(context,now={time})
+        repeat(15){time=it*86_400_000L;memory.record(listOf("sbn","tne"),true)}
+        val saved=memory.snapshot();assertTrue(saved.split('\n').all {it.split('\t')[6].toDouble()>0})
+        val archive=encoded(PreferenceBundle.snapshot(context,setOf("dictionaries")))
+        val local=me.djyx.modularime.data.LocalStore(context)
+        try {
+            local.clearEnglish();assertEquals("",memory.snapshot())
+            PreferenceBundle.restore(context,PreferenceBundle.read(archive.inputStream()),setOf("dictionaries"))
+            assertEquals(saved,memory.snapshot());assertEquals("",memory.nativeWeights(false))
+            val before=memory.snapshot();assertFalse(memory.record(listOf("sbn"),false));assertEquals(before,memory.snapshot())
+            // Restoring an old dictionary archive must clear habits absent from that archive.
+            PreferenceBundle.restore(context,PreferenceBundle.Contents(mapOf("dictionaries" to JSONObject().put("englishCounts",JSONObject()))),setOf("dictionaries"))
+            assertEquals("",memory.snapshot())
+        }finally{local.close()}
+    }
+    @Test fun forgedPermanentCorrectionEvidenceRejectsTheWholeArchiveBeforeWriting()=isolated {context->
+        val prefs=context.getSharedPreferences("preferences",0);prefs.edit().putInt("rowHeight",54).commit()
+        val dictionary=JSONObject().put("englishCounts",JSONObject()).put("correctionMemory","1\t1.0\t672\t0\t1\t14\t2.0\tsbn")
+        val data=PreferenceBundle.Contents(mapOf("settings" to JSONObject().put("rowHeight",60),"dictionaries" to dictionary))
+        mustReject {PreferenceBundle.restore(context,data,setOf("settings","dictionaries"))}
+        assertEquals(54,prefs.getInt("rowHeight",0));assertFalse(context.getSharedPreferences("personal",0).contains("correctionMemory"))
+    }
     @Test fun repeatedBottomActionsSurviveBackupRestore()=isolated {context->
         val contents=PreferenceBundle.Contents(mapOf("settings" to JSONObject().put("bottomActions","clipboard,hide,clipboard")))
         val decoded=PreferenceBundle.read(encoded(contents).inputStream())

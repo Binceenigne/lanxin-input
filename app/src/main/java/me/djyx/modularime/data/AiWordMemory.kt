@@ -37,7 +37,7 @@ class AiWordMemory(context:Context,private val now:()->Long=System::currentTimeM
         }
         private fun parse(obj:JSONObject,now:()->Long):AiWordHistory {
             require(obj.keys().asSequence().toSet()==setOf("version","words","spell","inline") && obj.get("version")==1)
-            require(obj.get("words") is String);val words=obj.getString("words");require(words.length<=100000)
+            require(obj.get("words") is String);val words=obj.getString("words");require(words.length<=196608)
             val counts=AiWordHistory.Kind.values().associateWith {kind->
                 val count=obj.getJSONObject(kind.id);require(count.keys().asSequence().toSet()==setOf("shown","accepted"))
                 fun number(key:String):Long {val value=count.get(key);require(value is Int || value is Long);return (value as Number).toLong()}

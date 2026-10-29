@@ -10,6 +10,8 @@ class VoicePanel(private val ui:KeyboardRoot,private val language:()->String,pri
     private val content=LinearLayout(ui.context).apply {orientation=LinearLayout.VERTICAL}
     private val status=ui.label("点击开始录音",13f).apply {gravity=Gravity.CENTER}
     private val wave=VoiceWaveView(ui.context,ui.theme.label.toInt())
+    private val prompt=ui.label("",15f).apply {maxLines=3;visibility=View.GONE;setPadding(ui.dp(16),ui.dp(4),ui.dp(16),ui.dp(4))}
+    private var assistant=false
     private val control=ui.button("开始录音"){if(recording){controlStop()}else start()}
     var recording=false;private set
     private val languages=linkedMapOf("keyboard" to "随键盘","auto" to "自动","zh" to "普通话","en" to "English")
@@ -17,6 +19,7 @@ class VoicePanel(private val ui:KeyboardRoot,private val language:()->String,pri
     private fun header(){ui.centerHeader(languages[language()].orEmpty()){showLanguages()}}
     private fun showContent(){
         content.removeAllViews();content.addView(status,LinearLayout.LayoutParams(-1,ui.dp(32)))
+        content.addView(prompt,LinearLayout.LayoutParams(-1,-2))
         content.addView(wave,LinearLayout.LayoutParams(-1,0,1f));content.addView(control,LinearLayout.LayoutParams(-1,ui.dp(48)));header()
     }
     private fun showLanguages(){
@@ -29,8 +32,19 @@ class VoicePanel(private val ui:KeyboardRoot,private val language:()->String,pri
         languages.forEach {(id,label)->list.addView(ui.button(label){choose(id);showContent()}.apply {isSelected=id==language();if(isSelected)setTextColor(ui.theme.accent2.toInt())},LinearLayout.LayoutParams(-1,ui.dp(52)))}
     }
     private fun controlStop(){control.isEnabled=false;control.text="正在完成…";stop()}
-    fun began(){recording=true;control.isEnabled=true;control.text="说完了";status.text="准备识别"}
+    fun began(){transcription();recording=true;control.isEnabled=true;control.text="说完了";status.text="准备识别"}
     fun ended(){recording=false;wave.level(0f);control.isEnabled=true;control.text="开始录音"}
     fun status(text:String){status.text=text}
     fun level(value:Float){wave.level(value)}
+    fun awaitPrompt(){ended();assistantPrompt("");control.text="继续说要求"}
+    fun assistantPrompt(text:String){
+        assistant=true;status.setTextColor(ui.theme.accent2.toInt());status.text="助手已唤醒 · 继续说你的要求"
+        val icon=androidx.appcompat.content.res.AppCompatResources.getDrawable(ui.context,me.djyx.modularime.R.drawable.lucide_sparkles)!!.mutate().apply {setTint(ui.theme.accent2.toInt());setBounds(0,0,ui.dp(16),ui.dp(16))}
+        status.setCompoundDrawables(icon,null,null,null);status.compoundDrawablePadding=ui.dp(5)
+        prompt.visibility=View.VISIBLE;prompt.text=text.ifBlank {"说完后自动开始写作，指令不会写入聊天框"}
+    }
+    fun transcription(){
+        if(!assistant)return
+        assistant=false;status.setTextColor(ui.theme.muted.toInt());status.setCompoundDrawables(null,null,null,null);prompt.visibility=View.GONE;prompt.text=""
+    }
 }

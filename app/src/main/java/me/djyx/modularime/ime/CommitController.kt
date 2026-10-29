@@ -95,7 +95,7 @@ class CommitController(private val connection:()->InputConnection?) {
         return ObservedCommit(submitted,verified)
     }
     fun finish(){if(hasGhost){discardGhost();return};connection()?.finishComposingText();composing="";ownedComposition=null}
-    fun forget(){composing="";ownedComposition=null;ghostState=null;hostGhostState=null;selectionMode(false)}
+    fun forget(){composing="";ownedComposition=null;ghostState=null;hostGhostState=null;streamAcks.clear();selectionMode(false)}
     fun delete(){val c=connection()?:return
         val selected=c.getSelectedText(0)
         if(!selected.isNullOrEmpty()){c.commitText("",1);return}
@@ -127,7 +127,8 @@ class CommitController(private val connection:()->InputConnection?) {
                 text.substring(relative,last-offset)==expected
         }
     }
-    private data class HostGhost(val owner:InputConnection,val start:Int,val text:String)
+    private data class HostGhost(val owner:InputConnection,val start:Int,val text:String,val live:Boolean=false)
+    private val streamAcks=linkedSetOf<Pair<Int,Int>>()
     private var hostGhostState:HostGhost?=null
     val hasHostGhost get()=hostGhostState!=null
     private var ghostState:Ghost?=null
@@ -173,15 +174,39 @@ class CommitController(private val connection:()->InputConnection?) {
         return accepted
     }
     fun discardGhost():Boolean {ghostState=null;return if(hasHostGhost)discardHostGhost()else true}
+    /** An explicitly requested assistant write is host text; ordinary AI completion stays visual. */
+    fun stream(text:String):Boolean=if(ghostState==null&&(hostGhostState==null||hostGhostState?.live==true))hostGhost(text,null)else false
+    fun finishStream():Boolean {
+        val state=hostGhostState?.takeIf {it.live}?:return false
+        val accepted=acceptHostGhost()
+        if(!accepted){
+            // Cursor movement must not leave our old composing span active for the next key.
+            // Only end a still-owned range in the same editor; never delete/reselect user edits.
+            val c=connection()
+            if(c===state.owner&&snapshot(c)?.let {matchesHostGhost(it,state,false)}==true)c.finishComposingText()
+            clearHostGhost(state)
+        }
+        return accepted
+    }
+    fun consumeStreamAck(start:Int,end:Int):Boolean {
+        val state=hostGhostState?.takeIf {it.live}?:return false
+        if(start to end !in streamAcks && (start!=state.start+state.text.length||end!=start))return false
+        val c=connection();if(c!==state.owner)return false
+        val current=snapshot(c)?:return false
+        if(!matchesHostGhost(current,state,true))return false
+        streamAcks.remove(start to end);return true
+    }
+    private fun streamAck(start:Int,end:Int){if(streamAcks.size>=24)streamAcks.remove(streamAcks.first());streamAcks.add(start to end)}
     private fun matchesHostGhost(value:Snapshot,state:HostGhost,requireCaret:Boolean)=
         value.rangeMatches(state.start,state.start+state.text.length,state.text) &&
             (!requireCaret || value.absoluteStart==state.start+state.text.length && value.absoluteEnd==state.start+state.text.length)
     private fun clearHostGhost(state:HostGhost){
         if(hostGhostState===state)hostGhostState=null
+        if(state.live)streamAcks.clear()
         if(composing==state.text)composing=""
     }
     /** A reversible host preview; the model never owns any text outside this exact range. */
-    private fun hostGhost(text:String,color:Int=0xff8a8f98.toInt()):Boolean {
+    private fun hostGhost(text:String,color:Int?=0xff8a8f98.toInt()):Boolean {
         if(text.isEmpty() || (composing.isNotEmpty()&&!hasGhost))return false
         val c=connection()?:return false
         val previous=hostGhostState
@@ -191,19 +216,22 @@ class CommitController(private val connection:()->InputConnection?) {
         if(previous!=null && !matchesHostGhost(value,previous,true))return false
         val start=previous?.start?:value.absoluteEnd
         if(start.toLong()+text.length>Int.MAX_VALUE)return false
-        val styled=android.text.SpannableString(text).apply {setSpan(android.text.style.ForegroundColorSpan(color),0,length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)}
+        val live=color==null
+        val styled:CharSequence=if(color==null)text else android.text.SpannableString(text).apply {setSpan(android.text.style.ForegroundColorSpan(color),0,length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)}
         val last=start+(previous?.text?.length?:0)
         c.beginBatchEdit()
         try {
             // Remote InputConnection booleans acknowledge dispatch, not the host's result.
             // Select and read back the old range even if the host already ended composition.
             if(previous!=null){
+                if(live){streamAck(previous.start+previous.text.length,previous.start+previous.text.length);streamAck(start,last)}
                 if(!c.finishComposingText() || !c.setSelection(start,last))return false
                 val selected=snapshot(c)?:return false
                 if(selected.absoluteStart!=start || selected.absoluteEnd!=last || !matchesHostGhost(selected,previous,false))return false
             }
+            if(live)streamAck(start+text.length,start+text.length)
             if(!c.setComposingText(styled,1))return false
-            val next=HostGhost(c,start,text)
+            val next=HostGhost(c,start,text,live)
             hostGhostState=next;composing=text
             val after=snapshot(c)
             if(!replacementObserved(value,after,start,last,text)){

@@ -78,6 +78,11 @@ class PhraseStore(context:Context,private val now:()->Long=System::currentTimeMi
         val state=read();if(text !in state.items)return@synchronized false
         val usage=usage(state);usage.record(id(text),true);write(state.copy(usage=usage.serialize()));true
     }
+    /** Reset aggregate habits, including permanent floors; user-authored text and pins remain. */
+    fun clearUsage():Unit=synchronized(lock){
+        val state=read(migrate=false)
+        if(state.usage.isNotEmpty())write(state.copy(usage=""))
+    }
     internal fun snapshot():JSONObject=synchronized(lock){snapshot(read())}
     private fun usage(state:State)=PaletteUsage(state.usage,state.items.size.coerceAtLeast(1),now)
     private fun read(migrate:Boolean=true):State {

@@ -90,6 +90,15 @@ class PersonalStorageTest {
         assertFalse(store.recordUse("明确保存的一条",false));assertFalse(store.recordUse("没有保存过",true));assertFalse(store.isPinned("没有保存过"))
         mustFail {store.togglePin("没有保存过")};assertArrayEquals(before,file.readBytes());assertEquals("",snapshot(context).getString("usage"))
     }
+    @Test fun clearingLearningRemovesPermanentPhraseFloorsWithoutDeletingTextOrPins()=isolated {context->
+        var time=0L;val store=PhraseStore(context,now={time});val phrases=listOf("保留原文\n第二行","手动置顶")
+        store.replaceAll(phrases);store.togglePin(phrases.last())
+        repeat(15){time=it*86_400_000L;store.recordUse(phrases.first(),true)}
+        val usage=snapshot(context).getString("usage")
+        assertTrue(usage.split('\t')[6].toDouble()>0)
+        store.clearUsage()
+        assertEquals("",snapshot(context).getString("usage"));assertEquals(phrases,store.all());assertTrue(store.isPinned(phrases.last()))
+    }
     @Test fun renamingMergingAndDeletingKeepOnlyTheCorrespondingPhraseMetadata()=isolated {context->
         val store=PhraseStore(context,now={0L});store.replaceAll(listOf("第一条","已有条目","未使用"))
         repeat(2){store.recordUse("第一条",true)};repeat(3){store.recordUse("已有条目",true)};store.togglePin("第一条")

@@ -17,6 +17,45 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class GhostCommitTest {
+    @Test fun requestedStreamingWritesProgressivelyAndStopKeepsTheWrittenText(){
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val editor=Editor("原文：");val writer=CommitController {editor}
+            assertTrue(writer.stream("周三"));assertEquals("原文：周三",editor.value())
+            assertTrue(writer.consumeStreamAck(5,5))
+            assertTrue(writer.stream("周三下午一起吃炸鸡吧！"));assertEquals("原文：周三下午一起吃炸鸡吧！",editor.value())
+            assertTrue(writer.consumeStreamAck(3,5)) // A delayed acknowledgement of our own replacement selection.
+            assertTrue(writer.finishStream());assertFalse(writer.hasGhost)
+            assertEquals("原文：周三下午一起吃炸鸡吧！",editor.value());assertEquals("",writer.composing)
+        }
+    }
+    @Test fun streamingRefusesChangedEditorAndNeverDeletesUserEdits(){
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val first=Editor("A");val second=Editor("B");var owner:InputConnection=first
+            val writer=CommitController {owner};assertTrue(writer.stream("邀请"))
+            first.content.replace(0,1,"用户改动");first.selection(0)
+            assertFalse(writer.consumeStreamAck(3,3));assertFalse(writer.stream("邀请朋友"))
+            assertFalse(writer.finishStream());assertEquals("用户改动邀请",first.value())
+            owner=second;assertTrue(writer.stream("新位置"));owner=first
+            assertFalse(writer.stream("不能串框"));assertFalse(writer.finishStream())
+            assertEquals("B新位置",second.value());assertEquals("用户改动邀请",first.value())
+        }
+    }
+    @Test fun visualCompletionAndRequestedStreamCannotTakeOverEachOthersOwnership(){
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val editor=Editor("原文");val writer=CommitController {editor}
+            assertTrue(writer.ghost("未采用"));assertFalse(writer.stream("不能覆盖"));assertEquals("原文",editor.value())
+            assertTrue(writer.discardGhost());assertTrue(writer.stream("主动写作"));assertFalse(writer.ghost("普通补全"))
+            assertTrue(writer.finishStream());assertEquals("原文主动写作",editor.value())
+        }
+    }
+    @Test fun movingTheCaretStopsStreamingAndReleasesOnlyItsOwnComposition()=onMain {
+        val editor=Editor("原文");val writer=CommitController {editor}
+        assertTrue(writer.stream("主动写作"));editor.selection(1)
+        assertFalse(writer.consumeStreamAck(6,6));assertFalse(writer.finishStream());assertFalse(writer.hasGhost)
+        assertEquals("原文主动写作",editor.value());assertEquals(-1,BaseInputConnection.getComposingSpanStart(editor.content))
+        assertEquals(1,Selection.getSelectionEnd(editor.content));writer.commit("新输入")
+        assertEquals("原新输入文主动写作",editor.value())
+    }
     @Test fun longClipboardCommitsAllTextWithoutSplittingSurrogatePairs(){
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val editor=Editor("prefix");val writer=CommitController {editor}

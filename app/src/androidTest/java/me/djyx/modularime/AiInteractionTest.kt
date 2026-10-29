@@ -34,6 +34,17 @@ import java.util.concurrent.TimeUnit
 /** Native interaction tests; synthetic text below exercises routing, not decoder/STT accuracy. */
 @RunWith(AndroidJUnit4::class)
 class AiInteractionTest {
+    @Test fun wakeEntryIsFirstAndRequiresItsOwnDeliberateTap(){
+        var wakes=0;val actions=mutableListOf<String>()
+        withRoot({actions+=it}){root->InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            root.frame(EngineFrame(raw="nihaoxiaolan",candidates=listOf(Candidate("你好小兰",index=0),Candidate("你好小蓝",index=1))))
+            root.setKeywordEntry("小蓝 · AI"){wakes++};layout(root)
+            val entries=descendants(root.getChildAt(1)).filterIsInstance<TextView>().filter {it.text.toString() in setOf("小蓝 · AI","你好小兰","你好小蓝")}
+            assertEquals(listOf("小蓝 · AI","你好小兰","你好小蓝"),entries.map {it.text.toString()})
+            assertEquals(0,wakes);assertTrue(actions.isEmpty())
+            entries.first().performClick();assertEquals(1,wakes);assertTrue(actions.isEmpty())
+        }}
+    }
     @Test fun refreshingGhostDoesNotDispatchEnterOnRelease(){
         val instrumentation=InstrumentationRegistry.getInstrumentation();val actions=mutableListOf<String>();val refreshed=CountDownLatch(1)
         lateinit var current:KeyboardRoot

@@ -1,6 +1,7 @@
 #ifndef MODULAR_IME_RIME_ADJACENT_CORRECTION_H_
 #define MODULAR_IME_RIME_ADJACENT_CORRECTION_H_
 #include "rime_min_abbreviation.h"
+#include "rime_correction_weights.h"
 #include <cmath>
 #include <functional>
 #include <map>
@@ -44,7 +45,8 @@ inline std::vector<char> QwertyNeighbors(char key) {
 inline std::vector<rime::Prism::Match>
 AdjacentFullSyllables(
     std::string_view input, rime::Prism &prism,
-    std::set<std::pair<int, size_t>> *transpositions = nullptr) {
+    std::set<std::pair<int, size_t>> *transpositions = nullptr,
+    std::map<std::pair<int, size_t>, double> *boosts = nullptr) {
   // One neighbor substitution OR one adjacent-letter transposition, inside one
   // genuine complete 3–6-letter syllable. Preserve pure consonant shorthand and
   // never cross an explicit delimiter or a numeric key.
@@ -67,7 +69,7 @@ AdjacentFullSyllables(
   // A valid exact syllable at the same length wins before either expansion.
   std::map<std::pair<int, size_t>, rime::Prism::Match> found;
   auto collect = [&](const std::string &trial, size_t changed_end,
-                     bool transposed) {
+                     bool transposed, char first, char second) {
     std::vector<rime::Prism::Match> matches;
     prism.CommonPrefixSearch(trial, &matches);
     for (const auto &match : matches) {
@@ -82,6 +84,10 @@ AdjacentFullSyllables(
           found[{match.value, match.length}] = match;
           if (transposed && transpositions)
             transpositions->insert({match.value, match.length});
+          if(boosts) {
+            const double boost=CorrectionBoost(transposed?'t':'s',first,second);
+            if(boost>0)(*boosts)[{match.value,match.length}]=(std::max)((*boosts)[{match.value,match.length}],boost);
+          }
           break;
         }
     }
@@ -90,7 +96,7 @@ AdjacentFullSyllables(
     for (char replacement : QwertyNeighbors(input[changed])) {
       std::string trial(input.substr(0, length));
       trial[changed] = replacement;
-      collect(trial, changed + 1, false);
+      collect(trial, changed + 1, false, input[changed], replacement);
     }
   // At most five extra prism lookups per vertex; no insertion, deletion, second
   // edit, cross-syllable swap, or replacement-plus-swap is generated here.
@@ -99,7 +105,7 @@ AdjacentFullSyllables(
       continue;
     std::string trial(input.substr(0, length));
     std::swap(trial[changed], trial[changed + 1]);
-    collect(trial, changed + 2, true);
+    collect(trial, changed + 2, true, input[changed], input[changed+1]);
   }
   std::vector<rime::Prism::Match> result;
   for (const auto &item : found)

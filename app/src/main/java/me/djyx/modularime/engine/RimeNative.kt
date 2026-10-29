@@ -7,6 +7,8 @@ object RimeNative {
     external fun createSession(schema: String): Long
     external fun command(handle: Long, op: Int, value: Int): Array<String>
     external fun destroySession(handle: Long)
+    external fun setCorrectionWeights(handle:Long,serialized:String):Int
+    external fun correctionBoost(handle:Long,rule:String):Double
     external fun exportUserDictionary(privateTextFile: String): Int
     external fun importUserDictionary(privateTextFile: String): Int
     external fun shutdown()

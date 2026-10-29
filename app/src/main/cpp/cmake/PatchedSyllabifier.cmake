@@ -12,11 +12,11 @@ function(modular_patch_rime_syllabifier target source_root)
   string(REPLACE "  size_t farthest = 0;"
     "  modular_ime::AdjacentEdges adjacent_edges, transposed_edges;\n  size_t farthest = 0;" patched "${patched}")
   string(REPLACE "    if (corrector_) {"
-    "    std::set<std::pair<int, size_t>> adjacent_matches, transposed_matches;\n    if (corrector_) {" patched "${patched}")
+    "    std::set<std::pair<int, size_t>> adjacent_matches, transposed_matches;\n    std::map<std::pair<int, size_t>, double> adjacent_boosts;\n    if (corrector_) {" patched "${patched}")
   string(REPLACE "      Corrections corrections;"
-    "      for (const auto& m : modular_ime::AdjacentFullSyllables(current_input, prism, &transposed_matches)) {\n        matches.push_back(m); adjacent_matches.insert({m.value, m.length});\n      }\n      Corrections corrections;" patched "${patched}")
+    "      for (const auto& m : modular_ime::AdjacentFullSyllables(current_input, prism, &transposed_matches, &adjacent_boosts)) {\n        matches.push_back(m); adjacent_matches.insert({m.value, m.length});\n      }\n      Corrections corrections;" patched "${patched}")
   string(REPLACE "              props.credibility = kCorrectionCredibility;"
-    "              props.credibility = kCorrectionCredibility;\n              if (adjacent_matches.count({m.value, m.length})) {\n                adjacent_edges.insert({current_pos, end_pos, syllable_id});\n                if (transposed_matches.count({m.value, m.length})) {\n                  transposed_edges.insert({current_pos, end_pos, syllable_id});\n                  props.tips = modular_ime::kTranspositionCorrectionTag;\n                } else {\n                  props.tips = modular_ime::kAdjacentCorrectionTag;\n                }\n              }" patched "${patched}")
+    "              props.credibility = kCorrectionCredibility;\n              if (adjacent_matches.count({m.value, m.length})) {\n                auto boost = adjacent_boosts.find({m.value, m.length});\n                if (boost != adjacent_boosts.end()) props.credibility += boost->second;\n                adjacent_edges.insert({current_pos, end_pos, syllable_id});\n                if (transposed_matches.count({m.value, m.length})) {\n                  transposed_edges.insert({current_pos, end_pos, syllable_id});\n                  props.tips = modular_ime::kTranspositionCorrectionTag;\n                } else {\n                  props.tips = modular_ime::kAdjacentCorrectionTag;\n                }\n              }" patched "${patched}")
   string(REPLACE "  Transpose(graph);"
     "  modular_ime::PreferMinimumAbbreviations(input, delimiters_, graph, adjacent_edges, transposed_edges);\n  Transpose(graph);"
     patched "${patched}")

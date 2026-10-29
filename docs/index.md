@@ -1,5 +1,9 @@
 # 组件与页面索引
 
+纠错习惯：`core/CorrectionEvidence`从真实Rime读音/已供给音节提取单次邻键或换位证据，`Session`暂存部分选词，服务仅在`CommitController.commitObserved`验证上屏后写`data/CorrectionMemory`。`core/PaletteUsage`统一短期热度与跨14天稳定晋升；`cpp/rime_correction_weights.h`严格解析最多128条聚合规则，通过JNI会话局部作用域影响现有纠错路径。`PreferenceBundle`保存词典组的聚合习惯；清除学习同时清除常用语频率和永久下限。见[专项报告](verification/ai/correction-habits-voice-wake.md)。
+
+语音助手：`core/WakeTriggers`实现录音开头的可修订唤醒路由与手动文本入口；`ModularImeService.showVoice/consumeVoiceRoute`将转写和指令分流，`VoicePanel`显示星标、指令预览和仅唤醒后待机。`invokeWake`与`AssistantDraft`保持当前输入方式并隔离指令；`CommitController.stream/finishStream/consumeStreamAck`验证主动助手流式写入和自身选择回调，普通`ghost`仍独立预览。`AiWakeFlowTest`用本地拦截SSE验证生产路由，不作为真人ASR准确率证据。
+
 长串拼音性能：`cpp/CMakeLists.txt`的`IME_OPTIMIZE_NATIVE`令Debug原生模块使用`-O2`；`tools/long_input_performance.py`与`LongInputPerformanceTest`只在显式开启时运行真实引擎固定夹具，校验安装APK身份并输出聚合指标。基线、三个独立优化分支、组合和最终选择的21份数据见[长串实验](verification/performance/long-input/README.md)。
 
 确认候选清理：`KeyboardRoot.frame/pendingCandidates`在保留42dp候选层时立即释放已经上屏的词与点击绑定；`ModularImeService.showAssociations`在异步结果到来前使用该等待态。`AiInteractionTest`与`ImeCandidateLifecycleTest`覆盖容器不变、旧候选不可点及阻塞联想的真实选词场景。后者通过框架虚拟getter注入普通编辑器元数据，不读取Android隐藏字段。

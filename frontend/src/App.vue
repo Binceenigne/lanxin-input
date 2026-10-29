@@ -173,7 +173,7 @@ const previewStyle = computed(() => ({ '--preview-background': selectedTheme.val
 
             <template v-else-if="page === 'privacy'">
               <div class="privacy-banner"><ShieldCheck/><p>云端默认关闭。密码、数字、验证码与禁止学习字段会启用额外隐私限制。</p></div>
-              <div class="section-heading"><h2>输入隐私</h2></div><div class="surface"><Control name="private" label="私密输入" detail="关闭云端、学习、剪贴板、语音与手写。"/><Control name="learning" label="本地词频学习" detail="Rime 用户词频与英文词条计数仅保存在手机，不上传输入。"/><Control name="excludedApps" label="排除应用包名" kind="area" detail="每行一个精确包名，这些应用中启用隐私限制。" placeholder="com.example.app"/></div>
+              <div class="section-heading"><h2>输入隐私</h2></div><div class="surface"><Control name="private" label="私密输入" detail="关闭云端、学习、剪贴板、语音与手写。"/><Control name="learning" label="本地词频与纠错学习" detail="学习词频和已确认的邻键、倒序纠错习惯，不保存逐键记录。近期热度按 6 小时半衰；持续两周、至少 7 个活跃日且断档不超过 3 天后，保留长期底分。清除学习会一并重置。"/><Control name="excludedApps" label="排除应用包名" kind="area" detail="每行一个精确包名，这些应用中启用隐私限制。" placeholder="com.example.app"/></div>
               <div class="section-heading"><h2>本机数据</h2></div><div class="surface"><button class="link-row" :disabled="!native" @click="confirm('clearClips','清空系统剪贴板？','清空系统当前剪贴板。此操作不可撤销。')"><span class="row-copy"><strong>清空系统剪贴板</strong><small>清空系统当前内容</small></span><ChevronRight/></button><button class="link-row" :disabled="!native" @click="confirm('resetLearning','重置个人词频？','删除英文计数，并在下次中文会话安全重建 Rime 个人词频。原始词库会保留，此操作不可撤销。')"><span class="row-copy"><strong>重置个人词频</strong><small>下次中文会话生效</small></span><ChevronRight/></button></div><p class="footnote">API 密钥通过 Android Keystore 加密；剪贴板仅展示系统当前内容，不保存历史；Rime 用户词库保存在应用私有目录。没有后台输入、按键或音频日志。</p>
             </template>
 

@@ -17,6 +17,7 @@ import me.djyx.modularime.data.*
 import me.djyx.modularime.engine.AuxiliaryLookup
 import me.djyx.modularime.engine.AssociationEngine
 import me.djyx.modularime.engine.RimeEngine
+import me.djyx.modularime.engine.RimeNative
 import me.djyx.modularime.handwriting.InkProvider
 import me.djyx.modularime.ime.CommitController
 import me.djyx.modularime.ime.ModularImeService
@@ -63,13 +64,14 @@ class ImeCandidateLifecycleTest {
         val prefix="ime-lifecycle-${UUID.randomUUID()}-";val names=mutableSetOf<String>()
         val context=object:ContextWrapper(base){override fun getSharedPreferences(name:String,mode:Int)=base.getSharedPreferences(prefix+name,mode).also {names+=prefix+name}}
         val service=if(ordinaryEditor)object:ModularImeService(){
+            override fun getCurrentInputConnection()=connection
             override fun getCurrentInputEditorInfo()=EditorInfo().apply {
                 inputType=android.text.InputType.TYPE_CLASS_TEXT;packageName=base.packageName
             }
         }else ModularImeService()
         val prefs=AppPrefs(context)
         val feedback=Feedback(context,prefs)
-        val engine=RimeEngine(base)
+        val engine=RimeEngine(context)
         val associations=AssociationEngine(base)
         val local=LocalStore(context)
         val editor=EditText(context)
@@ -203,5 +205,58 @@ class ImeCandidateLifecycleTest {
             fixture.auxiliary(fixture.frame.copy(candidates=fixture.frame.candidates+Candidate("test auxiliary",index=-1,source=CandidateSource.ENGLISH)),fixture.gate.stamp())
             assertSame(snapshot,field<CandidateSnapshot>(fixture.service,"expandedSnapshot"));assertEquals(board,field<EngineFrame>(fixture.service,"expandedFrame"));assertEquals("candidates",fixture.root.panel)
         }
+    }
+    @Test fun onlyVerifiedAcceptedRealCorrectionsLearnAndReachTheRunningNativeSession()=fixture(InputMode.ZH26,true){f->
+        val memory=CorrectionMemory(f.context)
+        main {f.prefs.put("learning",true);put(f.service,"active",true);put(f.service,"viewVisible",true)}
+        val ready=CountDownLatch(1);val started=AtomicReference<Result<EngineFrame>>()
+        f.engine.start(main {f.gate.stamp()},InputMode.ZH26,true){started.set(it);ready.countDown()}
+        assertTrue(ready.await(180,TimeUnit.SECONDS))
+        main {put(f.service,"engineAvailable",true);invoke(f.service,"applyFrame",arrayOf(EngineFrame::class.java,SessionStamp::class.java),started.get().getOrThrow(),f.gate.stamp())}
+        fun spelling(raw:String){
+            main {raw.forEach {f.action(it.toString())}}
+            waitFor("Real correction did not finish decoding"){f.frame.raw==raw&&f.pending()==0}
+        }
+        fun choose(){
+            main {
+                val word=f.frame.candidates.first {it.text=="生气"&&it.source==CandidateSource.NATIVE}
+                val intent=CorrectionEvidence.intent(f.frame,word)
+                assertEquals(listOf("sbn"),intent?.rules)
+                f.action("candidate:${f.frame.candidateVersion}:${word.index}")
+            }
+            waitFor("Accepted correction was not committed"){f.frame.raw.isEmpty()&&f.pending()==0}
+        }
+        spelling("shebgqi");assertEquals("",memory.snapshot());choose()
+        assertEquals("生气",main {f.editor.text.toString()});val first=memory.nativeWeights(true).substringAfter('\t').toDouble()
+        assertTrue(first>0)
+        spelling("shebgqi");choose()
+        assertEquals("生气生气",main {f.editor.text.toString()});assertTrue(memory.nativeWeights(true).substringAfter('\t').toDouble()>first)
+        val saved=memory.snapshot()
+        spelling("shebgqi");main {f.action("enter")}
+        waitFor("Raw enter did not finish"){f.frame.raw.isEmpty()&&f.pending()==0}
+        assertEquals(saved,memory.snapshot())
+        spelling("shebgqi");main {f.prefs.put("learning",false)};choose();assertEquals(saved,memory.snapshot())
+        val barrier=CountDownLatch(1)
+        f.engine.command(main {f.gate.stamp()},0){it.getOrThrow();barrier.countDown()};assertTrue(barrier.await(20,TimeUnit.SECONDS))
+        val handle=RimeEngine::class.java.getDeclaredField("handle").apply {isAccessible=true}.getLong(f.engine)
+        assertTrue(RimeNative.correctionBoost(handle,"sbn")>first)
+    }
+    @Test fun realPinyinWakeShowsAFirstEntryWithoutAutomaticallyOpeningTheAssistant()=fixture(InputMode.ZH26,true){f->
+        main {
+            f.prefs.put("private",true);f.prefs.put("aiConsent",true);f.prefs.put("aiApps",f.base.packageName);f.prefs.put("aiWake",true)
+            SecretStore(f.context).put("apiKey","test-fixture-only")
+        }
+        startRime(f)
+        main {f.prefs.put("private",false);"xiaolan".forEach {f.action(it.toString())}}
+        waitFor("Real pinyin wake entry did not become available"){f.frame.raw=="nihaoxiaolan"&&f.pending()==0&&views(f.root).filterIsInstance<TextView>().any {it.text.toString().endsWith(" · AI")}}
+        main {
+            layout(f.root);assertNull(field<Any?>(f.service,"assistantDraft"))
+            assertEquals("",f.editor.text.toString())
+            val entries=views(f.root.getChildAt(1)).filterIsInstance<TextView>().filter {it.text.isNotBlank()}
+            assertTrue("Keyword must be the first visible candidate",entries.first().text.toString().endsWith(" · AI"))
+            entries.first().performClick()
+        }
+        waitFor("Tapping the real wake entry did not open an isolated instruction draft"){field<Any?>(f.service,"assistantDraft")!=null}
+        main {assertEquals("",f.editor.text.toString());assertEquals(InputMode.ZH26,field<InputMode>(f.service,"mode"))}
     }
 }

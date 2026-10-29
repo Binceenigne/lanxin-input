@@ -225,7 +225,14 @@ class MainActivity:ComponentActivity() {
                 if(android.os.Build.VERSION.SDK_INT>=28)clipboard.clearPrimaryClip()else clipboard.setPrimaryClip(android.content.ClipData.newPlainText("",""))
                 LocalStore(this).clearClips();notifyUser("已清空系统剪贴板")
             }
-            "resetLearning"->{LocalStore(this).clearEnglish();prefs.put("resetLearning",prefs.number("resetLearning",0)+1);notifyUser("个人词频将在下次中文会话重置")}
+            "resetLearning"->io.execute {
+                val result=runCatching {
+                    PhraseStore(this).clearUsage()
+                    LocalStore(this).let {try{it.clearEnglish()}finally{it.close()}}
+                    prefs.put("resetLearning",prefs.number("resetLearning",0)+1)
+                }
+                runOnUiThread {if(!destroyed){notifyUser(if(result.isSuccess)"已清除词频与纠错习惯；中文词库将在下次会话重置"else"清除未完成，请重试");publish()}}
+            }
             "close"->finish()
             else->error("Unknown action")
         }
