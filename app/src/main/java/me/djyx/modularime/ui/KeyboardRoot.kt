@@ -325,12 +325,12 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         }
     }
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){super.onSizeChanged(w,h,oldw,oldh);applyWidth();post {syncNavigationInsets()}}
-    private fun floatingBaseWidth()=minOf(width.coerceAtLeast(1),dp(560))
-    private fun applyWidth(){
-        if(width==0)return
+    private fun floatingBaseWidth(viewportWidth:Int=width)=minOf(viewportWidth.coerceAtLeast(1),dp(560))
+    private fun applyWidth(viewportWidth:Int=width){
+        if(viewportWidth<=0)return
         val oneHand=prefs.text("layout","full")=="one-handed"
         val percent=when {floatingMode->prefs.number("floatWidth",70).coerceIn(45,90);oneHand->prefs.number("oneHandWidth",75).coerceIn(55,90);else->prefs.number("keyboardWidth",100).coerceIn(65,100)}
-        val available=if(floatingMode)width-floatingBaseWidth()*percent/100 else (width*(100-percent)/100f).toInt()
+        val available=if(floatingMode)viewportWidth-floatingBaseWidth(viewportWidth)*percent/100 else (viewportWidth*(100-percent)/100f).toInt()
         val position=when {floatingMode->prefs.number("floatX",50).coerceIn(0,100);oneHand->if(prefs.text("oneHandSide","right")=="left")0 else 100;else->prefs.number("keyboardOffset",50).coerceIn(0,100)}
         val left=available*position/100
         for(view in listOf(slot,body,accessory,floatingHandle,ghosts)){
@@ -341,6 +341,9 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     }
     override fun onMeasure(widthSpec:Int,heightSpec:Int){
         applySurfaceVisibility()
+        // The laid-out width is zero on first measure and stale during rotation.
+        // Establish child constraints before LinearLayout measures or caches them.
+        applyWidth(MeasureSpec.getSize(widthSpec))
         val params=slot.layoutParams as LayoutParams
         val desiredWidth=if(hardwareMode)minOf(dp(480),(MeasureSpec.getSize(widthSpec)-dp(16)).coerceAtLeast(dp(80)))else -1
         if(params.width!=desiredWidth){params.width=desiredWidth;slot.layoutParams=params}

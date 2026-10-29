@@ -88,6 +88,8 @@ class MainActivity:ComponentActivity() {
     private var inputMethodReceiverRegistered=false
     private val resourceListener:()->Unit={publish()}
     private val preferenceListener=SharedPreferences.OnSharedPreferenceChangeListener {_,key->
+        // Crop geometry is internal; publishing a full Vue snapshot on each animation frame is wasteful.
+        if(key=="settingsPreviewWidthPx"||key=="settingsPreviewHeightPx")return@OnSharedPreferenceChangeListener
         if(key in setOf("aiConsent","aiKeywordReview","private","learning","aiApps","excludedApps","apiBase","model","phrasesRevision","resetLearning","aiKeywords"))cancelKeywordReview()
         if(key in setOf("aiConsent","private","aiApps","excludedApps","apiBase","model"))cancelThemeGeneration()
         publish()

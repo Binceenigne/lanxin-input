@@ -40,7 +40,10 @@ class InteractionRefreshTest {
         assertEquals(8f/3,key("space").width/key("period").width.toFloat(),.04f)
         val cap=key("q").capBounds();assertEquals(74f,cap.width(),2f)
         assertEquals(.82f,cap.height()/key("q").height,.01f)
-        assertEquals(4,((root.getChildAt(2) as ViewGroup).getChildAt(0) as ViewGroup).childCount)
+        val surface=(root.getChildAt(2) as ViewGroup).getChildAt(0)
+        val rows=if(surface is GlobalInkArea)surface.getChildAt(0) as ViewGroup else surface as ViewGroup
+        assertEquals(4,rows.childCount)
+        for(index in 0 until rows.childCount)assertTrue(rows.getChildAt(index) is TypingRow)
     }
     @Test fun realBottomPreviewChangesGeometryWithoutReplacingItsButtons()=root {root,_->
         root.keyboard(InputMode.ZH26);root.adjustBottomToolbar();layout(root)

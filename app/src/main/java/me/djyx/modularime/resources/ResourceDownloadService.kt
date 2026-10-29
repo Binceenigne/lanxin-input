@@ -11,6 +11,7 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.IBinder
+import androidx.core.content.ContextCompat
 import me.djyx.modularime.R
 import me.djyx.modularime.settings.MainActivity
 import me.djyx.modularime.settings.ResourcePreparation
@@ -26,8 +27,11 @@ class ResourceDownloadService : Service() {
     }
     private val listener: () -> Unit = {
         if (started) {
-            if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                 getSystemService(NotificationManager::class.java).notify(notificationId, notification())
+            } else if (ContextCompat.checkSelfPermission(this@ResourceDownloadService, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+                getSystemService(NotificationManager::class.java).notify(notificationId, notification())
+            }
             if (!ResourcePreparation.running) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
         }
     }

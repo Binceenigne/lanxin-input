@@ -1,0 +1,221 @@
+package me.djyx.modularime
+
+import android.content.Intent
+import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.os.SystemClock
+import android.provider.Settings
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
+import android.webkit.WebView
+import android.widget.EditText
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import me.djyx.modularime.data.AppPrefs
+import me.djyx.modularime.settings.MainActivity
+import org.json.JSONArray
+import org.json.JSONObject
+import org.json.JSONTokener
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+
+/** Opt-in replay of the real local Vue assets and Android bridge. No test bridge or engine output. */
+@RunWith(AndroidJUnit4::class)
+class SettingsWorkspaceReplayTest {
+    private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
+    private val screenshots=mutableListOf<String>()
+    private val evidence=JSONObject().put("complete",false)
+    private lateinit var directory:File
+
+    private fun descendants(view:View):Sequence<View> = sequence {
+        yield(view)
+        if(view is ViewGroup)for(i in 0 until view.childCount)yieldAll(descendants(view.getChildAt(i)))
+    }
+    private fun evaluate(scenario:ActivityScenario<MainActivity>,script:String):String {
+        val result=AtomicReference<String>();val completed=CountDownLatch(1)
+        scenario.onActivity {activity->
+            val web=descendants(activity.window.decorView).filterIsInstance<WebView>().singleOrNull()
+                ?:throw AssertionError("The actual settings WebView is missing")
+            assertEquals("Unexpected settings origin","https://appassets.androidplatform.net/assets/settings/index.html",web.url?.substringBefore('#'))
+            web.evaluateJavascript(script){value->result.set(value);completed.countDown()}
+        }
+        assertTrue("Settings JavaScript callback timed out",completed.await(8,TimeUnit.SECONDS))
+        return result.get()?:"null"
+    }
+    private fun boolean(scenario:ActivityScenario<MainActivity>,expression:String)=evaluate(scenario,"Boolean(($expression))")=="true"
+    private fun inspect(scenario:ActivityScenario<MainActivity>,expression:String):JSONObject {
+        val encoded=evaluate(scenario,"JSON.stringify(($expression))")
+        val value=JSONTokener(encoded).nextValue() as? String?:throw AssertionError("Bounded layout inspection did not return JSON")
+        return JSONObject(value)
+    }
+    private fun waitFor(label:String,timeout:Long=20000,condition:()->Boolean){
+        val deadline=SystemClock.uptimeMillis()+timeout
+        while(SystemClock.uptimeMillis()<deadline){if(condition())return;SystemClock.sleep(80)}
+        throw AssertionError("Timed out: $label")
+    }
+    private fun waitDom(scenario:ActivityScenario<MainActivity>,selector:String){
+        waitFor("DOM selector $selector"){boolean(scenario,"document.querySelector(${JSONObject.quote(selector)})!==null")}
+    }
+    private fun run(scenario:ActivityScenario<MainActivity>,body:String){
+        assertEquals("DOM action was not completed","true",evaluate(scenario,"(()=>{$body;return true})()"))
+    }
+    private fun route(scenario:ActivityScenario<MainActivity>,hash:String,selector:String){
+        run(scenario,"location.hash=${JSONObject.quote(hash)}")
+        waitDom(scenario,selector)
+    }
+    private fun click(scenario:ActivityScenario<MainActivity>,selector:String){
+        run(scenario,"const button=document.querySelector(${JSONObject.quote(selector)});if(!button||button.disabled)throw Error('control unavailable');button.click()")
+    }
+    private fun tab(scenario:ActivityScenario<MainActivity>,index:Int){
+        click(scenario,".studio-tabs button:nth-child(${index+1})")
+        waitFor("appearance tab ${index+1}"){boolean(scenario,"document.querySelectorAll('.studio-tabs button')[$index]?.getAttribute('aria-pressed')==='true'")}
+        assertTabsFit(scenario)
+    }
+    private fun bridge(scenario:ActivityScenario<MainActivity>,data:JSONObject){
+        // This is the production WebMessageListener injected by the actual local origin.
+        run(scenario,"if(typeof window.Jiayu?.postMessage!=='function')throw Error('native bridge missing');window.Jiayu.postMessage(${JSONObject.quote(data.toString())})")
+    }
+    private fun set(scenario:ActivityScenario<MainActivity>,key:String,value:Any){
+        bridge(scenario,JSONObject().put("action","set").put("key",key).put("value",value))
+    }
+    private fun assertTabsFit(scenario:ActivityScenario<MainActivity>){
+        val layout=inspect(scenario,"(()=>{const tabs=document.querySelector('.studio-tabs');const rect=tabs?.getBoundingClientRect();return {count:tabs?.children.length??0,width:tabs?.clientWidth??0,height:rect?.height??0,viewportHeight:innerHeight,scroll:tabs?.scrollWidth??0,viewport:innerWidth,left:rect?.left??-1,right:rect?.right??-1,buttons:[...document.querySelectorAll('.studio-tabs button')].map(b=>{const r=b.getBoundingClientRect();return {left:r.left,right:r.right}})}})()")
+        assertEquals("Appearance must retain six tabs",6,layout.getInt("count"))
+        assertTrue("Appearance tabs overflow horizontally",layout.getInt("scroll")<=layout.getInt("width")+1)
+        assertTrue("Native IME left no visible space for the six appearance tabs",layout.getDouble("height")>=28&&layout.getInt("viewportHeight")>=100)
+        assertTrue("Appearance tab bar is outside the viewport",layout.getDouble("left")>=-1&&layout.getDouble("right")<=layout.getInt("viewport")+1)
+        val buttons=layout.getJSONArray("buttons")
+        for(i in 0 until buttons.length())assertTrue("An appearance tab leaves the viewport",buttons.getJSONObject(i).getDouble("left")>=-1&&buttons.getJSONObject(i).getDouble("right")<=layout.getInt("viewport")+1)
+    }
+    private fun screenshot(scenario:ActivityScenario<MainActivity>,name:String){
+        scenario.onActivity {assertFalse("Settings Activity finished before screenshot",it.isFinishing)}
+        instrumentation.waitForIdleSync();SystemClock.sleep(260)
+        val image=instrumentation.uiAutomation.takeScreenshot()?:throw AssertionError("UiAutomation screenshot unavailable")
+        File(directory,"$name.png").outputStream().use {assertTrue(image.compress(Bitmap.CompressFormat.PNG,100,it))};image.recycle()
+        screenshots+="$name.png";writeEvidence()
+    }
+    private fun assertDraft(scenario:ActivityScenario<MainActivity>,colors:List<String>,name:String="回放八色草稿"){
+        val draft=inspect(scenario,"({nameMatches:document.querySelector('.theme-editor-meta input')?.value===${JSONObject.quote(name)},colors:[...document.querySelectorAll('.color-slot input:not([type=color])')].map(input=>input.value.toUpperCase())})")
+        assertTrue("The native acknowledgement discarded the editor name",draft.getBoolean("nameMatches"))
+        val actual=draft.getJSONArray("colors");assertEquals(8,actual.length());assertEquals(colors,(0 until actual.length()).map {actual.getString(it)})
+    }
+    private fun writeEvidence(){evidence.put("screenshots",JSONArray(screenshots));File(directory,"summary.json").writeText(evidence.toString(2))}
+    private fun put(edit:SharedPreferences.Editor,key:String,value:Any?){when(value){
+        null->edit.remove(key);is String->edit.putString(key,value);is Boolean->edit.putBoolean(key,value);is Int->edit.putInt(key,value);is Long->edit.putLong(key,value);is Float->edit.putFloat(key,value)
+        is Set<*>->edit.putStringSet(key,value.filterIsInstance<String>().toSet())
+        else->throw AssertionError("Unsupported preference type in replay backup")
+    }}
+
+    @Test fun realWorkspacePreviewsAndNativeSaveAcknowledgements(){
+        assumeTrue(InstrumentationRegistry.getArguments().getString("meetingReplay")=="true")
+        val context=instrumentation.targetContext;val prefs=AppPrefs(context)
+        val selected=Settings.Secure.getString(context.contentResolver,Settings.Secure.DEFAULT_INPUT_METHOD)
+        assertTrue("Select this package's actual IME before running meetingReplay",selected?.startsWith("${context.packageName}/")==true)
+        assertTrue("This package's actual IME is not enabled",context.getSystemService(InputMethodManager::class.java).enabledInputMethodList.any {it.packageName==context.packageName})
+        directory=File(context.filesDir,"meeting-replay").apply {check(isDirectory||mkdirs())};writeEvidence()
+        val fixture=linkedMapOf<String,Any>(
+            "onboardingVersion" to 2,"animations" to false,"appTheme" to "system","theme" to "porcelain","themeLight" to "porcelain","themeDark" to "ink","colorMode" to "custom","customThemes" to "[]",
+            "texture" to "jelly","layout" to "full","mode" to "ZH26","rowHeight" to 62,"keyboardWidth" to 100,"keyboardOffset" to 50,"splitGap" to 24,"oneHandSide" to "right","oneHandWidth" to 75,"floatWidth" to 70,"floatHeight" to 100,"floatX" to 50,"floatY" to 0,
+            "fontScale" to 100,"keyWidthPercent" to 100,"keyHeightPercent" to 100,"backgroundEnabled" to false,"backgroundPaletteEnabled" to false,"haptic" to false,"sound" to false,
+            "aiConsent" to false,"aiInputMode" to false,"aiInline" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"learning" to false,"private" to false,"clipboardHistory" to false,
+        )
+        val owned=fixture.keys+setOf("settingsAppearancePreview","settingsThemePreview","settingsPreviewWidthPx","settingsPreviewHeightPx")
+        val before=owned.associateWith {prefs.raw.all[it]}
+        var scenario:ActivityScenario<MainActivity>?=null
+        try {
+            instrumentation.runOnMainSync {val edit=prefs.raw.edit();fixture.forEach {(key,value)->put(edit,key,value)};check(edit.commit())}
+            val active=ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java).putExtra("page","").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));scenario=active
+            waitFor("actual local WebView navigation"){
+                var local=false
+                active.onActivity {activity->local=descendants(activity.window.decorView).filterIsInstance<WebView>().singleOrNull()?.url?.substringBefore('#')=="https://appassets.androidplatform.net/assets/settings/index.html"}
+                local
+            }
+            waitDom(active,".home-dashboard")
+            assertTrue("The production local bridge is unavailable",boolean(active,"typeof window.Jiayu?.postMessage==='function'"))
+            val home=inspect(active,"({height:innerHeight,nav:[...document.querySelectorAll('.bottom-nav button')].map(b=>b.textContent.trim()),scripts:[...document.scripts].filter(s=>s.src.endsWith('/app.js')).length,styles:[...document.querySelectorAll('link[rel=stylesheet]')].filter(s=>s.href.endsWith('/app.css')).length})")
+            assertEquals(3,home.getJSONArray("nav").length());assertEquals(listOf("首页","外观","设置"),(0 until 3).map {home.getJSONArray("nav").getString(it)});assertEquals(1,home.getInt("scripts"));assertEquals(1,home.getInt("styles"))
+            screenshot(active,"01-home")
+
+            route(active,"#/appearance",".native-appearance")
+            waitFor("actual native IME preview layout"){prefs.flag("settingsAppearancePreview")&&prefs.number("settingsPreviewWidthPx",0)>0&&prefs.number("settingsPreviewHeightPx",0)>0}
+            active.onActivity {activity->
+                val editor=descendants(activity.window.decorView).filterIsInstance<EditText>().singleOrNull {it.visibility==View.VISIBLE}
+                assertNotNull("The native preview editor is missing",editor);assertTrue("The actual IME inset is not visible",ViewCompat.getRootWindowInsets(activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime())==true)
+                assertTrue("Native preview editor is not laid out",editor!!.width>0&&editor.height>0)
+            }
+            assertFalse("An HTML keyboard replaced the native IME",boolean(active,"document.querySelector('.keyboard-demo,.keyboard-preview,[data-html-keyboard]')!==null"))
+            val preview=inspect(active,"({height:innerHeight,width:innerWidth})");assertTrue("IME did not compress the real settings viewport",preview.getInt("height")<home.getInt("height"))
+            evidence.put("homeViewportHeight",home.getInt("height")).put("previewViewportHeight",preview.getInt("height")).put("nativeWidthPx",prefs.number("settingsPreviewWidthPx",0)).put("nativeHeightPx",prefs.number("settingsPreviewHeightPx",0));writeEvidence()
+            val fullWidth=prefs.number("settingsPreviewWidthPx",0)
+            for((texture,name) in listOf("jelly" to "02-jelly","material" to "03-material","glass" to "04-glass","lan" to "05-lan")){
+                tab(active,0);click(active,".texture-choice-$texture");waitFor("persisted texture $texture"){prefs.text("texture")==texture}
+                assertTabsFit(active);screenshot(active,name)
+            }
+            tab(active,4)
+            for((layout,label,name) in listOf(Triple("split","分离","06-split"),Triple("one-handed","单手","07-onehand"),Triple("floating","悬浮","08-floating"))){
+                run(active,"const button=[...document.querySelectorAll('.layout-options button')].find(b=>b.querySelector('strong')?.textContent===${JSONObject.quote(label)});if(!button||button.disabled)throw Error('layout unavailable');button.click()")
+                waitFor("persisted layout $layout"){prefs.text("layout")==layout}
+                if(layout!="split")waitFor("actual reduced-width native layout"){prefs.number("settingsPreviewWidthPx",0) in 1 until fullWidth}
+                assertTabsFit(active);screenshot(active,name)
+            }
+            set(active,"layout","full");waitFor("restored full native width"){prefs.text("layout")=="full"&&prefs.number("settingsPreviewWidthPx",0)==fullWidth}
+            tab(active,1);click(active,".create-theme-actions button:first-child");waitDom(active,".studio-subpage .eight-colors")
+            val syntheticColors=listOf("#EDF3F8","#DDE7F0","#172B40","#526C82","#285C91","#467D91","#FFFFFF","#A4B8CC")
+            run(active,"const name=document.querySelector('.theme-editor-meta input');name.value='回放八色草稿';name.dispatchEvent(new Event('input',{bubbles:true}));const values=${JSONArray(syntheticColors)};[...document.querySelectorAll('.color-slot input:not([type=color])')].forEach((input,i)=>{input.value=values[i];input.dispatchEvent(new Event('input',{bubbles:true}))})")
+            waitFor("real temporary eight-color preview"){runCatching {JSONObject(prefs.text("settingsThemePreview")).getJSONObject("colors").length()==8}.getOrDefault(false)}
+            assertEquals("porcelain",prefs.text("theme"));assertEquals(0,JSONArray(prefs.text("customThemes")).length())
+            val draft=prefs.text("settingsThemePreview");assertDraft(active,syntheticColors)
+            run(active,"document.querySelector('.eight-colors').scrollIntoView({block:'start'})");screenshot(active,"09-custom8color-editor")
+            val invalid=JSONObject(draft);invalid.getJSONObject("colors").remove("fill")
+            bridge(active,invalid.put("action","previewTheme"))
+            waitFor("native rejection of malformed preview"){boolean(active,"document.querySelector('.toast-message')?.textContent.includes('操作未完成')===true")}
+            assertEquals("Invalid preview replaced a valid native draft",draft,prefs.text("settingsThemePreview"));assertEquals("porcelain",prefs.text("theme"))
+            // Fill the real native library to its actual limit, then use the real Vue Save button.
+            val fullLibrary=JSONArray((0 until 24).map {index->JSONObject(draft).put("id","custom_replay_$index").put("name","回放预设$index")})
+            set(active,"customThemes",fullLibrary.toString());waitFor("real 24-palette limit"){JSONArray(prefs.text("customThemes")).length()==24}
+            click(active,".studio-subpage>button.button.primary")
+            waitFor("native save rejection displayed without closing editor"){boolean(active,"!!document.querySelector('.studio-subpage [role=alert]')&&document.querySelector('.theme-editor-meta input')?.value==='回放八色草稿'&&!document.querySelector('.studio-subpage>button.button.primary')?.disabled")}
+            assertEquals(24,JSONArray(prefs.text("customThemes")).length());assertEquals("porcelain",prefs.text("theme"));assertEquals(draft,prefs.text("settingsThemePreview"))
+            assertDraft(active,syntheticColors);run(active,"document.querySelector('.studio-subpage [role=alert]').scrollIntoView({block:'center'})")
+            screenshot(active,"10-custom8color-rejected")
+            set(active,"customThemes","[]");waitFor("cleared synthetic palette library"){JSONArray(prefs.text("customThemes")).length()==0}
+            click(active,".studio-subpage>button.button.primary")
+            waitFor("native save acknowledgement closes editor"){!boolean(active,"document.querySelector('.studio-subpage')!==null")&&prefs.text("theme").startsWith("custom_")&&prefs.text("settingsThemePreview").isEmpty()}
+            assertEquals(1,JSONArray(prefs.text("customThemes")).length());assertEquals(8,JSONArray(prefs.text("customThemes")).getJSONObject(0).getJSONObject("colors").length())
+            assertTrue("Saved custom palette is not selected in the real picker",boolean(active,"document.querySelector('.theme-choice.selected .theme-name')?.textContent==='回放八色草稿'"))
+            run(active,"document.querySelector('.theme-choice.selected').scrollIntoView({block:'center'})")
+            screenshot(active,"11-custom8color-saved")
+            // Raw eight-color values stay untouched even when none of them contrast with each other.
+            click(active,".create-theme-actions button:first-child");waitDom(active,".studio-subpage .eight-colors")
+            run(active,"const name=document.querySelector('.theme-editor-meta input');name.value='回放全黑';name.dispatchEvent(new Event('input',{bubbles:true}));document.querySelectorAll('.color-slot input:not([type=color])').forEach(input=>{input.value='#000000';input.dispatchEvent(new Event('input',{bubbles:true}))})")
+            waitFor("all-black raw native preview"){runCatching {val colors=JSONObject(prefs.text("settingsThemePreview")).getJSONObject("colors");colors.length()==8&&colors.keys().asSequence().all {colors.getString(it)=="#000000"}}.getOrDefault(false)}
+            click(active,".studio-subpage>button.button.primary")
+            waitFor("all-black real save acknowledgement"){!boolean(active,"document.querySelector('.studio-subpage')!==null")&&JSONArray(prefs.text("customThemes")).length()==2}
+            val rawBlack=JSONArray(prefs.text("customThemes")).getJSONObject(1).getJSONObject("colors")
+            assertTrue("Raw saved colors were silently rewritten",rawBlack.keys().asSequence().all {rawBlack.getString(it)=="#000000"})
+            val contrast=inspect(active,"(()=>{const css=getComputedStyle(document.body),root=getComputedStyle(document.documentElement);const rgb=s=>(s.match(/[0-9.]+/g)||[]).slice(0,3).map(Number);const lum=c=>c.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);const ratio=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);return {primary:ratio(rgb(css.color),rgb(css.backgroundColor)),backVisible:!!document.querySelector('.bottom-nav button'),lightBase:root.getPropertyValue('--bg').trim().toLowerCase()==='#eff1f5'}})()")
+            assertTrue("An all-black keyboard palette made settings text unreadable",contrast.getDouble("primary")>=4.5);assertTrue(contrast.getBoolean("backVisible"));assertTrue(contrast.getBoolean("lightBase"))
+            click(active,".create-theme-actions button:first-child");waitDom(active,".studio-subpage .eight-colors");assertDraft(active,List(8){"#000000"},"我的配色")
+            screenshot(active,"12-lowcontrast-editor");click(active,".studio-subpage .settings-back")
+            route(active,"#/settings/completion","[data-settings-page=completion]")
+            waitFor("appearance releases native preview"){!prefs.flag("settingsAppearancePreview")&&prefs.text("settingsThemePreview").isEmpty()&&prefs.number("settingsPreviewWidthPx",0)==0&&prefs.number("settingsPreviewHeightPx",0)==0}
+            assertTrue("Dedicated completion page is missing",boolean(active,"getComputedStyle(document.querySelector('#ai-feature-ghost')).display!=='none'"))
+            assertTrue("Unrelated service section leaked into completion page",boolean(active,"getComputedStyle(document.querySelector('.ai-service-section')).display==='none'"))
+            assertFalse(prefs.flag("aiConsent"));screenshot(active,"13-settings-completion")
+            evidence.put("complete",true).put("cases",1).put("screenshotsCount",screenshots.size).put("realLocalAssets",true).put("realImePreview",true).put("nativeSaveRejectionRetainsDraft",true).put("rawBlackPaletteRetained",true).put("settingsContrast",contrast.getDouble("primary"));writeEvidence()
+        }finally {
+            scenario?.close()
+            instrumentation.runOnMainSync {val edit=prefs.raw.edit();before.forEach {(key,value)->put(edit,key,value)};check(edit.commit())}
+        }
+    }
+}

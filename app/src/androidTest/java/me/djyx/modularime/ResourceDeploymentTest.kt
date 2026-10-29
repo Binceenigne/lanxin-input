@@ -1,7 +1,11 @@
 package me.djyx.modularime
 
 import android.system.Os
+import android.system.ErrnoException
+import android.system.OsConstants
+import android.os.Bundle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import me.djyx.modularime.engine.RimeEngine
 import me.djyx.modularime.engine.RimeNative
 import me.djyx.modularime.resources.*
@@ -116,21 +120,49 @@ class ResourceDeploymentTest {
         val detached = File(file.path + ".detached"); file.copyTo(detached)
         Files.move(detached.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         val alias = File(context.filesDir, "hardlink.dict.yaml")
-        Os.link(file.absolutePath, alias.absolutePath)
-        assertEquals(Os.stat(file.path).st_ino, Os.stat(alias.path).st_ino)
+        val linked = try {
+            Os.link(file.absolutePath, alias.absolutePath)
+            assertEquals(Os.stat(file.path).st_ino, Os.stat(alias.path).st_ino)
+            true
+        } catch (error: ErrnoException) {
+            if (error.errno != OsConstants.EACCES && error.errno != OsConstants.EPERM) throw error
+            val reason = if (error.errno == OsConstants.EACCES) "EACCES" else "EPERM"
+            InstrumentationRegistry.getInstrumentation().sendStatus(2, Bundle().apply {
+                putString("stream", "Resource test: hardlinks unavailable ($reason); retaining atomic-replace and same-inode ctime assertions.\n")
+            })
+            false
+        }
         assertTrue(ResourceCatalog.verifiedCached(file, spec))
-        assertTrue(ResourceCatalog.verifiedCached(alias, spec))
+        if (linked) assertTrue(ResourceCatalog.verifiedCached(alias, spec))
         val modified = file.lastModified()
-        val bad = file.readBytes().apply { this[0] = (this[0].toInt() xor 1).toByte() }
+        val official = file.readBytes()
+        val bad = official.copyOf().apply { this[0] = (this[0].toInt() xor 1).toByte() }
         val replacement = File(file.path + ".replacement").apply { writeBytes(bad); setLastModified(modified) }
         Files.move(replacement.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         assertEquals(modified, file.lastModified()); assertEquals(spec.bytes, file.length())
         assertFalse("Same length and millisecond mtime must not reuse the old inode's SHA", ResourceCatalog.verifiedCached(file, spec))
-        assertTrue("Atomic replacement must preserve the old hardlink's verified bytes", ResourceCatalog.verifiedCached(alias, spec))
-        RandomAccessFile(alias, "rw").use { it.writeByte(bad[0].toInt()) }
-        alias.setLastModified(modified)
-        assertFalse("In-place changes through a hardlink must invalidate ctime", ResourceCatalog.verifiedCached(alias, spec))
-        bad.fill(0)
+        val mutationTarget = if (linked) {
+            assertTrue("Atomic replacement must preserve the old hardlink's verified bytes", ResourceCatalog.verifiedCached(alias, spec))
+            alias
+        } else {
+            val restored = File(file.path + ".restored").apply { writeBytes(official) }
+            Files.move(restored.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            file
+        }
+        assertTrue(mutationTarget.setLastModified(modified))
+        assertTrue(ResourceCatalog.verifiedCached(mutationTarget, spec))
+        val before = Os.stat(mutationTarget.path)
+        RandomAccessFile(mutationTarget, "rw").use { it.writeByte(bad[0].toInt()) }
+        assertTrue(mutationTarget.setLastModified(modified))
+        val after = Os.stat(mutationTarget.path)
+        assertEquals("Mutation must keep the inode", before.st_ino, after.st_ino)
+        assertEquals("Mutation must restore the exact mtime", before.st_mtim, after.st_mtim)
+        assertNotEquals("The on-disk mutation must actually change the pinned digest", spec.sha256, VerifiedDownloader.sha256(mutationTarget))
+        if (before.st_ctim == after.st_ctim) InstrumentationRegistry.getInstrumentation().sendStatus(2, Bundle().apply {
+            putString("stream", "Resource test: coarse ctime stayed unchanged; requiring a real SHA rejection for recent bytes.\n")
+        })
+        assertFalse("Same-inode changes with restored mtime must invalidate verification even within a coarse ctime tick", ResourceCatalog.verifiedCached(mutationTarget, spec))
+        official.fill(0); bad.fill(0)
     }
 
     @Test fun resourceInstallCannotSwapDirectoryInsideExclusiveNativeInitializationWindow() = isolated { context ->

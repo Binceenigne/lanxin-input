@@ -34,6 +34,7 @@ class ClipboardPanelFlowTest {
         fun waitFor(check:()->Boolean){val until=android.os.SystemClock.uptimeMillis()+5000;while(android.os.SystemClock.uptimeMillis()<until){if(main {layout();views(root).filterIsInstance<ListView>().singleOrNull()?.adapter!=null&&check()})return;android.os.SystemClock.sleep(10)};fail("Clipboard UI did not settle")}
         fun label(text:String)=views(root).filterIsInstance<TextView>().first {it.text==text}
         fun tile(prefix:String)=views(root).first {it.isClickable&&it.contentDescription?.startsWith(prefix)==true}
+        fun selectionTiles()=views(root).filter {it.isClickable && (it.contentDescription?.endsWith("，已勾选")==true || it.contentDescription?.endsWith("，未勾选")==true)}
         val clipboard=base.getSystemService(ClipboardManager::class.java);val previous=main {clipboard.primaryClip}
         main {
             val editor=EditText(context);val connection=editor.onCreateInputConnection(EditorInfo())!!
@@ -48,23 +49,23 @@ class ClipboardPanelFlowTest {
         try {
             waitFor {views(root).any {it.contentDescription?.startsWith("面板测试甲，")==true}}
             main {assertFalse(views(root).filterIsInstance<TextView>().any {it.text=="删除条目"});tile("面板测试甲，").performLongClick()}
-            waitFor {views(root).filterIsInstance<CheckBox>().size==3}
+            waitFor {selectionTiles().size==3&&views(root).none {it is CheckBox}&&selectionTiles().count {it.isSelected}==1}
             main {tile("面板测试乙，").performClick();label("添加常用语").performClick()}
-            waitFor {PhraseStore(context).all().size==2&&views(root).none {it is CheckBox}}
-            main {tile("面板测试甲，").performLongClick()};waitFor {views(root).any {it is CheckBox}}
+            waitFor {PhraseStore(context).all().size==2&&selectionTiles().isEmpty()}
+            main {tile("面板测试甲，").performLongClick()};waitFor {selectionTiles().isNotEmpty()}
             main {tile("面板测试乙，").performClick();label("复制").performClick()}
-            waitFor {clipboard.primaryClip?.getItemAt(0)?.text=="面板测试甲\n面板测试乙"&&views(root).none {it is CheckBox}}
-            main {tile("长长长").performLongClick()};waitFor {views(root).any {it is CheckBox}}
+            waitFor {clipboard.primaryClip?.getItemAt(0)?.text=="面板测试甲\n面板测试乙"&&selectionTiles().isEmpty()}
+            main {tile("长长长").performLongClick()};waitFor {selectionTiles().isNotEmpty()}
             main {label("添加常用语").performClick()}
-            waitFor {views(root).none {it is CheckBox}}
+            waitFor {selectionTiles().isEmpty()}
             assertEquals(2,PhraseStore(context).all().size) // Overlong promotion is rejected, never truncated.
-            main {tile("面板测试甲，").performLongClick()};waitFor {views(root).any {it is CheckBox}}
-            main {label("删除条目").performClick()};waitFor {store.entries().size==2&&views(root).none {it is CheckBox}}
+            main {tile("面板测试甲，").performLongClick()};waitFor {selectionTiles().isNotEmpty()}
+            main {label("删除条目").performClick()};waitFor {store.entries().size==2&&selectionTiles().isEmpty()}
             assertEquals("面板测试甲\n面板测试乙",main {clipboard.primaryClip!!.getItemAt(0).text.toString()})
             main {label("常用语").performClick()};waitFor {views(root).any {it.contentDescription?.startsWith("面板测试乙，")==true}}
-            main {tile("面板测试乙，").performLongClick()};waitFor {views(root).any {it is CheckBox}}
+            main {tile("面板测试乙，").performLongClick()};waitFor {selectionTiles().isNotEmpty()}
             main {assertNotNull(label("编辑"));label("置顶").performClick()}
-            waitFor {PhraseStore(context).isPinned("面板测试乙")&&views(root).none {it is CheckBox}}
+            waitFor {PhraseStore(context).isPinned("面板测试乙")&&selectionTiles().isEmpty()}
             assertEquals("面板测试乙",PhraseStore(context).ranked().first())
         }finally {
             main {

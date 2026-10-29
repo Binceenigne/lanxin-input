@@ -18,7 +18,8 @@ const theme=computed(()=>{
  if(prefs.appTheme==='light'||prefs.appTheme==='dark')return themes.find(t=>t.id===(prefs.appTheme==='dark'?'ink':'porcelain'))??themes[0]
  const id=prefs.colorMode==='system'?(state.value?.darkSystem??systemDark.value)?prefs.themeDark:prefs.themeLight:prefs.colorMode==='dark'?prefs.themeDark:prefs.colorMode==='light'?prefs.themeLight:prefs.theme
  const custom=state.value?.themes.find(t=>t.id===id&&t.id.startsWith('custom_'))
- if(custom){const c=custom.colors;return {id:custom.id,name:custom.title,subtitle:'自定义配色',mode:custom.dark?'dark':'light',bg:c.canvas,surface:c.fill,soft:c.candidate,text:c.label,muted:c.muted,line:c.border,accent:c.accent,tint:c.candidate,onAccent:textOnColor(c.accent),swatches:[c.accent,c.canvas,c.fill]}}
+ // Eight raw user colors belong to the keyboard/editor. Keep settings readable even for all-black palettes.
+ if(custom)return themes.find(t=>t.id===(custom.dark?'ink':'porcelain'))??themes[0]
  return themes.find(t=>t.id===id)??themes.find(t=>t.id===((prefs.appTheme==='dark'||(prefs.appTheme==='system'&&(state.value?.darkSystem??systemDark.value)))?'ink':'porcelain'))??themes[0]
 })
 const navItems=[{id:'home',name:'首页',en:'HOME',icon:'home'},{id:'appearance',name:'外观',en:'APPEARANCE',icon:'palette'},{id:'settings',name:'设置',en:'SETTINGS',icon:'sliders'}]

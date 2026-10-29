@@ -46,3 +46,13 @@
 本子任务没有运行 Gradle、ADB、手机或真实 provider 请求。主控统一运行 Android/native 编译、lint、仪器和 opt-in provider 验收，并记录最终结果。
 
 新增 `ThemeGenerationClientTest` 七项覆盖严格 JSON 边界；新增 `ThemeProviderTest` 仅在 `themeProvider=true` 参数下使用已有 SecretStore Key 与合成“深海”意象，日志仅颜色数和耗时；新增 `PersonalLexiconTest` 覆盖300条反复suggest、外部删除/恢复/清空的缓存失效及私密/禁止学习门禁。测试源码存在不等于已运行，执行结果以主控最终记录为准。
+
+## 真实设置工作区回放入口
+
+`SettingsWorkspaceReplayTest#realWorkspacePreviewsAndNativeSaveAcknowledgements` 只有在 `meetingReplay=true` 时执行。它用 ActivityScenario 打开真实 MainActivity、真实 WebView 三资源与 WebMessageListener，不注入模拟 bridge、状态或候选。未启用并选择本包 IME 时明确失败；通过 Service 实际写入的预览宽高、原生 EditText 与真实 IME Insets 证明预览，不以 HTML 键盘替代。
+
+一个真实 UI 用例包含：首页三导航和 app.css/app.js、四质感、分离/单手/悬浮、压缩视口六Tab无横向溢出、八色临时预览、无效八色拒绝保持旧预览、24套上限导致真实保存失败并保留八色草稿、收到真实成功ack后关闭与正式选中、离开外观释放临时标志、独立灰色补全设置子页。DOM操作只使用 hash、公开控件事件与真实 Jiayu.postMessage；不调用私有Vue状态或伪造原生状态。
+
+测试使用 `.home-dashboard`、`.studio-tabs button`、`.texture-choice-{jelly,material,glass,lan}`、`.layout-options button > strong`、`.create-theme-actions button:first-child`、`.studio-subpage`、`.color-slot input:not([type=color])`、`.theme-choice.selected` 和 `[data-settings-page=completion]`。本测试备份恢复触及的 app prefs，禁用学习/云端/剪贴板采集，不改密钥、词库、模型文件或系统剪贴板，也不发起下载、AI和录音动作。
+
+截图由 UiAutomation 保存到应用私有目录 `files/meeting-replay/`：`01-home.png`、`02-jelly.png`、`03-material.png`、`04-glass.png`、`05-lan.png`、`06-split.png`、`07-onehand.png`、`08-floating.png`、`09-custom8color-editor.png`、`10-custom8color-rejected.png`、`11-custom8color-saved.png`、`12-lowcontrast-editor.png`、`13-settings-completion.png`。全黑主题另验证八个原始 HEX 未被改写、App主文字对比度至少4.5、可继续打开并退出编辑器。`summary.json` 只含完成状态、截图列表、界面/键盘尺寸、对比度和验证布尔，不含输入、密钥、个人词条或截图外文本。此入口由主控单独编译运行并目检，新增源码本身不代表回放已通过。

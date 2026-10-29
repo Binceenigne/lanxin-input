@@ -10,7 +10,9 @@
 
 `downloadWifi` 默认开启：自有 HTTP 任务在非 Wi-Fi 时显示 `waiting_wifi`，不发送资源请求；前台服务通过默认网络回调等待恢复。Wi-Fi 模式下 DNS 和 socket 同时绑定到当次 Wi-Fi `Network`，连接丢失后不会由系统路由悄悄切到移动网络；切网取消当前传输并保留断点，恢复 Wi-Fi 自动继续。用户关闭仅 Wi-Fi 时才允许正常默认网络下载。Google SDK 的新任务使用同一偏好的 `DownloadConditions`；SDK 开始后不能改变条件，界面和桥接在手写任务期间暂时锁定该开关。`ACCESS_NETWORK_STATE` 为普通状态权限，不授权发送输入。
 
-Android 13+ 若未授予通知许可，只使用前台服务启动时系统管理的通知；后续 `NotificationManager.notify` 有真实权限判断，不为更新进度强迫用户授予通知许可。应用内仍显示全部进度。
+`POST_NOTIFICATIONS` 声明为可选通知权限；资源引导不会强制请求它，不授权仍可启动原生前台下载。Android 13+ 若未授予该许可，只使用前台服务启动时系统管理的通知；后续 `NotificationManager.notify` 分别检查旧系统版本与 `ContextCompat.checkSelfPermission` 的真实授权，不为更新进度强迫用户授予通知许可。应用内仍显示全部进度。
+
+通知分支修复后单独执行 `python tools/gradle.py :app:lintDebug --no-watch-fs`：实际重新编译 main Kotlin 并完成 lint，`BUILD SUCCESSFUL in 44s`，`NotificationPermission` 诊断为 0；没有运行 assemble 或设备命令。日志为本地 `.dev/meeting-resource-notification-lint.log`。
 
 顺序是词库四文件 → 真实 Rime 初始化 → 可选语法 → 离线语音 → 用户选择的手写语言。词库成功即可完成引导和使用基础中文输入，语法、语音、手写分别以真实就绪状态解锁。语法下载失败不删除词库，语法失败后仍尝试准备语音。所有来源失败则保留明确错误，重试由用户操作触发。
 
@@ -73,6 +75,16 @@ Wi-Fi 约束加入后又补了“网络策略拒绝时保留断点、不得自�
 
 新增 `ResourceDeploymentTest` 六项仪器测试：首次无语法时四个 schema 的真实 native 初始化、全拼/九键真实“你好”候选与提交；旧版 `.old` 中断恢复且保留用户目录；有效 stamp 不掩盖 shared 损坏及交换后的清理；同尺寸同时间戳原子替换/硬链接改写使校验缓存失效；并行安装不能进入原生初始化窗口；Android 私有文件系统上的取消与新实例 Range 恢复。
 
-`stageResourceTestFixtures` 只把构建缓存中四份固定官方词库放入测试 APK 的 generated assets，主 APK 的词库/模型排除不变。`ResourceTestFixtures` 在隔离 `resource-test-*` 目录中逐份校验官方 SHA，再以私有硬链接复用；files、cache、database 和命名 preferences 均隔离，不读取真实用户词库。`internal withIsolatedRuntimeForTest` 仅供该类测试在 Rime 唯一队列同步调用 JNI，finally 关闭 native 并失效旧 handle，不暴露给界面或 JS。
+`stageResourceTestFixtures` 只把构建缓存中四份固定官方词库放入测试 APK 的 generated assets，主 APK 的词库/模型排除不变。`ResourceTestFixtures` 在隔离 `resource-test-*` 目录中逐份校验官方 SHA，优先复用私有硬链接，平台拒绝时复制；files、cache、database 和命名 preferences 均隔离，不读取真实用户词库。`internal withIsolatedRuntimeForTest` 仅供该类测试在 Rime 唯一队列同步调用 JNI，finally 关闭 native 并失效旧 handle，不暴露给界面或 JS。
 
-这些新源码与测试已使用 Kotlin 编译器、Android 35 与项目固定依赖做独立类型编译通过；本记录尚不将其计为仪器测试通过。主控将单独运行此测试类，避免影响其它进程级 Rime 回归。
+这些新源码与测试已使用 Kotlin 编译器、Android 35 与项目固定依赖做独立类型编译通过。主控随后在 `emulator-5554` 实际安装 APK，独立执行本类和 `MeetingInteractionTest`：14 项中 13 通过、1 失败，29.151 秒；首次无语法四 schema、恢复、安装互斥和传输恢复已通过。唯一失败是缓存测试直接要求 `Os.link`，该模拟器在隔离目录返回真实 `EACCES`，尚未走到摘要断言；生产安装器已有复制后备。
+
+测试现改为仅对 `EACCES/EPERM` 记录“平台不可硬链接”，仍执行完整原子替换拒绝断言；随后用同 inode 就地改写并恢复精确 mtime，严格要求缓存因 ctime 变化而失效，不跳过整个测试或放宽 SHA。支持硬链接的平台还额外验证旧链接保留原始字节。本次仅修测试与记录，等待主控重跑该 case；不把这处能力限制说成缓存误接受，也不预报重跑成功。
+
+后续实际全量仪器运行在计划 208 项的第 173 项附近因模拟器进程退出、ADB 消失而中断；主控统计当时 165 通过、6 条件跳过，不能计为全量通过。其中缓存 case 又暴露了真实生产缺陷：同一文件系统时钟刻度内，连 `Os.stat` 纳秒 ctime 都未变化，旧缓存接受了已改写字节。
+
+生产 `ResourceCatalog` 因此增加 **2 秒 ctime 安静期**，给 1 秒粗粒度刻度留出余量。哈希开始时仍在安静期内、时间戳在未来或不合法的文件，先撤销缓存条目并且每次真实计算完整 SHA；跨安静期后也要重新 SHA 才能晋升缓存。长哈希不能仅因为结束时已跨过刻度就把“开始时仍近期”的文件放进缓存。成熟文件仍保留设备/inode/mtime/ctime 身份比对，不通过睡眠或删除断言隐藏问题。
+
+新增 `ResourceCachePolicyTest` 四个纯策略边界测试，覆盖近期写入、精确安静期边界、亚毫秒时间戳、未来/非法时间与时钟回退。独立 Kotlin 编译与 JUnit 实际 **4/4 通过，0.045 秒**；没有运行 Gradle 或 ADB。原仪器 case 保留同 inode、精确恢复 mtime 与必须拒绝坏摘要的断言，并额外确认磁盘实际摘要已改变；若 ctime 仍相同，会明确输出该能力观察。修复后的设备结果仍待主控重跑。
+
+性能代价是安装、硬链接或最近写入后的短时间内可能多次完整读取语法 418,078,764 字节或语音 239,233,841 字节；安静期不会主动等待，成熟资源恢复摘要缓存，按键解码热路径不调用此校验。本机 Windows 缓存文件经 Python SHA 两轮实测：语法 0.308/0.343 秒，语音 0.195/0.197 秒；这只量化宿主缓存 I/O 与 SHA 成本，不是 Android/JNI、模拟器或手机延迟证明，设备初始化成本须实际验收。

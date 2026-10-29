@@ -42,6 +42,16 @@ class ResourceCatalog(context: Context) {
     }
 
     companion object {
+        // Some Android filesystems report unchanged ctime even at nanosecond precision for two
+        // writes in one clock tick. Recent bytes must be hashed, not accepted from metadata.
+        internal const val CACHE_QUIET_PERIOD_MILLIS = 2_000L
+        internal fun cacheableChangeTime(seconds: Long, nanos: Long, nowMillis: Long): Boolean {
+            if (seconds < 0 || seconds > (Long.MAX_VALUE - 1000) / 1000 ||
+                nanos !in 0..999_999_999L || nowMillis < 0) return false
+            // Round upward so a sub-millisecond timestamp cannot age into the cache early.
+            val changedMillis = seconds * 1000 + (nanos + 999_999) / 1_000_000
+            return nowMillis >= changedMillis && nowMillis - changedMillis >= CACHE_QUIET_PERIOD_MILLIS
+        }
         private data class FileIdentity(val device: Long, val inode: Long, val size: Long,
             val modifiedSeconds: Long, val modifiedNanos: Long, val changedSeconds: Long, val changedNanos: Long)
         private data class VerifiedIdentity(val file: FileIdentity, val sha256: String)
@@ -56,12 +66,19 @@ class ResourceCatalog(context: Context) {
             val key = file.absolutePath
             val before = identity(file) ?: return false
             val stamp = VerifiedIdentity(before, spec.sha256)
-            if (verified[key] == stamp) return true
+            val cacheableBeforeHash = cacheableChangeTime(before.changedSeconds, before.changedNanos, System.currentTimeMillis())
+            if (cacheableBeforeHash && verified[key] == stamp) return true
+            // Remove old entries before hashing: a fresh same-tick mutation may retain every
+            // stat field, and must not become a cache hit after that tick has aged out.
+            verified.remove(key)
             if (!VerifiedDownloader.verified(file, spec)) return false
             // Atomic replacement, hardlink mutation or a concurrent write must invalidate even
             // when length and Java's millisecond mtime happen to remain identical.
             if (identity(file) != before) return false
-            verified[key] = stamp
+            // Eligibility is captured before hashing. A long hash must not promote a file that
+            // was still in the unsafe coarse tick when its first bytes were read.
+            if (cacheableBeforeHash && cacheableChangeTime(before.changedSeconds, before.changedNanos, System.currentTimeMillis()))
+                verified[key] = stamp
             return true
         }
         fun confined(root: File, relative: String): File {

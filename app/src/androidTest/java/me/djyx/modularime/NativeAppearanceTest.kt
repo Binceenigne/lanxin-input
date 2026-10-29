@@ -36,7 +36,7 @@ class NativeAppearanceTest {
             try {block(prefs,root)}finally{root.dispose();feedback.close();names.forEach {base.deleteSharedPreferences(it)};check(directory.canonicalFile.parentFile==base.cacheDir.canonicalFile);directory.deleteRecursively()}
         }
     }
-    private fun layout(root:KeyboardRoot,width:Int=1200){repeat(2){root.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(2400,View.MeasureSpec.AT_MOST));root.layout(0,0,root.measuredWidth,root.measuredHeight)}}
+    private fun layout(root:KeyboardRoot,width:Int=1200){root.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(2400,View.MeasureSpec.AT_MOST));root.layout(0,0,root.measuredWidth,root.measuredHeight)}
     private fun keys(view:View):List<KeyView> = if(view is KeyView)listOf(view)else if(view is ViewGroup)(0 until view.childCount).flatMap {keys(view.getChildAt(it))}else emptyList()
     @Test fun splitPreservesEveryActionAndAnEmptyCentreTouchGap()=isolated {prefs,root->
         prefs.put("layout","split");prefs.put("splitGap",30);root.keyboard(InputMode.ZH26);layout(root)
@@ -81,6 +81,17 @@ class NativeAppearanceTest {
         val y=body.top+body.height/2
         assertFalse(root.touchRegion().contains(1,y));assertFalse(root.touchRegion().contains(2559,y))
         assertTrue(root.touchRegion().contains(body.left+body.width/2,y))
+        // Reuse the same real view tree across viewport changes; no extra measure pass.
+        for(viewport in listOf(1200,2560)){
+            layout(root,viewport)
+            val rotatedWidth=minOf(viewport,root.dp(560))*70/100
+            assertEquals(rotatedWidth,body.width);assertEquals((viewport-rotatedWidth)/2,body.left)
+            val middle=body.top+body.height/2
+            assertFalse(root.touchRegion().contains(body.left-1,middle));assertFalse(root.touchRegion().contains(body.right,middle))
+            assertTrue(root.touchRegion().contains(body.left+body.width/2,middle))
+            val row=keys(body).single {it.spec.action=="q"}.parent as ViewGroup
+            assertEquals(rotatedWidth,row.width)
+        }
     }
     @Test fun namedPalettesRoundTripWhileTemporaryPreviewAndConsentStayOutOfBackup()=isolated {prefs,root->
         val colors=JSONObject();ThemeTokens.colorSlots.forEach {colors.put(it,"#DDEEFF")};colors.put("label","#172235")

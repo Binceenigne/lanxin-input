@@ -165,6 +165,7 @@ open class ModularImeService:InputMethodService() {
     private var holdVoice:HoldVoice?=null
     private var holdRequested=false
     private var redrawTask:Runnable?=null
+    private var previewGeometryTask:Runnable?=null
     private val appearanceKeys=setOf("texture","theme","themeLight","themeDark","colorMode","customThemes","settingsThemePreview",
         "backgroundEnabled","backgroundPaletteEnabled","backgroundAverage","backgroundBottomAverage","backgroundTextColor","backgroundBarColor","imageOpacity","imageBlur",
         "keyWidthPercent","keyHeightPercent","fontScale","keyFontSize","rowHeight","layout","splitGap","oneHandWidth","oneHandSide","editTouchpad","bottomMode","bottomActions","bottomHeight","bottomIconSize","bottomMargin","toolbar","imageScale","imageOffsetX","imageOffsetY")
@@ -540,18 +541,22 @@ open class ModularImeService:InputMethodService() {
         outInsets.touchableRegion.set(ui.touchRegion());outInsets.touchableRegion.translate(location[0],location[1])
     }
     override fun onCreateInputView():View {
+        previewGeometryTask?.let(main::removeCallbacks);previewGeometryTask=null
         root?.dispose()
         val view=KeyboardRoot(this,prefs,feedback,::act);root=view;view.onHeightMotion=motionFrameRate::request
         view.onGlobalInkStarted=::globalInkStarted;view.onGlobalInkStrokes=::globalInkStrokes
         view.featureAvailability=::featureAvailable
         view.onFloatingGeometryChanged={window?.window?.decorView?.requestLayout()}
         view.addOnLayoutChangeListener {_,_,_,_,_,_,_,_,_->
-            if(prefs.flag("settingsAppearancePreview")){
-                val area=view.getChildAt(2)
-                if(area.width>0&&area.height>0){
-                    if(prefs.number("settingsPreviewWidthPx",0)!=area.width)prefs.put("settingsPreviewWidthPx",area.width)
-                    if(prefs.number("settingsPreviewHeightPx",0)!=area.height)prefs.put("settingsPreviewHeightPx",area.height)
-                }
+            if(prefs.flag("settingsAppearancePreview")&&previewGeometryTask==null){
+                previewGeometryTask=Runnable {
+                    previewGeometryTask=null
+                    if(root===view&&prefs.flag("settingsAppearancePreview")){
+                        val area=view.getChildAt(2)
+                        if(area.width>0&&area.height>0&&(prefs.number("settingsPreviewWidthPx",0)!=area.width||prefs.number("settingsPreviewHeightPx",0)!=area.height))
+                            prefs.raw.edit().putInt("settingsPreviewWidthPx",area.width).putInt("settingsPreviewHeightPx",area.height).apply()
+                    }
+                }.also {main.postDelayed(it,100)}
             }
         }
         view.hardwareMode=hardwareActive;view.setFloatingViewportHeight(resources.displayMetrics.heightPixels)
@@ -613,7 +618,7 @@ open class ModularImeService:InputMethodService() {
         super.onFinishInputView(finishingInput)
     }
     override fun onFinishInput(){active=false;viewVisible=false;cancelAsync();gate.newSession();engine.finish();writer.forget();en="";frame=EngineFrame();super.onFinishInput()}
-    override fun onDestroy(){serviceDestroyed=true;active=false;viewVisible=false;prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener);runCatching {unregisterReceiver(settingsActionReceiver)};ResourcePreparation.remove(resourceListener);redrawTask?.let(main::removeCallbacks);getSystemService(ClipboardManager::class.java).removePrimaryClipChangedListener(clipboardChanged);cancelAsync();auxiliary.close();local.close();localWorker.shutdown();associationEngine.close();speech.dispose();completion.close();inlineCompletion.close();workClients.forEach {it.close()};cancelCapture();engine.close();ink.close();feedback.close();root?.dispose();super.onDestroy()}
+    override fun onDestroy(){serviceDestroyed=true;active=false;viewVisible=false;prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener);runCatching {unregisterReceiver(settingsActionReceiver)};ResourcePreparation.remove(resourceListener);redrawTask?.let(main::removeCallbacks);previewGeometryTask?.let(main::removeCallbacks);getSystemService(ClipboardManager::class.java).removePrimaryClipChangedListener(clipboardChanged);cancelAsync();auxiliary.close();local.close();localWorker.shutdown();associationEngine.close();speech.dispose();completion.close();inlineCompletion.close();workClients.forEach {it.close()};cancelCapture();engine.close();ink.close();feedback.close();root?.dispose();super.onDestroy()}
     override fun onUpdateSelection(oldStart:Int,oldEnd:Int,newStart:Int,newEnd:Int,candidatesStart:Int,candidatesEnd:Int){
         super.onUpdateSelection(oldStart,oldEnd,newStart,newEnd,candidatesStart,candidatesEnd)
         if(!active || (oldStart==newStart && oldEnd==newEnd))return
