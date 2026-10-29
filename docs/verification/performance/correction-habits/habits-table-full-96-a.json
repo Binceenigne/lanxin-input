@@ -1,0 +1,361 @@
+{
+  "label": "habits-table-full-96-a",
+  "source_commit": "203f35dee39f16010259193440352bfe8cdef923",
+  "source_dirty": false,
+  "apk_sha256": "857d62fb336e3b488b8c769ca365a83729d49a60cb672d290411f67bae2ed7e1",
+  "jni_sha256": "70039230a9b072df98bcbb8f282ffea178a36c9de05f519f703604a7993b00cb",
+  "apk_bytes": 649710119,
+  "measurement": {
+    "schema": 1,
+    "max_length": 96,
+    "rounds": 2,
+    "stage": "all",
+    "correction_weights": "full",
+    "debuggable": true,
+    "abi": "x86_64",
+    "candidate_fingerprints": {
+      "length_16": "5758e30f830cc2c6f8a6c69527b6e8fabfb06483cfb358d88a7a6b099db1c6a7",
+      "length_32": "1f1385f6b449269de1f0236be987e2c9c1bcad25fadb79ce4f27fad57efc147d",
+      "length_64": "fd3d31980bb38230a3b81fef8ae46fd9be83b0dd92d320bf7224506d64a2a000",
+      "length_96": "4a3bb12f5e987ee02ad70f6d8939f5edd41aad0841bbfe4b205a0bb3cd659063"
+    },
+    "metrics": {
+      "jni_001_016_ms": {
+        "count": 32,
+        "p50": 0.396318,
+        "p95": 2.149599,
+        "max": 4.285553,
+        "mean": 0.7116987500000003
+      },
+      "jni_001_016_cpu_ms": {
+        "count": 32,
+        "p50": 0.361822,
+        "p95": 1.2382,
+        "max": 2.057201,
+        "mean": 0.5088949375
+      },
+      "jni_017_032_ms": {
+        "count": 32,
+        "p50": 1.489551,
+        "p95": 2.663052,
+        "max": 3.172364,
+        "mean": 1.6238423437500002
+      },
+      "jni_017_032_cpu_ms": {
+        "count": 32,
+        "p50": 1.463743,
+        "p95": 2.487241,
+        "max": 2.648615,
+        "mean": 1.5878662187500003
+      },
+      "jni_033_064_ms": {
+        "count": 64,
+        "p50": 2.708439,
+        "p95": 6.095387,
+        "max": 7.078786,
+        "mean": 3.075276562499999
+      },
+      "jni_033_064_cpu_ms": {
+        "count": 64,
+        "p50": 2.611741,
+        "p95": 5.088765,
+        "max": 5.9666,
+        "mean": 2.8617788281250003
+      },
+      "jni_065_096_ms": {
+        "count": 64,
+        "p50": 3.931731,
+        "p95": 8.309791,
+        "max": 10.800141,
+        "mean": 4.5961128125
+      },
+      "jni_065_096_cpu_ms": {
+        "count": 64,
+        "p50": 3.84172,
+        "p95": 7.810544,
+        "max": 9.205213,
+        "mean": 4.383977859374999
+      },
+      "jni_phase_elapsed_ms": {
+        "count": 1,
+        "p50": 579.870273,
+        "p95": 579.870273,
+        "max": 579.870273,
+        "mean": 579.870273
+      },
+      "jni_gc_count": {
+        "count": 1,
+        "p50": 0,
+        "p95": 0,
+        "max": 0,
+        "mean": 0
+      },
+      "jni_gc_time": {
+        "count": 1,
+        "p50": 0,
+        "p95": 0,
+        "max": 0,
+        "mean": 0
+      },
+      "jni_bytes_allocated": {
+        "count": 1,
+        "p50": 819200,
+        "p95": 819200,
+        "max": 819200,
+        "mean": 819200
+      },
+      "jni_blocking_gc_count": {
+        "count": 1,
+        "p50": 0,
+        "p95": 0,
+        "max": 0,
+        "mean": 0
+      },
+      "jni_blocking_gc_time": {
+        "count": 1,
+        "p50": 0,
+        "p95": 0,
+        "max": 0,
+        "mean": 0
+      },
+      "jni_pss_kib": {
+        "count": 1,
+        "p50": 170406,
+        "p95": 170406,
+        "max": 170406,
+        "mean": 170406
+      },
+      "jni_java_heap_bytes": {
+        "count": 1,
+        "p50": 5437472,
+        "p95": 5437472,
+        "max": 5437472,
+        "mean": 5437472
+      },
+      "jni_native_heap_bytes": {
+        "count": 1,
+        "p50": 6620112,
+        "p95": 6620112,
+        "max": 6620112,
+        "mean": 6620112
+      },
+      "queue_0_001_016_latency_ms": {
+        "count": 32,
+        "p50": 5.891949,
+        "p95": 10.585855,
+        "max": 11.491644,
+        "mean": 6.1108185312500005
+      },
+      "queue_0_017_032_latency_ms": {
+        "count": 32,
+        "p50": 27.750743,
+        "p95": 41.415208,
+        "max": 43.511014,
+        "mean": 27.688659656250007
+      },
+      "queue_0_033_064_latency_ms": {
+        "count": 64,
+        "p50": 81.806261,
+        "p95": 135.453303,
+        "max": 142.973737,
+        "mean": 86.274817375
+      },
+      "queue_0_065_096_latency_ms": {
+        "count": 64,
+        "p50": 205.403121,
+        "p95": 279.320052,
+        "max": 290.473102,
+        "mean": 208.47963701562495
+      },
+      "queue_0_drain_ms": {
+        "count": 2,
+        "p50": 280.228866,
+        "p95": 290.639933,
+        "max": 290.639933,
+        "mean": 285.4343995
+      },
+      "queue_0_elapsed_ms": {
+        "count": 2,
+        "p50": 280.412428,
+        "p95": 290.850052,
+        "max": 290.850052,
+        "mean": 285.63124
+      },
+      "queue_0_delivered": {
+        "count": 2,
+        "p50": 97,
+        "p95": 97,
+        "max": 97,
+        "mean": 97
+      },
+      "queue_0_gc_count": {
+        "count": 2,
+        "p50": 0,
+        "p95": 0,
+        "max": 0,
+        "mean": 0
+      },
+      "queue_0_gc_time": {
+        "count": 2,
+        "p50": 0,
+        "p95": 0,
+        "max": 0,
+        "mean": 0
+      },
+      "queue_0_bytes_allocated": {
+        "count": 2,
+        "p50": 327680,
+        "p95": 327680,
+        "max": 327680,
+        "mean": 327680
+      },
+      "queue_0_blocking_gc_count": {
+        "count": 2,
+        "p50": 0,
+        "p95": 0,
+        "max": 0,
+        "mean": 0
+      },
+      "queue_0_blocking_gc_time": {
+        "count": 2,
+        "p50": 0,
+        "p95": 0,
+        "max": 0,
+        "mean": 0
+      },
+      "queue_0_pss_kib": {
+        "count": 2,
+        "p50": 170767,
+        "p95": 171082,
+        "max": 171082,
+        "mean": 170924.5
+      },
+      "queue_0_java_heap_bytes": {
+        "count": 2,
+        "p50": 5765152,
+        "p95": 6092832,
+        "max": 6092832,
+        "mean": 5928992
+      },
+      "queue_0_native_heap_bytes": {
+        "count": 2,
+        "p50": 6619984,
+        "p95": 6620096,
+        "max": 6620096,
+        "mean": 6620040
+      },
+      "queue_25_001_016_latency_ms": {
+        "count": 32,
+        "p50": 1.061509,
+        "p95": 2.435583,
+        "max": 3.811654,
+        "mean": 1.24474184375
+      },
+      "queue_25_017_032_latency_ms": {
+        "count": 32,
+        "p50": 2.908519,
+        "p95": 4.271409,
+        "max": 4.463852,
+        "mean": 2.77994865625
+      },
+      "queue_25_033_064_latency_ms": {
+        "count": 64,
+        "p50": 3.85137,
+        "p95": 6.536135,
+        "max": 7.095311,
+        "mean": 4.043619984375
+      },
+      "queue_25_065_096_latency_ms": {
+        "count": 64,
+        "p50": 5.535107,
+        "p95": 8.093872,
+        "max": 9.533835,
+        "mean": 5.7638093124999985
+      },
+      "queue_25_drain_ms": {
+        "count": 2,
+        "p50": 5.308238,
+        "p95": 5.389248,
+        "max": 5.389248,
+        "mean": 5.348743000000001
+      },
+      "queue_25_elapsed_ms": {
+        "count": 2,
+        "p50": 2600.944171,
+        "p95": 2651.840241,
+        "max": 2651.840241,
+        "mean": 2626.392206
+      },
+      "queue_25_delivered": {
+        "count": 2,
+        "p50": 97,
+        "p95": 97,
+        "max": 97,
+        "mean": 97
+      },
+      "queue_25_gc_count": {
+        "count": 2,
+        "p50": 0,
+        "p95": 0,
+        "max": 0,
+        "mean": 0
+      },
+      "queue_25_gc_time": {
+        "count": 2,
+        "p50": 0,
+        "p95": 0,
+        "max": 0,
+        "mean": 0
+      },
+      "queue_25_bytes_allocated": {
+        "count": 2,
+        "p50": 294912,
+        "p95": 360544,
+        "max": 360544,
+        "mean": 327728
+      },
+      "queue_25_blocking_gc_count": {
+        "count": 2,
+        "p50": 0,
+        "p95": 0,
+        "max": 0,
+        "mean": 0
+      },
+      "queue_25_blocking_gc_time": {
+        "count": 2,
+        "p50": 0,
+        "p95": 0,
+        "max": 0,
+        "mean": 0
+      },
+      "queue_25_pss_kib": {
+        "count": 2,
+        "p50": 171349,
+        "p95": 171893,
+        "max": 171893,
+        "mean": 171621
+      },
+      "queue_25_java_heap_bytes": {
+        "count": 2,
+        "p50": 6387744,
+        "p95": 6748288,
+        "max": 6748288,
+        "mean": 6568016
+      },
+      "queue_25_native_heap_bytes": {
+        "count": 2,
+        "p50": 6620352,
+        "p95": 6622960,
+        "max": 6622960,
+        "mean": 6621656
+      },
+      "total_ms": {
+        "count": 1,
+        "p50": 6991.165512,
+        "p95": 6991.165512,
+        "max": 6991.165512,
+        "mean": 6991.165512
+      }
+    }
+  }
+}
