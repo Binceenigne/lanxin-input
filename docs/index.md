@@ -9,6 +9,8 @@
 
 会议外观/大屏源码：`core/KeyboardAppearance`定义质感、分离行及键帽尺寸边界，`core/Theme`保留新四浅四深与旧主题兼容；`data/AppearancePreferences`统一命名八色自定义校验。`ui/KeyboardBackground`后台有界解码与单次共享Glass雾化，`TypingRow`独立左右触区，`FloatingKeyboardViews`提供拖动/缩放；`KeyboardRoot.hardwareMode/hardwareAnchor/touchRegion`复用候选条并让外围触摸穿透，`selectionCard`提供强调色选中态。`PreferenceBundle`扩展外观、快捷手势与明确保存个人词库白名单，临时预览/秘密/授权不导出。源码与待测边界见[会议实施记录](verification/meeting-appearance.md)。
 
+背景裁剪：`settings/BackgroundCropDialog`共用`decodeSource/keyboardAspect/saveBackground`，依次处理有界本地EXIF解码、真实预览或布局比例、PNG与平均色保存；`MainActivity`仅负责IO调度及UI回调。裁剪保留宽屏真实比例，输出沿用1200×2400分配上限，唯一私有临时源在结束时删除；`BackgroundCropFlowTest`走真实Dialog和原生绘制链路，新增专项尚待主控执行。
+
 原生交互修订：`HeightMotion`/`MotionProgress`按显示帧合并高度更新并限制长帧跃迁，`MotionFrameRate`在动画期间请求最高同分辨率刷新率；`TypingRow`复现参考节距并保留连续触控区域。`EditorDirectionPad`提供四扇区与中心选择，`CommitController.key`发送有时戳的虚拟键盘DPAD/Shift。`ClipboardHistory`在私有文件中保存完整本地历史，服务监听默认输入法可读的新复制事件，列表只加载短预览；多选操作与常用语频率/置顶保留。`KeyboardRoot.adjustBottomToolbar`实时预览三个底栏滑块，Vue与备份采用相同范围；`AiPanel`使用Lucide图标Tab与固定动作栏。见[实现、测试、帧数据与截图](verification/ui-refresh/README.md)。本条取代下方历史“仅系统当前剪贴板”描述。
 
 语音直写修订：`WakeTriggers.voiceRules`将名字语音与可配置文本动作分开；`ModularImeService.startVoiceWriting`返回原键盘，使用`CompletionClient.Profile.VOICE_WRITE`直接流式上屏。`invokeWake`恢复文字入口原动作，`AssistantDraft`不自动因语音结束生成。`AiContracts`与`CompletionClient`仅为语音写作提高输出预算和超时，普通业务不扩容。`aiPreviewMode`在服务、Vue、原生设置和备份中默认`composing`，保留显式`visual`选项。见[语音直写与默认值验收](verification/ai/voice-direct-writing.md)。

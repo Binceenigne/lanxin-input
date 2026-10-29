@@ -18,6 +18,7 @@ import me.djyx.modularime.resources.VerifiedDownloader
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.sqrt
 
 /** ONNX operations share one queue. Audio and results never touch disk/logs. */
@@ -74,7 +75,16 @@ class OfflineSpeech(context:Context){
     private val main=Handler(Looper.getMainLooper())
     private val capture=Executors.newSingleThreadExecutor {Thread(it,"ime-microphone")}
     private val generation=AtomicLong()
-    private class Run(val ticket:Long){val stop=AtomicBoolean();val decoding=AtomicBoolean();val blocked=AtomicBoolean();@Volatile var audio:AudioRecord?=null}
+    private class Run(val ticket:Long){
+        val stop=AtomicBoolean();val decoding=AtomicBoolean();val blocked=AtomicBoolean()
+        val capturing=AtomicBoolean();val halt=AtomicBoolean()
+        @Volatile var audio:AudioRecord?=null
+        @Volatile var segments:HoldSpeechSegments?=null
+        @Volatile var holdFailure=false
+        @Volatile var holdSaturated=false
+        val holdEmission=AtomicReference<HoldSpeechSegments.Emission?>()
+        val holdDeliveryScheduled=AtomicBoolean()
+    }
     @Volatile private var current:Run?=null
     fun prewarm(language:String="auto"){SpeechModel.prewarm(app,language)}
     fun start(result:(String,Boolean)->Unit,status:(String)->Unit,level:(Float)->Unit,language:String="auto",ended:()->Unit={},holdToTalk:Boolean=false){
@@ -82,6 +92,7 @@ class OfflineSpeech(context:Context){
         fun valid()=current===run && generation.get()==run.ticket
         fun post(block:()->Unit){main.post {if(valid())block()}}
         status("正在载入离线模型…")
+        if(holdToTalk){startHeld(run,result,status,level,language,ended);return}
         capture.execute captureTask@{
             val samples=FloatArray(16000*30);val buffer=ShortArray(1600);var count=0
             var voiced=0;var lastVoice=0;var lastDecode=0
@@ -124,15 +135,113 @@ class OfflineSpeech(context:Context){
                     if(rms>.009){voiced+=n;lastVoice=count}
                     post {level((rms*9).toFloat().coerceIn(0f,1f))}
                     if(voiced>=3200 && count-lastDecode>=24000){lastDecode=count;decode(false)}
-                    if(!holdToTalk&&((voiced>=3200&&count-lastVoice>=28800)||(voiced<3200&&count>=128000)))break
+                    if((voiced>=3200&&count-lastVoice>=28800)||(voiced<3200&&count>=128000))break
                 }
-                if(valid()){post {status(if(holdToTalk&&count>=samples.size)"已到单次30秒上限，正在完成识别…"else"正在完成本机识别…")};decode(true)}
+                if(valid()){post {status("正在完成本机识别…")};decode(true)}
             }catch(_:Throwable){post {level(0f);status("无法启动离线语音，请检查麦克风权限和模型状态");ended()}}
             finally{run.audio?.let {runCatching {it.stop()};it.release()};run.audio=null;buffer.fill(0);samples.fill(0f)}
         }
     }
-    fun stop(){current?.let {it.stop.set(true);runCatching {it.audio?.stop()}}}
-    fun close(){generation.incrementAndGet();stop();current=null}
+    private fun startHeld(run:Run,result:(String,Boolean)->Unit,status:(String)->Unit,level:(Float)->Unit,language:String,ended:()->Unit){
+        fun valid()=current===run&&generation.get()==run.ticket
+        fun post(block:()->Unit){main.post {if(valid())block()}}
+        fun halt(message:String){
+            run.halt.set(true);runCatching {run.audio?.stop()}
+            post {level(0f);status(message)}
+        }
+        lateinit var segments:HoldSpeechSegments
+        fun deliverHeld(){
+            if(!run.holdDeliveryScheduled.compareAndSet(false,true))return
+            main.post {
+                run.holdDeliveryScheduled.set(false)
+                val emission=run.holdEmission.getAndSet(null)
+                if(valid()&&emission!=null&&segments.isCurrent(emission)){
+                    if(emission.final)level(0f)
+                    result(emission.text,emission.final)
+                    if(emission.final&&valid()&&segments.isCurrent(emission)){
+                        status(when{
+                            run.holdFailure->"部分片段未识别成功，已保留此前完成的结果"
+                            run.holdSaturated->"已完成接收的片段；本机曾跟不上，请重新按住继续"
+                            emission.text.isEmpty()->"没听清，按住空格重试"
+                            else->"识别完成"
+                        })
+                        ended()
+                    }
+                }
+                if(valid()&&run.holdEmission.get()!=null)deliverHeld()
+            }
+        }
+        segments=HoldSpeechSegments(
+            execute={task->SpeechModel.worker.execute {task()}},
+            recognize={audio->SpeechModel.recognize(app,audio,language)},
+            // Coalesce UI delivery too: a stalled main thread retains one current transcript,
+            // not an ever-growing queue of complete prefix strings from past revisions.
+            emit={emission->
+                run.holdEmission.updateAndGet {pending->HoldSpeechSegments.latestEmission(pending,emission)}
+                deliverHeld()
+            },
+            failure={run.holdFailure=true;halt("离线识别失败，请松手完成已识别片段后重试")},
+            saturation={run.holdSaturated=true;halt("本机识别暂时跟不上，请松手完成已接收片段")}
+        )
+        run.segments=segments
+        // Preparation never waits on the microphone queue. A released/cancelled gesture cannot
+        // start recording later when a preceding native inference finally leaves this queue.
+        SpeechModel.worker.execute prepareHeld@{
+            try{
+                if(!valid()||run.stop.get())return@prepareHeld
+                SpeechModel.prepare(app,language)
+                if(!valid()||run.stop.get()||run.halt.get())return@prepareHeld
+                capture.execute captureHeld@{
+                    val buffer=ShortArray(1600)
+                    run.capturing.set(true)
+                    try{
+                        if(!valid()||run.stop.get()||run.halt.get())return@captureHeld
+                        val manager=app.getSystemService(AudioManager::class.java)
+                        if(manager.mode==AudioManager.MODE_IN_CALL||manager.mode==AudioManager.MODE_IN_COMMUNICATION){
+                            halt("麦克风正用于通话，请松手后重试");return@captureHeld
+                        }
+                        check(app.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)
+                        val min=AudioRecord.getMinBufferSize(16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT)
+                        check(min>0)
+                        val audio=AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,maxOf(min,6400))
+                        run.audio=audio;check(audio.state==AudioRecord.STATE_INITIALIZED)
+                        if(!valid()||run.stop.get()||run.halt.get())return@captureHeld
+                        audio.startRecording();check(audio.recordingState==AudioRecord.RECORDSTATE_RECORDING)
+                        post {status("正在聆听 · 按住持续说话 · 松手结束 · 上滑取消")}
+                        while(valid()&&!run.stop.get()&&!run.halt.get()){
+                            if(Build.VERSION.SDK_INT>=29&&audio.activeRecordingConfiguration?.isClientSilenced==true){
+                                halt("麦克风被其他应用占用，请松手后重试");break
+                            }
+                            val n=audio.read(buffer,0,buffer.size)
+                            if(n<0){if(!run.stop.get()&&!run.halt.get())error("Microphone read failed");break}
+                            if(n==0)continue
+                            if(!valid()||run.halt.get())break
+                            var energy=0.0
+                            for(i in 0 until n){val sample=buffer[i]/32768f;energy+=sample*sample}
+                            val rms=sqrt(energy/n)
+                            post {level((rms*9).toFloat().coerceIn(0f,1f))}
+                            if(segments.append(buffer,n,rms>.009)!=HoldSpeechSegments.Append.ACCEPTED)break
+                        }
+                    }catch(_:Throwable){if(valid()&&!run.stop.get())halt("无法继续录音，请松手完成已接收片段后重试")}
+                    finally{
+                        run.audio?.let {runCatching {it.stop()};it.release()};run.audio=null
+                        buffer.fill(0);run.capturing.set(false)
+                        // Preserve the final read before sealing: stop() only asks a live capture
+                        // to exit, and this finally flushes its short tail without blocking it.
+                        if(valid()&&run.stop.get())segments.finish()
+                    }
+                }
+            }catch(_:Throwable){if(valid())segments.fail()}
+        }
+    }
+    fun stop(){current?.let {
+        it.stop.set(true);runCatching {it.audio?.stop()}
+        if(!it.capturing.get())it.segments?.finish()
+    }}
+    fun close(){
+        generation.incrementAndGet();val run=current;current=null
+        run?.let {it.stop.set(true);it.halt.set(true);it.segments?.cancel();it.holdEmission.set(null);runCatching {it.audio?.stop()}}
+    }
     fun dispose(){close();capture.shutdown()}
 }
 

@@ -303,7 +303,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     }
     private fun loadBackground(){
         if(!prefs.hasBackground()||disposed){canvas?.background=null;return}
-        val file=File(context.filesDir,"keyboard-background");val stamp=file.lastModified()*31+file.length()
+        val file=File(context.filesDir,"keyboard-background");val stamp=(file.lastModified()*31+file.length())*31+prefs.number("backgroundRevision",0)
         val cached=imageCache
         if(cached!=null&&stamp==imageStamp){applyBackground(cached);return}
         if(imageLoadingStamp==stamp)return

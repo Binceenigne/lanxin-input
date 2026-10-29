@@ -11,7 +11,6 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
-import android.graphics.Matrix
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
@@ -424,29 +423,12 @@ class MainActivity:ComponentActivity() {
     private fun prepareImageCrop(uri:Uri){
         notifyUser("正在读取照片，下一步按键盘比例裁剪…")
         io.execute {
-            val result=runCatching {
-                val temp=File(cacheDir,"keyboard-crop-source")
-                contentResolver.openInputStream(uri).use {input->requireNotNull(input);temp.outputStream().use {output->val buffer=ByteArray(8192);var bytes=0;while(true){val n=input.read(buffer);if(n<0)break;bytes+=n;require(bytes<=8*1024*1024);output.write(buffer,0,n)}}}
-                val options=BitmapFactory.Options().apply {inJustDecodeBounds=true};BitmapFactory.decodeFile(temp.path,options)
-                require(options.outWidth in 1..30000&&options.outHeight in 1..30000);options.inJustDecodeBounds=false
-                while(options.outWidth/options.inSampleSize.coerceAtLeast(1)>2048||options.outHeight/options.inSampleSize.coerceAtLeast(1)>2048)options.inSampleSize=options.inSampleSize.coerceAtLeast(1)*2
-                val bitmap=BitmapFactory.decodeFile(temp.path,options)?:error("无法读取照片")
-                val orientation=runCatching {android.media.ExifInterface(temp.path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,1)}.getOrDefault(1)
-                val transform=Matrix().apply {when(orientation){2->setScale(-1f,1f);3->setRotate(180f);4->setScale(1f,-1f);5->{setRotate(90f);postScale(-1f,1f)};6->setRotate(90f);7->{setRotate(270f);postScale(-1f,1f)};8->setRotate(270f)}}
-                val oriented=if(transform.isIdentity)bitmap else Bitmap.createBitmap(bitmap,0,0,bitmap.width,bitmap.height,transform,true).also {bitmap.recycle()}
-                temp.delete();oriented
-            }
+            val result=runCatching {BackgroundCropDialog.decodeSource(this,uri)}
             runOnUiThread {
                 if(destroyed){result.getOrNull()?.recycle();return@runOnUiThread}
                 result.onSuccess {bitmap->
                     previewSuspended=true;activateAppearancePreview(false,false)
-                    val measuredWidth=prefs.number("settingsPreviewWidthPx",0);val measuredHeight=prefs.number("settingsPreviewHeightPx",0)
-                    val screenWidth=resources.displayMetrics.widthPixels/resources.displayMetrics.density
-                    val screenHeight=resources.displayMetrics.heightPixels/resources.displayMetrics.density
-                    val layout=prefs.text("layout","full")
-                    val fallbackWidth=(if(layout=="floating")minOf(screenWidth,560f)else screenWidth)*(when(layout){"one-handed"->prefs.number("oneHandWidth",75);"floating"->prefs.number("floatWidth",70);else->prefs.number("keyboardWidth",100)})/100f
-                    val fallbackHeight=minOf(prefs.number("rowHeight",62)*4*(if(layout=="floating")prefs.number("floatHeight",100)else 100)/100f,maxOf(140f,screenHeight-190f))
-                    val ratio=if(measuredWidth>0&&measuredHeight>0)measuredWidth.toFloat()/measuredHeight else fallbackWidth/fallbackHeight
+                    val ratio=BackgroundCropDialog.keyboardAspect(prefs)
                     BackgroundCropDialog(this,bitmap,ratio,{cropped->saveCroppedBackground(cropped)},{previewSuspended=false;if(previewRequested)activateAppearancePreview(true)}).show()
                 }.onFailure {notifyUser("无法读取照片：请使用不超过8MB的有效图片")}
             }
@@ -454,14 +436,7 @@ class MainActivity:ComponentActivity() {
     }
     private fun saveCroppedBackground(bitmap:Bitmap){
         io.execute {
-            val result=runCatching {
-                val target=File(filesDir,"keyboard-background");val staged=File(filesDir,"keyboard-background.new")
-                staged.outputStream().use {check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))};check(staged.renameTo(target))
-                fun average(bottom:Boolean):String {var red=0L;var green=0L;var blue=0L;var count=0;val start=if(bottom)(bitmap.height*.8f).toInt()else 0;for(y in start until bitmap.height step 4)for(x in 0 until bitmap.width step 4){val color=bitmap.getPixel(x,y);red+=Color.red(color);green+=Color.green(color);blue+=Color.blue(color);count++};return "#%02X%02X%02X".format(red/count,green/count,blue/count)}
-                prefs.put("backgroundAverage",average(false));prefs.put("backgroundBottomAverage",average(true));prefs.put("backgroundEnabled",true);prefs.put("backgroundTextColor","auto");prefs.put("colorMode","custom");prefs.put("imageScale",100);prefs.put("imageOffsetX",50);prefs.put("imageOffsetY",50)
-                prefs.put("backgroundPaletteEnabled",false)
-                prefs.put("backgroundRevision",prefs.number("backgroundRevision",0)+1)
-            }
+            val result=runCatching {BackgroundCropDialog.saveBackground(this,prefs,bitmap)}
             bitmap.recycle();runOnUiThread {notifyUser(if(result.isSuccess)"背景已裁剪并应用，键盘实时更新"else"背景保存失败，请重试");loadBackgroundPreview();publish()}
         }
     }
