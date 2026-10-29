@@ -44,12 +44,27 @@ object ScreenCaptureBroker {
     fun begin(
         context: Context,
         excludeBottomPx: Int = 0,
+        allowAccessibility: Boolean = true,
         onResult: (Result<ByteArray>) -> Unit,
     ): Long {
         requireMainThread()
         cancel()
         val request = Pending(generation, context.applicationContext, excludeBottomPx.coerceAtLeast(0), onResult)
         pending = request
+        if (allowAccessibility && AccessibilityCaptureService.ready()) {
+            request.permissionResolved = true
+            request.activityFinished = true
+            armTimeout(request, 10_000L, "未能完成无障碍截图，请重试")
+            request.start = {
+                try {
+                    request.stop = AccessibilityCaptureService.request(request.excludeBottomPx) { complete(request.token, it) }
+                } catch (_: Exception) {
+                    complete(request.token, Result.failure(ScreenCaptureException("无障碍截图服务未连接，请检查系统设置")))
+                }
+            }
+            // The same editor gate still authorizes the frame; enabling the service alone does not.
+            return request.token
+        }
         armTimeout(request, 60_000L, "屏幕授权已超时，请重试")
         try {
             request.context.startActivity(Intent(request.context, ScreenCaptureActivity::class.java)

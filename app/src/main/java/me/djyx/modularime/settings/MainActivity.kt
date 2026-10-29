@@ -23,6 +23,7 @@ import androidx.core.content.ContextCompat
 import me.djyx.modularime.BuildConfig
 import me.djyx.modularime.R
 import me.djyx.modularime.ai.CompletionClient
+import me.djyx.modularime.ai.AccessibilityCaptureService
 import me.djyx.modularime.core.*
 import me.djyx.modularime.data.*
 import me.djyx.modularime.engine.RimeEngine
@@ -119,6 +120,8 @@ class MainActivity:ComponentActivity() {
             .put("ink",ResourcePreparation.inkJson()).put("inkDownloading",ResourcePreparation.downloadsJson())
             .put("inkErrors",ResourcePreparation.inkErrorsJson()).put("requiredInk",JSONArray(requiredInk()))
             .put("apiKeyConfigured",getSharedPreferences("encrypted",MODE_PRIVATE).contains("apiKey"))
+            .put("accessibilityCaptureSupported",android.os.Build.VERSION.SDK_INT>=30)
+            .put("accessibilityCaptureReady",AccessibilityCaptureService.ready())
             .put("darkSystem",(resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES)
             .put("microphoneGranted",checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)
             .put("reduceMotion",Settings.Global.getFloat(contentResolver,Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f)
@@ -134,6 +137,7 @@ class MainActivity:ComponentActivity() {
     private fun command(data:JSONObject){
         when(data.getString("action")) {
             "ready"->publish()
+            "openAccessibilityCapture"->startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             "set"->{
                 val k=data.getString("key")
                 when {

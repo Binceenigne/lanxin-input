@@ -79,8 +79,8 @@ class ScreenCaptureTest {
         instrumentation.runOnMainSync {
             val context = NoActivityContext(instrumentation.targetContext)
             try {
-                val old = ScreenCaptureBroker.begin(context) { delivered.add("old") }
-                val current = ScreenCaptureBroker.begin(context) { delivered.add("current") }
+                val old = ScreenCaptureBroker.begin(context, allowAccessibility = false) { delivered.add("old") }
+                val current = ScreenCaptureBroker.begin(context, allowAccessibility = false) { delivered.add("current") }
                 assertFalse(ScreenCaptureBroker.isPending(old))
                 assertTrue(ScreenCaptureBroker.isPending(current))
                 ScreenCaptureBroker.complete(old, Result.success(late))
@@ -104,7 +104,7 @@ class ScreenCaptureTest {
         var stops = 0
         instrumentation.runOnMainSync {
             val context = NoActivityContext(instrumentation.targetContext)
-            val token = ScreenCaptureBroker.begin(context) { result ->
+            val token = ScreenCaptureBroker.begin(context, allowAccessibility = false) { result ->
                 if (result.isFailure) failure.countDown()
             }
             assertFalse(ScreenCaptureBroker.consumeWhenReady(token))
@@ -117,7 +117,7 @@ class ScreenCaptureTest {
         instrumentation.runOnMainSync {
             assertEquals(0, starts)
             // Replacing this request must stop its service, and permission denial delivers now.
-            val token = ScreenCaptureBroker.begin(NoActivityContext(instrumentation.targetContext)) { result ->
+            val token = ScreenCaptureBroker.begin(NoActivityContext(instrumentation.targetContext), allowAccessibility = false) { result ->
                 if (result.isFailure) failure.countDown()
             }
             ScreenCaptureBroker.complete(token, Result.failure(ScreenCaptureException("Cancelled")))
@@ -134,7 +134,7 @@ class ScreenCaptureTest {
         var stops = 0
         var token = -1L
         instrumentation.runOnMainSync {
-            token = ScreenCaptureBroker.begin(NoActivityContext(instrumentation.targetContext)) {}
+            token = ScreenCaptureBroker.begin(NoActivityContext(instrumentation.targetContext), allowAccessibility = false) {}
             ScreenCaptureBroker.attachService(token, { starts++; started.countDown() }, { stops++ })
             ScreenCaptureBroker.permissionGranted(token)
             assertTrue(ScreenCaptureBroker.consumeWhenReady(token))

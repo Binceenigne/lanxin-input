@@ -16,6 +16,8 @@ export interface NativeState {
   inkErrors: Record<string, string>
   requiredInk: string[]
   apiKeyConfigured: boolean
+  accessibilityCaptureSupported?: boolean
+  accessibilityCaptureReady?: boolean
   editorPackage: string
   installedApps?: { packageName: string; label: string }[]
   appsLoading?: boolean

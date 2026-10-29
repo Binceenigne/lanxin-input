@@ -40,6 +40,14 @@ function saveKey() { if (send('saveKey', { value: apiKey.value })) { apiKey.valu
     <Control name="aiWake" label="助手唤醒" detail="点选文字唤醒候选，或在主动录音时以唤醒词开头；不会在后台监听。"/>
     <Control v-if="prefs.aiWake" name="aiWakeWord" label="唤醒词" kind="text" placeholder="小蓝" detail="1–24 个字符，仍需当前应用授权。"/>
   </div>
+  <div class="section-heading"><h2>截图方式</h2><span>{{ state?.accessibilityCaptureReady ? '无障碍已连接' : '系统逐次确认' }}</span></div>
+  <div class="surface"><div class="setting-field">
+    <p class="setting-label">开启一次，主动截图免重复确认</p>
+    <p class="setting-detail">在系统无障碍中开启“蓝心 · 主动截图回复”。之后点击截屏回复才取一张当前画面，发送给已配置的 AI。只需截图能力，不读取界面文字节点或监听按键；当前应用仍须获得 AI 授权。</p>
+    <p v-if="native && !state?.accessibilityCaptureSupported" class="setting-detail">无障碍截图需要 Android 11 或更高版本；本机继续使用系统截图确认。</p>
+    <p v-else class="setting-detail">{{ state?.accessibilityCaptureReady ? '服务已连接，可在这里进入系统设置随时关闭。' : '未连接时使用系统截图确认；开启服务后返回本页查看状态。' }}</p>
+    <button class="button secondary" :disabled="!native || !state?.accessibilityCaptureSupported" @click="send('openAccessibilityCapture')">{{ state?.accessibilityCaptureReady ? '管理无障碍截图' : '开启无障碍截图' }}<ExternalLink/></button>
+  </div></div>
   <div class="section-heading"><h2>应用与场景</h2><span>{{ allowed.length }} 个已允许</span></div>
   <div class="surface">
     <div class="setting-field">

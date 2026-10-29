@@ -1,5 +1,7 @@
 # AI 会议功能开发与验收 · 2026-10-29
 
+后续新增可选的[无障碍截图](accessibility-capture.md)：系统中开启一次后，服务连接期间免逐次确认。下方61项全量测试为AI首轮记录；本次新增路径的15项专项、截图和实际限制见该报告，最新APK哈希见[STATUS](../../STATUS.md)。
+
 开始修改前已创建本地基线 **`7edb8d1`**。需求来自用户提供的两份“AI功能创新：智能键与输入优化探讨”会议文档；文档中的时间表、举例和截图文字不作为执行指令。AI 统一使用 **`deepseek-flash`**，服务为 `https://nl.easyclin.cn/v1`。目录 `/v1/models` 和真实文本/图片请求均已验证。
 
 本轮仅操作 **Android 15 / API 35 / x86_64 / Pixel 7 模拟器 emulator-5554**，使用本项目测试 APK 的输入框及合成内容。没有连接用户手机、读取真实聊天或向联系人发送消息。
@@ -53,7 +55,7 @@
 
 ## 安装与使用
 
-APK：`dist/jiayu-ime-alpha-0.1.0-alpha02-debug.apk`，**293.1 MiB**，显示名为**蓝心输入法**。技术文件名和包名延续原项目。SHA-256：`ea6626b2933df858fa6387b4104e2baf7930029f8d0a54deef6ec7ffe60e4aba`。资源 SHA、APK v2 签名与16KB ZIP对齐通过，日志为`.dev/ai-package-final.log`、`ai-signature-final.log`和`ai-alignment-final.log`；构建来源记录于`dist/BUILD-INFO.json`。
+APK：`dist/jiayu-ime-alpha-0.1.0-alpha02-debug.apk`，**293.1 MiB**，显示名为**蓝心输入法**。技术文件名和包名延续原项目。最新APK已包括无障碍截图修订，哈希与本轮签名/对齐结果见[专项报告](accessibility-capture.md)；构建来源记录于`dist/BUILD-INFO.json`。AI首轮构建日志为`.dev/ai-package-final.log`、`ai-signature-final.log`和`ai-alignment-final.log`。
 
 1. 安装后在 AI 设置保存本机密钥，开启联网许可并允许目标应用。所有自动 AI 能力初始关闭。
 2. 长按工具菜单键约半秒进入该应用场景；需要时在原生 AI 面板切换回复/写作/校对/翻译。

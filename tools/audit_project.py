@@ -27,6 +27,12 @@ def main():
         'Capture service is private and restricted to media projection')
     capture_activity=next(x for x in app.findall('activity') if x.attrib[NS+'name']=='.ai.ScreenCaptureActivity')
     check(capture_activity.attrib[NS+'exported']=='false','Screen capture authorization activity is not exported')
+    accessibility=next(x for x in app.findall('service') if x.attrib[NS+'name']=='.ai.AccessibilityCaptureService')
+    check(accessibility.attrib[NS+'permission']=='android.permission.BIND_ACCESSIBILITY_SERVICE',
+        'Accessibility screenshot service is protected by the system binding permission')
+    access_config=ET.parse(ROOT/'app/src/main/res/xml/accessibility_capture.xml').getroot()
+    check(access_config.attrib[NS+'canTakeScreenshot']=='true' and all(access_config.attrib[NS+key]=='false' for key in ['canRetrieveWindowContent','canRequestFilterKeyEvents','canPerformGestures']) and NS+'accessibilityEventTypes' not in access_config.attrib,
+        'Accessibility capability is screenshot-only, without content/key/event/gesture access')
     for node in list(app.findall('activity'))+list(app.findall('service')):
         name=node.attrib[NS+'name'].removeprefix('.');check((ROOT/'app/src/main/java/me/djyx/modularime'/Path(name.replace('.','/')+'.kt')).is_file(),'Manifest class '+name)
     lock=json.loads((ROOT/'third_party/dependencies.lock.json').read_text(encoding='utf-8'))

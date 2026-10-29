@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+无障碍截图：`ai/AccessibilityCaptureService.kt`提供主动单帧截图，`res/xml/accessibility_capture.xml`仅声明截图能力；`ScreenCaptureBroker`在已连接时使用此路径，否则保持系统授权。`AiSettings.vue`展示连接状态并通过MainActivity进入系统无障碍设置。Android 11以下组件禁用。见[专项验收](verification/ai/accessibility-capture.md)。
+
 
 AI会议实现入口：`ime/ModularImeService.kt`协调原生场景/编辑版本/指令缓冲与采用；`ui/AiPanel.kt`提供稳定流式结果面板；`ime/AssistantDraft.kt`隔离指令；`ime/CommitController.kt`独占宿主写入与灰色预览；`ai/CompletionClient.kt`处理DeepSeek Flash有界SSE。`ai/ScreenCaptureBroker/Activity/Service`实现一次系统授权截图。`frontend/src/components/AiSettings.vue`管理能力和应用情景；`BackupSettings.vue`、`data/PreferenceBundle.kt`负责`.bset`分组转移。`core/AiContracts.kt`保存纯逻辑契约。完整验证另见[AI验收报告](verification/ai/README.md)。
 

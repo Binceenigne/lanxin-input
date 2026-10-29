@@ -1,6 +1,14 @@
 # 交付状态 / 范围差异
 
-## 当前交付：DeepSeek Flash AI 会议功能 · 2026-10-29
+## 当前交付：可选无障碍截图 · 2026-10-29
+
+AI设置新增“截图方式”：在Android 11+系统无障碍页手动开启“蓝心 · 主动截图回复”后，服务连接期间的截屏回复不再逐次弹系统确认。仍由主动AI动作触发单帧截图，保留应用联网授权与敏感输入拦截。服务未连接时回退原系统确认路径；没有持续录屏会话。详见[专项报告及截图](verification/ai/accessibility-capture.md)。
+
+实际验证：208项静态检查、core与16项HTTP/SSE单元测试门槛、11项前端测试及生产构建通过；Android主包/测试包与双ABI native工程构建通过，lint 0错误/76警告。Android15模拟器15项专项全部通过，包含两次真实无障碍截图、取消门禁及原MediaProjection路径。真实UI连续两次截图→Flash回复成功；关闭服务→系统确认→取消返回也已回放。本轮未操作手机，没有重复前一批整套61项测试。
+
+APK：`dist/jiayu-ime-alpha-0.1.0-alpha02-debug.apk`，293.1 MiB；资源SHA、v2签名及16KB ZIP对齐通过。SHA-256：`a80c07a8c331caf3db3af8cd51fb3dc87adf2d8ad131923df82fee7b82c998a5`。下方为历史版本，旧APK哈希已被本条取代。系统无障碍许可需用户在每台设备单独开启，不包含在APK或备份中。
+
+## 历史交付：DeepSeek Flash AI 会议功能 · 2026-10-29
 
 修改前已提交本地基线 **`7edb8d1`**。新增情景AI键、一次授权截图及三路智能回复、隔离指令与流式写作、关键词助手、独立右上补全/拼音校对、语音结束后的受控校对、灰色补全采用/刷新/舍弃，以及Vue应用授权/场景设置与选择性`.bset`转移。IME仍为原生View，所有宿主写入经CommitController；AI统一为`deepseek-flash`，默认网关`https://nl.easyclin.cn/v1`。
 

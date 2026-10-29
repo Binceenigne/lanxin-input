@@ -1,5 +1,13 @@
 # v0.3 → 原生实现约束
 
+## 可选无障碍截图 · 2026-10-29
+
+Android 11及以上可在AI设置进入系统无障碍页，手动开启“蓝心 · 主动截图回复”。服务连接期间，截屏回复使用AccessibilityService.takeScreenshot，每次主动请求一帧；无需逐次打开MediaProjection确认。未连接或不支持时保留系统逐次确认路径，不能缓存已结束的MediaProjection授权令牌。
+
+无障碍服务只声明canTakeScreenshot；不申请窗口内容、过滤按键或手势能力，eventTypes与flags为0。没有按键/窗口事件处理、自动点击、后台截图循环或服务内联网。开启无障碍不授予AI联网许可；IME仍在截图前后核对当前输入框、隐私条件及应用授权，原编辑器门禁通过后才发起截图。
+
+HardwareBuffer在复制后关闭，后台编码继续复用裁键盘、1280×1600/700KiB限制和黑屏拒绝；取消/超时/断开/旋转使结果失效并清除内存图像。服务由系统管理，关闭或失去连接后不承诺永久授权。真实验证见[无障碍截图验收](verification/ai/accessibility-capture.md)。下方会议初版的“每次MediaProjection授权”已由本节扩展为可选双路径。
+
 
 ## AI 会议方案实现约定 · 2026-10-29
 

@@ -12,6 +12,7 @@ import android.widget.*
 import me.djyx.modularime.R
 import me.djyx.modularime.ai.CompletionClient
 import me.djyx.modularime.ai.ScreenCaptureBroker
+import me.djyx.modularime.ai.AccessibilityCaptureService
 import me.djyx.modularime.core.*
 import me.djyx.modularime.data.*
 import me.djyx.modularime.engine.RimeEngine
@@ -172,7 +173,7 @@ class ModularImeService:InputMethodService() {
     }}
     private fun captureReply(){withAiConsent {
         if(writer.selected().isNotEmpty()){root?.notice("先取消文本选择再截屏回复");return@withAiConsent}
-        showAi("reply");aiPanel?.status("等待系统截图授权；仅本次画面")
+        showAi("reply");aiPanel?.status(if(AccessibilityCaptureService.ready())"正在截取当前画面，仅本次请求"else"等待系统截图授权；仅本次画面")
         val info=currentInputEditorInfo?:return@withAiConsent
         captureEditor=CaptureEditor(pkg(),info.fieldId,info.inputType,writer.context(1000),writer.selected());captureResumed=false
         val ui=root?:return@withAiConsent
