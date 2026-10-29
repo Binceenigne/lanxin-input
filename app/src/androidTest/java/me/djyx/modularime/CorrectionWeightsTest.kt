@@ -35,7 +35,7 @@ class CorrectionWeightsTest {
                 assertEquals(0,RimeNative.setCorrectionWeights(handle,"sse\t2.0"))
                 assertEquals(0.0,RimeNative.correctionBoost(handle,"sse"),0.0)
             }
-            for(payload in listOf("bad", "ssa\tNaN", "ssa\t2.1", "ssa\t1.0\nssa\t1.0", "xaa\t1.0")){
+            for(payload in listOf("bad", "ssa\tNaN", "ssa\t2.1", "ssa\t1.0\nssa\t1.0", "ssa\t0.0\nssa\t0.0", "xaa\t1.0")){
                 assertTrue(runCatching {RimeNative.setCorrectionWeights(normal,payload)}.isFailure)
                 assertEquals(2.0,RimeNative.correctionBoost(normal,"sse"),0.0)
             }

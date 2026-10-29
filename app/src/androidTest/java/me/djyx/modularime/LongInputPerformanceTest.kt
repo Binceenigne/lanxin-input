@@ -52,13 +52,51 @@ class LongInputPerformanceTest {
         val phrase="jintiantianqihenhaowoxiangqugongyuansanburanhouhuijiagongzuo"
         return phrase.repeat((length+phrase.length-1)/phrase.length).take(length)
     }
+    private fun ruleFixture()=(0 until 26).flatMap {first->(1..5).map {delta->
+        "${if((first+delta)%2==0)'s'else't'}${'a'+first}${'a'+(first+delta)%26}\t2.0"
+    }}.take(128).joinToString("\n")
+    /** Balanced, warmed, same-process A/B isolates profile lookup from process/startup variance. */
+    private fun paired(maxLength:Int,rounds:Int){
+        val metrics=Metrics();val fingerprints=JSONObject();val engine=RimeEngine(instrumentation.targetContext)
+        try {
+            await<EngineFrame> {engine.start(SessionStamp(99_800_000,0),InputMode.ZH26,true,result=it)}
+            val handle=RimeEngine::class.java.getDeclaredField("handle").apply {isAccessible=true}.getLong(engine)
+            val raw=fixture(maxLength);val rules=ruleFixture()
+            fun profile(name:String){assertEquals(if(name=="empty")0 else 128,RimeNative.setCorrectionWeights(handle,if(name=="empty")""else rules));RimeNative.command(handle,4,0)}
+            for(name in listOf("empty","full","full","empty")){
+                profile(name);raw.forEach {RimeNative.command(handle,1,it.code)};assertEquals(raw,RimeNative.command(handle,7,0)[3])
+            }
+            repeat(rounds){for(name in listOf("empty","full","full","empty")){
+                profile(name);val before=stats();val tail=mutableListOf<Double>();val tailCpu=mutableListOf<Double>()
+                raw.forEachIndexed {index,key->
+                    val started=SystemClock.elapsedRealtimeNanos();val cpu=Debug.threadCpuTimeNanos()
+                    val result=RimeNative.command(handle,1,key.code)
+                    val elapsed=(SystemClock.elapsedRealtimeNanos()-started)/1_000_000.0;val elapsedCpu=(Debug.threadCpuTimeNanos()-cpu)/1_000_000.0
+                    assertEquals(raw.take(index+1),result[0])
+                    if(index>=maxLength*2/3){metrics.add("${name}_tail_ms",elapsed);metrics.add("${name}_tail_cpu_ms",elapsedCpu);tail+=elapsed;tailCpu+=elapsedCpu}
+                    if(index+1 in setOf(16,32,64,96,maxLength)){
+                        val keyName="length_${index+1}";val hash=digest(result.toList())
+                        if(fingerprints.has(keyName))assertEquals("Rule profile changed this exact synthetic fixture",fingerprints.getString(keyName),hash)else fingerprints.put(keyName,hash)
+                    }
+                }
+                fun p95(values:List<Double>)=values.sorted()[(ceil(values.size*.95).toInt()-1).coerceAtLeast(0)]
+                metrics.add("${name}_trace_p95_ms",p95(tail));metrics.add("${name}_trace_cpu_p95_ms",p95(tailCpu))
+                assertEquals(raw,RimeNative.command(handle,7,0)[3]);memory(metrics,name,before)
+            }}
+        }finally{engine.close()}
+        val report=JSONObject().put("schema",1).put("max_length",maxLength).put("rounds",rounds).put("stage","jni")
+            .put("correction_weights","paired").put("same_process_balanced",true).put("debuggable",BuildConfig.DEBUG)
+            .put("abi",android.os.Build.SUPPORTED_ABIS[0]).put("candidate_fingerprints",fingerprints).put("metrics",metrics.json())
+        instrumentation.sendStatus(2,Bundle().apply {putString("stream","LONG_INPUT_PERF_JSON $report\n")})
+    }
     @Test fun sustainedUncommittedPinyin(){
         val args=InstrumentationRegistry.getArguments()
         assumeTrue("Enable with -e benchmarkLongInput true",args.getString("benchmarkLongInput")=="true")
         val rounds=(args.getString("longInputRounds")?.toIntOrNull()?:1).coerceIn(1,3)
         val maxLength=(args.getString("longInputMax")?.toIntOrNull()?:96).coerceIn(32,192)
         val stage=args.getString("longInputStage","all");require(stage in setOf("all","jni","queue"))
-        val correctionMode=args.getString("longInputCorrectionWeights","none");require(correctionMode in setOf("none","empty","full"))
+        val correctionMode=args.getString("longInputCorrectionWeights","none");require(correctionMode in setOf("none","empty","full","paired"))
+        if(correctionMode=="paired"){require(stage=="jni");paired(maxLength,rounds);return}
         val metrics=Metrics();val fingerprints=JSONObject();val engine=RimeEngine(instrumentation.targetContext)
         val epoch=99_700_000L;var revision=0L
         val overall=SystemClock.elapsedRealtimeNanos()
@@ -69,9 +107,7 @@ class LongInputPerformanceTest {
             // Start/clear all execute on the ordered worker before direct JNI timing begins.
             await<EngineFrame> {engine.command(SessionStamp(epoch,++revision),4,result=it)}
             if(correctionMode!="none"){
-                val rules=if(correctionMode=="empty")""else (0 until 26).flatMap {first->(1..5).map {delta->
-                    "${if((first+delta)%2==0)'s'else't'}${'a'+first}${'a'+(first+delta)%26}\t2.0"
-                }}.take(128).joinToString("\n")
+                val rules=if(correctionMode=="empty")""else ruleFixture()
                 assertEquals(if(correctionMode=="empty")0 else 128,RimeNative.setCorrectionWeights(handle,rules))
             }
             "nihao".forEach {RimeNative.command(handle,1,it.code)};RimeNative.command(handle,7,0)
