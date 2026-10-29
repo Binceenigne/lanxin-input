@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify bundled native engines/dictionaries, and copy a built demo to dist/."""
+"""Verify the slim native APK, pinned downloadable metadata and licenses, then copy to dist/."""
 from pathlib import Path
 import hashlib
 import json
@@ -15,8 +15,17 @@ def main():
     metadata = json.loads((apk.parent / 'output-metadata.json').read_text(encoding='utf-8'))
     version = metadata['elements'][0]['versionName']
     with zipfile.ZipFile(apk) as package:
+        downloads = json.loads(package.read('assets/resource-downloads.json'))
+        if downloads != json.loads((ROOT / 'third_party/resource-downloads.lock.json').read_text(encoding='utf-8')):
+            raise ValueError('Download metadata differs from pinned lock')
+        external = {item['path']: item for item in downloads['files']}
         pack = json.loads(package.read('assets/rime/PACK.json'))
         for relative, expected in pack['files'].items():
+            path = 'rime/' + relative
+            if path in external:
+                if expected != external[path]['sha256'] or 'assets/' + path in package.namelist():
+                    raise ValueError('Large Rime pack must be omitted and its fixed checksum retained: ' + relative)
+                continue
             actual = hashlib.sha256(package.read('assets/rime/' + relative)).hexdigest()
             if actual != expected:
                 raise ValueError('Bundled Rime resource checksum mismatch: ' + relative)
@@ -39,6 +48,11 @@ def main():
             raise ValueError('Bundled association checksum mismatch')
         speech = json.loads(package.read('assets/speech/PACK.json'))
         for name, expected in speech['files'].items():
+            path = 'speech/' + name
+            if path in external:
+                if expected != external[path]['sha256'] or 'assets/' + path in package.namelist():
+                    raise ValueError('Speech weights must be omitted and their fixed checksum retained: ' + name)
+                continue
             if hashlib.sha256(package.read('assets/speech/' + name)).hexdigest() != expected:
                 raise ValueError('Bundled speech checksum mismatch: ' + name)
         for name in ['Lucide.txt', 'SCOWL.txt', 'Unicode-CLDR.txt', 'octagram-LICENSE', 'Wanxiang-CC-BY-4.0.txt', 'Wanxiang-NOTICE.txt']:
@@ -48,7 +62,7 @@ def main():
             raise ValueError('Missing Marisa license')
     destination = ROOT / 'dist'
     destination.mkdir(exist_ok=True)
-    filename = f'jiayu-ime-alpha-{version}-debug.apk'
+    filename = f'lanxin-ime-alpha-{version}-debug.apk'
     output = destination / filename
     shutil.copyfile(apk, output)
     digest = hashlib.sha256(output.read_bytes()).hexdigest()
@@ -58,12 +72,15 @@ def main():
     info = {'applicationId': metadata['applicationId'], 'displayName': '蓝心输入法',
             'versionName': version, 'sourceCommit': revision, 'sourceDirty': dirty, 'apkSha256': digest,
             'sizeBytes': output.stat().st_size, 'abis': ['arm64-v8a', 'x86_64'],
-            'bundled': ['Rime Frost 8105/base/ext/others', 'Wanxiang LTS grammar + Octagram', 'SCOWL English lexicon',
-                        'CLDR Emoji Chinese/English/pinyin aliases', 'Rime-derived local phrase continuations', 'SenseVoice int8 ONNX',
-                        'sherpa-onnx 2.0.1', 'Vue settings + AgentWeb', 'Lucide native icons'],
-            'notBundled': ['ML Kit handwriting: official dynamic download only',
+            'bundled': ['Rime + Octagram native runtime, schemas, pack manifest and licenses', 'SCOWL English lexicon',
+                        'CLDR Emoji Chinese/English/pinyin aliases', 'Rime-derived local phrase continuations',
+                        'sherpa-onnx 2.0.1 native runtime, tokenizer, manifests and licenses', 'Vue settings + AgentWeb', 'Lucide native icons'],
+            'notBundled': ['Rime Frost 8105/base/ext/others: consented SHA-256 verified download',
+                           'Wanxiang LTS grammar: consented SHA-256 verified download',
+                           'SenseVoice int8 weights: consented SHA-256 verified download',
+                           'ML Kit handwriting: official dynamic download only; no compatible mirror claimed',
                            'Remote AI: user-configured service'],
-            'dictionaryPack': pack}
+            'dictionaryPack': pack, 'downloadablePacks': downloads}
     (destination / 'BUILD-INFO.json').write_text(
         json.dumps(info, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(output)

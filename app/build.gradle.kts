@@ -10,8 +10,8 @@ android {
         applicationId = "me.djyx.modularime"
         minSdk = 28
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.1.0-alpha02"
+        versionCode = 3
+        versionName = "0.1.0-alpha03"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         externalNativeBuild { cmake { cppFlags += listOf("-std=c++17") } }
@@ -28,6 +28,8 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { buildConfig = true }
     packaging { jniLibs { useLegacyPackaging = false } }
+    // A separate source tree retains schema dictionaries and metadata while omitting large packs.
+    sourceSets.getByName("main").assets.setSrcDirs(listOf(layout.buildDirectory.dir("generated/slimAssets")))
 }
 dependencies {
     implementation(project(":core"))
@@ -49,10 +51,15 @@ dependencies {
 }
 val verifyPacks by tasks.registering {
     doLast {
-        check(file("src/main/assets/rime/wanxiang-lts-zh-hans.gram").isFile) { "Missing grammar model. Run python tools/prepare.py" }
         check(file("../third_party/src/octagram/src/grammar_module.cc").isFile) { "Missing Octagram. Run python tools/prepare.py" }
-        val required = listOf("src/main/assets/associations.tsv", "src/main/assets/association-pack.json", "../third_party/src/librime/src/rime_api.h", "src/main/assets/rime/cn_dicts/8105.dict.yaml", "src/main/assets/rime/cn_dicts/base.dict.yaml", "src/main/assets/rime/PACK.json", "libs/sherpa-onnx.aar", "src/main/assets/speech/PACK.json", "src/main/assets/speech/SenseVoice-MODEL_LICENSE.txt", "src/main/assets/settings/index.html", "src/main/assets/settings/app.js", "src/main/assets/settings/app.css")
+        val required = listOf("src/main/assets/resource-downloads.json", "src/main/assets/associations.tsv", "src/main/assets/association-pack.json", "../third_party/src/librime/src/rime_api.h", "src/main/assets/rime/PACK.json", "libs/sherpa-onnx.aar", "src/main/assets/speech/PACK.json", "src/main/assets/speech/tokens.txt", "src/main/assets/speech/SenseVoice-MODEL_LICENSE.txt", "src/main/assets/settings/index.html", "src/main/assets/settings/app.js", "src/main/assets/settings/app.css")
         required.forEach { check(file(it).isFile) { "Missing $it. Run: python3 tools/prepare.py" } }
+        check(file("src/main/assets/resource-downloads.json").readText() == file("../third_party/resource-downloads.lock.json").readText()) { "Download metadata differs from pinned lock" }
     }
 }
-tasks.named("preBuild") { dependsOn(verifyPacks) }
+val stageRuntimeAssets by tasks.registering(Sync::class) {
+    from("src/main/assets")
+    exclude("rime/cn_dicts/**", "rime/*.gram", "speech/*.onnx")
+    into(layout.buildDirectory.dir("generated/slimAssets"))
+}
+tasks.named("preBuild") { dependsOn(verifyPacks, stageRuntimeAssets) }

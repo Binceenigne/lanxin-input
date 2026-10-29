@@ -7,17 +7,17 @@ import me.djyx.modularime.core.*
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
-import org.json.JSONObject
-import java.security.MessageDigest
 import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import java.nio.charset.CodingErrorAction
+import me.djyx.modularime.resources.RimeResources
 
 class RimeEngine(private val context: Context) {
     // JNI is process-global. Onboarding and the IME must share one ordered queue.
     companion object {
         private val worker=Executors.newSingleThreadExecutor { r -> Thread(r,"ime-rime").apply { priority=Thread.NORM_PRIORITY } }
         private var ready=false
+        @Volatile private var activeResourcesRevision=""
         // A maintenance operation destroys every native session. Pointer-valued handles can be
         // reused by librime, so checking only find_session(handle) is insufficient afterwards.
         @Volatile private var sessionGeneration=0L
@@ -118,34 +118,11 @@ class RimeEngine(private val context: Context) {
             RimeNative.load();val shared=installAssets(context)
             val user=File(context.filesDir,"rime-user").apply {mkdirs()}
             RimeNative.initialize(shared.absolutePath,user.absolutePath)
+            activeResourcesRevision=RimeResources.installedRevision
             ready=true
         }
 
-        private fun installAssets(context:Context):File {
-            val shared=File(context.filesDir,"rime-shared")
-            val manifest=context.assets.open("rime/PACK.json").bufferedReader().use {it.readText()}
-            val schemas=context.assets.list("rime").orEmpty().filter {it.endsWith(".yaml")}.sorted().joinToString("\n") {name->name+context.assets.open("rime/$name").bufferedReader().use {it.readText()}}
-            val stamp=MessageDigest.getInstance("SHA-256").digest((manifest+schemas).toByteArray()).joinToString(""){"%02x".format(it)}
-            val marker=File(shared,".installed")
-            if(marker.exists() && marker.readText()==stamp)return shared
-            val temp=File(context.filesDir,"rime-shared.new");temp.deleteRecursively();temp.mkdirs()
-            fun copy(asset:String,dest:File) {
-                val entries=context.assets.list(asset).orEmpty()
-                if(entries.isNotEmpty()) {dest.mkdirs();entries.forEach {copy("$asset/$it",File(dest,it))}}
-                else context.assets.open(asset).use {input -> dest.parentFile?.mkdirs();dest.outputStream().use {input.copyTo(it)}}
-            }
-            copy("rime",temp)
-            val files=JSONObject(manifest).getJSONObject("files")
-            files.keys().forEach {rel ->
-                val f=File(temp,rel);check(f.canonicalPath.startsWith(temp.canonicalPath+File.separator))
-                val hash=f.inputStream().use {input -> val md=MessageDigest.getInstance("SHA-256");val b=ByteArray(65536);while(true){val n=input.read(b);if(n<0)break;md.update(b,0,n)};md.digest().joinToString(""){"%02x".format(it)} }
-                check(hash==files.getString(rel)){"Dictionary checksum mismatch"}
-            }
-            File(temp,".installed").writeText(stamp)
-            val old=File(context.filesDir,"rime-shared.old");old.deleteRecursively()
-            if(shared.exists())check(shared.renameTo(old))
-            check(temp.renameTo(shared));old.deleteRecursively();return shared
-        }
+        private fun installAssets(context:Context):File = RimeResources.install(context)
     }
     private val main=Handler(Looper.getMainLooper())
     @Volatile private var handle=0L
@@ -156,6 +133,17 @@ class RimeEngine(private val context: Context) {
     @Volatile var busy=false; private set
     /** Main-thread lifecycle hint. The worker still checks generations before any JNI operation. */
     fun needsRestart()=!closed.get() && !busy && (!sessionExpected || handle==0L || handleGeneration!=sessionGeneration)
+    fun resourcesNeedReload()=RimeResources.installedRevision.isNotEmpty() && RimeResources.installedRevision!=activeResourcesRevision
+    /** Call only at an empty composition boundary. This invalidates all native sessions. */
+    fun reloadResources(result:(Result<Unit>)->Unit) {
+        worker.execute {
+            val outcome=runCatching {
+                if(resourcesNeedReload()) {sessionGeneration++;if(ready)RimeNative.shutdown();ready=false;handle=0L}
+                ensureReady(context)
+            }
+            main.post {if(!closed.get())result(outcome)}
+        }
+    }
     fun prepare(result:(Result<Unit>)->Unit) {
         worker.execute {
             val outcome=runCatching {

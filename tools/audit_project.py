@@ -17,14 +17,23 @@ def main():
     manifest=ET.parse(ROOT/'app/src/main/AndroidManifest.xml').getroot()
     perms={x.attrib[NS+'name'] for x in manifest.findall('uses-permission')}
     check(perms=={'android.permission.INTERNET','android.permission.RECORD_AUDIO','android.permission.VIBRATE',
-        'android.permission.FOREGROUND_SERVICE','android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION'},
-        'Only declared opt-in network/microphone/haptics and one-shot media projection permissions')
+        'android.permission.FOREGROUND_SERVICE','android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION','android.permission.FOREGROUND_SERVICE_DATA_SYNC'},
+        'Only declared network/microphone/haptics and private capture/resource foreground permissions')
     service=next(x for x in manifest.findall('application/service') if x.attrib[NS+'name']=='.ime.ModularImeService')
     check(service.attrib[NS+'permission']=='android.permission.BIND_INPUT_METHOD','IME protected by BIND_INPUT_METHOD')
     app=manifest.find('application');check(app.attrib[NS+'usesCleartextTraffic']=='false','Manifest rejects cleartext traffic');check(app.attrib[NS+'allowBackup']=='false','Backup disabled')
     capture=next(x for x in app.findall('service') if x.attrib[NS+'name']=='.ai.ScreenCaptureService')
     check(capture.attrib[NS+'exported']=='false' and capture.attrib[NS+'foregroundServiceType']=='mediaProjection',
         'Capture service is private and restricted to media projection')
+    downloads=next(x for x in app.findall('service') if x.attrib[NS+'name']=='.resources.ResourceDownloadService')
+    check(downloads.attrib[NS+'exported']=='false' and downloads.attrib[NS+'foregroundServiceType']=='dataSync',
+        'Explicit resource transfers use a private dataSync foreground service')
+    resource_lock=json.loads((ROOT/'third_party/resource-downloads.lock.json').read_text(encoding='utf-8'))
+    resource_manifest=json.loads((ROOT/'app/src/main/assets/resource-downloads.json').read_text(encoding='utf-8'))
+    check(resource_lock==resource_manifest,'Shipped resource manifest matches the reviewed source lock')
+    for item in resource_manifest['files']:
+        check(bool(re.fullmatch('[a-f0-9]{64}',item['sha256'])) and item['bytes']>0 and len(item['sources'])>=2,
+            'Resource has pinned digest/size and fallback sources '+item['id'])
     capture_activity=next(x for x in app.findall('activity') if x.attrib[NS+'name']=='.ai.ScreenCaptureActivity')
     check(capture_activity.attrib[NS+'exported']=='false','Screen capture authorization activity is not exported')
     accessibility=next(x for x in app.findall('service') if x.attrib[NS+'name']=='.ai.AccessibilityCaptureService')

@@ -13,7 +13,8 @@ import android.os.Looper
 import com.k2fsa.sherpa.onnx.*
 import org.json.JSONObject
 import java.io.File
-import java.security.MessageDigest
+import me.djyx.modularime.resources.ResourceCatalog
+import me.djyx.modularime.resources.VerifiedDownloader
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -36,17 +37,15 @@ object SpeechModel {
         if(ready && activeLanguage==requested)return
         val files=JSONObject(context.assets.open("speech/PACK.json").bufferedReader().use {it.readText()}).getJSONObject("files")
         val dir=File(context.filesDir,"speech").apply {mkdirs()}
-        fun hash(f:File)=f.inputStream().use {input->
-            val md=MessageDigest.getInstance("SHA-256");val b=ByteArray(65536)
-            while(true){val n=input.read(b);if(n<0)break;md.update(b,0,n)}
-            md.digest().joinToString(""){"%02x".format(it)}
-        }
+        val modelSpec=ResourceCatalog(context).specs.single {it.group=="speech"}
         if(verifiedDir==null)for(name in listOf("model.int8.onnx","tokens.txt")){
             val dest=File(dir,name);val expected=files.getString(name)
-            if(!dest.exists()||hash(dest)!=expected){
+            if(name=="model.int8.onnx"){
+                check(ResourceCatalog.verifiedCached(dest,modelSpec)){"离线语音模型尚未下载或校验失败，请在应用引导中准备资源"}
+            }else if(!dest.exists()||VerifiedDownloader.sha256(dest)!=expected){
                 val staged=File(dir,"$name.new")
                 context.assets.open("speech/$name").use {src->staged.outputStream().use {src.copyTo(it)}}
-                check(hash(staged)==expected){"Speech model checksum mismatch"}
+                check(VerifiedDownloader.sha256(staged)==expected){"Speech model checksum mismatch"}
                 check(staged.renameTo(dest)){"Speech model install failed"}
             }
         }
@@ -78,7 +77,7 @@ class OfflineSpeech(context:Context){
     private class Run(val ticket:Long){val stop=AtomicBoolean();val decoding=AtomicBoolean();val blocked=AtomicBoolean();@Volatile var audio:AudioRecord?=null}
     @Volatile private var current:Run?=null
     fun prewarm(language:String="auto"){SpeechModel.prewarm(app,language)}
-    fun start(result:(String,Boolean)->Unit,status:(String)->Unit,level:(Float)->Unit,language:String="auto",ended:()->Unit={}){
+    fun start(result:(String,Boolean)->Unit,status:(String)->Unit,level:(Float)->Unit,language:String="auto",ended:()->Unit={},holdToTalk:Boolean=false){
         close();val run=Run(generation.get());current=run
         fun valid()=current===run && generation.get()==run.ticket
         fun post(block:()->Unit){main.post {if(valid())block()}}
@@ -125,9 +124,9 @@ class OfflineSpeech(context:Context){
                     if(rms>.009){voiced+=n;lastVoice=count}
                     post {level((rms*9).toFloat().coerceIn(0f,1f))}
                     if(voiced>=3200 && count-lastDecode>=24000){lastDecode=count;decode(false)}
-                    if((voiced>=3200&&count-lastVoice>=28800)||(voiced<3200&&count>=128000))break
+                    if(!holdToTalk&&((voiced>=3200&&count-lastVoice>=28800)||(voiced<3200&&count>=128000)))break
                 }
-                if(valid()){post {status("正在完成本机识别…")};decode(true)}
+                if(valid()){post {status(if(holdToTalk&&count>=samples.size)"已到单次30秒上限，正在完成识别…"else"正在完成本机识别…")};decode(true)}
             }catch(_:Throwable){post {level(0f);status("无法启动离线语音，请检查麦克风权限和模型状态");ended()}}
             finally{run.audio?.let {runCatching {it.stop()};it.release()};run.audio=null;buffer.fill(0);samples.fill(0f)}
         }

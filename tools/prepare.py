@@ -5,6 +5,7 @@ The ZIP deliverable does NOT contain these third-party archives: network require
 """
 from pathlib import Path, PurePosixPath
 import argparse, hashlib, json, shutil, tarfile, tempfile, urllib.request, sys
+from fetch_verified import download as fetch_verified
 ROOT=Path(__file__).resolve().parents[1]
 def sha(path):
     h=hashlib.sha256()
@@ -12,15 +13,7 @@ def sha(path):
         for b in iter(lambda:f.read(1024*1024),b''): h.update(b)
     return h.hexdigest()
 def download(url,dest,digest):
-    if dest.exists() and sha(dest)==digest: return
-    tmp=dest.with_suffix('.part')
-    try:
-        req=urllib.request.Request(url,headers={'User-Agent':'ModularIME-source-bootstrap/0.1'})
-        with urllib.request.urlopen(req,timeout=120) as r, tmp.open('wb') as f:
-            shutil.copyfileobj(r,f)
-        if sha(tmp)!=digest: raise RuntimeError('SHA256 mismatch: '+dest.name+'; refusing to use unverified source.')
-        tmp.replace(dest)
-    finally: tmp.unlink(missing_ok=True)
+    return fetch_verified(url,dest,digest)
 def relative(member):
     p=PurePosixPath(member)
     if p.is_absolute() or '..' in p.parts: raise ValueError('Unsafe archive path')
@@ -64,7 +57,7 @@ def extract(archive,dest):
         shutil.rmtree(tmp,ignore_errors=True); raise
 
 def main():
-    ap=argparse.ArgumentParser(); ap.add_argument('--offline',action='store_true'); args=ap.parse_args()
+    ap=argparse.ArgumentParser(); ap.add_argument('--offline',action='store_true'); ap.add_argument('--include-models',action='store_true',help='Cache/extract large fixture models; APK still omits them'); args=ap.parse_args()
     lock=json.loads((ROOT/'third_party/dependencies.lock.json').read_text(encoding='utf-8'))
     archives=ROOT/'third_party/archives'; src=ROOT/'third_party/src'
     archives.mkdir(parents=True,exist_ok=True); src.mkdir(parents=True,exist_ok=True)
@@ -103,14 +96,14 @@ def main():
             if p.is_file(): shutil.copyfile(p,license_dir/(d['name']+'-'+name))
     grammar=json.loads((ROOT/'third_party/grammar.lock.json').read_text(encoding='utf-8'))['model']
     model=archives/grammar['file']
-    if args.offline:
-        if not model.is_file() or sha(model)!=grammar['sha256']: raise RuntimeError('Verified grammar model not cached')
-    else: download(grammar['url'],model,grammar['sha256'])
-    if model.stat().st_size!=grammar['bytes']: raise RuntimeError('Grammar model size mismatch')
-    shutil.copyfile(model,rime/grammar['file']);copied[grammar['file']]=sha(rime/grammar['file'])
+    if args.include_models:
+        fetch_verified(grammar['url'],model,grammar['sha256'],size=grammar['bytes'],offline=args.offline)
+        shutil.copyfile(model,rime/grammar['file'])
+    copied[grammar['file']]=grammar['sha256']
     for name in ['Wanxiang-CC-BY-4.0.txt','Wanxiang-NOTICE.txt']:
         shutil.copyfile(ROOT/'third_party/licenses'/name,license_dir/name)
     (rime/'PACK.json').write_text(json.dumps({'version':2,'dictionary':'rime-frost','revision':'96278d8','license':'GPL-3.0','grammar':grammar,'files':copied},ensure_ascii=False,indent=2),encoding='utf-8')
+    shutil.copyfile(ROOT/'third_party/resource-downloads.lock.json',assets/'resource-downloads.json')
     print('Sources and dictionary ready. No Android build has been run by prepare.py.')
 if __name__=='__main__':
     try: main()

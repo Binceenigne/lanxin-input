@@ -8,6 +8,7 @@ from pathlib import Path
 import base64, hashlib, io, json, re, sys, tarfile, urllib.request
 import xml.etree.ElementTree as ET
 import importlib.metadata
+from fetch_verified import download
 from pypinyin import lazy_pinyin
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -18,7 +19,10 @@ lock={} if updating else json.loads(LOCK.read_text())
 def fetch(name,url):
     CACHE.mkdir(parents=True,exist_ok=True)
     dest=CACHE/name
-    if not dest.exists():
+    if not updating:
+        assert lock[name]['url']==url, 'Source differs from lock: '+name
+        download(url,dest,lock[name]['sha256'])
+    elif not dest.exists():
         req=urllib.request.Request(url,headers={'User-Agent':'Jiayu-build'})
         dest.write_bytes(urllib.request.urlopen(req,timeout=90).read())
     data=dest.read_bytes();digest=hashlib.sha256(data).hexdigest()
