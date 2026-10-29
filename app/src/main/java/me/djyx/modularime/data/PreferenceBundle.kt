@@ -25,10 +25,10 @@ object PreferenceBundle {
     private const val MAX_ENTRY_BYTES=1024*1024
     val groups=setOf("settings","phrases","usage","dictionaries")
     private val filenames=groups.associateWith {"$it.json"}
-    private val booleans=mapOf("animations" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"englishWordMode" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false)
-    private val ranges=mapOf("rowHeight" to Triple(40,76,54),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3))
+    private val booleans=mapOf("animations" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"englishWordMode" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false)
+    private val ranges=mapOf("rowHeight" to Triple(40,76,54),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiInlineDelay" to Triple(200,2000,500),"aiSpellDelay" to Triple(200,3000,1000),"aiWriteVariants" to Triple(1,3,1),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3))
     private val choices=mapOf("appTheme" to listOf("system","light","dark"),"colorMode" to listOf("custom","system","light","dark"),"theme" to ThemeTokens.presets.map {it.id},"keyStyle" to listOf("bare","outline","filled"),"bottomMode" to listOf("system","accessory"),"vibrationPolicy" to listOf("follow_dnd","always"),"mode" to InputMode.values().map {it.name},"soundPreset" to listOf("system","soft","crisp","wood","glass","custom"),"speechLanguage" to listOf("keyboard","auto","zh","en"),"aiThinking" to listOf("disabled","low","medium","high"))
-    private val strings=mapOf("appTheme" to "system","colorMode" to "custom","theme" to "blue","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","soundPreset" to "system","speechLanguage" to "keyboard","inkColor" to "auto","aiThinking" to "low","aiWakeWord" to "小蓝","aiScenarios" to "{}")
+    private val strings=mapOf("appTheme" to "system","colorMode" to "custom","theme" to "blue","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","soundPreset" to "system","speechLanguage" to "keyboard","inkColor" to "auto","aiThinking" to "low","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiScenarios" to "{}")
     private val colorPattern=Regex("color\\.(blue|light|mint|lavender|coral|cream|dark|amber)\\.(canvas|candidate|label|muted|accent|accent2|fill|border)")
     private val packagePattern=Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+")
     private val scenarios=setOf("reply","write","proofread","translate")
@@ -56,6 +56,8 @@ object PreferenceBundle {
                 if(key=="toolbar" || key=="bottomActions"){val items=value.split(',');require(items.size in 1..6 && items.size==items.distinct().size && items.all {it in Layouts.actions})}
                 if(key=="aiWakeWord")require(value.isNotBlank() && value.length<=24 && value.none {it.isISOControl()})
                 if(key=="aiScenarios")validateScenarios(value)
+                if(key=="aiWakeRules")AiPreferences.validateWakeRules(value)
+                if(key=="aiKeywords")AiPreferences.validateKeywords(value)
                 if(key=="inkColor")require(value=="auto" || ThemeTokens.color(value)!=null)
             }
             colorPattern.matches(key)->require(value is String && (value.isEmpty() || ThemeTokens.color(value)!=null))

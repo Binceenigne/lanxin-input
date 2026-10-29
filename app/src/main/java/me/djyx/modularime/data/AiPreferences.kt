@@ -1,0 +1,40 @@
+package me.djyx.modularime.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Bounded user-authored AI configuration. It contains no captured input history. */
+object AiPreferences {
+    const val DEFAULT_WAKE_RULES = "[{\"word\":\"小蓝\",\"action\":\"panel\",\"enabled\":true},{\"word\":\"小兰\",\"action\":\"panel\",\"enabled\":true},{\"word\":\"写作\",\"action\":\"write\",\"enabled\":true},{\"word\":\"回复\",\"action\":\"reply\",\"enabled\":true}]"
+    val wakeActions = setOf("panel", "reply", "write", "proofread", "translate")
+    data class WakeRule(val word: String, val action: String, val enabled: Boolean)
+
+    fun wakeRules(value: String): List<WakeRule> {
+        require(value.length <= 4096)
+        val source = JSONArray(value)
+        require(source.length() <= 16)
+        val rules = (0 until source.length()).map { index ->
+            val item = source.getJSONObject(index)
+            require(item.keys().asSequence().toSet() == setOf("word", "action", "enabled"))
+            require(item.get("word") is String && item.get("action") is String && item.get("enabled") is Boolean)
+            val word = item.getString("word")
+            val action = item.getString("action")
+            require(word.isNotBlank() && word == word.trim() && word.length <= 24 && word.none { it.isISOControl() })
+            require(action in wakeActions)
+            WakeRule(word, action, item.getBoolean("enabled"))
+        }
+        require(rules.map { it.word.lowercase() }.distinct().size == rules.size)
+        return rules
+    }
+
+    fun serializeWakeRules(rules: List<WakeRule>): String = JSONArray(rules.map { rule ->
+        JSONObject().put("word", rule.word).put("action", rule.action).put("enabled", rule.enabled)
+    }).toString().also { wakeRules(it) }
+
+    fun validateWakeRules(value: String): String = serializeWakeRules(wakeRules(value))
+
+    fun validateKeywords(value: String): String {
+        require(value.length <= 512 && value.none { it.isISOControl() && it != '\n' })
+        return value
+    }
+}

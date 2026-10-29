@@ -102,12 +102,22 @@ object PortableChecks {
             eq(listOf("人","话","家"),lexicon.suggest("我爱中国"));eq(listOf("吗"),lexicon.suggest("你好"));eq(emptyList<String>(),lexicon.suggest("没有匹配"))
         }
         test("correction markers use real reading differences, excluding abbreviations and umlaut aliases"){
-            fun frame(input:String,reading:String)=EngineFrame(preedit=input,selectionEnd=input.length,candidates=listOf(Candidate("词",reading)))
+            fun frame(input:String,reading:String)=EngineFrame(raw=input,preedit=input,selectionEnd=input.length,candidates=listOf(Candidate("词",reading)))
             eq(listOf(0..3),PreeditMapping.correctedRanges(frame("zhon","zong")))
             eq(emptyList<IntRange>(),PreeditMapping.correctedRanges(frame("zh","zhong")))
             eq(emptyList<IntRange>(),PreeditMapping.correctedRanges(frame("nüe","nue")))
             eq(emptyList<IntRange>(),PreeditMapping.correctedRanges(frame("ni'hao","")))
             eq(emptyList<IntRange>(),PreeditMapping.correctedRanges(frame("ni'hao","ni hao")))
+        }
+        test("correction markers never flag consonant shorthand or exact readings"){
+            fun frame(raw:String,display:String,reading:String)=EngineFrame(raw=raw,preedit=display,selectionEnd=display.length,candidates=listOf(Candidate("词",reading)))
+            for((input,reading) in listOf("n" to "en","b" to "bi","nb" to "ni","zh" to "zong","nh" to "ni")){
+                eq(emptyList<IntRange>(),PreeditMapping.correctedRanges(frame(input,input,reading)))
+            }
+            eq(emptyList<IntRange>(),PreeditMapping.correctedRanges(frame("n","en","na")))
+            eq(emptyList<IntRange>(),PreeditMapping.correctedRanges(frame("nhao","en'hao","ni hao")))
+            eq(emptyList<IntRange>(),PreeditMapping.correctedRanges(frame("nihao","ni'hao","ni hao")))
+            eq(listOf(3..6),PreeditMapping.correctedRanges(frame("nizhon","ni'zhon","ni zong")))
         }
         test("v is restricted to compatible pinyin initials"){
             listOf("v","va","vu","vnihao","love","nvv").forEach {check(PreeditMapping.hasInvalidUmlautInput(it))}

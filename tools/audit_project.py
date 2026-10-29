@@ -53,8 +53,9 @@ def main():
         'AI requires normal finish and a validated result before adoption')
     check('if (current(job)) emit(event)' in ai and 'job.terminal' in ai,
         'AI queued callbacks revalidate job ownership at delivery')
-    check('TextSafety.looksSecret(work.input)' in ai and 'TextSafety.looksSecret(work.context + work.input)' in ai,
-        'AI scans supplied text including the context/input boundary before network transmission')
+    check('listOf(work.context, work.input, work.domainKeywords, work.rawSpelling)' in ai and
+        'suppliedText.any(TextSafety::looksSecret)' in ai and 'TextSafety.looksSecret(suppliedText.joinToString(""))' in ai,
+        'AI scans all supplied fields and their boundaries before network transmission')
     check('AiContracts.boundedText(full.toString(), work.maxChars)' in ai,
         'AI final text uses the shared Unicode and output-limit validator')
     prefs=(java/'data/AppPrefs.kt').read_text(encoding='utf-8')

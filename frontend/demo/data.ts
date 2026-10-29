@@ -1,7 +1,7 @@
 // Browser demo data only. These declarations never enter the Android entry point.
 export const demoActions: Record<string, string> = {
   menu: '更多', clipboard: '剪贴板', emoji: '表情', edit: '文字编辑', voice: '离线语音', hide: '收起',
-  layout: '输入方式', ink: '手写', ai: 'AI 补全', settings: '设置', theme: '主题', private: '私密',
+  layout: '输入方式', ink: '手写', ai: 'AI 补全', ai_mode: 'AI 输入模式', settings: '设置', theme: '主题', private: '私密',
   ime: '系统输入法', left: '光标左', right: '光标右', phrases: '常用语', resize: '键盘调节',
   haptics: '音效与振动', toolbar: '定制工具栏', night: '夜间模式',
 }
@@ -22,7 +22,7 @@ export const demoThemes = palettes.map(([id, title, ...colors]) => ({
 export const ranges: Record<string, [number, number]> = {
   rowHeight:[40,76], keyboardWidth:[65,100], keyboardOffset:[0,100], keyFontSize:[14,25], radiusDp:[0,24],
   borderDp:[0,3], gapDp:[0,8], imageOpacity:[0,100], vibrationMs:[0,40], amplitude:[1,255],
-  volume:[0,100], flickDp:[12,32], aiDelay:[200,2000], aiLength:[20,300], aiVariants:[1,3],
+  volume:[0,100], flickDp:[12,32], aiDelay:[200,2000], aiInlineDelay:[200,2000], aiSpellDelay:[200,3000], aiWriteVariants:[1,3], aiLength:[20,300], aiVariants:[1,3],
 }
 export const choices: Record<string, string[]> = {
   appTheme:['system','light','dark'], colorMode:['custom','system','light','dark'],

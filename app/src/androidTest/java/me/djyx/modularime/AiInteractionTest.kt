@@ -34,6 +34,19 @@ import java.util.concurrent.TimeUnit
 /** Native interaction tests; synthetic text below exercises routing, not decoder/STT accuracy. */
 @RunWith(AndroidJUnit4::class)
 class AiInteractionTest {
+    @Test fun refreshingGhostDoesNotDispatchEnterOnRelease(){
+        val instrumentation=InstrumentationRegistry.getInstrumentation();val actions=mutableListOf<String>();val refreshed=CountDownLatch(1)
+        lateinit var current:KeyboardRoot
+        withRoot({id->actions+=id;if(id=="ai_refresh"){current.setGhostAvailable(false);refreshed.countDown()}}){root->
+            current=root;lateinit var enter:KeyView;var down=0L
+            instrumentation.runOnMainSync {
+                root.setGhostAvailable(true);enter=descendants(root).filterIsInstance<KeyView>().single {it.spec.action=="enter"}
+                down=SystemClock.uptimeMillis();touch(enter,MotionEvent.ACTION_DOWN,down)
+            }
+            assertTrue(refreshed.await(3,TimeUnit.SECONDS))
+            instrumentation.runOnMainSync {touch(enter,MotionEvent.ACTION_UP,down);assertEquals(listOf("ai_refresh"),actions)}
+        }
+    }
     private fun descendants(view:View):List<View> = listOf(view)+(if(view is ViewGroup)(0 until view.childCount).flatMap {descendants(view.getChildAt(it))}else emptyList())
     private fun layout(root:KeyboardRoot){
         root.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(2400,View.MeasureSpec.AT_MOST))

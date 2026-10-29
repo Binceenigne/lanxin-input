@@ -43,7 +43,7 @@ test('demo keys never enter storage, and AI cancellation prevents late success',
 test('settings clamp ranges, reject unknown actions and restore a saved toolbar',async()=>{
   const {controller:c,values,notices}=setup()
   await c.dispatch({action:'set',key:'keyboardWidth',value:3}); assert.equal(c.snapshot().state.prefs.keyboardWidth,65)
-  await c.dispatch({action:'set',key:'toolbar',value:'menu,menu'}); assert.equal(c.snapshot().state.prefs.toolbar,'menu,clipboard,emoji,edit,voice,hide')
+  await c.dispatch({action:'set',key:'toolbar',value:'menu,menu'}); assert.equal(c.snapshot().state.prefs.toolbar,'menu,clipboard,emoji,edit,voice,ai_mode')
   await c.dispatch({action:'set',key:'toolbar',value:'clipboard,menu,voice'}); assert.equal(c.snapshot().state.prefs.toolbar,'clipboard,menu,voice')
   const restored=createDemoController({storage:{getItem:key=>values.get(key),setItem(){},removeItem(){}},notify(){}})
   assert.equal(restored.snapshot().state.prefs.toolbar,'clipboard,menu,voice')

@@ -4,8 +4,8 @@ import { native, prefs, setPref, type PrefValue } from '../state'
 
 const props = withDefaults(defineProps<{
   name: string; label: string; detail?: string; kind?: 'toggle' | 'range' | 'choice' | 'text' | 'area' | 'select'
-  min?: number; max?: number; unit?: string; options?: [string, string][]; placeholder?: string
-}>(), { kind: 'toggle', detail: '', unit: '', options: () => [] })
+  min?: number; max?: number; maxLength?: number; unit?: string; options?: [string, string][]; placeholder?: string
+}>(), { kind: 'toggle', detail: '', unit: '', maxLength: 8192, options: () => [] })
 const id = computed(() => `pref-${props.name}`)
 const draft = ref<PrefValue>('')
 const textDraft = computed({ get: () => String(draft.value), set: value => { draft.value = value } })
@@ -26,7 +26,7 @@ function commit(value: PrefValue = draft.value) { setPref(props.name, value) }
       <button v-for="[value, text] of options" :key="value" :aria-pressed="draft === value" :class="{ chosen: draft === value }" :disabled="!native" @click="commit(value)">{{ text }}</button>
     </div>
     <select v-else-if="kind === 'select'" :id="id" v-model="draft" :disabled="!native" @change="commit()"><option v-for="[value, text] of options" :key="value" :value="value">{{ text }}</option></select>
-    <textarea v-else-if="kind === 'area'" :id="id" v-model="textDraft" :disabled="!native" :placeholder="placeholder" rows="3" maxlength="8192" spellcheck="false" :aria-describedby="detail ? `${id}-detail` : undefined" @change="commit()"></textarea>
-    <input v-else :id="id" v-model="textDraft" :disabled="!native" :placeholder="placeholder" maxlength="8192" spellcheck="false" autocomplete="off" :aria-describedby="detail ? `${id}-detail` : undefined" @change="commit()">
+    <textarea v-else-if="kind === 'area'" :id="id" v-model="textDraft" :disabled="!native" :placeholder="placeholder" rows="3" :maxlength="maxLength" spellcheck="false" :aria-describedby="detail ? `${id}-detail` : undefined" @change="commit()"></textarea>
+    <input v-else :id="id" v-model="textDraft" :disabled="!native" :placeholder="placeholder" :maxlength="maxLength" spellcheck="false" autocomplete="off" :aria-describedby="detail ? `${id}-detail` : undefined" @change="commit()">
   </div>
 </template>

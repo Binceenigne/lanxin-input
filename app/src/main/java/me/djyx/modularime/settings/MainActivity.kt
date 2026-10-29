@@ -45,6 +45,11 @@ class MainActivity:ComponentActivity() {
     private lateinit var secrets:SecretStore
     private lateinit var container:SettingsWebContainer
     private val testClient=CompletionClient()
+    private val keywordClient=CompletionClient()
+    private var keywordReviewBusy=false
+    private var keywordReviewStatus=""
+    private var keywordSuggestion=""
+    private var keywordGeneration=0
     private val io=Executors.newSingleThreadExecutor()
     private var destroyed=false
     private var navigationVersion=1
@@ -56,7 +61,10 @@ class MainActivity:ComponentActivity() {
     private var bundleSelection=setOf<String>()
     private var inputMethodReceiverRegistered=false
     private val resourceListener:()->Unit={publish()}
-    private val preferenceListener=SharedPreferences.OnSharedPreferenceChangeListener {_,_->publish()}
+    private val preferenceListener=SharedPreferences.OnSharedPreferenceChangeListener {_,key->
+        if(key in setOf("aiConsent","aiKeywordReview","private","learning","aiApps","excludedApps","apiBase","model","phrases","resetLearning","aiKeywords"))cancelKeywordReview()
+        publish()
+    }
     private val inputMethodReceiver=object:BroadcastReceiver(){
         override fun onReceive(context:Context,intent:Intent){if(intent.action==Intent.ACTION_INPUT_METHOD_CHANGED)publish()}
     }
@@ -64,10 +72,10 @@ class MainActivity:ComponentActivity() {
     private val audioPicker=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)importAsset(uri,false)}
     private val bundleExport=registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")){uri->bundlePickerPending=false;if(uri!=null)transferBundle(uri,true)else {bundleBusy=false;publish()}}
     private val bundleImport=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->bundlePickerPending=false;if(uri!=null)transferBundle(uri,false)else {bundleBusy=false;publish()}}
-    private val flags=mapOf("animations" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"private" to false,"learning" to true,"clipboardHistory" to false)
-    private val ranges=mapOf("rowHeight" to Triple(40,76,54),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3))
+    private val flags=mapOf("animations" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"private" to false,"learning" to true,"clipboardHistory" to false)
+    private val ranges=mapOf("rowHeight" to Triple(40,76,54),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiInlineDelay" to Triple(200,2000,500),"aiSpellDelay" to Triple(200,3000,1000),"aiWriteVariants" to Triple(1,3,1),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3))
     private val choices=mapOf("appTheme" to listOf("system","light","dark"),"colorMode" to listOf("custom","system","light","dark"),"theme" to ThemeTokens.presets.map {it.id},"keyStyle" to listOf("bare","outline","filled"),"bottomMode" to listOf("accessory","system"),"vibrationPolicy" to listOf("follow_dnd","always"),"mode" to InputMode.values().map {it.name},"aiThinking" to listOf("disabled","low","medium","high"))
-    private val texts=mapOf("appTheme" to "system","colorMode" to "custom","theme" to "blue","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","phrases" to "你好\n谢谢\n稍后回复你","apiBase" to "https://nl.easyclin.cn/v1","model" to "deepseek-flash","aiApps" to "","aiScenarios" to "{}","aiWakeWord" to "小蓝","aiThinking" to "low","excludedApps" to "")
+    private val texts=mapOf("appTheme" to "system","colorMode" to "custom","theme" to "blue","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","phrases" to "你好\n谢谢\n稍后回复你","apiBase" to "https://nl.easyclin.cn/v1","model" to "deepseek-flash","aiApps" to "","aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "")
 
     override fun onCreate(state:Bundle?) {
         setTheme(R.style.SettingsTheme)
@@ -97,8 +105,8 @@ class MainActivity:ComponentActivity() {
     override fun onSaveInstanceState(outState:Bundle){outState.putStringArrayList("bundleSelection",ArrayList(bundleSelection));outState.putBoolean("bundlePickerPending",bundlePickerPending);super.onSaveInstanceState(outState)}
     override fun onResume(){super.onResume();if(::container.isInitialized){container.resume();publish();ResourcePreparation.checkInk()}}
     override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus&&::prefs.isInitialized&&::container.isInitialized)publish()}
-    override fun onPause(){testClient.cancel();if(::container.isInitialized)container.pause();super.onPause()}
-    override fun onDestroy(){destroyed=true;ResourcePreparation.remove(resourceListener);if(inputMethodReceiverRegistered)unregisterReceiver(inputMethodReceiver);if(::prefs.isInitialized)prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener);if(::container.isInitialized)container.destroy();testClient.close();io.shutdown();super.onDestroy()}
+    override fun onPause(){testClient.cancel();cancelKeywordReview();if(::container.isInitialized)container.pause();super.onPause()}
+    override fun onDestroy(){destroyed=true;ResourcePreparation.remove(resourceListener);if(inputMethodReceiverRegistered)unregisterReceiver(inputMethodReceiver);if(::prefs.isInitialized)prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener);if(::container.isInitialized)container.destroy();testClient.close();keywordClient.close();io.shutdown();super.onDestroy()}
     private fun requiredInk()=prefs.text("settingsRequiredInk").split(',').filter {it in ResourcePreparation.languages}.distinct()
     private fun updateAppearance(){
         val dark=when(prefs.text("appTheme","system")){"dark"->true;"light"->false;else->(resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES}
@@ -130,7 +138,8 @@ class MainActivity:ComponentActivity() {
             .put("editorPackage",intent.getStringExtra("editorPackage").orEmpty())
             .put("installedApps",installedApps).put("appsLoading",appsLoading).put("appsError",appsError)
             .put("bundleBusy",bundleBusy)
-            .put("navigation",JSONObject().put("id",navigationVersion).put("page",intent.getStringExtra("page").orEmpty().let {if(it in setOf("ai","backup"))it else ""}))
+            .put("keywordReview",JSONObject().put("busy",keywordReviewBusy).put("status",keywordReviewStatus).put("suggestion",keywordSuggestion).put("lastAt",prefs.raw.getLong("aiKeywordReviewAt",0L)))
+            .put("navigation",JSONObject().put("id",navigationVersion).put("page",intent.getStringExtra("page").orEmpty().let {if(it in setOf("ai","backup","tools"))it else ""}).put("feature",intent.getStringExtra("aiFeature").orEmpty().let {if(it in setOf("ghost","inline","spell","write","reply","wake","keywords","panel","proofread","translate"))it else ""}))
     }
     private fun publish(){if(!destroyed&&::container.isInitialized){updateAppearance();container.evaluate("window.onNativeState?.(${snapshot()})")}}
     private fun notifyUser(message:String){if(!destroyed&&::container.isInitialized)container.evaluate("window.onNativeNotice?.(${JSONObject.quote(message)})")}
@@ -143,7 +152,7 @@ class MainActivity:ComponentActivity() {
                 when {
                     k in flags->prefs.put(k,data.getBoolean("value"))
                     k in ranges->{val r=ranges.getValue(k);prefs.put(k,data.getInt("value").coerceIn(r.first,r.second))}
-                    k in texts->{val v=data.getString("value");require(v.length<=8192);if(k in choices)require(v in choices.getValue(k));if(k=="toolbar"||k=="bottomActions"){val items=v.split(',');require(items.size in 1..6 && items.distinct().size==items.size && items.all {it in Layouts.actions})};if(k=="aiScenarios")PreferenceBundle.validateScenarios(v);if(k=="aiApps")require(v.lineSequence().all {it.isBlank() || PreferenceBundle.validPackage(it.trim())});if(k=="aiWakeWord")require(v.isNotBlank() && v.length<=24 && v.none {it.isISOControl()});prefs.put(k,v)}
+                    k in texts->{val v=data.getString("value");require(v.length<=8192);if(k in choices)require(v in choices.getValue(k));if(k=="toolbar"||k=="bottomActions"){val items=v.split(',');require(items.size in 1..6 && items.distinct().size==items.size && items.all {it in Layouts.actions})};if(k=="aiScenarios")PreferenceBundle.validateScenarios(v);if(k=="aiWakeRules")AiPreferences.validateWakeRules(v);if(k=="aiKeywords")AiPreferences.validateKeywords(v);if(k=="aiApps")require(v.lineSequence().all {it.isBlank() || PreferenceBundle.validPackage(it.trim())});if(k=="aiWakeWord")require(v.isNotBlank() && v.length<=24 && v.none {it.isISOControl()});prefs.put(k,v)}
                     k.matches(Regex("color\\.(blue|light|mint|lavender|coral|cream|dark|amber)\\.(canvas|candidate|label|muted|accent|accent2|fill|border)"))->{val v=data.getString("value");require(v.isEmpty() || ThemeTokens.color(v)!=null);prefs.put(k,v)}
                     else->error("Unknown preference")
                 }
@@ -185,6 +194,13 @@ class MainActivity:ComponentActivity() {
                 }
             }
             "cancelAi"->testClient.cancel()
+            "aiSettingsOpened"->{if(prefs.flag("aiKeywordReview"))reviewKeywords(false)}
+            "reviewKeywords"->reviewKeywords(true)
+            "cancelKeywordReview"->{cancelKeywordReview();keywordReviewStatus="已取消词库关键词整理";publish()}
+            "applyKeywordSuggestion"->{
+                check(!keywordReviewBusy && keywordSuggestion.isNotBlank())
+                prefs.put("aiKeywords",AiPreferences.validateKeywords(keywordSuggestion));keywordSuggestion="";keywordReviewStatus="已采用关键词，可继续手动调整";publish()
+            }
             "refreshApps"->loadApps()
             "exportBundle","importBundle"->{
                 check(!bundleBusy && !bundleOperation.get());bundleSelection=PreferenceBundle.selection(data.getJSONArray("groups"));bundleBusy=true;bundlePickerPending=true;publish()
@@ -200,6 +216,61 @@ class MainActivity:ComponentActivity() {
             "resetLearning"->{LocalStore(this).clearEnglish();prefs.put("resetLearning",prefs.number("resetLearning",0)+1);notifyUser("个人词频将在下次中文会话重置")}
             "close"->finish()
             else->error("Unknown action")
+        }
+    }
+    private fun keywordReviewAllowed()=prefs.flag("aiConsent") && prefs.allowed(packageName) && !prefs.flag("private") &&
+        prefs.flag("learning",true) && !prefs.excluded(packageName)
+    private fun cancelKeywordReview(){
+        keywordGeneration++;keywordClient.cancel()
+        if(keywordReviewBusy)keywordReviewStatus="词库关键词整理已停止"
+        keywordReviewBusy=false
+    }
+    private fun reviewKeywords(manual:Boolean){
+        if(keywordReviewBusy)return
+        val now=System.currentTimeMillis()
+        val last=prefs.raw.getLong("aiKeywordReviewAt",0L)
+        if(!manual && last>0 && now-last in 0L until (7L*24*60*60*1000))return
+        if(!keywordReviewAllowed()){
+            if(manual){keywordReviewStatus="请开启云端授权、允许蓝心输入法，并关闭私密输入与本地学习限制后重试";publish()}
+            return
+        }
+        val generation=++keywordGeneration
+        keywordReviewBusy=true;keywordSuggestion="";keywordReviewStatus="正在读取已有词库与已保存常用语…";publish()
+        io.execute {
+            val prepared=runCatching {
+                // Only existing aggregate vocabulary and explicitly saved phrases; never inspect host text or record input.
+                val phrases=if(prefs.raw.contains("phrases"))prefs.text("phrases").lineSequence().map {it.trim()}.filter {it.length in 2..80}.toList()else emptyList()
+                val words=LocalStore(this).englishCounts().entries.sortedByDescending {it.value}.map {it.key}.filter {it.length>=2}
+                var length=0
+                val source=(phrases+words).distinct().filter {it.isNotBlank() && !TextSafety.looksSecret(it)}.take(64).filter {entry->
+                    if(length+entry.length+1<=1600){length+=entry.length+1;true}else false
+                }.joinToString("\n")
+                source to secrets.get("apiKey")
+            }
+            runOnUiThread {
+                if(destroyed || generation!=keywordGeneration || !keywordReviewAllowed())return@runOnUiThread
+                if(prepared.isFailure){keywordReviewBusy=false;keywordReviewStatus="无法读取现有词库，请重试";publish();return@runOnUiThread}
+                val (source,key)=prepared.getOrThrow()
+                if(source.isBlank() || key.isBlank()){
+                    keywordReviewBusy=false;keywordReviewStatus=if(source.isBlank())"尚无可整理的个人词条。可先手动填写领域关键词，或保存自己的常用语。"else "请先配置 API Key";publish();return@runOnUiThread
+                }
+                prefs.raw.edit().putLong("aiKeywordReviewAt",now).apply()
+                keywordReviewStatus="正在从已有词条整理关键词，完成后由你确认…";publish()
+                keywordClient.requestWork(CompletionClient.Config(prefs.text("apiBase",texts.getValue("apiBase")),key,"deepseek-flash"),
+                    CompletionClient.Work("",source,CompletionClient.Task.KEYWORDS,maxTokens=256,maxChars=512)){event->
+                    if(generation!=keywordGeneration || !keywordReviewAllowed())return@requestWork
+                    when(event){
+                        is CompletionClient.Event.Text->if(event.done){
+                            keywordReviewBusy=false
+                            val result=event.text.trim()
+                            keywordSuggestion=runCatching {AiPreferences.validateKeywords(result)}.getOrDefault("").takeIf {!TextSafety.looksSecret(it)}.orEmpty()
+                            keywordReviewStatus=if(keywordSuggestion.isBlank())"没有可用的关键词建议，请手动填写"else "建议来自已有词条；采用后才会更新全局关键词"
+                            publish()
+                        }
+                        is CompletionClient.Event.Error->{keywordReviewBusy=false;keywordReviewStatus=event.message;publish()}
+                    }
+                }
+            }
         }
     }
     private fun loadApps(){

@@ -6,6 +6,15 @@ import me.djyx.modularime.core.*
 
 class AppPrefs(val context:Context) {
     val raw=context.getSharedPreferences("preferences",Context.MODE_PRIVATE)
+    init {
+        // Preserve an explicitly customized legacy alias, while adding the common action rules.
+        if(!raw.contains("aiWakeRules") && raw.contains("aiWakeWord")){
+            val legacy=raw.getString("aiWakeWord","小蓝").orEmpty().trim()
+            val defaults=AiPreferences.wakeRules(AiPreferences.DEFAULT_WAKE_RULES)
+            if(legacy.isNotBlank() && legacy.length<=24 && legacy.none {it.isISOControl()} && defaults.none {it.word.equals(legacy,true)})
+                raw.edit().putString("aiWakeRules",AiPreferences.serializeWakeRules(defaults+AiPreferences.WakeRule(legacy,"panel",true))).apply()
+        }
+    }
     fun text(key:String,default:String="")=raw.getString(key,default)?:default
     fun flag(key:String,default:Boolean=false)=raw.getBoolean(key,default)
     fun number(key:String,default:Int)=raw.getInt(key,default)
@@ -26,5 +35,7 @@ class AppPrefs(val context:Context) {
     }
     fun allowed(pkg:String)=text("aiApps").lineSequence().map {it.trim()}.any {it==pkg && it.isNotEmpty()}
     fun excluded(pkg:String)=text("excludedApps").lineSequence().map {it.trim()}.any {it==pkg && it.isNotEmpty()}
+    fun aiWakeRules():List<AiPreferences.WakeRule> = runCatching {AiPreferences.wakeRules(text("aiWakeRules",AiPreferences.DEFAULT_WAKE_RULES))}
+        .getOrElse {AiPreferences.wakeRules(AiPreferences.DEFAULT_WAKE_RULES)}
     fun resetToolbar(){put("toolbar",Layouts.defaultToolbar.joinToString(","));put("bottomActions","ime,hide")}
 }

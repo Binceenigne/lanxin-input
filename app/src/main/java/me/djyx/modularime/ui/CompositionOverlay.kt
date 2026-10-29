@@ -62,7 +62,7 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
         preedit.contentDescription="拼音预编辑，点按展开编辑"
         preedit.setOnClickListener {if(expanded!=1){expanded=1;render()}}
         ai.setOnClickListener {if(prompt){expanded=if(expanded==2)0 else 2;render()}else if(ready)action("accept_ai")}
-        ai.setOnLongClickListener {expanded=2;render();true}
+        ai.setOnLongClickListener {if(prompt){expanded=2;render()}else if(suggestion.isNotEmpty())action("ai_settings:spell");true}
         collapse.setImageResource(R.drawable.lucide_circle_minus);collapse.setColorFilter(Color.WHITE);collapse.setBackgroundColor(Color.TRANSPARENT)
         collapse.contentDescription="收起拼写或联想详情";collapse.setOnClickListener {expanded=0;render()}
         reset()
@@ -97,11 +97,13 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
             override fun updateDrawState(ds:android.text.TextPaint){ds.isUnderlineText=false}
         },range.first,range.last+1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         preedit.movementMethod=if(expanded==1)LinkMovementMethod.getInstance()else null;preedit.text=styled
-        ai.text=suggestion;ai.contentDescription=if(prompt)"写作指令，点按展开查看"else if(ready)"采用 AI 补全，长按展开详情"else"AI 正在生成"
+        val sparkle=if(prompt || suggestion.isEmpty())null else context.getDrawable(R.drawable.lucide_sparkles)!!.mutate().apply {setTint(Color.WHITE);setBounds(0,0,dp(12),dp(12))}
+        ai.setCompoundDrawables(sparkle,null,null,null);ai.compoundDrawablePadding=dp(4)
+        ai.text=suggestion;ai.contentDescription=if(prompt)"写作指令，点按展开查看"else if(ready)"采用 AI 建议，长按设置"else"AI 正在生成"
         val detail=if(expanded==1)preedit else ai
         val height=if(expanded==0)dp(40)else (StaticLayout.Builder.obtain(detail.text,0,detail.text.length,detail.paint,(w-dp(46)).coerceAtLeast(1)).setIncludePad(false).build().height+dp(16)).coerceIn(dp(52),dp(150))
         layoutParams?.let {if(it.height!=height){it.height=height;layoutParams=it}}
-        val rightWidth=if(right.visibility!=VISIBLE)0 else if(expanded==2)w else (ai.paint.measureText(suggestion)+dp(20)).toInt().coerceIn(dp(52),w/2)
+        val rightWidth=if(right.visibility!=VISIBLE)0 else if(expanded==2)w else (ai.paint.measureText(suggestion)+dp(if(sparkle==null)20 else 36)).toInt().coerceIn(dp(52),w/2)
         val leftMax=if(rightWidth>0)w-rightWidth-dp(8) else w
         val leftWidth=if(expanded==1)w else (preedit.paint.measureText(frame.preedit)+dp(20)).toInt().coerceIn(dp(36),leftMax.coerceAtLeast(dp(36)))
         left.layoutParams=LayoutParams(leftWidth,if(expanded==1)height else dp(32),Gravity.LEFT or Gravity.BOTTOM)

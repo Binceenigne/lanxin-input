@@ -7,6 +7,8 @@ object AiContracts {
     enum class Scenario { REPLY, WRITE }
     const val MAX_RESULT_CHARS = 2000
     const val MAX_IMAGE_BYTES = 4 * 1024 * 1024
+    const val MAX_DOMAIN_KEYWORD_CHARS = 1000
+    const val MAX_RAW_SPELLING_CHARS = 4000
     val wakeWords: List<String> = listOf("你好小蓝", "你好小兰", "小蓝", "小兰")
     private val wakePattern=Regex("^(?:你好[\\s\\p{Zs}，,]*)?小[蓝兰]")
     private val replyPackages = setOf("com.tencent.mm", "com.tencent.mobileqq", "com.tencent.tim", "com.tencent.qqlite", "com.tencent.mobileqqi")

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { allowedApps, defaultScenario, scenarioFor, scenarios, withScenario } from '../src/ai.ts'
+import { allowedApps, defaultScenario, defaultWakeRules, scenarioFor, scenarios, serializeWakeRules, validKeywords, wakeRules, withScenario } from '../src/ai.ts'
 
 test('AI app defaults choose reply for WeChat and QQ, write elsewhere', () => {
   assert.equal(defaultScenario('com.tencent.mm'), 'reply')
@@ -23,4 +23,32 @@ test('malformed saved scenarios and package wildcards cannot become app grants',
   assert.deepEqual(scenarios('[]'), {})
   assert.deepEqual(scenarios('{"com.tencent.mm":"unknown","*":"reply","com.example.editor":"write"}'), { 'com.example.editor': 'write' })
   assert.deepEqual(allowedApps(' com.tencent.mm \ncom.tencent.mm\n*\ncom.example.editor\nhttps://example.com'), ['com.tencent.mm', 'com.example.editor'])
+})
+
+test('wake rules share panel aliases and keep explicit actions and disabled words', () => {
+  assert.deepEqual(defaultWakeRules, [
+    { word: '小蓝', action: 'panel', enabled: true }, { word: '小兰', action: 'panel', enabled: true },
+    { word: '写作', action: 'write', enabled: true }, { word: '回复', action: 'reply', enabled: true },
+  ])
+  const rules = [{ word: ' 我的助手 ', action: 'panel', enabled: false }, { word: '润色', action: 'proofread', enabled: true }]
+  assert.deepEqual(wakeRules(serializeWakeRules(rules)), [{ ...rules[0], word: '我的助手' }, rules[1]])
+  assert.deepEqual(wakeRules('[]'), [])
+  const recovered = wakeRules('broken')
+  recovered[0].word = 'changed'
+  assert.equal(defaultWakeRules[0].word, '小蓝')
+})
+test('wake rules reject duplicates, controls, unknown actions and excessive configuration', () => {
+  const base = { word: '助手', action: 'panel', enabled: true }
+  for (const rules of [[{ ...base, word: '' }], [{ ...base, word: 'a\nb' }], [{ ...base, action: 'execute' }], [{ ...base, enabled: 'true' }], [base, base], Array.from({ length: 17 }, (_, i) => ({ ...base, word: `助手${i}` }))]) {
+    assert.throws(() => serializeWakeRules(rules))
+  }
+  assert.deepEqual(wakeRules('[{"word":"助手","action":"panel","enabled":true,"url":"https://example.com"}]'), defaultWakeRules)
+  assert.throws(() => serializeWakeRules([{ ...base, word: 'a'.repeat(25) }]))
+})
+test('domain keywords allow bounded user-authored lines without control characters', () => {
+  assert.equal(validKeywords('医学\n产品 A，常用术语'), true)
+  assert.equal(validKeywords('x'.repeat(512)), true)
+  assert.equal(validKeywords('x'.repeat(513)), false)
+  assert.equal(validKeywords('a\u0000b'), false)
+  assert.equal(validKeywords('a\tb'), false)
 })

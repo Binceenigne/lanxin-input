@@ -1,0 +1,74 @@
+package me.djyx.modularime
+
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import me.djyx.modularime.data.AiPreferences
+import me.djyx.modularime.data.AppPrefs
+import me.djyx.modularime.data.PreferenceBundle
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class AiPreferencesTest {
+    private fun isolated(block:(Context)->Unit){
+        val base=InstrumentationRegistry.getInstrumentation().targetContext
+        val name="ai-preferences-${UUID.randomUUID()}"
+        val context=object:ContextWrapper(base){
+            override fun getSharedPreferences(ignored:String,mode:Int)=base.getSharedPreferences(name,mode)
+        }
+        try{block(context)}finally{base.deleteSharedPreferences(name)}
+    }
+    private fun reject(action:()->Unit){assertTrue(runCatching(action).isFailure)}
+    @Test fun wakeRulesPreservePanelAliasesAndIndependentActions(){
+        val defaults=AiPreferences.wakeRules(AiPreferences.DEFAULT_WAKE_RULES)
+        assertEquals(listOf("小蓝","小兰","写作","回复"),defaults.map {it.word})
+        assertEquals(listOf("panel","panel","write","reply"),defaults.map {it.action})
+        assertTrue(defaults.all {it.enabled})
+        val rules=listOf(AiPreferences.WakeRule("助手","panel",false),AiPreferences.WakeRule("润色","proofread",true))
+        assertEquals(rules,AiPreferences.wakeRules(AiPreferences.serializeWakeRules(rules)))
+        assertTrue(AiPreferences.wakeRules("[]").isEmpty())
+    }
+    @Test fun malformedWakeRulesCannotConfigureAnAction(){
+        val invalid=listOf("{}","[{\"word\":\"助手\",\"action\":\"execute\",\"enabled\":true}]",
+            "[{\"word\":\"助手\",\"action\":\"panel\",\"enabled\":\"true\"}]",
+            "[{\"word\":\"助手\",\"action\":\"panel\",\"enabled\":true,\"extra\":1}]")
+        invalid.forEach {reject {AiPreferences.validateWakeRules(it)}}
+        reject {AiPreferences.serializeWakeRules(List(17){AiPreferences.WakeRule("助手$it","panel",true)})}
+        reject {AiPreferences.serializeWakeRules(listOf(AiPreferences.WakeRule("助手","panel",true),AiPreferences.WakeRule("助手","write",true)))}
+        reject {AiPreferences.serializeWakeRules(listOf(AiPreferences.WakeRule("助\n手","panel",true)))}
+        assertEquals("临床医学\n产品术语",AiPreferences.validateKeywords("临床医学\n产品术语"))
+        reject {AiPreferences.validateKeywords("x".repeat(513))}
+        reject {AiPreferences.validateKeywords("x\u0000y")}
+    }
+    @Test fun customizedLegacyWakeAliasMigratesOnceWithoutReplacingDefaults()=isolated {context->
+        context.getSharedPreferences("preferences",0).edit().putString("aiWakeWord","我的助手").commit()
+        val prefs=AppPrefs(context)
+        assertEquals(5,prefs.aiWakeRules().size)
+        assertEquals(AiPreferences.WakeRule("我的助手","panel",true),prefs.aiWakeRules().last())
+        prefs.put("aiWakeRules","[]")
+        assertTrue(AppPrefs(context).aiWakeRules().isEmpty())
+    }
+    @Test fun newSettingsRoundTripWithoutReviewTimesOrNetworkConsent()=isolated {context->
+        val prefs=context.getSharedPreferences("preferences",0)
+        prefs.edit().putInt("aiSpellDelay",1400).putInt("aiInlineDelay",600).putInt("aiWriteVariants",2)
+            .putString("aiKeywords","临床医学").putString("aiWakeRules","[]").putBoolean("aiKeywordReview",true)
+            .putLong("aiKeywordReviewAt",12345L).putBoolean("aiConsent",true).commit()
+        val source=PreferenceBundle.snapshot(context,setOf("settings"))
+        val bytes=ByteArrayOutputStream().also {PreferenceBundle.write(source,it)}.toByteArray()
+        val restored=PreferenceBundle.read(bytes.inputStream())
+        val settings=restored.sections.getValue("settings")
+        assertFalse(settings.has("aiKeywordReviewAt"));assertFalse(settings.has("aiConsent"))
+        assertEquals("临床医学",settings.getString("aiKeywords"));assertEquals("[]",settings.getString("aiWakeRules"))
+        PreferenceBundle.restore(context,restored,setOf("settings"))
+        assertEquals(1400,prefs.getInt("aiSpellDelay",0));assertEquals(2,prefs.getInt("aiWriteVariants",0))
+        assertFalse(prefs.getBoolean("aiConsent",true))
+        for(value in listOf(JSONObject().put("aiSpellDelay",50),JSONObject().put("aiWriteVariants",4),JSONObject().put("aiKeywords","x".repeat(513))))
+            reject {PreferenceBundle.restore(context,PreferenceBundle.Contents(mapOf("settings" to value)),setOf("settings"))}
+    }
+}

@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+AI分流修订：`core/AiPrompts.kt`集中七类简短提示词，`core/AiSpelling.kt`提取未确认音节并保留已选前缀。`ModularImeService.scheduleAi/scheduleInline`分别协调拼写/灰色补全与上屏后预测，`KeyboardRoot.setAiCandidate`保持候选索引、`KeyView`处理笔形回车采用/刷新。`data/AiPreferences.kt`校验领域词与唤醒规则；Vue `AiSettings.vue`及MainActivity提供分功能直达和可选已有词库整理。`KeyboardRoot.syncNavigationInsets`处理冷启动导航重叠。验收、截图和边界见[AI分流报告](verification/ai/routes.md)。
+
 无障碍截图：`ai/AccessibilityCaptureService.kt`提供主动单帧截图，`res/xml/accessibility_capture.xml`仅声明截图能力；`ScreenCaptureBroker`在已连接时使用此路径，否则保持系统授权。`AiSettings.vue`展示连接状态并通过MainActivity进入系统无障碍设置。Android 11以下组件禁用。见[专项验收](verification/ai/accessibility-capture.md)。
 
 
@@ -26,6 +28,8 @@ alpha02 主控实现与设备结果见 [实机记录](verification/alpha02/READM
 | `core/EnglishEngine.kt` | 小型英文词典/编辑距离建议 |
 | `core/AssociationLexicon.kt` / `engine/AssociationEngine.kt` | 实际词库前缀续词、SHA校验、异步本地联想 |
 | `core/PreeditMapping.kt` / `ui/CompositionOverlay.kt` | Rime音节caret映射、两侧内容测宽、范围高亮、展开滚动与精确触控 |
+| `core/AiPrompts.kt` / `core/AiSpelling.kt` | 场景提示词、音节优先消歧、已选前缀与待选拼写分离 |
+| `data/AiPreferences.kt` | 唤醒词动作白名单、领域关键词长度/格式校验、旧配置迁移 |
 | `core/PaletteUsage.kt` | 常用符号/表情的长期次数与6小时衰减热度排序、稳定同分、有界聚合统计 |
 | `core/Theme.kt` | 八主题与 HEX 校验 |
 | `ime/ModularImeService.kt` | Android 生命周期、输入协调、面板动作与 AI 采用校验 |

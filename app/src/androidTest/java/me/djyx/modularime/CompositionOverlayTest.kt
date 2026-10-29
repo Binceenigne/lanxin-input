@@ -51,4 +51,16 @@ class CompositionOverlayTest {
             }finally{prefs.put("englishWordMode",saved);root.dispose();feedback.close()}
         }
     }
+    @Test fun aiOverlayUsesOnlyASmallSparkleAndScenarioSettings(){
+        val i=InstrumentationRegistry.getInstrumentation()
+        i.runOnMainSync {
+            val actions=mutableListOf<String>();val overlay=CompositionOverlay(i.targetContext){actions.add(it)}
+            overlay.frame(EngineFrame(raw="ni",preedit="ni",selectionEnd=2));overlay.aiText("你",true)
+            assertEquals("你",overlay.ai.text.toString());assertNotNull(overlay.ai.compoundDrawables[0])
+            assertEquals((12*i.targetContext.resources.displayMetrics.density+.5f).toInt(),overlay.ai.compoundDrawables[0].bounds.width())
+            overlay.ai.performLongClick();assertEquals(listOf("ai_settings:spell"),actions)
+            overlay.ai.performClick();assertEquals("accept_ai",actions.last())
+            overlay.promptText("指令 · 写一句话");assertNull(overlay.ai.compoundDrawables[0])
+        }
+    }
 }

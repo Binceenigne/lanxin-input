@@ -17,6 +17,8 @@ class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,pri
     private var downX=0f;private var downY=0f;private var cursorX=0f
     private var pointer=-1;private var flick=false;private var repeated=false;private var movedCursor=false
     private var held=false;private var visual=0f
+    var aiGhostAvailable=false;private set
+    private var baseDescription=""
     private var aiCharge=0f;private var aiDownAt=0L;private var aiPulse=0
     private val aiHold=object:Runnable {override fun run(){
         if(pointer<0||held)return
@@ -29,15 +31,24 @@ class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,pri
     private val repeat=object:Runnable {override fun run(){if(pointer<0)return;repeated=true;action("backspace");feedback.tap(this@KeyView);h.postDelayed(this,65)}}
     private val hold=Runnable {if(pointer>=0 && !flick && !movedCursor && spec.hint.isNotEmpty()){held=true;flick=true;feedback.tap(this,"flick");invalidate()}}
     private val voiceHold=Runnable {if(pointer>=0 && !movedCursor && !flick){held=true;feedback.tap(this,"flick");action("voice")}}
+    private val ghostHold=Runnable {if(pointer>=0 && aiGhostAvailable && !movedCursor && !flick){held=true;feedback.tap(this,"ai_trigger");action("ai_refresh")}}
     init {
         isClickable=spec.action!="spacer";isFocusable=isClickable
         if(spec.action=="menu")setOnLongClickListener {feedback.tap(this,"ai_trigger");action("ai_key");true}
         contentDescription=when {spec.icon.isNotEmpty()->Layouts.actions[spec.icon]?:when(spec.icon){"space"->"空格，长按离线语音";"backspace"->"删除";"enter"->"回车，组合时上屏原文";"return"->"返回字母键盘";"up"->"向上";"down"->"向下";else->spec.icon};else->spec.label}
         if(spec.action=="menu")contentDescription="更多，长按半秒启动 AI"
         if(spec.hint.isNotEmpty())contentDescription="$contentDescription，上滑输入 ${spec.hint}"
+        baseDescription=contentDescription.toString()
+        if(spec.action=="enter")setOnLongClickListener {if(aiGhostAvailable){feedback.tap(this,"ai_trigger");action("ai_refresh");true}else false}
         importantForAccessibility=if(isClickable)IMPORTANT_FOR_ACCESSIBILITY_YES else IMPORTANT_FOR_ACCESSIBILITY_NO
     }
-    override fun onInitializeAccessibilityNodeInfo(info:AccessibilityNodeInfo){super.onInitializeAccessibilityNodeInfo(info);info.className="android.widget.Button";if(spec.action in setOf("shift","english_word")){info.isCheckable=true;info.isChecked=isSelected}}
+    fun setGhostAvailable(available:Boolean){
+        aiGhostAvailable=available && spec.action=="enter"
+        if(!aiGhostAvailable)h.removeCallbacks(ghostHold)
+        if(spec.action=="enter")contentDescription=if(aiGhostAvailable)"采用 AI 建议，长按刷新"else baseDescription
+        invalidate()
+    }
+    override fun onInitializeAccessibilityNodeInfo(info:AccessibilityNodeInfo){super.onInitializeAccessibilityNodeInfo(info);info.className="android.widget.Button";if(spec.action in setOf("shift","english_word","ai_mode")){info.isCheckable=true;info.isChecked=isSelected}}
     override fun setSelected(selected:Boolean){super.setSelected(selected);invalidate()}
     private fun transition(value:Float){
         animate().cancel()
@@ -63,10 +74,10 @@ class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,pri
             labels.forEachIndexed {i,s->p.textSize=sizes[i]*d;p.color=theme.label.toInt();p.alpha=if(i==1 || (i==0&&english) || (i==2&&!english))110 else 255;c.drawText(s,x,center+7*d,p);x+=widths[i]}
             p.alpha=255;p.textAlign=Paint.Align.CENTER
         }
-        else if(spec.icon.isNotEmpty()){
+        else if(spec.icon.isNotEmpty() || aiGhostAvailable){
             if(spec.action in setOf("shift","english_word") && !isSelected)p.alpha=145
-            LucideIcons.draw(context,c,p,spec.icon,width/2f,center,minOf(if(spec.icon=="space")34*d else 24*d,width*.72f,height*.57f));p.alpha=255
-            if(isSelected && spec.action in setOf("shift","english_word")){p.strokeWidth=2*d;c.drawLine(width/2f-6*d,height*.83f,width/2f+6*d,height*.83f,p)}
+            LucideIcons.draw(context,c,p,if(aiGhostAvailable)"pencil"else spec.icon,width/2f,center,minOf(if(spec.icon=="space")34*d else 24*d,width*.72f,height*.57f));p.alpha=255
+            if(isSelected && spec.action in setOf("shift","english_word","ai_mode")){p.strokeWidth=2*d;c.drawLine(width/2f-6*d,height*.83f,width/2f+6*d,height*.83f,p)}
         }
         else {
             val label=if(flick)spec.hint else spec.label
@@ -83,10 +94,11 @@ class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,pri
         if(!isClickable)return false
         when(e.actionMasked) {
             MotionEvent.ACTION_DOWN->{pointer=e.getPointerId(0);downX=e.x;downY=e.y;cursorX=e.x;flick=false;held=false;repeated=false;movedCursor=false;aiCharge=0f;aiPulse=0;aiDownAt=android.os.SystemClock.uptimeMillis();transition(1f);feedback.tap(this);parent.requestDisallowInterceptTouchEvent(true)
-                if(spec.action=="menu")h.post(aiHold)else if(spec.action=="backspace")h.postDelayed(repeat,360)else if(spec.action=="space")h.postDelayed(voiceHold,450)else if(spec.hint.isNotEmpty() && prefs.flag("longPressHints",true))h.postDelayed(hold,420);return true}
+                if(aiGhostAvailable)h.postDelayed(ghostHold,500)else if(spec.action=="menu")h.post(aiHold)else if(spec.action=="backspace")h.postDelayed(repeat,360)else if(spec.action=="space")h.postDelayed(voiceHold,450)else if(spec.hint.isNotEmpty() && prefs.flag("longPressHints",true))h.postDelayed(hold,420);return true}
             MotionEvent.ACTION_POINTER_DOWN->{/* Second fingers do not change this key's ownership. */return true}
             MotionEvent.ACTION_MOVE->{val i=e.findPointerIndex(pointer);if(i<0)return true;val x=e.getX(i);val y=e.getY(i)
                 if(spec.action=="menu" && (kotlin.math.abs(x-downX)>18*density||kotlin.math.abs(y-downY)>18*density)){h.removeCallbacks(aiHold);aiCharge=0f;movedCursor=true;invalidate()}
+                if(aiGhostAvailable && (kotlin.math.abs(x-downX)>18*density||kotlin.math.abs(y-downY)>18*density)){h.removeCallbacks(ghostHold);movedCursor=true}
                 if(spec.action=="backspace" && (kotlin.math.abs(x-downX)>50*density || kotlin.math.abs(y-downY)>50*density))h.removeCallbacks(repeat)
                 if(spec.action=="space" && kotlin.math.abs(x-downX)>12*density) {
                     movedCursor=true;h.removeCallbacks(hold)
@@ -97,7 +109,8 @@ class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,pri
             MotionEvent.ACTION_POINTER_UP->{if(e.getPointerId(e.actionIndex)==pointer){h.removeCallbacksAndMessages(null);pointer=-1;aiCharge=0f;flick=false;transition(0f)};return true}
             MotionEvent.ACTION_UP->{if(pointer<0)return true;val dx=e.x-downX;val dy=e.y-downY;h.removeCallbacksAndMessages(null);pointer=-1;aiCharge=0f;transition(0f)
                 if(!repeated && !movedCursor) {
-                    if(held && spec.action in setOf("space","menu"))return true
+                    // Refresh removes the old ghost before this finger is released.
+                    if(held && spec.action in setOf("enter","space","menu"))return true
                     if(flick || held)action("literal:"+spec.hint)
                     else if(GestureRules.classify(dx,dy,prefs.number("flickDp",16)*density,false)!=TouchResult.CANCEL)performClick()
                 };flick=false;return true}
@@ -105,6 +118,6 @@ class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,pri
         }
         return true
     }
-    override fun performClick():Boolean {super.performClick();action(spec.action);return true}
+    override fun performClick():Boolean {super.performClick();action(if(aiGhostAvailable)"accept_ai"else spec.action);return true}
     override fun onDetachedFromWindow(){h.removeCallbacksAndMessages(null);animate().cancel();super.onDetachedFromWindow()}
 }

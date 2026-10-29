@@ -30,7 +30,7 @@ window.Jiayu = { postMessage(payload) {
   if (command.action === 'enable') fixtureState.enabled = true;
   if (command.action === 'select') fixtureState.selected = true;
   if (command.action === 'prepare') fixtureState.resources = { phase: 'rime', rime: false, speech: false, error: '' };
-  if (command.action === 'resetToolbar') { fixtureState.prefs.toolbar = 'menu,clipboard,emoji,edit,voice,hide'; fixtureState.prefs.bottomActions = 'ime,hide'; }
+  if (command.action === 'resetToolbar') { fixtureState.prefs.toolbar = 'menu,clipboard,emoji,edit,voice,ai_mode'; fixtureState.prefs.bottomActions = 'ime,hide'; }
   publishFixture();
 }};
 window.addEventListener('load', () => {

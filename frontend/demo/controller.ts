@@ -1,3 +1,4 @@
+import { serializeWakeRules, validKeywords } from '../src/ai.ts'
 import { defaults, type NativeState, type PrefValue } from '../src/state.ts'
 import { choices, colorKeys, demoActions, demoThemes, ranges } from './data.ts'
 
@@ -24,6 +25,8 @@ function validPref(key: string, value: unknown): PrefValue {
   if (typeof defaults[key] === 'boolean') { if (typeof value !== 'boolean') throw Error('开关无效'); return value }
   if (!(key in defaults) && !colorPattern.test(key)) throw Error('不支持的设置')
   if (typeof value !== 'string' || value.length > 8192) throw Error('设置内容过长')
+  if (key === 'aiKeywords' && !validKeywords(value)) throw Error('关键词需为不超过 512 个字符的文字')
+  if (key === 'aiWakeRules') serializeWakeRules(JSON.parse(value))
   if (key in choices && !choices[key].includes(value)) throw Error('选项无效')
   if (key === 'toolbar' || key === 'bottomActions') {
     const items = value.split(',')

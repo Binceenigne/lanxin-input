@@ -7,6 +7,10 @@ object PreeditMapping {
     }
     /** Compare actual Rime dictionary readings; do not label completion or shorthand as a typo. */
     fun correctedRanges(frame:EngineFrame):List<IntRange> {
+        // Rime may expand a consonant-only shorthand in preedit. Its candidate reading
+        // is not evidence of a misspelling (n / b / nb / zh are all valid abbreviations).
+        val rawLetters=frame.raw.lowercase().filter {it in 'a'..'z' || it=='ü'}
+        if(rawLetters.isNotEmpty() && rawLetters.none {it in "aeiouvü"})return emptyList()
         val start=frame.selectionStart.coerceIn(0,frame.preedit.length)
         val end=(if(frame.caret>start)minOf(frame.selectionEnd,frame.caret)else frame.selectionEnd).coerceIn(start,frame.preedit.length)
         val words=Regex("[a-zA-ZüÜ]+").findAll(frame.preedit.substring(start,end)).toList()
@@ -17,7 +21,9 @@ object PreeditMapping {
         fun normal(s:String)=s.lowercase().replace('ü','v').replace(Regex("^([jqxy])v"),"$1u").replace(Regex("^([nl])ue$"),"$1ve")
         return words.zip(readings).mapNotNull {(word,reading)->
             val typed=normal(word.value);val actual=normal(reading)
-            if(typed.length>1 && typed!=actual && !actual.startsWith(typed)) (word.range.first+start)..(word.range.last+start) else null
+            // A reading expanded from shorthand is not a string the user actually mistyped.
+            val supplied=normal(frame.raw.replace("'",""))
+            if(supplied.contains(typed) && typed.length>1 && typed.any {it in "aeiouv"} && typed!=actual && !actual.startsWith(typed)) (word.range.first+start)..(word.range.last+start) else null
         }
     }
     /** Align unconverted pinyin backwards; confirmed Han text has no fabricated raw offset. */
