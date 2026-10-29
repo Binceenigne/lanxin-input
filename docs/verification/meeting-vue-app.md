@@ -58,3 +58,5 @@
 截图由 UiAutomation 保存到应用私有目录 `files/meeting-replay/`：`01-home.png`、`02-jelly.png`、`03-material.png`、`04-glass.png`、`05-lan.png`、`06-split.png`、`07-onehand.png`、`08-floating.png`、`09-custom8color-editor.png`、`10-custom8color-rejected.png`、`11-custom8color-saved.png`、`12-lowcontrast-editor.png`、`13-settings-completion.png`。全黑主题另验证八个原始 HEX 未被改写、App主文字对比度至少4.5、可继续打开并退出编辑器。`summary.json` 只含完成状态、截图列表、界面/键盘尺寸、对比度和验证布尔，不含输入、密钥、个人词条或截图外文本。此入口由主控单独编译运行并目检，新增源码本身不代表回放已通过。
 
 真实截图目检发现：原本 `overflow:hidden` 的外壳仍可被 `scrollIntoView` 或输入焦点程序滚动，导致手机顶栏文字裁切、大屏侧栏品牌上移。外壳现改为不可程序滚动的 `overflow:clip`，只有命名内容窗格保留滚动；自定义编辑窗格明确占据剩余 flex 高度。回放在每张外观截图前核对顶栏、标题、六Tab及可见桌面品牌均完整留在视口，并断言所有外壳 `scrollTop=0`；另显式覆盖八色 `scrollIntoView`、名称输入聚焦与末项 HEX 输入聚焦。新增断言的手机/大屏设备结果由主控重跑记录。
+
+后续手机强断言回放已由主控通过；大屏强断言暴露紧凑顶栏仍使用桌面44px按钮而顶栏只有38px。现紧凑轨道与顶栏均为38px，动作区和按钮统一32px，保留全部六Tab及可见性断言。截图不再依赖固定260ms等待：先确认连接/开场遮罩不可见，再等待真实 `WebView.postVisualStateCallback` 与 Android 绘制帧后调用 UiAutomation，避免 DOM 已切首页但像素仍停留连接页。此轮设备复测仍由主控执行。

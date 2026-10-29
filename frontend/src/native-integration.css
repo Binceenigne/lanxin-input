@@ -9,4 +9,17 @@
 .home-focus-card{height:auto}.home-focus-copy{max-width:70%}
 @keyframes resource-progress{0%{translate:-100%}100%{translate:330%}}
 @media(max-width:640px){.setting-field{padding:17px 16px}.setting-row{padding:17px 16px}.eight-colors{gap:8px}.color-slot{padding:7px;gap:7px}.color-slot>input[type=color]{width:32px;height:42px}.studio-subpage{padding:14px 16px}.create-theme-actions{grid-template-columns:1fr}.ob-footer-note{display:none}.ob-footer{justify-content:space-between}.ob-footer .button{padding-inline:13px;font-size:12px}.resource-dashboard{padding:16px}.resource-task{gap:9px}.resource-task>strong{font-size:10px}.wake-rule{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px}.wake-enabled{grid-column:1/3}.wake-rule .icon-button{grid-column:3;grid-row:1/3}.native-appearance .layout-options{grid-template-columns:1fr 1fr}}
-@media(max-height:520px){.has-native-preview .app-topbar{height:38px;min-height:38px}.has-native-preview .studio-heading{padding-block:8px}.has-native-preview .studio-heading h1{font-size:18px}.has-native-preview .studio-tabs{min-height:38px}.has-native-preview .studio-tabs button{min-height:38px}.has-native-preview .bottom-nav{height:45px;min-height:45px}.has-native-preview .bottom-nav .ui-icon{width:16px;height:16px}.has-native-preview .bottom-nav button{padding:4px}.has-native-preview .studio-control-content{padding-block:14px}}
+@media(max-height:520px){
+  .has-native-preview .app-workspace{grid-template-rows:38px minmax(0,1fr)}
+  .has-native-preview .app-topbar{height:38px;min-height:38px}
+  .has-native-preview .topbar-actions{height:32px;min-height:0;align-items:center}
+  .has-native-preview .topbar-actions .icon-button{width:32px;min-width:32px;height:32px;min-height:32px;padding:0}
+  .has-native-preview .studio-heading{padding-block:8px}
+  .has-native-preview .studio-heading h1{font-size:18px}
+  .has-native-preview .studio-tabs{min-height:38px}
+  .has-native-preview .studio-tabs button{min-height:38px}
+  .has-native-preview .bottom-nav{height:45px;min-height:45px}
+  .has-native-preview .bottom-nav .ui-icon{width:16px;height:16px}
+  .has-native-preview .bottom-nav button{padding:4px}
+  .has-native-preview .studio-control-content{padding-block:14px}
+}

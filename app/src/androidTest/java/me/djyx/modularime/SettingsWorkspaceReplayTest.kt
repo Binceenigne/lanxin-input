@@ -36,6 +36,7 @@ class SettingsWorkspaceReplayTest {
     private val screenshots=mutableListOf<String>()
     private val evidence=JSONObject().put("complete",false)
     private lateinit var directory:File
+    private var visualRequestId=0L
 
     private fun descendants(view:View):Sequence<View> = sequence {
         yield(view)
@@ -111,9 +112,30 @@ class SettingsWorkspaceReplayTest {
         }
         assertTabsFit(scenario)
     }
+    private fun awaitVisualState(scenario:ActivityScenario<MainActivity>){
+        val drawn=CountDownLatch(1)
+        scenario.onActivity {activity->
+            assertFalse("Settings Activity finished before screenshot",activity.isFinishing)
+            val web=descendants(activity.window.decorView).filterIsInstance<WebView>().singleOrNull()
+                ?:throw AssertionError("The actual settings WebView is missing")
+            assertTrue("Settings WebView is not visibly laid out",web.isShown&&web.width>0&&web.height>0)
+            web.postVisualStateCallback(++visualRequestId,object:WebView.VisualStateCallback(){
+                override fun onComplete(requestId:Long){
+                    // The renderer is ready. Cross a real draw frame before sampling compositor pixels.
+                    web.invalidate()
+                    web.postOnAnimation {web.postOnAnimation {drawn.countDown()}}
+                }
+            })
+            web.invalidate()
+        }
+        assertTrue("WebView visual state was not submitted for screenshot",drawn.await(10,TimeUnit.SECONDS))
+        instrumentation.waitForIdleSync()
+    }
     private fun screenshot(scenario:ActivityScenario<MainActivity>,name:String){
-        scenario.onActivity {assertFalse("Settings Activity finished before screenshot",it.isFinishing)}
-        instrumentation.waitForIdleSync();SystemClock.sleep(260)
+        waitFor("loading and launch overlays leave the visible workspace"){
+            boolean(scenario,"[...document.querySelectorAll('.native-connect,.launch-veil')].every(node=>{const css=getComputedStyle(node);return !node.getClientRects().length||css.display==='none'||css.visibility==='hidden'||Number(css.opacity)===0})")
+        }
+        awaitVisualState(scenario)
         if(boolean(scenario,"document.querySelector('.native-appearance')!==null"))assertChromeVisible(scenario)
         val image=instrumentation.uiAutomation.takeScreenshot()?:throw AssertionError("UiAutomation screenshot unavailable")
         File(directory,"$name.png").outputStream().use {assertTrue(image.compress(Bitmap.CompressFormat.PNG,100,it))};image.recycle()
