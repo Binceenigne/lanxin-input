@@ -51,9 +51,10 @@ class ModularImeService:InputMethodService() {
         val ui=root?:return
         if(assistantDraft!=null){renderDraft();return}
         if(privacy().sensitive || frame.raw.isNotEmpty() || en.isNotEmpty() || ui.panel !in listOf("","ink","candidates"))return
-        if(!predictionEligibility.matches(aiContext()))return
+        if(!predictionEligibility.matches(aiContext())){if(ui.panel=="ink")ui.inkToolbar()else ui.frame(frame);return}
         val anchor=writer.context(24)
         if(anchor.isEmpty() || anchor.last() !in '㐀'..'鿿' && aiWords.associations(anchor,personalLearning()).isEmpty()){if(ui.panel=="ink")ui.inkToolbar()else ui.frame(frame);return}
+        ui.pendingCandidates()
         val ticket=++associationRequest;val session=gate.stamp()
         associationEngine.suggest(anchor){result->
             if(active&&viewVisible&&gate.sameEditor(session)&&ticket==associationRequest&&!privacy().sensitive&&frame.raw.isEmpty()&&en.isEmpty()&&ui.panel in listOf("","ink")&&writer.context(24)==anchor){
@@ -573,7 +574,10 @@ class ModularImeService:InputMethodService() {
             offerWake()
             if(value.commit.isNotEmpty()&&value.raw.isEmpty()){markCommitted();showAssociations()}
             scheduleAi()
-        }else if(nativePending==0)scheduleAi()
+        }else if(nativePending==0){
+            if(value.commit.isNotEmpty()&&value.raw.isEmpty())root?.frame(frame)
+            scheduleAi()
+        }
         renderDraft()
     }
     private fun requestAuxiliary(value:EngineFrame,stamp:SessionStamp){

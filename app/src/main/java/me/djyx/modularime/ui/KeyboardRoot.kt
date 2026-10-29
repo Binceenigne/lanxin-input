@@ -216,8 +216,15 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     }
     fun frame(value:EngineFrame,holdCandidates:Boolean=false) {
         lastFrame=value;ghosts.frame(value)
-        if(panel.isNotEmpty()||holdCandidates)return
+        if(panel.isNotEmpty())return
+        if(holdCandidates){pendingCandidates();return}
         candidateSlot={if(value.candidates.isEmpty())toolbar()else candidates(value)}
+        renderCandidateSlot()
+    }
+    /** Keep the fixed slot mounted, but release committed words while associations load. */
+    fun pendingCandidates(){
+        if(panel.isNotEmpty()&&panel!="ink")return
+        candidateSlot={bindCandidates(emptyList(),"","pending")}
         renderCandidateSlot()
     }
     fun candidateOnly(items:List<String>,close:Boolean=false,choose:(String)->Unit) {
@@ -257,7 +264,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         candidateBinding++
         if(candidateScroll.parent==null)candidateLayer.addView(candidateScroll,FrameLayout.LayoutParams(-1,-1))
         while(candidateLabels.size<cells.size){val label=CandidateLabel();candidateLabels.add(label);candidateRow.addView(label,LayoutParams(-2,-1))}
-        candidateLabels.forEachIndexed {i,label->if(i<cells.size)label.bind(cells[i],candidateBinding)else {label.cell=null;label.binding=candidateBinding;label.visibility=GONE}}
+        candidateLabels.forEachIndexed {i,label->if(i<cells.size)label.bind(cells[i],candidateBinding)else {label.cell=null;label.binding=candidateBinding;label.text="";label.contentDescription="";label.visibility=GONE}}
         val endKind=end+theme.toString()
         if(candidateEndKind!=endKind){
             candidateEnd?.let(candidateLayer::removeView);candidateEnd=null;candidateEndKind=endKind
