@@ -18,6 +18,9 @@ class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,pri
     private var pointer=-1;private var flick=false;private var repeated=false;private var movedCursor=false
     private var held=false;private var visual=0f
     var accessoryIcon=false
+    private var capInsetX=0f;private var capInsetY=0f
+    internal fun setCapInsets(x:Float,y:Float){capInsetX=x;capInsetY=y}
+    fun capBounds()=RectF(capInsetX,capInsetY,width-capInsetX,height-capInsetY)
     var aiGhostAvailable=false;private set
     private var baseDescription=""
     private var aiCharge=0f;private var aiDownAt=0L;private var aiPulse=0
@@ -60,6 +63,8 @@ class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,pri
         invalidate()
     }
     override fun onDraw(c:Canvas){super.onDraw(c);if(spec.action=="spacer")return
+        val saved=c.save();c.translate(capInsetX,capInsetY)
+        val width=this.width-capInsetX*2;val height=this.height-capInsetY*2
         val d=density;val gap=prefs.number("gapDp",2).coerceIn(0,8)*d
         val rect=RectF(gap,gap,width-gap,height-gap)
         val radius=prefs.number("radiusDp",8).coerceIn(0,24)*d
@@ -81,7 +86,7 @@ class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,pri
         }
         else if(spec.icon.isNotEmpty() || aiGhostAvailable){
             if(spec.action in setOf("shift","english_word") && !isSelected)p.alpha=145
-            LucideIcons.draw(context,c,p,if(aiGhostAvailable)"pencil"else spec.icon,width/2f,center,minOf(if(accessoryIcon)28*d else if(spec.icon=="space")34*d else 24*d,width*.72f,height*.64f));p.alpha=255
+            LucideIcons.draw(context,c,p,if(aiGhostAvailable)"pencil"else spec.icon,width/2f,center,minOf(if(accessoryIcon)prefs.number("bottomIconSize",28).coerceIn(18,38)*d else if(spec.icon=="space")34*d else 24*d,width*.72f,height*.8f));p.alpha=255
             if(isSelected && spec.action in setOf("shift","english_word","ai_mode","private","night")){p.strokeWidth=2*d;c.drawLine(width/2f-6*d,height*.83f,width/2f+6*d,height*.83f,p)}
         }
         else {
@@ -90,10 +95,11 @@ class KeyView(context:Context,val spec:KeySpec,private val theme:ThemeTokens,pri
             val measured=p.measureText(label);if(measured>width*.88f)p.textSize*=width*.88f/measured
             c.drawText(label,width/2f,center-(p.ascent()+p.descent())/2,p)
         }
-        if(spec.hint.isNotEmpty() && !flick){p.textSize=9*d;p.color=theme.muted.toInt();c.drawText(spec.hint,width/2f,height*.28f,p)}
+        if(spec.hint.isNotEmpty() && !flick){p.textSize=9*d;p.color=theme.muted.toInt();c.drawText(spec.hint,width/2f,height*.23f,p)}
         if(spec.action=="space"){p.color=theme.muted.toInt();LucideIcons.draw(context,c,p,"voice",width/2f,height*.24f,12*d)}
         if(spec.action=="menu" && aiCharge>0){p.style=Paint.Style.STROKE;p.strokeWidth=2.5f*d;p.color=theme.accent2.toInt();val size=minOf(width,height)*.78f;c.drawArc(RectF((width-size)/2,(height-size)/2,(width+size)/2,(height+size)/2),-90f,360f*aiCharge,false,p);p.style=Paint.Style.FILL}
         if(flick){p.color=theme.accent2.toInt();p.textSize=12*d;c.drawText("↑",width/2f,height*.20f,p)}
+        c.restoreToCount(saved)
     }
     override fun onTouchEvent(e:MotionEvent):Boolean {
         if(!isClickable)return false

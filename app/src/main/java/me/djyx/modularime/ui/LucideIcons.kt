@@ -38,6 +38,12 @@ object LucideIcons {
         "resize" to R.drawable.lucide_move,
         "haptics" to R.drawable.lucide_vibrate,
         "toolbar" to R.drawable.lucide_list_filter,
+        "bottom_adjust" to R.drawable.lucide_list_filter,
+        "reply" to R.drawable.lucide_messages_square,
+        "write" to R.drawable.lucide_pencil,
+        "proofread" to R.drawable.lucide_wand_sparkles,
+        "translate" to R.drawable.lucide_languages,
+        "stop" to R.drawable.lucide_circle_x,
         "night" to R.drawable.lucide_moon,
         "return" to R.drawable.lucide_undo_2,
         "lock" to R.drawable.lucide_lock,
@@ -55,6 +61,7 @@ object LucideIcons {
         "english_word" to R.drawable.lucide_book_a
     )
     private val cache=LongSparseArray<Drawable>()
+    fun drawable(context:Context,id:String,color:Int,size:Int):Drawable = context.getDrawable(resources[id]?:resources.getValue("settings"))!!.mutate().apply {setTint(color);setBounds(0,0,size,size)}
     fun draw(context:Context,c:Canvas,p:Paint,id:String,x:Float,y:Float,size:Float) {
         val res=resources[id]?:resources.getValue("settings")
         val key=(res.toLong() shl 32) or (p.color.toLong() and 0xffffffffL)

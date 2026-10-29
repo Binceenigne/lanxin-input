@@ -35,6 +35,7 @@ class CompletionClient internal constructor(
     )
     data class Query(val stamp: SessionStamp, val context: String, val base: String, val language: String)
     enum class Task { COMPLETE, REPLY, WRITE, PROOFREAD, TRANSLATE, SPELL, KEYWORDS, PHRASE }
+    enum class Profile { STANDARD, VOICE_WRITE }
     data class Work(
         val context: String,
         val input: String,
@@ -46,7 +47,8 @@ class CompletionClient internal constructor(
         val thinking: String = "disabled",
         val maxChars: Int = 500,
         val domainKeywords: String = "",
-        val rawSpelling: String = ""
+        val rawSpelling: String = "",
+        val profile: Profile = Profile.STANDARD
     )
     sealed class Event {
         data class Text(val text: String, val done: Boolean) : Event()
@@ -144,7 +146,9 @@ class CompletionClient internal constructor(
             .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
         synchronized(lock) {
             if (!current(job)) return
-            val call = client.newCall(request)
+            val transport=if(work.profile==Profile.VOICE_WRITE)client.newBuilder()
+                .readTimeout(90,TimeUnit.SECONDS).callTimeout(180,TimeUnit.SECONDS).build()else client
+            val call = transport.newCall(request)
             job.call = call
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
@@ -238,7 +242,7 @@ class CompletionClient internal constructor(
                                 val result = when (work.task) {
                                     Task.COMPLETE -> boundedCompletion(full.toString(), work.maxChars)
                                     Task.PHRASE -> AiSuggestionRules.phrase(full.toString(), work.language)
-                                    else -> AiContracts.boundedText(full.toString(), work.maxChars)
+                                    else -> AiContracts.boundedText(full.toString(), work.maxChars,work.profile==Profile.VOICE_WRITE)
                                 }
                                 if (stopped && result != null) out(Event.Text(result, true))
                                 else out(Event.Error("未收到完整流式结果；本次结果不可采用"))
@@ -262,11 +266,15 @@ class CompletionClient internal constructor(
     fun close() {
         synchronized(lock) { closed = true; cancel() }
         client.dispatcher.executorService.shutdown()
-        client.connectionPool.evictAll()
+        // An idle TLS socket can write close_notify. Service/Activity destruction runs on
+        // the UI thread; invalidate synchronously, but release pooled sockets off that thread.
+        socketCleanup.execute { client.connectionPool.evictAll() }
     }
 
     private fun validate(work: Work): String? = when {
-        work.maxChars !in 1..AiContracts.MAX_RESULT_CHARS || work.maxTokens !in 1..4096 -> "AI 输出预算无效"
+        work.profile==Profile.VOICE_WRITE&&work.task!=Task.WRITE -> "语音写作配置仅用于写作"
+        work.maxChars !in 1..(if(work.profile==Profile.VOICE_WRITE)AiContracts.MAX_VOICE_WRITE_CHARS else AiContracts.MAX_RESULT_CHARS) ||
+            work.maxTokens !in 1..(if(work.profile==Profile.VOICE_WRITE)AiContracts.MAX_VOICE_WRITE_TOKENS else 4096) -> "AI 输出预算无效"
         work.context.length > 16384 || work.input.codePointCount(0, work.input.length) > 4000 -> "内容过长；请缩短后再生成"
         work.domainKeywords.codePointCount(0, work.domainKeywords.length) > AiContracts.MAX_DOMAIN_KEYWORD_CHARS -> "领域关键词过长；请精简后再生成"
         work.rawSpelling.codePointCount(0, work.rawSpelling.length) > AiContracts.MAX_RAW_SPELLING_CHARS -> "拼写内容过长；请缩短后再生成"
@@ -302,7 +310,7 @@ class CompletionClient internal constructor(
     }
 
     private fun systemPrompt(work: Work): String = AiPrompts.system(
-        AiPrompts.Task.valueOf(work.task.name), work.language, work.maxChars, work.variant
+        AiPrompts.Task.valueOf(work.task.name), work.language, work.maxChars, work.variant,work.profile==Profile.VOICE_WRITE
     )
 
     private fun httpError(code: Int): String = "模型接口 HTTP $code；" + when (code) {
@@ -315,6 +323,9 @@ class CompletionClient internal constructor(
     }
 
     companion object {
+        private val socketCleanup=java.util.concurrent.Executors.newSingleThreadExecutor { action ->
+            Thread(action,"ai-socket-cleanup").apply {isDaemon=true}
+        }
         private fun newClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(8, TimeUnit.SECONDS).readTimeout(35, TimeUnit.SECONDS)
             .callTimeout(60, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()

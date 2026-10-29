@@ -256,7 +256,7 @@ class ImeCandidateLifecycleTest {
             assertTrue("Keyword must be the first visible candidate",entries.first().text.toString().endsWith(" · AI"))
             entries.first().performClick()
         }
-        waitFor("Tapping the real wake entry did not open an isolated instruction draft"){field<Any?>(f.service,"assistantDraft")!=null}
-        main {assertEquals("",f.editor.text.toString());assertEquals(InputMode.ZH26,field<InputMode>(f.service,"mode"))}
+        waitFor("Tapping the real wake entry did not open its configured AI panel"){f.root.panel=="assistant"}
+        main {assertNull(field<Any?>(f.service,"assistantDraft"));assertEquals("",f.editor.text.toString());assertEquals(InputMode.ZH26,field<InputMode>(f.service,"mode"))}
     }
 }

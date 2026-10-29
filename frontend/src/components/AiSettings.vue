@@ -55,7 +55,7 @@ function saveKey() { if (send('saveKey', { value: apiKey.value })) { apiKey.valu
   <nav class="ai-feature-nav" aria-label="AI 功能设置"><button v-for="[id, label] of aiFeatureOptions" :key="id" :class="{ active: feature === id }" @click="focusFeature(id)">{{ label }}</button></nav>
   <section id="ai-feature-ghost" class="ai-feature-section" tabindex="-1" :class="{ targeted: feature === 'ghost' }" aria-labelledby="ai-ghost-title">
     <div class="section-heading"><h2 id="ai-ghost-title">灰色补全</h2><span>输入框内预览</span></div>
-    <div class="surface"><Control name="aiInputMode" label="AI 输入模式" detail="灰色建议点笔形回车键采用、长按刷新，退格舍弃。默认独立预览，不写入输入框。"/><Control name="aiPreviewMode" label="预览方式" kind="select" :options="[['visual','独立预览（默认）'],['composing','输入框组合文本（兼容）']]" detail="独立预览仅绘制灰字，点按接受才写入。兼容模式沿用原组合文本实现，应用直接发送时可能包含未接受的建议。"/><Control name="aiDelay" label="灰色补全停顿时间" kind="range" :min="200" :max="2000" unit="ms"/><Control name="aiLength" label="补全长度" kind="range" :min="20" :max="300" unit="字" detail="限制灰色补全建议的长度。"/></div>
+    <div class="surface"><Control name="aiInputMode" label="AI 输入模式" detail="灰色建议点笔形回车键采用、长按刷新，退格舍弃。默认使用输入框组合文本。"/><Control name="aiPreviewMode" label="预览方式" kind="select" :options="[['composing','输入框组合文本（默认）'],['visual','独立幽灵文本（可选）']]" detail="组合文本属于输入框内容，直接发送可能包含尚未采用的建议。独立幽灵文本仅绘制灰字，点按采用才写入。"/><Control name="aiDelay" label="灰色补全停顿时间" kind="range" :min="200" :max="2000" unit="ms"/><Control name="aiLength" label="补全长度" kind="range" :min="20" :max="300" unit="字" detail="限制灰色补全建议的长度。"/></div>
   </section>
   <section id="ai-feature-inline" class="ai-feature-section" tabindex="-1" :class="{ targeted: feature === 'inline' }" aria-labelledby="ai-inline-title">
     <div class="section-heading"><h2 id="ai-inline-title">短语预测</h2><span>右上角短语建议</span></div>
@@ -83,8 +83,8 @@ function saveKey() { if (send('saveKey', { value: apiKey.value })) { apiKey.valu
   </section>
   <section id="ai-feature-wake" class="ai-feature-section" tabindex="-1" :class="{ targeted: feature === 'wake' }" aria-labelledby="ai-wake-title">
     <div class="section-heading"><h2 id="ai-wake-title">关键词唤醒</h2><span>统一动作规则</span></div>
-    <div class="surface"><Control name="aiWake" label="允许关键词唤醒" detail="拼音或手写在候选首位提供带星标的 AI 入口，点按后才激活。主动语音以唤醒词开头时接管后续要求，识别结束后开始生成；指令不写入聊天框。仍需当前应用的 AI 授权。"/>
-      <div class="setting-field"><p class="setting-detail">支持“小蓝”“小兰”和“你好小兰”等称呼。“助手指令”与“写作”会收集后续要求，流式写入一条结果；停止保留已写入文字。每条规则可单独关闭，不在后台监听。</p>
+    <div class="surface"><Control name="aiWake" label="允许关键词唤醒" detail="拼音或手写在候选首位提供带星标的 AI 入口，点按后才激活。主动语音以“小蓝/小兰”开头时固定进入写作，结束后返回键盘并直接流式输入正文，不进入 AI 面板；指令不写入聊天框。仍需当前应用的 AI 授权。"/>
+      <div class="setting-field"><p class="setting-detail">下方动作规则用于拼音/手写入口，仍需点按候选。语音“小蓝/小兰”固定写作，使用高思考与更高输出预算，停止保留已输入文字；对应名字规则可关闭，不在后台监听。</p>
         <div v-for="(rule, index) of wakeDraft" :key="index" class="wake-rule">
           <label class="sr-only" :for="`wake-word-${index}`">唤醒词 {{ index + 1 }}</label><input :id="`wake-word-${index}`" v-model="rule.word" :disabled="!native" maxlength="24" placeholder="唤醒词" autocomplete="off">
           <label class="sr-only" :for="`wake-action-${index}`">对应动作 {{ index + 1 }}</label><select :id="`wake-action-${index}`" v-model="rule.action" :disabled="!native"><option v-for="[id, label] of wakeActionOptions" :key="id" :value="id">{{ label }}</option></select>

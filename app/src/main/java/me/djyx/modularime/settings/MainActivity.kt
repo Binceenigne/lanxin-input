@@ -72,10 +72,10 @@ class MainActivity:ComponentActivity() {
     private val audioPicker=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)importAsset(uri,false)}
     private val bundleExport=registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")){uri->bundlePickerPending=false;if(uri!=null)transferBundle(uri,true)else {bundleBusy=false;publish()}}
     private val bundleImport=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->bundlePickerPending=false;if(uri!=null)transferBundle(uri,false)else {bundleBusy=false;publish()}}
-    private val flags=mapOf("animations" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"private" to false,"learning" to true)
-    private val ranges=mapOf("rowHeight" to Triple(40,76,54),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiInlineDelay" to Triple(200,2000,500),"aiSpellDelay" to Triple(200,3000,1000),"aiWriteVariants" to Triple(1,3,1),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3))
+    private val flags=mapOf("animations" to true,"clipboardHistory" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"private" to false,"learning" to true)
+    private val ranges=mapOf("rowHeight" to Triple(40,76,62),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"bottomMargin" to Triple(0,64,16),"bottomIconSize" to Triple(18,38,28),"bottomHeight" to Triple(42,96,54),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiInlineDelay" to Triple(200,2000,500),"aiSpellDelay" to Triple(200,3000,1000),"aiWriteVariants" to Triple(1,3,1),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3))
     private val choices=mapOf("aiPreviewMode" to listOf("visual","composing"),"appTheme" to listOf("system","light","dark"),"colorMode" to listOf("custom","system","light","dark"),"theme" to ThemeTokens.presets.map {it.id},"keyStyle" to listOf("bare","outline","filled"),"bottomMode" to listOf("accessory","system"),"vibrationPolicy" to listOf("follow_dnd","always"),"mode" to InputMode.values().map {it.name},"aiThinking" to listOf("disabled","low","medium","high"))
-    private val texts=mapOf("aiPreviewMode" to "visual","appTheme" to "system","colorMode" to "custom","theme" to "blue","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","apiBase" to "https://nl.easyclin.cn/v1","model" to "deepseek-flash","aiApps" to "","aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "")
+    private val texts=mapOf("aiPreviewMode" to "composing","appTheme" to "system","colorMode" to "custom","theme" to "blue","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","apiBase" to "https://nl.easyclin.cn/v1","model" to "deepseek-flash","aiApps" to "","aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "")
 
     override fun onCreate(state:Bundle?) {
         setTheme(R.style.SettingsTheme)
@@ -221,9 +221,11 @@ class MainActivity:ComponentActivity() {
             "removeAudio"->{val file=File(filesDir,"key-sound");check(!file.exists()||file.delete());notifyUser("已恢复系统音效");publish()}
             "resetToolbar"->{prefs.resetToolbar();publish()}
             "clearClips"->{
-                val clipboard=getSystemService(android.content.ClipboardManager::class.java)
-                if(android.os.Build.VERSION.SDK_INT>=28)clipboard.clearPrimaryClip()else clipboard.setPrimaryClip(android.content.ClipData.newPlainText("",""))
-                LocalStore(this).clearClips();notifyUser("已清空系统剪贴板")
+                prefs.put("clipboardGeneration",prefs.number("clipboardGeneration",0)+1)
+                io.execute {
+                    val result=runCatching {ClipboardHistory(this).clear()}
+                    runOnUiThread {if(!destroyed)notifyUser(if(result.isSuccess)"已清空本地剪贴板历史"else"清除未完成，请重试")}
+                }
             }
             "resetLearning"->io.execute {
                 val result=runCatching {

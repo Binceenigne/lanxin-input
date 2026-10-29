@@ -80,7 +80,8 @@ class PreferenceBundleTest {
         val data=PreferenceBundle.read(encoded(PreferenceBundle.snapshot(context,PreferenceBundle.groups)).inputStream())
         val settings=data.sections.getValue("settings")
         assertEquals("low",settings.getString("aiThinking"))
-        for(key in listOf("apiKey","apiBase","model","aiConsent","aiApps","excludedApps","private","learning","clipboardHistory"))assertFalse(key,settings.has(key))
+        for(key in listOf("apiKey","apiBase","model","aiConsent","aiApps","excludedApps","private","learning"))assertFalse(key,settings.has(key))
+        assertTrue(settings.getBoolean("clipboardHistory")) // Policy only, never the clipboard contents.
         assertEquals(12,data.sections.getValue("dictionaries").getJSONObject("englishCounts").getInt("hello"))
         PreferenceBundle.restore(context,data,PreferenceBundle.groups)
         assertEquals(63,prefs.getInt("rowHeight",0));assertEquals(listOf("我的常用语"),PhraseStore(context).all());assertFalse(prefs.contains("phrases"))
@@ -211,8 +212,8 @@ class PreferenceBundleTest {
         assertEquals(54,prefs.getInt("rowHeight",0));assertTrue(prefs.getBoolean("aiConsent",false));assertEquals("com.example.allowed",prefs.getString("aiApps",null))
         assertEquals(3,personal.getInt("en.before",0));assertFalse(personal.contains("en.after"))
     }
-    @Test fun ghostPreviewModeDefaultsToVisualAndRoundTripsOnlyKnownModes()=isolated {context->
-        assertEquals("visual",PreferenceBundle.snapshot(context,setOf("settings")).sections.getValue("settings").getString("aiPreviewMode"))
+    @Test fun ghostPreviewModeDefaultsToComposingAndRoundTripsOnlyKnownModes()=isolated {context->
+        assertEquals("composing",PreferenceBundle.snapshot(context,setOf("settings")).sections.getValue("settings").getString("aiPreviewMode"))
         val prefs=context.getSharedPreferences("preferences",0)
         for(mode in listOf("composing","visual")){
             val contents=PreferenceBundle.Contents(mapOf("settings" to JSONObject().put("aiPreviewMode",mode)))

@@ -23,12 +23,18 @@ class PanelMotionTest {
         val base=InstrumentationRegistry.getInstrumentation().targetContext
         val name="panel-motion-test-${java.util.UUID.randomUUID()}"
         lateinit var root:KeyboardRoot;lateinit var feedback:Feedback
-        val collapsed=CountDownLatch(1);val heights=mutableListOf<Int>()
-        ActivityScenario.launch(me.djyx.modularime.settings.MainActivity::class.java).use {scenario->
+        val collapsed=CountDownLatch(1);val heights=mutableListOf<Int>();val times=mutableListOf<Long>()
+        var requested=0f;var originalRate=0f
+        ActivityScenario.launch(me.djyx.modularime.settings.PhraseEditorActivity::class.java).use {scenario->
             scenario.onActivity {activity->
+                activity.window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+                activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(activity.window.decorView.windowToken,0)
                 val ctx=object:ContextWrapper(activity){override fun getSharedPreferences(n:String,m:Int)=base.getSharedPreferences(name,m)}
                 val prefs=AppPrefs(ctx);prefs.put("animations",true);prefs.put("bottomMode","accessory");prefs.put("haptic",false)
                 feedback=Feedback(ctx,prefs);root=KeyboardRoot(ctx,prefs,feedback){}
+                originalRate=activity.window.attributes.preferredRefreshRate
+                val refresh=me.djyx.modularime.ui.MotionFrameRate {activity.window}
+                root.onHeightMotion={running->refresh.request(running);if(running)requested=activity.window.attributes.preferredRefreshRate}
                 val outer=FrameLayout(activity);outer.addView(root,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));activity.setContentView(outer)
                 root.keyboard(InputMode.ZH26)
                 root.viewTreeObserver.addOnGlobalLayoutListener(object:android.view.ViewTreeObserver.OnGlobalLayoutListener {
@@ -36,7 +42,7 @@ class PanelMotionTest {
                         if(!root.isLaidOut||root.height<=root.dp(42))return
                         root.viewTreeObserver.removeOnGlobalLayoutListener(this)
                         root.postDelayed({
-                            root.getChildAt(2).addOnLayoutChangeListener {v,_,_,_,_,_,_,_,_->heights.add(v.height)}
+                            root.getChildAt(2).addOnLayoutChangeListener {v,_,_,_,_,_,_,_,_->heights.add(v.height);times.add(android.os.SystemClock.elapsedRealtimeNanos())}
                             root.collapseForCapture {collapsed.countDown()}
                         },300)
                     }
@@ -44,11 +50,19 @@ class PanelMotionTest {
             }
             try{
                 assertTrue(collapsed.await(5,TimeUnit.SECONDS))
-                scenario.onActivity {
+                scenario.onActivity {activity->
                     assertEquals(root.dp(42),root.height);assertEquals(0,root.solidTop)
                     assertTrue(root.touchRegion().contains(root.width/2,root.dp(20)))
                     assertEquals(0,root.getChildAt(2).height);assertEquals(0,root.getChildAt(3).height)
                     if(android.animation.ValueAnimator.areAnimatorsEnabled())assertTrue("No intermediate resizing frames",heights.distinct().size>2)
+                    if(requested>0f){
+                        val mode=root.display.mode
+                        assertEquals(root.display.supportedModes.filter {it.physicalWidth==mode.physicalWidth&&it.physicalHeight==mode.physicalHeight}.maxOf {it.refreshRate},requested,.01f)
+                    }
+                    assertEquals(originalRate,activity.window.attributes.preferredRefreshRate,.01f)
+                    val intervals=times.zipWithNext {a,b->(b-a)/1_000_000.0}
+                    val metrics=org.json.JSONObject().put("displayHz",root.display.refreshRate).put("requestedHz",requested).put("heightSamples",org.json.JSONArray(heights)).put("intervalsMs",org.json.JSONArray(intervals))
+                    java.io.File(base.cacheDir,"height-motion-metrics.json").writeText(metrics.toString())
                     root.panel("","clipboard")
                 }
                 android.os.SystemClock.sleep(350)

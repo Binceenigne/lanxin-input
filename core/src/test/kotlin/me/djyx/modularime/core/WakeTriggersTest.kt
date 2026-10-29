@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WakeTriggersTest {
+    @org.junit.Test fun voiceNamesAlwaysWriteWhileTextRulesKeepTheirConfiguredActions(){
+        val text=listOf(WakeTriggers.Rule("小蓝","reply"),WakeTriggers.Rule("小兰","translate"),WakeTriggers.Rule("回复","reply"))
+        val voice=WakeTriggers.voiceRules(text)
+        org.junit.Assert.assertEquals(listOf(WakeTriggers.Rule("小蓝","write"),WakeTriggers.Rule("小兰","write")),voice)
+        org.junit.Assert.assertEquals("write",WakeTriggers.voice("小蓝，帮我回复朋友",voice)?.rule?.action)
+        org.junit.Assert.assertNull(WakeTriggers.voice("回复朋友",voice))
+        org.junit.Assert.assertEquals("reply",WakeTriggers.text("xiaolan",emptyList(),text)?.rule?.action)
+        org.junit.Assert.assertEquals("translate",text[1].action)
+    }
     private val rules=listOf(WakeTriggers.Rule("小蓝","panel"),WakeTriggers.Rule("小兰","panel"))
     @Test fun voiceExtractsOnlyThePromptAndUnderstandsTheGreeting(){
         for(text in listOf("小兰，我要约朋友周三吃炸鸡。","你好，小蓝：我要约朋友周三吃炸鸡。","小 兰 我要约朋友周三吃炸鸡。")){

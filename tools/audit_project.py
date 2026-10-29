@@ -58,8 +58,12 @@ def main():
     check('listOf(work.context, work.input, work.domainKeywords, work.rawSpelling)' in ai and
         'suppliedText.any(TextSafety::looksSecret)' in ai and 'TextSafety.looksSecret(suppliedText.joinToString(""))' in ai,
         'AI scans all supplied fields and their boundaries before network transmission')
-    check('AiContracts.boundedText(full.toString(), work.maxChars)' in ai,
+    check('AiContracts.boundedText(full.toString(), work.maxChars,work.profile==Profile.VOICE_WRITE)' in ai,
         'AI final text uses the shared Unicode and output-limit validator')
+    check('work.profile==Profile.VOICE_WRITE&&work.task!=Task.WRITE' in ai,
+          'Extended voice budget cannot be used by other AI tasks')
+    check('else AiContracts.MAX_RESULT_CHARS' in ai and 'else 4096' in ai,
+          'Standard AI output budgets remain bounded independently of voice writing')
     prefs=(java/'data/AppPrefs.kt').read_text(encoding='utf-8')
     check('fun flag(key:String,default:Boolean=false)' in prefs and 'it==pkg && it.isNotEmpty()' in prefs,
         'Network consent defaults off and application consent uses exact nonempty package names')

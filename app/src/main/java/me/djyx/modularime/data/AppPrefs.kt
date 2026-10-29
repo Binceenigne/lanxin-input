@@ -7,6 +7,7 @@ import me.djyx.modularime.core.*
 class AppPrefs(val context:Context) {
     val raw=context.getSharedPreferences("preferences",Context.MODE_PRIVATE)
     init {
+        if(!raw.contains("rowHeight"))raw.edit().putInt("rowHeight",Layouts.referenceRowHeight(context.resources.displayMetrics.widthPixels/context.resources.displayMetrics.density)).apply()
         if(raw.contains("toolbar")){
             val saved=raw.getString("toolbar",null);val normalized=ToolbarConfig.normalize(saved).joinToString(",")
             if(saved!=normalized)raw.edit().putString("toolbar",normalized).apply()

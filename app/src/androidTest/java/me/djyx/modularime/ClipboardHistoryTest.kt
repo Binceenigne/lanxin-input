@@ -1,0 +1,116 @@
+package me.djyx.modularime
+
+import android.content.*
+import android.os.SystemClock
+import android.view.inputmethod.EditorInfo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import me.djyx.modularime.data.*
+import me.djyx.modularime.ime.ModularImeService
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.TimeUnit
+
+@RunWith(AndroidJUnit4::class)
+class ClipboardHistoryTest {
+    private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
+    private fun isolated(block:(Context)->Unit){
+        val base=instrumentation.targetContext;val prefix="clipboard-test-${UUID.randomUUID()}-";val names=mutableSetOf<String>()
+        val directory=File(base.cacheDir,prefix).apply {check(mkdirs())}
+        val context=object:ContextWrapper(base){
+            override fun getFilesDir()=directory
+            override fun getSharedPreferences(name:String,mode:Int)=base.getSharedPreferences(prefix+name,mode).also {names+=prefix+name}
+        }
+        try{block(context)}finally{names.forEach {base.deleteSharedPreferences(it)};check(directory.canonicalFile.parentFile==base.cacheDir.canonicalFile);directory.deleteRecursively()}
+    }
+    @Test fun clipboardKeepsUntruncatedLargeUnicodeTextOutsideTheMetadata()=isolated {context->
+        val store=ClipboardHistory(context);val large="甲".repeat(1_100_000)+"😊\n结尾"
+        assertTrue(store.record(listOf(large),1,true))
+        val entry=store.entries().single();assertEquals(large,store.text(entry.id));assertTrue(entry.preview.length<400)
+        assertTrue(File(context.filesDir,"clipboard-history/index.json").length()<2000)
+        assertEquals(large,ClipboardHistory(context).text(entry.id))
+    }
+    @Test fun deletingCurrentEntryDoesNotResurrectItUntilANewCopyEvent()=isolated {context->
+        val store=ClipboardHistory(context);store.record(listOf("第一条"),10,true);store.record(listOf("第二条"),20,true)
+        val second=store.entries().first();store.remove(setOf(second.id))
+        assertFalse(ClipboardHistory(context).record(listOf("第二条"),20,true));assertEquals(listOf("第一条"),store.entries().map {store.text(it.id)})
+        assertTrue(store.record(listOf("第二条"),21,true));assertEquals("第二条",store.text(store.entries().first().id))
+        store.clear();assertTrue(store.entries().isEmpty());assertFalse(store.record(listOf("第二条"),21,true))
+    }
+    @Test fun deniedAndSensitiveCopiesCreateNoHistoryFiles()=isolated {context->
+        val store=ClipboardHistory(context)
+        assertFalse(store.record(listOf("普通夹具"),1,false))
+        assertFalse(store.record(listOf("敏感夹具"),2,true,sensitive=true))
+        assertFalse(File(context.filesDir,"clipboard-history").exists())
+    }
+    @Test fun recentEntryBoundDoesNotTruncateAnyEntryAndClearRecoversCorruptMetadata()=isolated {context->
+        val store=ClipboardHistory(context)
+        store.record((0 until ClipboardHistory.MAX_ENTRIES+3).map {"条目 $it"},1,true)
+        assertEquals(ClipboardHistory.MAX_ENTRIES,store.entries().size)
+        assertEquals("条目 0",store.text(store.entries().first().id))
+        val file=File(context.filesDir,"clipboard-history/index.json");file.writeText("corrupt fixture")
+        assertTrue(runCatching {store.record(listOf("不能静默覆盖"),2,true)}.isFailure)
+        store.clear();assertTrue(store.entries().isEmpty())
+        assertEquals(listOf("index.json"),file.parentFile!!.listFiles()!!.map {it.name})
+        val bundle=PreferenceBundle.snapshot(context,setOf("settings"));assertFalse(bundle.sections.getValue("settings").toString().contains("条目 0"))
+    }
+    @Test fun defaultImeListenerRecordsNewCopiesWhileItsViewIsHiddenAndRejectsPrivateFields()=isolated {context->
+        val selected=android.provider.Settings.Secure.getString(context.contentResolver,android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)
+        org.junit.Assume.assumeTrue(ComponentName.unflattenFromString(selected.orEmpty())?.packageName==context.packageName)
+        val manager=context.getSystemService(ClipboardManager::class.java);var previous:ClipData?=null
+        val service=object:ModularImeService(){
+            var fieldType=android.text.InputType.TYPE_CLASS_TEXT
+            override fun getCurrentInputEditorInfo()=EditorInfo().apply {inputType=fieldType;packageName=context.packageName}
+        }
+        fun field(name:String)=ModularImeService::class.java.getDeclaredField(name).apply {isAccessible=true}
+        val prefs=AppPrefs(context)
+        lateinit var listener:ClipboardManager.OnPrimaryClipChangedListener
+        instrumentation.runOnMainSync {
+            ContextWrapper::class.java.getDeclaredMethod("attachBaseContext",Context::class.java).apply {isAccessible=true}.invoke(service,context)
+            field("prefs").set(service,prefs);field("active").set(service,false);field("viewVisible").set(service,false)
+            listener=field("clipboardChanged").get(service) as ClipboardManager.OnPrimaryClipChangedListener
+            previous=manager.primaryClip;manager.addPrimaryClipChangedListener(listener)
+            manager.setPrimaryClip(ClipData.newPlainText("fixture","键盘收起后复制的测试条目"))
+        }
+        val worker=field("localWorker").get(service) as ExecutorService
+        try {
+            val until=SystemClock.uptimeMillis()+5000
+            while(SystemClock.uptimeMillis()<until&&ClipboardHistory(context).entries().isEmpty())SystemClock.sleep(20)
+            val store=ClipboardHistory(context);assertEquals("键盘收起后复制的测试条目",store.text(store.entries().single().id))
+            instrumentation.runOnMainSync {
+                service.fieldType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                prefs.put("clipboardHistory",false)
+                manager.setPrimaryClip(ClipData.newPlainText("fixture","密码字段中不应记录"))
+            }
+            instrumentation.waitForIdleSync();worker.submit {}.get(3,TimeUnit.SECONDS)
+            assertEquals(1,store.entries().size)
+            instrumentation.runOnMainSync {
+                service.fieldType=android.text.InputType.TYPE_CLASS_TEXT
+                prefs.put("clipboardHistory",true)
+                ModularImeService::class.java.getDeclaredMethod("recordClipboard",Boolean::class.javaPrimitiveType,Boolean::class.javaPrimitiveType).apply {isAccessible=true}.invoke(service,false,false)
+            }
+            worker.submit {}.get(3,TimeUnit.SECONDS)
+            assertEquals("Private copy must not be imported after returning to a normal field",1,store.entries().size)
+            instrumentation.runOnMainSync {
+                service.fieldType=android.text.InputType.TYPE_CLASS_TEXT
+                manager.setPrimaryClip(ClipData.newPlainText("fixture","系统敏感标记不应记录").apply {
+                    description.extras=android.os.PersistableBundle().apply {putBoolean("android.content.extra.IS_SENSITIVE",true)}
+                })
+            }
+            instrumentation.waitForIdleSync();worker.submit {}.get(3,TimeUnit.SECONDS)
+            assertEquals(1,store.entries().size)
+        }finally {
+            instrumentation.runOnMainSync {field("serviceDestroyed").set(service,true);(field("main").get(service) as android.os.Handler).removeCallbacksAndMessages(null);manager.removePrimaryClipChangedListener(listener);previous?.let(manager::setPrimaryClip)?:manager.clearPrimaryClip()}
+            worker.shutdown();assertTrue(worker.awaitTermination(3,TimeUnit.SECONDS))
+            // This fixture never starts native/model services, so dispose only constructor-owned clients.
+            for(name in listOf("completion","inlineCompletion"))(field(name).get(service) as me.djyx.modularime.ai.CompletionClient).close()
+            @Suppress("UNCHECKED_CAST")
+            (field("workClients").get(service) as List<me.djyx.modularime.ai.CompletionClient>).forEach {it.close()}
+            (field("auxiliary").get(service) as me.djyx.modularime.engine.AuxiliaryLookup).close()
+        }
+    }
+}

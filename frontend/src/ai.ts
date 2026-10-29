@@ -27,7 +27,7 @@ export function withScenario(value: unknown, packageName: string, scenario: stri
   return serialized
 }
 
-export const wakeActionOptions = [['panel', '助手指令（通用写作）'], ['write', '进入写作'], ['reply', '进入回复'], ['proofread', '进入润色'], ['translate', '进入翻译']] as const
+export const wakeActionOptions = [['panel', '打开 AI 面板'], ['write', '进入写作'], ['reply', '进入回复'], ['proofread', '进入润色'], ['translate', '进入翻译']] as const
 export type WakeAction = typeof wakeActionOptions[number][0]
 export interface WakeRule { word: string; action: WakeAction; enabled: boolean }
 export const defaultWakeRules: WakeRule[] = [

@@ -1,5 +1,9 @@
 # 组件与页面索引
 
+原生交互修订：`HeightMotion`/`MotionProgress`按显示帧合并高度更新并限制长帧跃迁，`MotionFrameRate`在动画期间请求最高同分辨率刷新率；`TypingRow`复现参考节距并保留连续触控区域。`EditorDirectionPad`提供四扇区与中心选择，`CommitController.key`发送有时戳的虚拟键盘DPAD/Shift。`ClipboardHistory`在私有文件中保存完整本地历史，服务监听默认输入法可读的新复制事件，列表只加载短预览；多选操作与常用语频率/置顶保留。`KeyboardRoot.adjustBottomToolbar`实时预览三个底栏滑块，Vue与备份采用相同范围；`AiPanel`使用Lucide图标Tab与固定动作栏。见[实现、测试、帧数据与截图](verification/ui-refresh/README.md)。本条取代下方历史“仅系统当前剪贴板”描述。
+
+语音直写修订：`WakeTriggers.voiceRules`将名字语音与可配置文本动作分开；`ModularImeService.startVoiceWriting`返回原键盘，使用`CompletionClient.Profile.VOICE_WRITE`直接流式上屏。`invokeWake`恢复文字入口原动作，`AssistantDraft`不自动因语音结束生成。`AiContracts`与`CompletionClient`仅为语音写作提高输出预算和超时，普通业务不扩容。`aiPreviewMode`在服务、Vue、原生设置和备份中默认`composing`，保留显式`visual`选项。见[语音直写与默认值验收](verification/ai/voice-direct-writing.md)。
+
 纠错习惯：`core/CorrectionEvidence`从真实Rime读音/已供给音节提取单次邻键或换位证据，`Session`暂存部分选词，服务仅在`CommitController.commitObserved`验证上屏后写`data/CorrectionMemory`。`core/PaletteUsage`统一短期热度与跨14天稳定晋升；`cpp/rime_correction_weights.h`严格解析最多128条聚合规则，使用固定表及JNI会话局部作用域影响现有纠错路径。`PreferenceBundle`保存词典组的聚合习惯；清除学习同时清除常用语频率和永久下限。见[专项报告](verification/ai/correction-habits-voice-wake.md)及[14份开销记录](verification/performance/correction-habits/README.md)。
 
 语音助手：`core/WakeTriggers`实现录音开头的可修订唤醒路由与手动文本入口；`ModularImeService.showVoice/consumeVoiceRoute`将转写和指令分流，`VoicePanel`显示星标、指令预览和仅唤醒后待机。`invokeWake`与`AssistantDraft`保持当前输入方式并隔离指令；`CommitController.stream/finishStream/consumeStreamAck`验证主动助手流式写入和自身选择回调，普通`ghost`仍独立预览。`AiWakeFlowTest`用本地拦截SSE验证生产路由，不作为真人ASR准确率证据。

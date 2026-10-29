@@ -21,6 +21,9 @@ class CommitController(private val connection:()->InputConnection?) {
     }
     fun move(code:Int,select:Boolean=false){
         val c=connection()?:return
+        // Only the host knows visual line breaks, proportional glyph widths and the
+        // remembered horizontal column. DPAD delegates wrapped-line movement to it.
+        if(code==KeyEvent.KEYCODE_DPAD_UP||code==KeyEvent.KEYCODE_DPAD_DOWN){key(code,select);return}
         val value=c.getExtractedText(ExtractedTextRequest(),0)
         if(value==null || value.text==null){key(code,select);return}
         val text=value.text.toString();val offset=value.startOffset
@@ -31,13 +34,7 @@ class CommitController(private val connection:()->InputConnection?) {
         val next=when(code){
             KeyEvent.KEYCODE_DPAD_LEFT->if(!select&&start!=end)minOf(start,end)else breaks.preceding(position).let {if(it<0)0 else it}
             KeyEvent.KEYCODE_DPAD_RIGHT->if(!select&&start!=end)maxOf(start,end)else breaks.following(position).let {if(it<0)text.length else it}
-            else->{
-                val lineStart=if(position==0)0 else text.lastIndexOf('\n',position-1)+1
-                val column=position-lineStart
-                if(code==KeyEvent.KEYCODE_DPAD_UP){
-                    if(lineStart==0)0 else {val previousEnd=lineStart-1;val previousStart=if(previousEnd==0)0 else text.lastIndexOf('\n',previousEnd-1)+1;minOf(previousStart+column,previousEnd)}
-                }else{val lineEnd=text.indexOf('\n',position);if(lineEnd<0)text.length else {val followingEnd=text.indexOf('\n',lineEnd+1).let {if(it<0)text.length else it};minOf(lineEnd+1+column,followingEnd)}}
-            }
+            else->position
         }
         val head=offset+next;val anchor=if(select)selectionAnchor?:head else head
         if(ownSelections.size>=32)ownSelections.clear()
@@ -107,7 +104,17 @@ class CommitController(private val connection:()->InputConnection?) {
             c.deleteSurroundingText(count,0)
         }else {c.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DEL));c.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_DEL))}
     }
-    fun key(code:Int,select:Boolean=false){val c=connection()?:return;val meta=if(select)KeyEvent.META_SHIFT_ON else 0;c.sendKeyEvent(KeyEvent(0,0,KeyEvent.ACTION_DOWN,code,0,meta));c.sendKeyEvent(KeyEvent(0,0,KeyEvent.ACTION_UP,code,0,meta))}
+    fun key(code:Int,select:Boolean=false){
+        val c=connection()?:return;val time=android.os.SystemClock.uptimeMillis()
+        fun event(action:Int,key:Int,meta:Int)=KeyEvent(time,android.os.SystemClock.uptimeMillis(),action,key,0,meta,
+            android.view.KeyCharacterMap.VIRTUAL_KEYBOARD,0,KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE,android.view.InputDevice.SOURCE_KEYBOARD)
+        val meta=if(select)KeyEvent.META_SHIFT_ON else 0
+        // TextView movement also tracks Shift in its editable meta state. Pair it
+        // explicitly, and always release it so a selection never leaves Shift stuck.
+        if(select)c.sendKeyEvent(event(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_SHIFT_LEFT,meta))
+        try{c.sendKeyEvent(event(KeyEvent.ACTION_DOWN,code,meta));c.sendKeyEvent(event(KeyEvent.ACTION_UP,code,meta))}
+        finally{if(select)c.sendKeyEvent(event(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_SHIFT_LEFT,0))}
+    }
     fun menu(id:Int)=connection()?.performContextMenuAction(id)?:false
     fun pair(open:String,close:String){val c=connection()?:return;c.beginBatchEdit();try {commit(open+close);key(KeyEvent.KEYCODE_DPAD_LEFT)}finally{c.endBatchEdit()}}
     fun enter(info:EditorInfo?) {

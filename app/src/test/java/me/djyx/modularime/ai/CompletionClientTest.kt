@@ -18,6 +18,30 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 class CompletionClientTest {
+    @Test fun voiceWritingHasItsOwnLongBudgetAndDeadlineWhileNormalBudgetsStayBounded(){
+        val result="正文".repeat(1500)
+        server.enqueue(success(result).setHeadersDelay(200,TimeUnit.MILLISECONDS))
+        val record=Recorder()
+        client(callTimeoutMillis=50).requestWork(config,CompletionClient.Work("","写一篇长文",CompletionClient.Task.WRITE,
+            maxTokens=8192,thinking="high",maxChars=6000,profile=CompletionClient.Profile.VOICE_WRITE),record::emit)
+        val final=record.terminal() as CompletionClient.Event.Text
+        assertTrue(final.done);assertEquals(result,final.text)
+        val request=JSONObject(server.takeRequest(1,TimeUnit.SECONDS)!!.body.readUtf8())
+        assertEquals(8192,request.getInt("max_tokens"));assertEquals("high",request.getString("reasoning_effort"))
+        val normal=Recorder();client().requestWork(config,work.copy(maxTokens=8192),normal::emit)
+        assertTrue(normal.terminal() is CompletionClient.Event.Error)
+        val wrongTask=Recorder();client().requestWork(config,work.copy(profile=CompletionClient.Profile.VOICE_WRITE),wrongTask::emit)
+        assertTrue(wrongTask.terminal() is CompletionClient.Event.Error);assertEquals(1,server.requestCount)
+        assertFalse(AiPrompts.system(AiPrompts.Task.WRITE,"en",6000,extendedWriting=true).contains("under 80 English words"))
+        assertTrue(AiPrompts.system(AiPrompts.Task.WRITE,"en",1000).contains("under 80 English words"))
+    }
+    @Test fun voiceWritingCannotAcceptOutputBeyondItsRaisedLimit(){
+        server.enqueue(success("甲".repeat(6001)))
+        val record=Recorder();client().requestWork(config,CompletionClient.Work("","写长文",CompletionClient.Task.WRITE,
+            maxTokens=8192,thinking="high",maxChars=6000,profile=CompletionClient.Profile.VOICE_WRITE),record::emit)
+        assertTrue(record.terminal() is CompletionClient.Event.Error)
+        assertFalse(record.events.any {it is CompletionClient.Event.Text&&it.done})
+    }
     private lateinit var server: MockWebServer
     private val clients = mutableListOf<CompletionClient>()
     // A local MockWebServer-only fixture, never a usable service credential.

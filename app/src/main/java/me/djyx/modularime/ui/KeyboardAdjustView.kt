@@ -13,7 +13,7 @@ class KeyboardAdjustView(context:Context,private val theme:ThemeTokens,
     private val d=resources.displayMetrics.density
     private val p=Paint(Paint.ANTI_ALIAS_FLAG)
     private var handle="";private var x=0f;private var y=0f
-    private var startHeight=54;private var startWidth=100;private var startOffset=50
+    private var startHeight=62;private var startWidth=100;private var startOffset=50
     init{isClickable=true;contentDescription="键盘调节：拖动顶部改变高度，左右改变宽度，中心移动；底部默认或完成"}
     override fun onDraw(c:Canvas){
         p.color=0xb3ffffff.toInt();c.drawRect(0f,0f,width.toFloat(),height.toFloat(),p)
@@ -23,7 +23,7 @@ class KeyboardAdjustView(context:Context,private val theme:ThemeTokens,
     }
     override fun onTouchEvent(e:MotionEvent):Boolean{
         when(e.actionMasked){
-            MotionEvent.ACTION_DOWN->{x=e.rawX;y=e.rawY;startHeight=prefs.number("rowHeight",54);startWidth=prefs.number("keyboardWidth",100);startOffset=prefs.number("keyboardOffset",50);handle=when{e.y>height-58*d->if(e.x<width/2)"default"else"done";e.y<36*d->"height";e.x<35*d||e.x>width-35*d->"width";else->"offset"};parent.requestDisallowInterceptTouchEvent(true);return true}
+            MotionEvent.ACTION_DOWN->{x=e.rawX;y=e.rawY;startHeight=prefs.number("rowHeight",62);startWidth=prefs.number("keyboardWidth",100);startOffset=prefs.number("keyboardOffset",50);handle=when{e.y>height-58*d->if(e.x<width/2)"default"else"done";e.y<36*d->"height";e.x<35*d||e.x>width-35*d->"width";else->"offset"};parent.requestDisallowInterceptTouchEvent(true);return true}
             MotionEvent.ACTION_MOVE,MotionEvent.ACTION_UP->{
                 val dx=e.rawX-x;val dy=e.rawY-y
                 when(handle){

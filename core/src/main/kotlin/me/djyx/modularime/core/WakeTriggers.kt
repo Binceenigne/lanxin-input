@@ -5,6 +5,8 @@ object WakeTriggers {
     data class Rule(val word:String,val action:String)
     data class Match(val rule:Rule,val prompt:String)
     data class TextMatch(val rule:Rule,val eraseTail:String="")
+    /** Text actions stay configurable; spoken assistant names always mean direct writing. */
+    fun voiceRules(rules:List<Rule>)=rules.filter {it.word in setOf("小蓝","小兰")}.map {it.copy(action="write")}
     private val greetings=listOf("","你好","您好","嗨","嘿")
     private fun boundary(c:Char)=c.isWhitespace()||c in "，,。.!！?？:：、;；"
     private fun compact(text:String)=text.filterNot(::boundary)

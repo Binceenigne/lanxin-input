@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiContractsTest {
+    @org.junit.Test fun extendedWritingRaisesOnlyItsOwnUnicodeOutputBudget(){
+        val long="甲".repeat(3000)
+        org.junit.Assert.assertNull(AiContracts.boundedText(long,6000))
+        org.junit.Assert.assertEquals(long,AiContracts.boundedText(long,6000,true))
+        org.junit.Assert.assertNull(AiContracts.boundedText("甲".repeat(6001),6000,true))
+        org.junit.Assert.assertNull(AiContracts.boundedText("甲\uD83D",6000,true))
+    }
     @Test fun wakePrefixAcceptsBothNamesAndKeepsOrdinaryDictation() {
         assertEquals("你好小蓝", AiContracts.wakePrefix(" 你好小蓝，帮我回复"))
         assertEquals("帮我回复", AiContracts.removeWakePrefix(" 你好小兰：帮我回复"))

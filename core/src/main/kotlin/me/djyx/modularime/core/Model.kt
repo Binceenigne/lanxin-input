@@ -35,10 +35,11 @@ object PrivacyPolicy {
 }
 data class KeySpec(val label: String, val action: String, val hint: String="", val weight: Float=1f, val icon: String="")
 object Layouts {
+    fun referenceRowHeight(widthDp:Float)=(widthDp*134f/863f+.5f).toInt().coerceIn(40,76)
     val hints = "1234567890~!@#%\"\"*?()-_:;/"
     val englishHints = "1234567890~!@#%\\&*?()-_:;/"
     val letters = "qwertyuiopasdfghjklzxcvbnm"
-    val actions = linkedMapOf("menu" to "更多", "clipboard" to "剪贴板", "emoji" to "表情", "edit" to "文字编辑", "voice" to "离线语音", "hide" to "收起", "layout" to "输入方式", "ink" to "手写", "ai" to "AI 助手", "ai_mode" to "AI 输入", "settings" to "设置", "theme" to "主题", "private" to "私密", "ime" to "系统输入法", "left" to "光标左", "right" to "光标右", "phrases" to "常用语", "resize" to "键盘调节", "haptics" to "音效与振动", "toolbar" to "定制工具栏", "night" to "夜间模式")
+    val actions = linkedMapOf("menu" to "更多", "clipboard" to "剪贴板", "emoji" to "表情", "edit" to "文字编辑", "voice" to "离线语音", "hide" to "收起", "layout" to "输入方式", "ink" to "手写", "ai" to "AI 助手", "ai_mode" to "AI 输入", "settings" to "设置", "theme" to "主题", "private" to "私密", "ime" to "系统输入法", "left" to "光标左", "right" to "光标右", "phrases" to "常用语", "resize" to "键盘调节", "haptics" to "音效与振动", "toolbar" to "定制工具栏", "bottom_adjust" to "底栏调节", "night" to "夜间模式")
     val defaultToolbar=ToolbarConfig.defaultItems
     fun hints(custom: String,mode:InputMode=InputMode.ZH26): Map<Char,String> {
         val values=if(mode==InputMode.EN26)englishHints else hints
@@ -48,7 +49,7 @@ object Layouts {
     }
     fun rows(mode: InputMode, shift: Boolean, enter: String, hintMap: Map<Char,String> = hints("",mode)): List<List<KeySpec>> {
         fun keys(s:String)=s.map { KeySpec(if(mode==InputMode.EN26 && !shift) it.toString() else it.uppercase(), it.toString(),hintMap[it].orEmpty()) }
-        val actionRow=listOf(KeySpec("符","symbols",weight=1.47f),KeySpec("123","numbers",weight=1.29f),if(mode==InputMode.EN26)KeySpec("单词","english_word",weight=1.42f,icon="english_word")else KeySpec("，","comma",weight=1.42f),KeySpec("","space",weight=1.64f,icon="space"),KeySpec(if(mode==InputMode.EN26)"."else"。","period",hint=if(mode==InputMode.EN26)","else"",weight=1.44f),KeySpec(if(mode==InputMode.EN26) "英/中" else "中/英","language",weight=1.29f),KeySpec(enter,"enter",weight=1.46f,icon=if(enter=="↵")"enter"else""))
+        val actionRow=listOf(KeySpec("符","symbols",weight=1.5f),KeySpec("123","numbers",weight=7f/6),if(mode==InputMode.EN26)KeySpec("单词","english_word",icon="english_word")else KeySpec("，","comma"),KeySpec("","space",weight=8f/3,icon="space"),KeySpec(if(mode==InputMode.EN26)"."else"。","period",hint=if(mode==InputMode.EN26)","else""),KeySpec(if(mode==InputMode.EN26) "英/中" else "中/英","language",weight=7f/6),KeySpec(enter,"enter",weight=1.5f,icon=if(enter=="↵")"enter"else""))
         return when(mode) {
             InputMode.ZH9 -> listOf(
                 listOf(KeySpec("分词","apostrophe",weight=.65f),KeySpec("1","apostrophe"),KeySpec("2","2","ABC"),KeySpec("3","3","DEF"),KeySpec("","backspace",weight=.65f,icon="backspace")),
@@ -60,7 +61,7 @@ object Layouts {
                     KeySpec(listOf("","*","#")[i],listOf("backspace","literal:*","literal:#")[i],weight=1.3f,icon=if(i==0)"backspace"else"")
             } + listOf(listOf(KeySpec("符","symbols",weight=.85f),KeySpec("","return",weight=2.2f,icon="return"),KeySpec("0","literal:0",weight=2.2f),KeySpec("","space",weight=2.2f,icon="space"),KeySpec(enter,"enter",weight=1.3f,icon=if(enter=="↵")"enter"else"")))
             InputMode.SYMBOLS -> listOf("，。？！：；、…","（）【】《》“”","+-=*/@#%_").map { s -> s.map { KeySpec(it.toString(),"literal:$it") } } + listOf(listOf(KeySpec("返回","return"),KeySpec("123","numbers"),KeySpec("空格","space",weight=3f),KeySpec("","backspace",icon="backspace"),KeySpec(enter,"enter")))
-            else -> listOf(keys("qwertyuiop"), listOf(KeySpec("","spacer",weight=.32f))+keys("asdfghjkl")+KeySpec("","spacer",weight=.32f),
+            else -> listOf(keys("qwertyuiop"), listOf(KeySpec("","spacer",weight=.5f))+keys("asdfghjkl")+KeySpec("","spacer",weight=.5f),
                 listOf(KeySpec(if(mode==InputMode.EN26) "" else "分词",if(mode==InputMode.EN26) "shift" else "apostrophe",weight=1.5f,icon=if(mode==InputMode.EN26)"shift"else""))+keys("zxcvbnm")+KeySpec("","backspace",weight=1.5f,icon="backspace"),actionRow)
         }
     }

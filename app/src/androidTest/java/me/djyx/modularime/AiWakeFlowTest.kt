@@ -50,8 +50,8 @@ class AiWakeFlowTest {
     private fun put(service:ModularImeService,name:String,value:Any){ModularImeService::class.java.getDeclaredField(name).apply {isAccessible=true}.set(service,value)}
     private fun invoke(service:ModularImeService,name:String,types:Array<Class<*>> = emptyArray(),vararg values:Any?)=
         ModularImeService::class.java.getDeclaredMethod(name,*types).apply {isAccessible=true}.invoke(service,*values)
-    private fun waitFor(message:String,check:()->Boolean){
-        val until=SystemClock.uptimeMillis()+15000
+    private fun waitFor(message:String,timeoutMs:Long=15000,check:()->Boolean){
+        val until=SystemClock.uptimeMillis()+timeoutMs
         while(SystemClock.uptimeMillis()<until){if(main(check))return;SystemClock.sleep(10)}
         fail(message)
     }
@@ -121,11 +121,12 @@ class AiWakeFlowTest {
         try{block(f)}catch(error:Throwable){failure=error;throw error}
         finally{try{main {f.close()}}catch(error:Throwable){if(failure!=null)failure.addSuppressed(error)else throw error}}
     }
-    private fun router()=WakeTriggers.VoiceSession(listOf(WakeTriggers.Rule("小蓝","panel"),WakeTriggers.Rule("小兰","panel")))
+    private fun router()=WakeTriggers.VoiceSession(WakeTriggers.voiceRules(listOf(WakeTriggers.Rule("小蓝","reply"),WakeTriggers.Rule("小兰","translate"))))
 
     @Test fun voicePrefixBuffersThenSendsOnlyTheInstructionAndStreamsBeforeDone()=fixture {f->
         val router=router()
         main {
+            f.prefs.put("aiWriteVariants",3);f.prefs.put("aiThinking","low")
             f.route(router.update("小",false,true),false);assertEquals("原文：",f.editor.text.toString())
             f.route(router.update("小蓝，我要约朋友周三下午吃炸鸡，帮我写一段邀请。",false,true),false)
             assertEquals("原文：",f.editor.text.toString());assertNull(f.request.get());assertEquals("voice",f.root.panel)
@@ -133,11 +134,12 @@ class AiWakeFlowTest {
             f.route(router.update("小蓝，我要约朋友周三下午吃炸鸡，帮我写一段邀请。",true,true),true)
         }
         waitFor("First SSE chunk was not streamed to the host"){f.editor.text.toString()=="原文：周三下午"}
-        val request=f.request.get();assertEquals("deepseek-flash",request.getString("model"));assertEquals("low",request.getString("reasoning_effort"))
+        val request=f.request.get();assertEquals("deepseek-flash",request.getString("model"));assertEquals("high",request.getString("reasoning_effort"));assertEquals(8192,request.getInt("max_tokens"))
         val payload=JSONObject(request.getJSONArray("messages").getJSONObject(1).getString("content"))
         assertEquals("我要约朋友周三下午吃炸鸡，帮我写一段邀请。",payload.getString("input"))
         main {
-            assertTrue(f.writer.hasHostGhost);assertEquals("assistant",f.root.panel);assertEquals(InputMode.EN26,field<InputMode>(f.service,"mode"))
+            assertTrue(f.writer.hasHostGhost);assertEquals("",f.root.panel);assertEquals(InputMode.EN26,field<InputMode>(f.service,"mode"))
+            assertNull(field<Any?>(f.service,"assistantDraft"));assertNull(field<Any?>(f.service,"aiPanel"));assertEquals(1,field<List<String>>(f.service,"workResults").size)
             val generation=field<Long>(f.service,"workGeneration")
             f.service.onUpdateSelection(3,3,7,7,3,7)
             assertEquals(generation,field<Long>(f.service,"workGeneration"));assertTrue(field<Boolean>(f.service,"workLive"))
@@ -179,27 +181,77 @@ class AiWakeFlowTest {
             f.route(router().update("小蓝，不启用助手",true,false),true);assertEquals("原文：今天测试语音输入小蓝，不启用助手",f.editor.text.toString());assertNull(f.request.get())
         }
     }
-    @Test fun textWakeDraftKeepsInstructionsOutOfHostAndVoiceSubmitsIt()=fixture {f->
+    @Test fun textPanelAndWritingKeepTheirPreviousActionsAndVoiceOnlyFillsTheDraft()=fixture {f->
         main {
             invoke(f.service,"invokeWake",arrayOf(String::class.java,String::class.java),"panel","")
+            assertEquals("assistant",f.root.panel);assertNull(field<Any?>(f.service,"assistantDraft"));assertNull(f.request.get())
+            invoke(f.service,"invokeWake",arrayOf(String::class.java,String::class.java),"write","")
             assertNotNull(field<Any?>(f.service,"assistantDraft"));assertEquals(InputMode.EN26,field<InputMode>(f.service,"mode"))
             assertEquals("原文：",f.editor.text.toString())
             f.route(WakeTriggers.Route.Transcribe("帮我写一段周三吃炸鸡的邀请"),true)
-            assertEquals("原文：",f.editor.text.toString())
+            assertEquals("原文：",f.editor.text.toString());assertNull(f.request.get())
+            assertEquals("帮我写一段周三吃炸鸡的邀请",field<me.djyx.modularime.ime.AssistantDraft>(f.service,"assistantDraft").text.toString())
+            invoke(f.service,"submitDraft")
         }
-        waitFor("Voice instruction in an explicit draft did not generate"){f.editor.text.toString()=="原文：周三下午"}
+        waitFor("Explicitly submitted text draft did not generate"){f.request.get()!=null&&field<List<String>>(f.service,"workResults").firstOrNull()=="周三下午"}
+        main {assertEquals("原文：",f.editor.text.toString());assertFalse(field<Boolean>(f.service,"workLive"))}
         val payload=JSONObject(f.request.get().getJSONArray("messages").getJSONObject(1).getString("content"))
-        assertEquals("帮我写一段周三吃炸鸡的邀请",payload.getString("input"));f.release.countDown()
+        assertEquals("帮我写一段周三吃炸鸡的邀请",payload.getString("input"));assertEquals("low",f.request.get().getString("reasoning_effort"));assertEquals(1800,f.request.get().getInt("max_tokens"));f.release.countDown()
         waitFor("Draft writing was not finalized"){f.editor.text.toString()=="原文：周三下午一起吃炸鸡吧！"&&!field<Boolean>(f.service,"workLive")}
     }
     @Test fun disabledNetworkAndPasswordGateCannotDispatchAWakeRequest()=fixture {f->
         main {
             f.prefs.put("aiConsent",false)
-            invoke(f.service,"invokeWake",arrayOf(String::class.java,String::class.java),"panel","写一段邀请")
+            invoke(f.service,"startVoiceWriting",arrayOf(String::class.java),"写一段邀请")
             assertEquals("ai_consent",f.root.panel);assertNull(f.request.get());assertEquals("原文：",f.editor.text.toString())
             f.prefs.put("aiConsent",true);f.inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            invoke(f.service,"invokeWake",arrayOf(String::class.java,String::class.java),"panel","写一段邀请")
+            invoke(f.service,"startVoiceWriting",arrayOf(String::class.java),"写一段邀请")
             assertNull(f.request.get());assertEquals("原文：",f.editor.text.toString())
+        }
+    }
+    @Test fun aiInputDefaultsToHostComposition()=fixture {f->
+        main {
+            assertFalse(f.prefs.raw.contains("aiPreviewMode"));f.prefs.put("aiInputMode",true);f.prefs.put("aiDelay",200)
+            put(f.service,"completion",f.client);f.root.keyboard(InputMode.EN26)
+            invoke(f.service,"scheduleAi",arrayOf(Boolean::class.javaPrimitiveType!!),false)
+        }
+        f.release.countDown()
+        waitFor("Default AI input did not use the host composition"){field<Boolean>(f.service,"aiReady")&&f.editor.text.toString()=="原文：周三下午一起吃炸鸡吧！"&&f.writer.hasHostGhost}
+        main {assertEquals("原文：周三下午一起吃炸鸡吧！",f.editor.text.toString());assertTrue(f.writer.hasHostGhost)}
+    }
+    @Test fun explicitIndependentGhostRemainsAnOptionAndDoesNotWriteTheHost()=fixture {f->
+        main {
+            f.prefs.put("aiPreviewMode","visual");f.prefs.put("aiInputMode",true);f.prefs.put("aiDelay",200)
+            put(f.service,"completion",f.client);f.root.keyboard(InputMode.EN26)
+            invoke(f.service,"scheduleAi",arrayOf(Boolean::class.javaPrimitiveType!!),false)
+        }
+        f.release.countDown()
+        waitFor("Independent completion did not finish"){field<Boolean>(f.service,"aiReady")&&field<String>(f.service,"aiText")=="周三下午一起吃炸鸡吧！"}
+        main {assertEquals("原文：",f.editor.text.toString());assertEquals("visual",f.prefs.text("aiPreviewMode"));assertTrue(f.writer.hasGhost);assertFalse(f.writer.hasHostGhost)}
+    }
+    /** Explicit opt-in, one synthetic instruction; use the existing encrypted key, never persist output. */
+    @Test fun configuredFlashCanWriteDirectlyWithoutOpeningAnAiPanel(){
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("voiceDirectProvider")=="true")
+        val base=instrumentation.targetContext
+        val key=SecretStore(base).get("apiKey");assertTrue("Private provider credential missing",key.isNotBlank())
+        fixture {f->
+            main {
+                field<List<CompletionClient>>(f.service,"workClients").forEach {it.close()}
+                put(f.service,"workClients",listOf(CompletionClient()))
+                f.secret.put("apiKey",key);f.prefs.put("apiBase",AppPrefs(base).text("apiBase","https://nl.easyclin.cn/v1").ifBlank {"https://nl.easyclin.cn/v1"})
+                put(f.service,"mode",InputMode.ZH26)
+                f.route(router().update("小蓝，帮我写一句简短邀请朋友周三下午出来吃炸鸡的话，只写一句中文邀请。",true,true),true)
+                assertEquals("",f.root.panel);assertNull(field<Any?>(f.service,"aiPanel"));assertNull(field<Any?>(f.service,"assistantDraft"))
+            }
+            waitFor("Provider did not finish direct writing",175000){
+                !field<Boolean>(f.service,"workLive")&&field<List<String>>(f.service,"workResults").firstOrNull()?.isNotBlank()==true
+            }
+            main {
+                val output=f.editor.text.toString().removePrefix("原文：")
+                assertTrue(output.isNotBlank());assertFalse(output.contains("小蓝"));assertFalse(output.contains("帮我写一句"))
+                assertEquals("",f.root.panel);assertFalse(f.writer.hasGhost)
+                instrumentation.sendStatus(2,android.os.Bundle().apply {putString("stream","Synthetic voice-direct provider finalized: chars=${output.codePointCount(0,output.length)}; no AI panel\n")})
+            }
         }
     }
 }

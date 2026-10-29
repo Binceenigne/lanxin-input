@@ -6,6 +6,8 @@ import java.util.Locale
 object AiContracts {
     enum class Scenario { REPLY, WRITE }
     const val MAX_RESULT_CHARS = 2000
+    const val MAX_VOICE_WRITE_CHARS = 6000
+    const val MAX_VOICE_WRITE_TOKENS = 8192
     const val MAX_IMAGE_BYTES = 4 * 1024 * 1024
     const val MAX_DOMAIN_KEYWORD_CHARS = 1000
     const val MAX_RAW_SPELLING_CHARS = 4000
@@ -34,8 +36,8 @@ object AiContracts {
     fun defaultScenario(packageName: String): Scenario = if (packageName in replyPackages) Scenario.REPLY else Scenario.WRITE
 
     /** Reject overflow and malformed Unicode; never silently accept a truncated model answer. */
-    fun boundedText(text: String, maxChars: Int): String? {
-        if (maxChars !in 1..MAX_RESULT_CHARS) return null
+    fun boundedText(text: String, maxChars: Int, extendedWriting:Boolean=false): String? {
+        if (maxChars !in 1..(if(extendedWriting)MAX_VOICE_WRITE_CHARS else MAX_RESULT_CHARS)) return null
         val clean = TextSafety.safeDelta(text).trim()
         if (clean.isEmpty() || clean.codePointCount(0, clean.length) > maxChars) return null
         var index = 0
