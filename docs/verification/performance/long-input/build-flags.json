@@ -1,0 +1,64 @@
+{
+  "source_commit": "3c715a315f075f5e3358d5f7a31040f9b6658872",
+  "native_optimization": "Debug -O2, normal floating point, debug information retained",
+  "abis": {
+    "x86_64": {
+      "jni_bytes": 5857600,
+      "jni_sha256": "0026048fc642ed26b774595e27ea67663ae9e3b53e32950069655230aafc7d2e",
+      "checked_compile_units": {
+        "syllabifier.cc": {
+          "has_debug_info": true,
+          "optimization": "-O2",
+          "fast_math": false
+        },
+        "script_translator.cc": {
+          "has_debug_info": true,
+          "optimization": "-O2",
+          "fast_math": false
+        },
+        "octagram.cc": {
+          "has_debug_info": true,
+          "optimization": "-O2",
+          "fast_math": false
+        },
+        "rime_jni.cpp": {
+          "has_debug_info": true,
+          "optimization": "-O2",
+          "fast_math": false
+        }
+      },
+      "sherpa_unchanged_from_locked_aar": true
+    },
+    "arm64-v8a": {
+      "jni_bytes": 5827536,
+      "jni_sha256": "a560a0869db66ff899a928fa8ca65025e50f8bc5ea4a6f8689e8ec80f22d434b",
+      "checked_compile_units": {
+        "syllabifier.cc": {
+          "has_debug_info": true,
+          "optimization": "-O2",
+          "fast_math": false
+        },
+        "script_translator.cc": {
+          "has_debug_info": true,
+          "optimization": "-O2",
+          "fast_math": false
+        },
+        "octagram.cc": {
+          "has_debug_info": true,
+          "optimization": "-O2",
+          "fast_math": false
+        },
+        "rime_jni.cpp": {
+          "has_debug_info": true,
+          "optimization": "-O2",
+          "fast_math": false
+        }
+      },
+      "sherpa_unchanged_from_locked_aar": true
+    }
+  },
+  "resources": {
+    "grammar_bytes": 418078764,
+    "speech_model_bytes": 239233841
+  }
+}

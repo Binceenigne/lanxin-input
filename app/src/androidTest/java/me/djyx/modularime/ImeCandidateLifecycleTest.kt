@@ -15,6 +15,7 @@ import me.djyx.modularime.ai.CompletionClient
 import me.djyx.modularime.core.*
 import me.djyx.modularime.data.*
 import me.djyx.modularime.engine.AuxiliaryLookup
+import me.djyx.modularime.engine.AssociationEngine
 import me.djyx.modularime.engine.RimeEngine
 import me.djyx.modularime.handwriting.InkProvider
 import me.djyx.modularime.ime.CommitController
@@ -57,14 +58,19 @@ class ImeCandidateLifecycleTest {
         root.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(2400,View.MeasureSpec.AT_MOST))
         root.layout(0,0,root.measuredWidth,root.measuredHeight)
     }
-    private inner class Fixture(val mode:InputMode){
+    private inner class Fixture(val mode:InputMode,ordinaryEditor:Boolean=false){
         val base=instrumentation.targetContext
         val prefix="ime-lifecycle-${UUID.randomUUID()}-";val names=mutableSetOf<String>()
         val context=object:ContextWrapper(base){override fun getSharedPreferences(name:String,mode:Int)=base.getSharedPreferences(prefix+name,mode).also {names+=prefix+name}}
-        val service=ModularImeService()
+        val service=if(ordinaryEditor)object:ModularImeService(){
+            override fun getCurrentInputEditorInfo()=EditorInfo().apply {
+                inputType=android.text.InputType.TYPE_CLASS_TEXT;packageName=base.packageName
+            }
+        }else ModularImeService()
         val prefs=AppPrefs(context)
         val feedback=Feedback(context,prefs)
         val engine=RimeEngine(base)
+        val associations=AssociationEngine(base)
         val local=LocalStore(context)
         val editor=EditText(context)
         val connection=editor.onCreateInputConnection(EditorInfo())!!
@@ -76,6 +82,7 @@ class ImeCandidateLifecycleTest {
             ContextWrapper::class.java.getDeclaredMethod("attachBaseContext",Context::class.java).apply {isAccessible=true}.invoke(service,context)
             check(prefs.raw.edit().putBoolean("animations",false).putBoolean("haptic",false).putBoolean("sound",false).putBoolean("aiConsent",false).putBoolean("learning",false).commit())
             put(service,"prefs",prefs);put(service,"feedback",feedback);put(service,"engine",engine);put(service,"local",local)
+            put(service,"associationEngine",associations)
             put(service,"aiWords",AiWordMemory(context));put(service,"secrets",SecretStore(context));put(service,"speech",OfflineSpeech(context))
             put(service,"writer",writer);put(service,"root",root);put(service,"mode",mode)
             gate.newSession();root.keyboard(mode);layout(root)
@@ -90,7 +97,7 @@ class ImeCandidateLifecycleTest {
         }
         fun close(){
             service.onFinishInputView(true);field<Handler>(service,"main").removeCallbacksAndMessages(null)
-            field<AuxiliaryLookup>(service,"auxiliary").close();local.close();engine.close()
+            field<AuxiliaryLookup>(service,"auxiliary").close();associations.close();local.close();engine.close()
             field<OfflineSpeech>(service,"speech").dispose();field<InkProvider>(service,"ink").close()
             field<CompletionClient>(service,"completion").close();field<CompletionClient>(service,"inlineCompletion").close()
             field<List<CompletionClient>>(service,"workClients").forEach {it.close()}
@@ -98,8 +105,8 @@ class ImeCandidateLifecycleTest {
             names.forEach {base.deleteSharedPreferences(it)}
         }
     }
-    private fun fixture(mode:InputMode,block:(Fixture)->Unit){
-        val fixture=main {Fixture(mode)}
+    private fun fixture(mode:InputMode,ordinaryEditor:Boolean=false,block:(Fixture)->Unit){
+        val fixture=main {Fixture(mode,ordinaryEditor)}
         try{block(fixture)}finally{main {fixture.close()}}
     }
     private fun startRime(fixture:Fixture){
@@ -131,6 +138,26 @@ class ImeCandidateLifecycleTest {
         }
         waitFor("Resumed native selection or the next ordered key was lost"){fixture.editor.text.toString()=="你好"&&fixture.frame.raw=="n"&&fixture.pending()==0}
         assertEquals(handle,handleField.getLong(fixture.engine))
+    }
+    @Test fun confirmedWordLeavesNoOldCandidateWhileAssociationsAreStillLoading()=fixture(InputMode.ZH26,true){fixture->
+        // Avoid unrelated speech/ink prewarming, then exercise a normal text field.
+        main {fixture.prefs.put("private",true)}
+        startRime(fixture)
+        main {fixture.prefs.put("private",false)}
+        val release=CountDownLatch(1)
+        val worker=AssociationEngine::class.java.getDeclaredField("worker").apply {isAccessible=true}.get(fixture.associations) as ExecutorService
+        worker.execute {release.await(20,TimeUnit.SECONDS)}
+        val slot=main {fixture.root.getChildAt(1)}
+        val layer=main {(slot as ViewGroup).getChildAt(0)}
+        try {
+            main {views(slot).filterIsInstance<TextView>().single {it.text.toString()=="你好"}.performClick()}
+            waitFor("Real native selection was not committed"){fixture.editor.text.toString()=="你好"&&fixture.frame.raw.isEmpty()&&fixture.pending()==0}
+            main {
+                layout(fixture.root)
+                assertSame(layer,(slot as ViewGroup).getChildAt(0));assertEquals(fixture.root.dp(42),slot.height)
+                assertTrue("Committed candidates remain visible while dictionary IO is blocked",views(slot).filterIsInstance<TextView>().isEmpty())
+            }
+        }finally {release.countDown()}
     }
     @Test fun lateHiddenRevisionReadsCurrentNativeStateAndPreservesRawEnter()=fixture(InputMode.ZH26){fixture->
         startRime(fixture)

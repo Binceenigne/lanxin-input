@@ -228,6 +228,28 @@ class AiInteractionTest {
             assertEquals(root.dp(42),slot.height)
         }}
     }
+    @Test fun committedCandidateDisappearsBeforeAssociationsWithoutFlashingTheToolbar(){
+        val instrumentation=InstrumentationRegistry.getInstrumentation();val actions=mutableListOf<String>()
+        withRoot({actions+=it}){root->instrumentation.runOnMainSync {
+            root.frame(EngineFrame(raw="nihao",preedit="ni'hao",candidates=listOf(Candidate("你好")),candidateVersion=501));layout(root)
+            val slot=root.getChildAt(1);val layer=(slot as ViewGroup).getChildAt(0)
+            val old=descendants(slot).filterIsInstance<TextView>().single {it.text=="你好"}
+            root.frame(EngineFrame(candidateVersion=502),true);layout(root)
+            assertSame(layer,(slot as ViewGroup).getChildAt(0));assertEquals(root.dp(42),slot.height)
+            assertTrue(old.visibility!=View.VISIBLE);assertEquals("",old.text.toString())
+            old.performClick();assertTrue(actions.isEmpty())
+            assertFalse(descendants(slot).any {it is KeyView && it.spec.action=="menu"})
+            root.setKeywordEntry("入口"){};root.clearAiCandidate();layout(root)
+            assertFalse(descendants(slot).filterIsInstance<TextView>().any {it.text=="你好"})
+            root.candidateOnly(listOf("朋友","世界"),true){};layout(root)
+            assertSame(layer,(slot as ViewGroup).getChildAt(0));assertEquals(root.dp(42),slot.height)
+            assertTrue(descendants(slot).filterIsInstance<TextView>().any {it.visibility==View.VISIBLE&&it.text=="朋友"})
+            root.pendingCandidates();layout(root)
+            assertFalse(descendants(slot).filterIsInstance<TextView>().any {it.visibility==View.VISIBLE&&it.text=="朋友"})
+            root.frame(EngineFrame());layout(root)
+            assertTrue(descendants(slot).any {it is KeyView&&it.spec.action=="menu"})
+        }}
+    }
     @Test fun newAssociationResetsHorizontalScrollButKeywordRedrawKeepsIt(){
         val instrumentation=InstrumentationRegistry.getInstrumentation()
         withRoot {root->instrumentation.runOnMainSync {
