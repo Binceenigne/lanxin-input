@@ -97,9 +97,24 @@ class SettingsWorkspaceReplayTest {
         val buttons=layout.getJSONArray("buttons")
         for(i in 0 until buttons.length())assertTrue("An appearance tab leaves the viewport",buttons.getJSONObject(i).getDouble("left")>=-1&&buttons.getJSONObject(i).getDouble("right")<=layout.getInt("viewport")+1)
     }
+    private fun assertChromeVisible(scenario:ActivityScenario<MainActivity>){
+        val chrome=inspect(scenario,"(()=>{const visible=['.app-topbar','.topbar-location','.topbar-actions','.studio-heading','.studio-heading h1','.studio-tabs'];for(const selector of ['.app-sidebar .brand','.app-sidebar .brand img']){const node=document.querySelector(selector);if(node?.getClientRects().length)visible.push(selector)}const shells=['html','body','#app','.app-root','.app-shell','.app-sidebar','.app-workspace','.main-content','.appearance-studio','.studio-editor'];return {viewportHeight:innerHeight,visible:visible.map(selector=>{const node=document.querySelector(selector),r=node?.getBoundingClientRect();return {selector,top:r?.top??-1,bottom:r?.bottom??-1,height:r?.height??0}}),shells:shells.map(selector=>{const node=document.querySelector(selector);return {selector,scrollTop:node?.scrollTop??-1}})}})()")
+        val visible=chrome.getJSONArray("visible")
+        for(i in 0 until visible.length()){
+            val bounds=visible.getJSONObject(i)
+            assertTrue("Fixed appearance chrome was clipped: ${bounds.getString("selector")}",bounds.getDouble("height")>0&&bounds.getDouble("top")>=-1&&bounds.getDouble("bottom")<=chrome.getInt("viewportHeight")+1)
+        }
+        val shells=chrome.getJSONArray("shells")
+        for(i in 0 until shells.length()){
+            val shell=shells.getJSONObject(i)
+            assertEquals("A non-scrolling shell moved after focus or scrollIntoView: ${shell.getString("selector")}",0.0,shell.getDouble("scrollTop"),1.0)
+        }
+        assertTabsFit(scenario)
+    }
     private fun screenshot(scenario:ActivityScenario<MainActivity>,name:String){
         scenario.onActivity {assertFalse("Settings Activity finished before screenshot",it.isFinishing)}
         instrumentation.waitForIdleSync();SystemClock.sleep(260)
+        if(boolean(scenario,"document.querySelector('.native-appearance')!==null"))assertChromeVisible(scenario)
         val image=instrumentation.uiAutomation.takeScreenshot()?:throw AssertionError("UiAutomation screenshot unavailable")
         File(directory,"$name.png").outputStream().use {assertTrue(image.compress(Bitmap.CompressFormat.PNG,100,it))};image.recycle()
         screenshots+="$name.png";writeEvidence()
@@ -175,7 +190,10 @@ class SettingsWorkspaceReplayTest {
             waitFor("real temporary eight-color preview"){runCatching {JSONObject(prefs.text("settingsThemePreview")).getJSONObject("colors").length()==8}.getOrDefault(false)}
             assertEquals("porcelain",prefs.text("theme"));assertEquals(0,JSONArray(prefs.text("customThemes")).length())
             val draft=prefs.text("settingsThemePreview");assertDraft(active,syntheticColors)
-            run(active,"document.querySelector('.eight-colors').scrollIntoView({block:'start'})");screenshot(active,"09-custom8color-editor")
+            run(active,"document.querySelector('.eight-colors').scrollIntoView({block:'start'})");assertChromeVisible(active)
+            run(active,"document.querySelector('.theme-editor-meta input').focus()")
+            waitFor("actual theme name input focus"){boolean(active,"document.activeElement===document.querySelector('.theme-editor-meta input')")}
+            screenshot(active,"09-custom8color-editor")
             val invalid=JSONObject(draft);invalid.getJSONObject("colors").remove("fill")
             bridge(active,invalid.put("action","previewTheme"))
             waitFor("native rejection of malformed preview"){boolean(active,"document.querySelector('.toast-message')?.textContent.includes('操作未完成')===true")}
@@ -206,6 +224,8 @@ class SettingsWorkspaceReplayTest {
             val contrast=inspect(active,"(()=>{const css=getComputedStyle(document.body),root=getComputedStyle(document.documentElement);const rgb=s=>(s.match(/[0-9.]+/g)||[]).slice(0,3).map(Number);const lum=c=>c.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);const ratio=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);return {primary:ratio(rgb(css.color),rgb(css.backgroundColor)),backVisible:!!document.querySelector('.bottom-nav button'),lightBase:root.getPropertyValue('--bg').trim().toLowerCase()==='#eff1f5'}})()")
             assertTrue("An all-black keyboard palette made settings text unreadable",contrast.getDouble("primary")>=4.5);assertTrue(contrast.getBoolean("backVisible"));assertTrue(contrast.getBoolean("lightBase"))
             click(active,".create-theme-actions button:first-child");waitDom(active,".studio-subpage .eight-colors");assertDraft(active,List(8){"#000000"},"我的配色")
+            run(active,"document.querySelectorAll('.color-slot input:not([type=color])')[7].focus()")
+            waitFor("actual deep color input focus"){boolean(active,"document.activeElement===document.querySelectorAll('.color-slot input:not([type=color])')[7]")}
             screenshot(active,"12-lowcontrast-editor");click(active,".studio-subpage .settings-back")
             route(active,"#/settings/completion","[data-settings-page=completion]")
             waitFor("appearance releases native preview"){!prefs.flag("settingsAppearancePreview")&&prefs.text("settingsThemePreview").isEmpty()&&prefs.number("settingsPreviewWidthPx",0)==0&&prefs.number("settingsPreviewHeightPx",0)==0}

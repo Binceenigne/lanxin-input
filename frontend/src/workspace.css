@@ -5,6 +5,7 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
+  overflow: clip;
 }
 #app {
   height: 100dvh;
@@ -16,6 +17,7 @@ body,
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  overflow: clip;
 }
 .app-root.is-onboarding {
   padding-top: 34px;
@@ -36,6 +38,7 @@ body,
   flex: 1;
   min-height: 0;
   overflow: hidden;
+  overflow: clip;
 }
 .app-root .app-sidebar {
   position: relative;
@@ -44,6 +47,7 @@ body,
   min-height: 0;
   padding: 27px 20px 24px;
   overflow: hidden;
+  overflow: clip;
 }
 .app-root:has(> .global-download) .app-sidebar {
   top: auto;
@@ -109,6 +113,7 @@ body,
   display: grid;
   grid-template-rows: 60px minmax(0, 1fr);
   overflow: hidden;
+  overflow: clip;
 }
 .app-topbar {
   height: 60px;
@@ -131,6 +136,7 @@ body,
   margin: 0;
   padding: 0;
   overflow: hidden;
+  overflow: clip;
 }
 .main-content > * {
   min-height: 0;
@@ -484,6 +490,7 @@ body,
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  overflow: clip;
   --preview-keyboard-max: clamp(160px, calc(100dvh - 465px), 320px);
 }
 .studio-editor {
@@ -492,6 +499,7 @@ body,
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  overflow: clip;
 }
 .studio-heading {
   flex: 0 0 auto;

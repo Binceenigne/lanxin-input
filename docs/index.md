@@ -27,7 +27,7 @@ Emoji 默认黄皮：`core/EmojiLexicon`在建立查询索引前过滤肤色修�
 
 右上AI建议学习：`core/AiWordHistory`以有界个人词和聚合曝光/采用次数记录学习；`data/AiWordMemory`接入本地频率存储、实际读音检索、备份和清除。`CommitController`将宿主提交与可验证采纳分开，只有确认写入的建议才进入记忆。隐私或关闭学习时不写入也不提供个人候选。
 
-幽灵文本：`CommitController.ghost`默认只暂存建议与宿主快照，`acceptGhost`是采用写入点；可选`aiPreviewMode=composing`保留旧组合区实现。`ui/CompletionPreview.kt`根据CursorAnchorInfo绘制不可触摸的IME子窗口，`CompositionOverlay.completionText`提供安全回退。Vue AI设置、原生设置白名单与PreferenceBundle现默认`composing`；独立`visual`仍为可选项。见[专项验证](verification/ai/ghost-preview.md)。
+灰色补全默认使用`aiPreviewMode=composing`，建议放在宿主组合区，设置明确说明直接发送可能包含未采用文本。可选`visual`只由`CommitController.ghost`暂存建议与宿主快照，`acceptGhost`才写入；`ui/CompletionPreview.kt`根据CursorAnchorInfo绘制不可触摸的IME子窗口，`CompositionOverlay.completionText`提供安全回退。Vue、原生白名单与备份共用缺省值，保留用户明确保存的模式。见[默认值修订](verification/ai/voice-direct-writing.md)和[独立预览边界](verification/ai/ghost-preview.md)。
 
 工具栏：`ToolbarConfig`与`AppPrefs.toolbarItems`统一固定两端/中间最多五项；原生`ToolbarEditor`实现升高面板、工具卡长按拖入、插入重排与点按删除。Vue `ToolOrder`与备份兼容同一约束；底部栏独立允许重复功能并按位置编辑，全部工具目录仍唯一。Lucide `wand-sparkles`区分AI输入与`sparkles`助手，剪贴板保留`clipboard-list`，开关选中态来自真实偏好。
 
