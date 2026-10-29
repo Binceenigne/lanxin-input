@@ -1,13 +1,36 @@
 #ifndef MODULAR_IME_RIME_CORRECTION_WEIGHTS_H_
 #define MODULAR_IME_RIME_CORRECTION_WEIGHTS_H_
+#include <array>
+#include <bitset>
 #include <cmath>
 #include <cstdlib>
-#include <map>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 namespace modular_ime {
-using CorrectionWeights = std::map<std::string, double, std::less<>>;
+// Three-character aggregate classes have a fixed finite key space. Lookup on the
+// decoder hot path needs no tree walk, string construction, allocation or hashing.
+class CorrectionWeights {
+  std::array<double,2*26*26> values_{};
+  std::bitset<2*26*26> present_;
+  size_t size_=0;
+  static size_t index(char kind,char first,char second) {
+    return (kind=='t'?26*26:0)+(first-'a')*26+(second-'a');
+  }
+public:
+  bool empty() const { return size_==0; }
+  size_t size() const { return size_; }
+  bool put(std::string_view rule,double value) {
+    // The wire parser validates the full rule before accessing the table.
+    const auto key=index(rule[0],rule[1],rule[2]);
+    if(present_.test(key))return false;
+    present_.set(key);values_[key]=value;++size_;
+    return true;
+  }
+  double boost(char kind,char first,char second) const {
+    return values_[index(kind,first,second)];
+  }
+};
 inline thread_local const CorrectionWeights *active_correction_weights = nullptr;
 class CorrectionWeightsScope {
   const CorrectionWeights *previous_;
@@ -21,9 +44,7 @@ inline bool ValidCorrectionRule(std::string_view rule) {
 }
 inline double CorrectionBoost(char kind, char first, char second) {
   if (!active_correction_weights || active_correction_weights->empty()) return 0;
-  const char rule[] = {kind, first, second};
-  auto found=active_correction_weights->find(std::string_view(rule,3));
-  return found==active_correction_weights->end()?0:found->second;
+  return active_correction_weights->boost(kind,first,second);
 }
 inline CorrectionWeights ParseCorrectionWeights(const std::string &value) {
   if(value.size()>8192)throw std::invalid_argument("Correction weights too large");
@@ -34,7 +55,7 @@ inline CorrectionWeights ParseCorrectionWeights(const std::string &value) {
     if(line.size()<5 || line.size()>40 || line[3]!='\t' || !ValidCorrectionRule(std::string_view(line.data(),3)))throw std::invalid_argument("Invalid correction rule");
     const auto number=line.substr(4);char *last=nullptr;
     const double boost=std::strtod(number.c_str(),&last);
-    if(last!=number.c_str()+number.size() || !std::isfinite(boost) || boost<0 || boost>2 || result.size()>=128 || !result.emplace(line.substr(0,3),boost).second)
+    if(last!=number.c_str()+number.size() || !std::isfinite(boost) || boost<0 || boost>2 || result.size()>=128 || !result.put(std::string_view(line.data(),3),boost))
       throw std::invalid_argument("Invalid correction boost");
     start=end+1;
   }

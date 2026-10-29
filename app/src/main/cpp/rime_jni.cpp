@@ -5,6 +5,7 @@
 #include <rime_api.h>
 #include <rime_levers_api.h>
 #include <filesystem>
+#include <map>
 #include <cstdint>
 #include <mutex>
 #include <string>

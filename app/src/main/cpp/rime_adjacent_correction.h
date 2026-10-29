@@ -47,6 +47,9 @@ AdjacentFullSyllables(
     std::string_view input, rime::Prism &prism,
     std::set<std::pair<int, size_t>> *transpositions = nullptr,
     std::map<std::pair<int, size_t>, double> *boosts = nullptr) {
+  // Cache the thread-local session once per syllable vertex, not per prism hit.
+  const auto *weights=active_correction_weights;
+  const bool learning=boosts&&weights&&!weights->empty();
   // One neighbor substitution OR one adjacent-letter transposition, inside one
   // genuine complete 3–6-letter syllable. Preserve pure consonant shorthand and
   // never cross an explicit delimiter or a numeric key.
@@ -84,8 +87,8 @@ AdjacentFullSyllables(
           found[{match.value, match.length}] = match;
           if (transposed && transpositions)
             transpositions->insert({match.value, match.length});
-          if(boosts) {
-            const double boost=CorrectionBoost(transposed?'t':'s',first,second);
+          if(learning) {
+            const double boost=weights->boost(transposed?'t':'s',first,second);
             if(boost>0)(*boosts)[{match.value,match.length}]=(std::max)((*boosts)[{match.value,match.length}],boost);
           }
           break;
