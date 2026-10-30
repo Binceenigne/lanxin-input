@@ -1,0 +1,11 @@
+{
+  "host": "work.easyclin.cn",
+  "api": "/completions",
+  "status": 404,
+  "elapsed_ms": 1813,
+  "object": "other",
+  "text_choice": false,
+  "output_chars": 0,
+  "has_newline": false,
+  "finish_reason": null
+}

@@ -1,0 +1,28 @@
+{
+  "core": {
+    "tests": 131,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "app": {
+    "tests": 115,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 149
+  },
+  "frontend": {
+    "tests": 64,
+    "failures": 0
+  },
+  "staticAssertions": 283,
+  "apk": {
+    "v2Signature": true,
+    "zipAlignmentKiB": 16,
+    "alignmentPassed": true
+  }
+}

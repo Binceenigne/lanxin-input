@@ -1,0 +1,166 @@
+{
+  "label": "delivery-screen-192",
+  "sourceCommit": "d4950014e92e4282795d455773ee30a817491fd9",
+  "sourceDirty": true,
+  "apkSha256": "d274eb3920baf00a1d190043ad32cbb3e71265d0f89c18442140896d37843616",
+  "jniSha256": "439a55e776d9f5ad744d9ac1930cb6c6a2f98eaaa5cd1aa526eaebe86b1fda87",
+  "measurement": {
+    "schema": 1,
+    "route": "screen",
+    "length": 192,
+    "cadence_ms": 0,
+    "grammar_verified": true,
+    "abi": "x86_64",
+    "jni_initials_ms": {
+      "count": 192,
+      "p50": 65.148703,
+      "p95": 121.081232,
+      "max": 133.900317,
+      "mean": 64.29206057812503
+    },
+    "runs": [
+      {
+        "fixture": "initials",
+        "round": 0,
+        "count": 193,
+        "pace_ms": 10,
+        "dispatch_ms": {
+          "count": 193,
+          "p50": 0.843696,
+          "p95": 1.47605,
+          "max": 3.111352,
+          "mean": 0.92530021761658
+        },
+        "widget_ack_ms": {
+          "count": 193,
+          "p50": 3.921634,
+          "p95": 5.888035,
+          "max": 7.131746,
+          "mean": 3.512143476683938
+        },
+        "native_ack_ms": {
+          "count": 193,
+          "p50": 98.692616,
+          "p95": 217.717035,
+          "max": 255.772948,
+          "mean": 105.06945251813475
+        },
+        "main_queue_ms": {
+          "count": 193,
+          "p50": 0.063848,
+          "p95": 1.595317,
+          "max": 2.653666,
+          "mean": 0.24536478238341972
+        },
+        "widget_from_request_ms": {
+          "count": 193,
+          "p50": 4.000226,
+          "p95": 6.58004,
+          "max": 8.038474,
+          "mean": 3.7575082590673583
+        },
+        "marker_widget_ms": 5.290962,
+        "marker_native_ms": 76.030327,
+        "marker_widget_from_request_ms": 6.407279,
+        "last_widget_ms": 1.233471,
+        "last_native_ms": 179.961803,
+        "native_passes": 62,
+        "fast_batches": 36,
+        "batch_sizes": {
+          "count": 62,
+          "p50": 2,
+          "p95": 8,
+          "max": 10,
+          "mean": 3.1129032258064515
+        },
+        "native_batch_ms": {
+          "count": 62,
+          "p50": 24.576846,
+          "p95": 119.900196,
+          "max": 134.317757,
+          "mean": 38.431490467741924
+        },
+        "native_work_total_ms": 2382.752409,
+        "native_cpu_ms": {
+          "count": 62,
+          "p50": 24.25887,
+          "p95": 118.32738,
+          "max": 132.889028,
+          "mean": 37.72741633870967
+        },
+        "native_cpu_total_ms": 2339.0998130000003
+      },
+      {
+        "fixture": "natural",
+        "round": 0,
+        "count": 193,
+        "pace_ms": 10,
+        "dispatch_ms": {
+          "count": 193,
+          "p50": 1.214429,
+          "p95": 1.990998,
+          "max": 3.988219,
+          "mean": 1.279999492227979
+        },
+        "widget_ack_ms": {
+          "count": 193,
+          "p50": 3.512734,
+          "p95": 5.743999,
+          "max": 6.661864,
+          "mean": 3.3091494715025904
+        },
+        "native_ack_ms": {
+          "count": 193,
+          "p50": 12.664372,
+          "p95": 19.0856,
+          "max": 23.304586,
+          "mean": 12.308721621761652
+        },
+        "main_queue_ms": {
+          "count": 193,
+          "p50": 0.158064,
+          "p95": 2.315953,
+          "max": 6.587257,
+          "mean": 0.6001608860103628
+        },
+        "widget_from_request_ms": {
+          "count": 193,
+          "p50": 3.96127,
+          "p95": 6.959911,
+          "max": 9.442597,
+          "mean": 3.9093103575129557
+        },
+        "marker_widget_ms": 5.530309,
+        "marker_native_ms": 15.249122,
+        "marker_widget_from_request_ms": 7.166544,
+        "last_widget_ms": 4.863838,
+        "last_native_ms": 19.564085,
+        "native_passes": 193,
+        "fast_batches": 0,
+        "batch_sizes": {
+          "count": 193,
+          "p50": 1,
+          "p95": 1,
+          "max": 1,
+          "mean": 1
+        },
+        "native_batch_ms": {
+          "count": 193,
+          "p50": 7.7634,
+          "p95": 11.92943,
+          "max": 15.120143,
+          "mean": 6.905310533678759
+        },
+        "native_work_total_ms": 1332.7249329999995,
+        "native_cpu_ms": {
+          "count": 193,
+          "p50": 7.415693,
+          "p95": 11.704613,
+          "max": 14.676217,
+          "mean": 6.541317393782381
+        },
+        "native_cpu_total_ms": 1262.4742569999999
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "probe": "qwen_asr_session_update_without_audio",
+  "ready": true,
+  "finished": true,
+  "events": [
+    "session.created",
+    "session.updated",
+    "session.finished"
+  ],
+  "handshake": 101,
+  "model_match": true,
+  "elapsed_ms": 2328
+}

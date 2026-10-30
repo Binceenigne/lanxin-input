@@ -1,0 +1,85 @@
+{
+  "label": "baseline-screen-96-p10",
+  "sourceCommit": "c743471c635862d9b9bd6cfa1752c27f137244bc",
+  "sourceDirty": true,
+  "apkSha256": "4b3207a05e667ce1f30dd8e6960161619fc29259e965fe61c6f8714439b605d6",
+  "jniSha256": "10257eecff7a7136f7bd7890fbbe9895578d69bc634d7ab26bad07486588defe",
+  "measurement": {
+    "schema": 1,
+    "route": "screen",
+    "length": 96,
+    "grammar_verified": true,
+    "abi": "x86_64",
+    "jni_initials_ms": {
+      "count": 96,
+      "p50": 65.878892,
+      "p95": 130.888617,
+      "max": 144.292834,
+      "mean": 69.96716133333334
+    },
+    "runs": [
+      {
+        "fixture": "initials",
+        "round": 0,
+        "count": 97,
+        "pace_ms": 10,
+        "dispatch_ms": {
+          "count": 97,
+          "p50": 0.311002,
+          "p95": 1.023814,
+          "max": 2.71544,
+          "mean": 0.4334119587628866
+        },
+        "widget_ack_ms": {
+          "count": 97,
+          "p50": 1313.877932,
+          "p95": 5394.049432,
+          "max": 5931.963,
+          "mean": 1878.8797598453605
+        },
+        "native_ack_ms": {
+          "count": 97,
+          "p50": 1313.877932,
+          "p95": 5394.049432,
+          "max": 5931.963,
+          "mean": 1878.8797598453605
+        },
+        "marker_widget_ms": 1313.877932,
+        "marker_native_ms": 1313.877932,
+        "last_widget_ms": 5931.963,
+        "last_native_ms": 5931.963
+      },
+      {
+        "fixture": "natural",
+        "round": 0,
+        "count": 97,
+        "pace_ms": 10,
+        "dispatch_ms": {
+          "count": 97,
+          "p50": 0.389117,
+          "p95": 3.520414,
+          "max": 12.664189,
+          "mean": 0.9410459278350518
+        },
+        "widget_ack_ms": {
+          "count": 97,
+          "p50": 25.627955,
+          "p95": 59.820304,
+          "max": 67.058828,
+          "mean": 30.048614917525786
+        },
+        "native_ack_ms": {
+          "count": 97,
+          "p50": 25.627955,
+          "p95": 59.820304,
+          "max": 67.058828,
+          "mean": 30.048614917525786
+        },
+        "marker_widget_ms": 36.742789,
+        "marker_native_ms": 36.742789,
+        "last_widget_ms": 57.023009,
+        "last_native_ms": 57.023009
+      }
+    ]
+  }
+}

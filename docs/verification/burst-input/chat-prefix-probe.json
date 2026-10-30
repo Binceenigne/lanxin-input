@@ -1,0 +1,24 @@
+{
+  "host": "work.easyclin.cn",
+  "api": "/chat/completions",
+  "checks": [
+    {
+      "variant": "chat",
+      "status": 200,
+      "elapsed_ms": 1922,
+      "output_chars": 4,
+      "has_newline": false,
+      "echoes_prefix": false,
+      "finish_reason": "stop"
+    },
+    {
+      "variant": "chat_prefix",
+      "status": 400,
+      "elapsed_ms": 1594,
+      "output_chars": 0,
+      "has_newline": false,
+      "echoes_prefix": false,
+      "finish_reason": null
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+[
+  {
+    "kind": "no_suffix",
+    "model": "deepseek-v4.1-flash-1017",
+    "path": "/compatible-mode/v1/completions",
+    "http": 400,
+    "errorCode": "invalid_parameter_error",
+    "messageTerms": [
+      "model"
+    ],
+    "parameter": null,
+    "elapsedMs": 2012.61
+  },
+  {
+    "kind": "nonempty_suffix",
+    "model": "deepseek-v4.1-flash-1017",
+    "path": "/compatible-mode/v1/completions",
+    "http": 400,
+    "errorCode": "invalid_parameter_error",
+    "messageTerms": [
+      "model"
+    ],
+    "parameter": null,
+    "elapsedMs": 1409.94
+  }
+]

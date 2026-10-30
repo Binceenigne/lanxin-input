@@ -1,0 +1,40 @@
+[
+  {
+    "origin": "https://dashscope.aliyuncs.com",
+    "path": "/models",
+    "model": null,
+    "http": 200,
+    "elapsedMs": 1518.07,
+    "errorCode": "",
+    "deepseekModels": [
+      "vanchin/deepseek-v4.1-flash-1017",
+      "deepseek-v4.1-flash-1017",
+      "vanchin/deepseek-v4.1-flash",
+      "deepseek-v4.1-flash",
+      "vanchin/deepseek-v4-pro",
+      "vanchin/deepseek-v4-pro-0813",
+      "deepseek-v4-pro-0813",
+      "deepseek-v4-flash-0731",
+      "deepseek-v4-pro",
+      "vanchin/deepseek-v3.1-terminus",
+      "vanchin/deepseek-v3",
+      "vanchin/deepseek-r1",
+      "vanchin/deepseek-ocr",
+      "vanchin/deepseek-v3.2-think",
+      "siliconflow/deepseek-v3.2",
+      "siliconflow/deepseek-v3.1-terminus",
+      "siliconflow/deepseek-v3-0324",
+      "siliconflow/deepseek-r1-0528",
+      "deepseek-r1-distill-llama-70b",
+      "deepseek-r1-distill-qwen-1.5b"
+    ]
+  },
+  {
+    "origin": "https://dashscope.aliyuncs.com",
+    "path": "/completions",
+    "model": "deepseek-v4.1-flash",
+    "http": 404,
+    "elapsedMs": 1479.62,
+    "errorCode": "model_not_supported"
+  }
+]

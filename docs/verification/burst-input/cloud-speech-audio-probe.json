@@ -1,0 +1,27 @@
+{
+  "probe": "qwen_asr_official_zh_fixture",
+  "fixtureSha256": "b77f1794fe374a0ba1ee1dc458bfaf9349496cbbfc32780c50ba3c5a7ad8e373",
+  "ready": true,
+  "finished": true,
+  "eventCounts": {
+    "session.created": 1,
+    "session.updated": 1,
+    "input_audio_buffer.speech_started": 1,
+    "conversation.item.created": 1,
+    "conversation.item.input_audio_transcription.text": 22,
+    "input_audio_buffer.speech_stopped": 1,
+    "input_audio_buffer.committed": 1,
+    "conversation.item.input_audio_transcription.completed": 1,
+    "session.finished": 1
+  },
+  "finalSegments": 1,
+  "nonemptyFinalSegments": 1,
+  "finalChars": 14,
+  "emotionLabels": [
+    "neutral"
+  ],
+  "audioMs": 5592,
+  "handshake": 101,
+  "modelMatch": true,
+  "elapsedMs": 9250
+}

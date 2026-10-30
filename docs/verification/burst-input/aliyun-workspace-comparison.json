@@ -1,0 +1,127 @@
+{
+  "host": "configured-workspace.cn-beijing.maas.aliyuncs.com",
+  "checks": [
+    {
+      "model": "qwen3.8-flash",
+      "kind": "fim",
+      "round": 0,
+      "path": "/completions",
+      "http": 400,
+      "errorCode": "invalid_parameter_error",
+      "totalMs": 1368.2,
+      "firstTextMs": null,
+      "textChars": 0,
+      "hasLineBreak": false,
+      "echoesPrefix": false,
+      "fixedFillPassed": false
+    },
+    {
+      "model": "deepseek-v4.1-flash",
+      "kind": "fim",
+      "round": 0,
+      "path": "/completions",
+      "http": 400,
+      "errorCode": "invalid_parameter_error",
+      "totalMs": 1385.37,
+      "firstTextMs": null,
+      "textChars": 0,
+      "hasLineBreak": false,
+      "echoesPrefix": false,
+      "fixedFillPassed": false
+    },
+    {
+      "model": "qwen3.8-flash",
+      "kind": "chat",
+      "round": 0,
+      "path": "/chat/completions",
+      "http": 200,
+      "sse": true,
+      "finish": "stop",
+      "totalMs": 2237.13,
+      "firstTextMs": 2169.29,
+      "textChars": 5,
+      "hasLineBreak": false,
+      "echoesPrefix": false
+    },
+    {
+      "model": "deepseek-v4.1-flash",
+      "kind": "chat",
+      "round": 0,
+      "path": "/chat/completions",
+      "http": 200,
+      "sse": true,
+      "finish": "stop",
+      "totalMs": 1720.95,
+      "firstTextMs": 1596.88,
+      "textChars": 7,
+      "hasLineBreak": false,
+      "echoesPrefix": false
+    },
+    {
+      "model": "deepseek-v4.1-flash",
+      "kind": "chat",
+      "round": 1,
+      "path": "/chat/completions",
+      "http": 200,
+      "sse": true,
+      "finish": "stop",
+      "totalMs": 1785.47,
+      "firstTextMs": 1647.33,
+      "textChars": 7,
+      "hasLineBreak": false,
+      "echoesPrefix": false
+    },
+    {
+      "model": "qwen3.8-flash",
+      "kind": "chat",
+      "round": 1,
+      "path": "/chat/completions",
+      "http": 200,
+      "sse": true,
+      "finish": "stop",
+      "totalMs": 1622.25,
+      "firstTextMs": 1586.06,
+      "textChars": 5,
+      "hasLineBreak": false,
+      "echoesPrefix": false
+    },
+    {
+      "model": "qwen3.8-flash",
+      "kind": "chat",
+      "round": 2,
+      "path": "/chat/completions",
+      "http": 200,
+      "sse": true,
+      "finish": "stop",
+      "totalMs": 1609.81,
+      "firstTextMs": 1548.17,
+      "textChars": 5,
+      "hasLineBreak": false,
+      "echoesPrefix": false
+    },
+    {
+      "model": "deepseek-v4.1-flash",
+      "kind": "chat",
+      "round": 2,
+      "path": "/chat/completions",
+      "http": 200,
+      "sse": true,
+      "finish": "stop",
+      "totalMs": 2060.28,
+      "firstTextMs": 1954.27,
+      "textChars": 7,
+      "hasLineBreak": false,
+      "echoesPrefix": false
+    }
+  ],
+  "summary": {
+    "qwen3.8-flash": {
+      "successfulChatSamples": 3,
+      "medianFirstTextMs": 1586.06
+    },
+    "deepseek-v4.1-flash": {
+      "successfulChatSamples": 3,
+      "medianFirstTextMs": 1647.33
+    }
+  }
+}

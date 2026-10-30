@@ -1,0 +1,85 @@
+{
+  "label": "preview-screen-96-p10",
+  "sourceCommit": "c743471c635862d9b9bd6cfa1752c27f137244bc",
+  "sourceDirty": true,
+  "apkSha256": "558a9792d4cd5e6f849c9c1abaf28ce91d126e449f40d38f4a5f342c3368e250",
+  "jniSha256": "10257eecff7a7136f7bd7890fbbe9895578d69bc634d7ab26bad07486588defe",
+  "measurement": {
+    "schema": 1,
+    "route": "screen",
+    "length": 96,
+    "grammar_verified": true,
+    "abi": "x86_64",
+    "jni_initials_ms": {
+      "count": 96,
+      "p50": 74.746407,
+      "p95": 161.084206,
+      "max": 174.998483,
+      "mean": 81.19053364583334
+    },
+    "runs": [
+      {
+        "fixture": "initials",
+        "round": 0,
+        "count": 97,
+        "pace_ms": 10,
+        "dispatch_ms": {
+          "count": 97,
+          "p50": 2.103694,
+          "p95": 9.938619,
+          "max": 81.953226,
+          "mean": 3.8871998350515455
+        },
+        "widget_ack_ms": {
+          "count": 97,
+          "p50": 5.361064,
+          "p95": 9.999807,
+          "max": 82.369903,
+          "mean": 6.303617628865979
+        },
+        "native_ack_ms": {
+          "count": 97,
+          "p50": 1689.435314,
+          "p95": 6856.549874,
+          "max": 7380.333081,
+          "mean": 2378.7031945773188
+        },
+        "marker_widget_ms": 5.644216,
+        "marker_native_ms": 1689.435314,
+        "last_widget_ms": 3.513197,
+        "last_native_ms": 7380.333081
+      },
+      {
+        "fixture": "natural",
+        "round": 0,
+        "count": 97,
+        "pace_ms": 10,
+        "dispatch_ms": {
+          "count": 97,
+          "p50": 2.100257,
+          "p95": 8.285383,
+          "max": 19.839402,
+          "mean": 3.03944037113402
+        },
+        "widget_ack_ms": {
+          "count": 97,
+          "p50": 4.455412,
+          "p95": 10.936441,
+          "max": 20.497813,
+          "mean": 5.11508681443299
+        },
+        "native_ack_ms": {
+          "count": 97,
+          "p50": 17.320989,
+          "p95": 56.18684,
+          "max": 71.840238,
+          "mean": 22.05816764948453
+        },
+        "marker_widget_ms": 2.381459,
+        "marker_native_ms": 15.189414,
+        "last_widget_ms": 2.532873,
+        "last_native_ms": 56.18684
+      }
+    ]
+  }
+}
