@@ -8,6 +8,32 @@ object AiSuggestionRules {
     private val englishPhrase = Regex("[A-Za-z]+(?:['’][A-Za-z]+)?(?:-[A-Za-z]+)*(?: [A-Za-z]+(?:['’][A-Za-z]+)?(?:-[A-Za-z]+)*){0,3}")
     private val spaces = Regex("[\\s\\p{Zs}]+")
 
+    /** Check raw deltas before sanitizing: a removed control must not hide a malformed line. */
+    fun completionShape(text: CharSequence): Boolean {
+        var spaces = 0
+        for (character in text) {
+            if ((Character.isISOControl(character) && character != '\t') ||
+                character in "\u2028\u2029") return false
+            spaces = if (horizontalSpace(character)) spaces + 1 else 0
+            if (spaces > 3) return false
+        }
+        return true
+    }
+
+    /** A completion is an appendable suffix; never repair an echoed prompt into an answer. */
+    fun completion(text: String, maxChars: Int, source: String = ""): String? {
+        if (!completionShape(text)) return null
+        val body = AiContracts.boundedText(text, maxChars) ?: return null
+        val original = source.trim()
+        if (original.codePointCount(0, original.length) >= 4 && body.startsWith(original)) return null
+        // Preserve the model's English word boundary without inventing an extra space.
+        val result = text.takeWhile(::horizontalSpace) + body
+        return result.takeIf { it.codePointCount(0, it.length) <= maxChars }
+    }
+
+    private fun horizontalSpace(character: Char): Boolean = character == '\t' ||
+        Character.getType(character) == Character.SPACE_SEPARATOR.toInt()
+
     /** A predicted phrase is a standalone item, never an inline-completion suffix or a sentence. */
     fun phrase(text: String, language: String = "zh"): String? {
         if (text.any { Character.isISOControl(it) || it in "\u0085\u2028\u2029" }) return null

@@ -61,6 +61,8 @@ class SettingsWebContainer(
     private lateinit var web: WebView
     private val root = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
     private var destroyed = false
+    private var editorFocusRevision = 0
+    private var documentEditorFocused = false
     val appIcons=InstalledAppIcons(activity.applicationContext)
     var loaded = false; private set
     var imeVisible = false; private set
@@ -186,6 +188,23 @@ class SettingsWebContainer(
     private fun blocked() = WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
     fun evaluate(script: String) {
         if (!destroyed && loaded && ::web.isInitialized && isPage(web.url.orEmpty())) web.evaluateJavascript(script, null)
+    }
+    /** Only focus ownership crosses this bridge; no field value or keystroke is read. */
+    fun editorFocusChanged(editing:Boolean) { editorFocusRevision++; documentEditorFocused=editing }
+    val editingDocument get()=documentEditorFocused
+    fun withDocumentEditorFocus(action:(Boolean)->Unit) {
+        if(destroyed || !loaded || !::web.isInitialized || !isPage(web.url.orEmpty()))return
+        val revision=editorFocusRevision
+        web.evaluateJavascript("(()=>{const e=document.activeElement;if(!e||e.disabled||e.readOnly)return false;return e.isContentEditable||e.tagName==='TEXTAREA'||(e.tagName==='INPUT'&&['text','search','email','url','tel','password','number'].includes(e.type))})()") {value->
+            if(destroyed || !loaded)return@evaluateJavascript
+            // A pointer/focus event newer than the query wins over the queued result.
+            if(revision==editorFocusRevision)documentEditorFocused=value=="true"
+            action(documentEditorFocused)
+        }
+    }
+    fun showDocumentKeyboard() {
+        if(!destroyed && documentEditorFocused && ::web.isInitialized && web.hasFocus())
+            activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(web,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
     }
     fun appearance(dark: Boolean) {
         val color = Color.parseColor(if (dark) "#282c34" else "#eff1f5")

@@ -58,6 +58,39 @@ class AiInteractionTest {
             instrumentation.runOnMainSync {touch(enter,MotionEvent.ACTION_UP,down);assertEquals(listOf("ai_refresh"),actions)}
         }
     }
+    @Test fun aDisappearingGhostCannotTurnTheAcceptanceTapIntoANewline(){
+        val actions=mutableListOf<String>()
+        withRoot({actions+=it}){root->InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            root.setGhostAvailable(true)
+            val enter=descendants(root).filterIsInstance<KeyView>().single {it.spec.action=="enter"}
+            var down=SystemClock.uptimeMillis();touch(enter,MotionEvent.ACTION_DOWN,down)
+            root.setGhostAvailable(false);touch(enter,MotionEvent.ACTION_UP,down)
+            assertTrue("A canceled suggestion dispatched Enter",actions.isEmpty())
+            down=SystemClock.uptimeMillis();touch(enter,MotionEvent.ACTION_DOWN,down);touch(enter,MotionEvent.ACTION_UP,down)
+            assertEquals(listOf("enter"),actions)
+        }}
+    }
+    @Test fun aReplacementGhostRequiresAFreshAcceptanceTap(){
+        val actions=mutableListOf<String>()
+        withRoot({actions+=it}){root->InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            root.setGhostAvailable(true)
+            val enter=descendants(root).filterIsInstance<KeyView>().single {it.spec.action=="enter"}
+            var down=SystemClock.uptimeMillis();touch(enter,MotionEvent.ACTION_DOWN,down)
+            root.setGhostAvailable(false);root.setGhostAvailable(true);touch(enter,MotionEvent.ACTION_UP,down)
+            assertTrue("The first press adopted a replacement suggestion",actions.isEmpty())
+            down=SystemClock.uptimeMillis();touch(enter,MotionEvent.ACTION_DOWN,down);touch(enter,MotionEvent.ACTION_UP,down)
+            assertEquals(listOf("accept_ai"),actions)
+        }}
+    }
+    @Test fun aGhostArrivingDuringAnEnterPressCannotBeAcceptedOnRelease(){
+        val actions=mutableListOf<String>()
+        withRoot({actions+=it}){root->InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val enter=descendants(root).filterIsInstance<KeyView>().single {it.spec.action=="enter"}
+            val down=SystemClock.uptimeMillis();touch(enter,MotionEvent.ACTION_DOWN,down)
+            root.setGhostAvailable(true);touch(enter,MotionEvent.ACTION_UP,down)
+            assertTrue("A result arriving after DOWN was implicitly accepted",actions.isEmpty())
+        }}
+    }
     private fun descendants(view:View):List<View> = listOf(view)+(if(view is ViewGroup)(0 until view.childCount).flatMap {descendants(view.getChildAt(it))}else emptyList())
     private fun layout(root:KeyboardRoot){
         root.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(2400,View.MeasureSpec.AT_MOST))

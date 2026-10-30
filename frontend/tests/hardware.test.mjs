@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {hardwareDefaults,hardwareKey,hardwareLayout,hardwareRanges} from '../src/hardware.ts'
 
 test('external layouts have independent candidate and syllable preferences',()=>{
@@ -24,4 +25,10 @@ test('external setting defaults stay within the agreed native ranges',()=>{
  assert.deepEqual(hardwareRanges.MaxLength,[8,120])
  assert.equal(hardwareLayout('card'),'card')
  assert.equal(hardwareLayout('unknown'),'strip')
+})
+
+test('peripheral settings cannot write the screen keyboard syllable preference',()=>{
+ const component=readFileSync(new URL('../src/components/HardwareKeyboardSettings.vue',import.meta.url),'utf8')
+ assert.doesNotMatch(component,/\bname=["']screenPreeditLocation["']/)
+ assert.match(component,/:name="key\('PreeditLocation'\)"/)
 })

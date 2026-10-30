@@ -171,7 +171,7 @@ class CompletionClientTest {
             assertEquals(AiPrompts.system(AiPrompts.Task.valueOf(task.name), "zh", 100), system.getString("content"))
             assertFalse(system.getString("content").contains(hints))
             assertFalse(system.getString("content").contains(spelling))
-            val user = messages.getJSONObject(1)
+            val user = messages.getJSONObject(messages.length() - 1)
             assertEquals("user", user.getString("role"))
             val payload = JSONObject(user.getString("content"))
             assertEquals(source, payload.getString("input"))
@@ -288,6 +288,37 @@ class CompletionClientTest {
             assertTrue(events.terminal() is CompletionClient.Event.Error)
             assertFalse(events.events.any {it is CompletionClient.Event.Text&&it.done})
         }
+    }
+
+    @Test fun completionRejectsSeparatorsAndWhitespaceFloodsAcrossSseDeltas() {
+        val engine = client()
+        for (ending in listOf("\nnext", "\rnext", "\u000bnext", "\u000cnext", "\u0085next", "\u2028next", "\u2029next", "  next")) {
+            server.enqueue(stream(frame("valid  ") + frame(ending) + frame(finish = "stop") + "data: [DONE]\n\n"))
+            val events = Recorder()
+            engine.requestWork(config, work.copy(task = CompletionClient.Task.COMPLETE), events::emit)
+            assertTrue(events.terminal() is CompletionClient.Event.Error)
+            assertFalse(events.events.any { it is CompletionClient.Event.Text && it.done })
+            assertTrue(events.events.filterIsInstance<CompletionClient.Event.Text>().all {
+                me.djyx.modularime.core.AiSuggestionRules.completionShape(it.text)
+            })
+        }
+    }
+
+    @Test fun completionUsesSuffixExamplesAndRejectsAnEchoedQuestionInsteadOfAcceptingItsAnswer() {
+        val source = "这个表达是什么意思"
+        server.enqueue(success(source + "：这是一个常见说法。"))
+        val events = Recorder()
+        client().requestWork(config, work.copy(context = source, input = "", task = CompletionClient.Task.COMPLETE), events::emit)
+        assertEquals(CompletionClient.Event.Error("补全结果不符合单行续写要求；本次结果不可采用"), events.terminal())
+        assertFalse(events.events.any { it is CompletionClient.Event.Text && it.done })
+        val request = server.takeRequest(2, TimeUnit.SECONDS)!!
+        assertEquals("/v1/chat/completions", request.path)
+        val messages = JSONObject(request.body.readUtf8()).getJSONArray("messages")
+        assertEquals(6, messages.length())
+        assertEquals("assistant", messages.getJSONObject(2).getString("role"))
+        assertEquals("，你能举个例子吗？", messages.getJSONObject(2).getString("content"))
+        assertEquals("assistant", messages.getJSONObject(4).getString("role"))
+        assertEquals(source, JSONObject(messages.getJSONObject(5).getString("content")).getString("context"))
     }
 
     @Test fun imageAndEnabledEffortAreEncodedInProviderFormat() {

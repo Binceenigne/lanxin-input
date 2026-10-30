@@ -30,6 +30,7 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
     internal fun setCapInsets(x:Float,y:Float){capInsetX=x;capInsetY=y}
     fun capBounds()=RectF(capInsetX,capInsetY,width-capInsetX,height-capInsetY)
     var aiGhostAvailable=false;private set
+    private var ghostChangedDuringPress=false
     private var baseDescription=""
     private var surfaceBase=theme.fill
     private var surfaceColor=theme.canvas
@@ -65,7 +66,7 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
     private val repeat=object:Runnable {override fun run(){if(pointer<0)return;repeated=true;action("backspace");feedback.tap(this@KeyView);h.postDelayed(this,65)}}
     private val hold=Runnable {if(pointer>=0 && !flick && !movedCursor && spec.hint.isNotEmpty()){held=true;flick=true;feedback.tap(this,"flick");invalidate()}}
     private val voiceHold=Runnable {if(pointer>=0 && !movedCursor && !flick){held=true;feedback.tap(this,"flick");action("voice")}}
-    private val ghostHold=Runnable {if(pointer>=0 && aiGhostAvailable && !movedCursor && !flick){held=true;feedback.tap(this,"ai_trigger");action("ai_refresh")}}
+    private val ghostHold=Runnable {if(pointer>=0 && aiGhostAvailable && !ghostChangedDuringPress && !movedCursor && !flick){held=true;feedback.tap(this,"ai_trigger");action("ai_refresh")}}
     init {
         isClickable=spec.action!="spacer";isFocusable=isClickable
         if(spec.action=="menu")setOnLongClickListener {feedback.tap(this,"ai_trigger");action("ai_key");true}
@@ -78,7 +79,9 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
         updatePaintTokens()
     }
     fun setGhostAvailable(available:Boolean){
-        aiGhostAvailable=available && spec.action=="enter"
+        val next=available && spec.action=="enter"
+        if(pointer>=0 && next!=aiGhostAvailable)ghostChangedDuringPress=true
+        aiGhostAvailable=next
         if(!aiGhostAvailable)h.removeCallbacks(ghostHold)
         if(spec.action=="enter")contentDescription=if(aiGhostAvailable)"采用 AI 建议，长按刷新"else baseDescription
         invalidate()
@@ -141,12 +144,14 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
         p.color=glyphColor
         val center=if(spec.hint.isNotEmpty())height*.60f else height*.53f
         if(spec.action=="language"){
+            val languageSave=c.save();c.scale(.85f,.85f,width/2f,center)
             val english=spec.label.startsWith("英");val sizes=floatArrayOf(if(english)13f else 20f,12f,if(english)20f else 13f)
             val labels=listOf("中","/","英");val widths=labels.mapIndexed {i,s->p.textSize=sizes[i]*d;p.measureText(s)}
             var x=(width-widths.sum())/2f;p.textAlign=Paint.Align.LEFT
             val languageColor=p.color
             labels.forEachIndexed {i,s->p.textSize=sizes[i]*d;p.color=languageColor;p.alpha=if(i==1 || (i==0&&english) || (i==2&&!english))145 else 255;c.drawText(s,x,center+7*d,p);x+=widths[i]}
             p.alpha=255;p.textAlign=Paint.Align.CENTER
+            c.restoreToCount(languageSave)
         }
         else if(spec.icon.isNotEmpty() || aiGhostAvailable){
             if(spec.action in setOf("shift","english_word") && !isSelected)p.alpha=145
@@ -169,7 +174,7 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
         if(!isEnabled||!isClickable)return false
         if(gestureDelegate?.invoke(e)==true)return true
         when(e.actionMasked) {
-            MotionEvent.ACTION_DOWN->{pointer=e.getPointerId(0);downX=e.x;downY=e.y;cursorX=e.x;flick=false;held=false;repeated=false;movedCursor=false;aiCharge=0f;aiPulse=0;aiDownAt=android.os.SystemClock.uptimeMillis();transition(1f);feedback.tap(this);parent.requestDisallowInterceptTouchEvent(true)
+            MotionEvent.ACTION_DOWN->{pointer=e.getPointerId(0);downX=e.x;downY=e.y;cursorX=e.x;flick=false;held=false;repeated=false;movedCursor=false;ghostChangedDuringPress=false;aiCharge=0f;aiPulse=0;aiDownAt=android.os.SystemClock.uptimeMillis();transition(1f);feedback.tap(this);parent.requestDisallowInterceptTouchEvent(true)
                 if(aiGhostAvailable)h.postDelayed(ghostHold,500)else if(spec.action=="menu")h.post(aiHold)else if(spec.action=="backspace")h.postDelayed(repeat,360)else if(spec.action=="space")h.postDelayed(voiceHold,450)else if(spec.hint.isNotEmpty() && prefs.flag("longPressHints",true))h.postDelayed(hold,420);return true}
             MotionEvent.ACTION_POINTER_DOWN->{/* Second fingers do not change this key's ownership. */return true}
             MotionEvent.ACTION_MOVE->{val i=e.findPointerIndex(pointer);if(i<0)return true;val x=e.getX(i);val y=e.getY(i)
@@ -185,6 +190,9 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
             MotionEvent.ACTION_POINTER_UP->{if(e.getPointerId(e.actionIndex)==pointer){h.removeCallbacksAndMessages(null);pointer=-1;aiCharge=0f;flick=false;transition(0f)};return true}
             MotionEvent.ACTION_UP->{if(pointer<0)return true;val dx=e.x-downX;val dy=e.y-downY;h.removeCallbacksAndMessages(null);pointer=-1;aiCharge=0f;transition(0f)
                 if(!repeated && !movedCursor) {
+                    // A press belongs to the action visible at DOWN. A disappearing or
+                    // arriving suggestion cannot turn it into Enter or adopt a new result.
+                    if(spec.action=="enter" && ghostChangedDuringPress)return true
                     // Refresh removes the old ghost before this finger is released.
                     if(held && spec.action in setOf("enter","space","menu"))return true
                     if(flick || held)action("literal:"+spec.hint)
@@ -197,7 +205,7 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
     override fun performClick():Boolean {if(!isEnabled)return false;super.performClick();action(if(aiGhostAvailable)"accept_ai"else spec.action);return true}
     fun resetTransientState(){
         h.removeCallbacksAndMessages(null);animate().cancel();pointer=-1;held=false;flick=false;repeated=false;movedCursor=false
-        visual=0f;aiCharge=0f;aiPulse=0;scaleX=1f;scaleY=1f;isPressed=false;invalidate()
+        visual=0f;aiCharge=0f;aiPulse=0;ghostChangedDuringPress=false;scaleX=1f;scaleY=1f;isPressed=false;invalidate()
     }
     override fun onDetachedFromWindow(){gestureCleanup?.invoke();resetTransientState();super.onDetachedFromWindow()}
 }

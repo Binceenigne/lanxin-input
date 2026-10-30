@@ -6,6 +6,8 @@ import android.view.inputmethod.InputMethodManager
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.KeyEvent
+import android.view.InputDevice
 import android.view.View
 import android.view.ViewGroup
 import android.view.inspector.WindowInspector
@@ -65,6 +67,21 @@ class AppEditorConnectionTest {
         SystemClock.sleep(12)
     }
     private fun settled(){waitFor("Actual Rime did not drain its ordered input queue"){val ime=keyboard()!!.context as ModularImeService;field<Int>(ime,"nativePending")==0&&field<Boolean>(ime,"engineAvailable")}}
+    private fun waitDocument(scenario:ActivityScenario<MainActivity>,label:String,script:String){
+        val deadline=SystemClock.uptimeMillis()+10000
+        while(SystemClock.uptimeMillis()<deadline){if(evaluate(scenario,script)=="true")return;SystemClock.sleep(30)}
+        fail(label)
+    }
+    private fun touchDocument(scenario:ActivityScenario<MainActivity>,selector:String){
+        val bounds=JSONObject(evaluate(scenario,"(()=>{const el=document.querySelector(${JSONObject.quote(selector)});el.scrollIntoView({block:'center'});const r=el.getBoundingClientRect();return {x:r.left+Math.min(30,r.width/2),y:r.top+r.height/2,width:innerWidth}})()"))
+        var x=0f;var y=0f
+        scenario.onActivity {activity->val web=descendants(activity.window.decorView).filterIsInstance<WebView>().single();val at=IntArray(2);web.getLocationOnScreen(at);val scale=web.width/bounds.getDouble("width");x=(at[0]+bounds.getDouble("x")*scale).toFloat();y=(at[1]+bounds.getDouble("y")*scale).toFloat()}
+        val down=SystemClock.uptimeMillis()
+        for(action in listOf(MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP)){
+            val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,x,y,0)
+            try{instrumentation.sendPointerSync(event)}finally{event.recycle()}
+        }
+    }
     private fun appearanceControlsKeepTheTextEditor(scenario:ActivityScenario<MainActivity>){
         val deadline=SystemClock.uptimeMillis()+10000
         while(SystemClock.uptimeMillis()<deadline&&evaluate(scenario,"!!document.querySelector('.texture-choice')")!="true")SystemClock.sleep(30)
@@ -261,6 +278,48 @@ class AppEditorConnectionTest {
             instrumentation.runOnMainSync {val edit=prefs.raw.edit();missing.forEach(edit::remove);saved.forEach{(key,value)->when(value){is String->edit.putString(key,value);is Boolean->edit.putBoolean(key,value);is Int->edit.putInt(key,value)}};edit.commit()}
         }
     }
+    @Test fun appearanceThemeIntentionKeepsItsFirstTouchScreenAndPhysicalInput(){
+        assumeTrue("Run the real own-app editor replay explicitly",InstrumentationRegistry.getArguments().getString("appEditorReplay")=="true")
+        val context=instrumentation.targetContext;val prefs=AppPrefs(context)
+        val keys=setOf("onboardingVersion","aiConsent","learning","mode","englishWordMode")
+        val saved=prefs.raw.all.filterKeys {it in keys};val missing=keys-saved.keys
+        var scenario:ActivityScenario<MainActivity>?=null
+        try {
+            instrumentation.runOnMainSync {prefs.raw.edit().putInt("onboardingVersion",2).putBoolean("aiConsent",false).putBoolean("learning",false).putBoolean("englishWordMode",false).putString("mode","EN26").commit()}
+            val active=ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java).putExtra("page","appearance").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));scenario=active
+            waitFor("Appearance preview did not connect"){(keyboard()?.context as? ModularImeService)?.currentInputEditorInfo?.privateImeOptions=="lanxin.settings.preview"}
+            waitDocument(active,"Appearance tabs did not mount","!!document.querySelector('.studio-tabs button:nth-child(2)')")
+            evaluate(active,"document.querySelector('.studio-tabs button:nth-child(2)').click()")
+            SystemClock.sleep(250)
+            evaluate(active,"[...document.querySelectorAll('.create-theme-actions button')].find(e=>e.textContent.includes('万象生成')).click()")
+            waitDocument(active,"The real theme intention textarea did not mount","!!document.querySelector('#theme-intention')")
+            touchDocument(active,"#theme-intention")
+            assertEquals("The first touch did not focus the actual theme intention", "true",evaluate(active,"document.activeElement?.id==='theme-intention'"))
+            waitFor("The transparent preview stole the text InputConnection"){
+                val info=(keyboard()?.context as? ModularImeService)?.currentInputEditorInfo
+                info!=null&&info.privateImeOptions!="lanxin.settings.preview"&&info.inputType and InputType.TYPE_MASK_CLASS==InputType.TYPE_CLASS_TEXT
+            }
+            instrumentation.runOnMainSync {keyboard()!!.action("mode:EN26")}
+            key("a")
+            waitDocument(active,"The screen key did not write into the real theme intention","document.getElementById('theme-intention').value==='a'")
+            // A normal native layout/publication and window-focus callback may not switch editors.
+            active.onActivity {activity->activity.onWindowFocusChanged(true);activity.window.decorView.requestLayout()}
+            SystemClock.sleep(300)
+            assertEquals("true",evaluate(active,"document.activeElement?.id==='theme-intention'"))
+            val down=SystemClock.uptimeMillis()
+            for(action in listOf(KeyEvent.ACTION_DOWN,KeyEvent.ACTION_UP))instrumentation.sendKeySync(KeyEvent(down,down,action,KeyEvent.KEYCODE_B,0,0,0,0,0,InputDevice.SOURCE_KEYBOARD))
+            waitDocument(active,"Physical input did not reach the theme intention","document.getElementById('theme-intention').value==='ab'")
+            instrumentation.runOnMainSync {assertFalse("Physical input removed the screen appearance preview",keyboard()!!.hardwareMode);assertEquals(View.VISIBLE,keyboard()!!.keyboardContentView.visibility)}
+            val delete=SystemClock.uptimeMillis()
+            for(action in listOf(KeyEvent.ACTION_DOWN,KeyEvent.ACTION_UP))instrumentation.sendKeySync(KeyEvent(delete,delete,action,KeyEvent.KEYCODE_DEL,0,0,0,0,0,InputDevice.SOURCE_KEYBOARD))
+            waitDocument(active,"Physical deletion lost the same editor","document.getElementById('theme-intention').value==='a'&&document.activeElement?.id==='theme-intention'")
+            assertTrue("Appearance pin was released instead of preserving editing",prefs.flag("settingsAppearancePinned"))
+        }finally {
+            scenario?.close()
+            instrumentation.runOnMainSync {val edit=prefs.raw.edit();missing.forEach(edit::remove);saved.forEach{(key,value)->when(value){is String->edit.putString(key,value);is Boolean->edit.putBoolean(key,value);is Int->edit.putInt(key,value)}};edit.commit()}
+        }
+    }
+
     @Test fun appearancePreviewReadsNeverWaitForTheSameUiLooper(){
         assumeTrue("Run the real own-app editor replay explicitly",InstrumentationRegistry.getArguments().getString("appEditorReplay")=="true")
         val context=instrumentation.targetContext;val prefs=AppPrefs(context)

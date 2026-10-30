@@ -17,7 +17,7 @@ def main():
     p.add_argument('--length',type=int,choices=range(32,193),default=96)
     p.add_argument('--pace',type=int,choices=range(51),default=10)
     p.add_argument('--rounds',type=int,choices=(1,2,3),default=1)
-    p.add_argument('--cadence',type=int,choices=(0,16,32),default=16)
+    p.add_argument('--cadence',type=int,choices=(0,16,32),default=0)
     p.add_argument('--apk',type=Path,default=ROOT/'app/build/outputs/apk/debug/app-debug.apk')
     args=p.parse_args()
     if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}',args.label):p.error('Use a metric label, never input content')

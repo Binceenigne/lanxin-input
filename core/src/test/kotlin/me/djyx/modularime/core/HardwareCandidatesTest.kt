@@ -12,6 +12,16 @@ class HardwareCandidatesTest {
         nums["hardwareCardCandidates"]=100;assertEquals(9,profile().count)
         assertEquals("menu",HardwareCandidates.strings["screenPreeditLocation"])
     }
+    @Test fun screenSyllablePreferenceCannotChangeEitherPeripheralProfile(){
+        val strings=mutableMapOf("screenPreeditLocation" to "host")
+        fun profile()=HardwareCandidates.profile({k,d->strings[k]?:d},{_,d->d})
+        assertTrue(profile().hostPreedit)
+        strings["hardwareLayout"]="card";assertFalse(profile().hostPreedit)
+        strings["hardwareCardPreeditLocation"]="host";assertTrue(profile().hostPreedit)
+        strings["hardwareLayout"]="strip";strings["hardwareStripPreeditLocation"]="menu"
+        assertFalse(profile().hostPreedit);assertEquals("host",strings["screenPreeditLocation"])
+        strings["hardwareLayout"]="card";assertTrue(profile().hostPreedit)
+    }
     @Test fun placementAvoidsBottomAndRightWithoutCoveringTheCaret(){
         val bottom=HardwareCandidates.place(1000,700,400,100,980f,640f,660f,8,6)
         assertEquals(592,bottom.x);assertEquals(534,bottom.y)

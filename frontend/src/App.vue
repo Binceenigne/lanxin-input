@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
 import orchid from './brand.svg'
-import { state as ui, themes, navigate, initRouter, routeScroll, closeActiveModal, closeNativeToolbar } from './workspace'
+import { state as ui, navigate, initRouter, routeScroll, closeActiveModal, closeNativeToolbar } from './workspace'
 import { allResourcesReady, connecting, native, notice, prefs, send, setPref, state } from './state'
 import { resourcePresentation } from './resources'
 import UiIcon from './components/UiIcon.vue'
@@ -12,17 +12,15 @@ import AppearanceView from './views/AppearanceView.vue'
 import OnboardingView from './views/OnboardingView.vue'
 import SettingsView from './views/SettingsView.vue'
 import { resolveKeyboardColors,textOnColor } from './data/keyboardTheme.js'
+import { observeSettingsEditorFocus } from './settings-editor-focus'
+import { resolveAppTheme } from './app-theme'
+let stopEditorFocus:undefined|(()=>void)
+onMounted(()=>{stopEditorFocus=observeSettingsEditorFocus(document,editing=>{if(window.Jiayu)send('settingsEditorFocus',{editing})})})
+onBeforeUnmount(()=>stopEditorFocus?.())
 const disposeRouter=initRouter()
 onBeforeUnmount(disposeRouter)
 const downloadOpen=ref(false),systemDark=ref(window.matchMedia('(prefers-color-scheme: dark)').matches)
-const theme=computed(()=>{
- if(prefs.appTheme==='light'||prefs.appTheme==='dark')return themes.find(t=>t.id===(prefs.appTheme==='dark'?'ink':'porcelain'))??themes[0]
- const id=prefs.colorMode==='system'?(state.value?.darkSystem??systemDark.value)?prefs.themeDark:prefs.themeLight:prefs.colorMode==='dark'?prefs.themeDark:prefs.colorMode==='light'?prefs.themeLight:prefs.theme
- const custom=state.value?.themes.find(t=>t.id===id&&t.id.startsWith('custom_'))
- // Eight raw user colors belong to the keyboard/editor. Keep settings readable even for all-black palettes.
- if(custom)return themes.find(t=>t.id===(custom.dark?'ink':'porcelain'))??themes[0]
- return themes.find(t=>t.id===id)??themes.find(t=>t.id===((prefs.appTheme==='dark'||(prefs.appTheme==='system'&&(state.value?.darkSystem??systemDark.value)))?'ink':'porcelain'))??themes[0]
-})
+const theme=computed(()=>resolveAppTheme(prefs,state.value?.themes??[],state.value?.darkSystem??systemDark.value))
 const navItems=[{id:'home',name:'首页',en:'HOME',icon:'home'},{id:'appearance',name:'外观',en:'APPEARANCE',icon:'palette'},{id:'settings',name:'设置',en:'SETTINGS',icon:'sliders'}]
 const currentNav=computed(()=>navItems.find(n=>n.id===ui.nav)??navItems[0])
 const resourceStatus=computed(()=>resourcePresentation(state.value?.resources,allResourcesReady.value))

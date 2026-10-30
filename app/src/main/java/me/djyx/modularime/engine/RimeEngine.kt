@@ -157,7 +157,7 @@ class RimeEngine(private val context: Context) {
     private var epoch=-1L
     private val closed=AtomicBoolean(false)
     @Volatile var busy=false; private set
-    @Volatile private var typingCadenceMs=32L
+    @Volatile private var typingCadenceMs=0L
     @Volatile private var typingObserver:((Int,Boolean,Long,Long)->Unit)?=null
     private var lastTypingStarted=0L // exclusive native worker
     internal fun typingCadenceForTest(millis:Long){
@@ -248,7 +248,7 @@ class RimeEngine(private val context: Context) {
             if(stamp.epoch!=epoch || handle==0L || handleGeneration!=sessionGeneration) return@ordered
             val outcome=runCatching {
                 val frame=decode(RimeNative.command(handle,op,value))
-                if(op==10)frame.copy(candidates=frame.candidates.map {it.copy(index=it.index+value.coerceAtLeast(0))})else frame
+                if(op==10)frame.copy(candidates=frame.candidates.map {it.copy(index=it.index+value.coerceAtLeast(0),nativeAbsolute=true)})else frame
             }
             val generation=sessionGeneration
             main.post {if(!closed.get() && generation==sessionGeneration)result(outcome)}

@@ -4,6 +4,28 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiSuggestionRulesTest {
+    @Test fun completionKeepsAppendableEnglishSpacingAndRejectsRawLineControls() {
+        assertEquals(" there", AiSuggestionRules.completion(" there", 20, "hello"))
+        assertEquals("lo", AiSuggestionRules.completion("lo", 20, "hel"))
+        assertEquals("，一起去散步吧。", AiSuggestionRules.completion("，一起去散步吧。", 20, "今天天气不错"))
+        for (separator in listOf('\n', '\r', '\u000b', '\u000c', '\u0085', '\u2028', '\u2029', '\u0000', '\u001e')) {
+            assertNull("U+${separator.code.toString(16)}", AiSuggestionRules.completion("后缀${separator}下一行", 30))
+        }
+        assertNull(AiSuggestionRules.completion("a    b", 30))
+        assertNull(AiSuggestionRules.completion("    there", 30))
+        assertNull(AiSuggestionRules.completion(" there", 5))
+        assertNull(AiSuggestionRules.completion("\uD800", 30))
+    }
+
+    @Test fun completionRefusesEchoedSourceRatherThanGuessingAnAnswerToKeep() {
+        val source = "这个表达是什么意思"
+        assertNull(AiSuggestionRules.completion(source + "：这是一个常见说法。", 100, source))
+        assertNull(AiSuggestionRules.completion("  " + source, 100, source))
+        assertEquals("，你能举个例子吗？", AiSuggestionRules.completion("，你能举个例子吗？", 100, source))
+        // Short repeated syllables can be legitimate; this guard is not a semantic classifier.
+        assertEquals("好好学习", AiSuggestionRules.completion("好好学习", 100, "好"))
+    }
+
     @Test fun chinesePhrasesAreTwoToEightHanWithoutSentenceOrExplanationWrappers() {
         assertEquals("联调", AiSuggestionRules.phrase(" 联调 "))
         assertEquals("前后端联调", AiSuggestionRules.phrase("前后端联调"))

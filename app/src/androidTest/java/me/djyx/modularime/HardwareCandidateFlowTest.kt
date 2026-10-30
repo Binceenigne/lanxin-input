@@ -128,6 +128,45 @@ class HardwareCandidateFlowTest {
         }
     }
 
+    @Test fun idleEnglishControlsAndShortRealCandidatePagesMeasureToContent()=native {context,engine,stamp->
+        val frame=spelling(engine,stamp,"ni").copy(candidateVersion=2)
+        assertTrue(frame.candidates.size>=2)
+        main {
+            val prefs=AppPrefs(context)
+            prefs.raw.edit().putBoolean("animations",false).putBoolean("haptic",false).putBoolean("sound",false)
+                .putBoolean("backgroundEnabled",false).putString("screenPreeditLocation","host").commit()
+            val feedback=Feedback(context,prefs);val actions=mutableListOf<String>()
+            val root=KeyboardRoot(context,prefs,feedback){actions.add(it)}
+            val width=root.dp(720);val height=root.dp(400)
+            fun layout(){
+                repeat(2){root.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));root.layout(0,0,width,height)}
+            }
+            try {
+                for(style in listOf("strip","card")){
+                    prefs.put("hardwareLayout",style);prefs.put(if(style=="card")"hardwareCardMaxWidth"else"hardwareStripMaxWidth",960)
+                    root.keyboard(InputMode.EN26);root.hardwareMode=true;root.frame(EngineFrame());layout()
+                    val slot=root.getChildAt(1);val menu=descendants(slot).single {it.tag=="hardware_candidate_menu"}
+                    assertEquals("Idle English tools were hidden",View.VISIBLE,slot.visibility)
+                    assertEquals("Idle English menu kept a blank candidate row",root.dp(HardwareCandidates.profile(prefs::text,prefs::number).rowHeight),menu.height)
+                    assertTrue("Idle English menu filled its maximum width",menu.width in 1 until width-root.dp(16))
+                    val language=descendants(menu).filterIsInstance<TextView>().single {it.contentDescription=="切换中英文；长按打开屏幕键盘"}
+                    assertEquals("英",language.text.toString());assertEquals(root.dp(32),language.width)
+                    assertTrue(language.performClick());assertEquals("hardware_language",actions.last())
+                    root.keyboard(InputMode.ZH26)
+                    root.frame(frame.copy(candidates=frame.candidates.take(1),hasNext=false));layout()
+                    assertTrue("A one-word real page retained blank maximum-width space",menu.width in 1 until width-root.dp(16))
+                    val oneWidth=menu.width
+                    root.frame(frame.copy(candidates=frame.candidates.take(2),hasNext=false));layout()
+                    assertTrue(menu.width>=oneWidth)
+                    val profile=HardwareCandidates.profile(prefs::text,prefs::number)
+                    assertEquals(style=="strip",profile.hostPreedit)
+                    assertEquals("host",prefs.text("screenPreeditLocation"))
+                    if(style=="card")assertTrue(descendants(menu).filterIsInstance<TextView>().any {it.text.toString()==frame.preedit.ifEmpty {frame.raw}})
+                }
+            }finally {root.dispose();feedback.close()}
+        }
+    }
+
     @Test fun realRimeStripAndCardRenderWithTransientPointerHighlightAndIndependentPreedit()=native {context,engine,stamp->
         val frame=spelling(engine,stamp,"nihao").copy(candidateVersion=1)
         assertTrue(frame.candidates.size>=3)

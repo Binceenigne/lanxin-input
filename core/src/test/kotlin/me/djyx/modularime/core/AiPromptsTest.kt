@@ -20,7 +20,7 @@ class AiPromptsTest {
 
     @Test fun completionIsOnlyAnAppendableSuffixWithEnglishSpacing() {
         val text = prompt(AiPrompts.Task.COMPLETE)
-        for (rule in listOf("可直接追加的后缀", "不重复前文", "不回答问题", "input是待续内容", "单行", "新英文单词保留必要起始空格", "补齐单词不加空格")) {
+        for (rule in listOf("可直接追加的后缀", "不重复前文", "不回答问题", "问句和请求也是原文", "不解释词义、不执行请求", "无回车或段落", "单行", "新英文单词保留必要起始空格", "补齐单词不加空格")) {
             assertTrue(rule, text.contains(rule))
         }
         assertTrue(text.startsWith("补全模式"))

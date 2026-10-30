@@ -13,15 +13,21 @@ import me.djyx.modularime.core.*
 class HardwareCandidateMenu(private val ui:KeyboardRoot):LinearLayout(ui.context) {
     private var binding=0L
     private val profile get()=HardwareCandidates.profile(ui.prefs::text,ui.prefs::number)
+    var contentHeight=ui.dp(profile.rowHeight);private set
     init {orientation=VERTICAL;tag="hardware_candidate_menu";clipToOutline=true;elevation=ui.dp(3).toFloat()}
     fun bind(frame:EngineFrame,selected:Int,previous:Boolean,next:Boolean,mode:InputMode,aiText:String="",chooseAi:()->Unit={}){
         val revision=++binding;val p=profile;val theme=ui.theme
         removeAllViews();background=GradientDrawable().apply {setColor(theme.candidate.toInt());cornerRadius=ui.dp(p.radius).toFloat();setStroke(ui.dp(1), (theme.muted.toInt() and 0xffffff) or 0x22000000)}
         val showPreedit=!p.hostPreedit&&frame.raw.isNotEmpty()
-        if(p.card||showPreedit){
+        val headerVisible=p.card||showPreedit
+        val candidatesVisible=frame.candidates.isNotEmpty()||aiText.isNotBlank()
+        val twoRows=headerVisible&&candidatesVisible
+        contentHeight=ui.dp(p.rowHeight*(if(twoRows)2 else 1)+if(twoRows)1 else 0)
+        if(headerVisible){
             val header=LinearLayout(context).apply {gravity=Gravity.CENTER_VERTICAL;setPadding(ui.dp(10),0,ui.dp(4),0)}
             header.addView(TextView(context).apply {text=if(showPreedit)HardwareCandidates.displayPreedit(frame.preedit.ifEmpty {frame.raw},p.maxLength)else "";contentDescription=if(showPreedit)frame.preedit.ifEmpty {frame.raw}else "";setTextColor(theme.label.toInt());textSize=p.preeditFont.toFloat();setSingleLine();ellipsize=android.text.TextUtils.TruncateAt.START;typeface=Typeface.DEFAULT},LayoutParams(0,-1,1f))
             header.addView(tools(mode,revision),LayoutParams(-2,-1));addView(header,LayoutParams(-1,ui.dp(p.rowHeight)))
+            if(!candidatesVisible)return
             addView(View(context).apply {setBackgroundColor((theme.muted.toInt() and 0xffffff) or 0x22000000)},LayoutParams(-1,ui.dp(1)))
         }
         val row=LinearLayout(context).apply {gravity=Gravity.CENTER_VERTICAL;setPadding(ui.dp(4),ui.dp(3),ui.dp(4),ui.dp(3))}
@@ -64,7 +70,7 @@ class HardwareCandidateMenu(private val ui:KeyboardRoot):LinearLayout(ui.context
     private fun tools(mode:InputMode,revision:Long)=LinearLayout(context).apply {
         gravity=Gravity.CENTER_VERTICAL
         addView(View(context).apply {setBackgroundColor((ui.theme.muted.toInt() and 0xffffff) or 0x33000000)},LayoutParams(ui.dp(1),ui.dp(20)).apply {setMargins(ui.dp(4),0,ui.dp(4),0)})
-        addView(TextView(context).apply {text=if(mode==InputMode.EN26)"英"else"中";textSize=16f;gravity=Gravity.CENTER;setTextColor(ui.theme.muted.toInt());contentDescription="切换中英文；长按打开屏幕键盘";setOnClickListener {if(binding==revision)ui.action("hardware_language")};setOnLongClickListener {if(binding==revision)ui.action("hardware_screen");true}},LayoutParams(ui.dp(32),-1))
+        addView(TextView(context).apply {text=if(mode==InputMode.EN26)"英"else"中";textSize=13.6f;gravity=Gravity.CENTER;setTextColor(ui.theme.muted.toInt());contentDescription="切换中英文；长按打开屏幕键盘";setOnClickListener {if(binding==revision)ui.action("hardware_language")};setOnLongClickListener {if(binding==revision)ui.action("hardware_screen");true}},LayoutParams(ui.dp(32),-1))
         addView(control("voice","离线语音","hardware_tool:voice",revision,ui.featureAvailability("voice")),LayoutParams(ui.dp(32),-1))
         addView(TextView(context).apply {text="符";textSize=16f;gravity=Gravity.CENTER;setTextColor(ui.theme.muted.toInt());contentDescription="符号";setOnClickListener {if(binding==revision)ui.action("hardware_tool:symbols")}},LayoutParams(ui.dp(32),-1))
         addView(control("emoji","表情","hardware_tool:emoji",revision),LayoutParams(ui.dp(32),-1))

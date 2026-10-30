@@ -941,14 +941,13 @@ open class ModularImeService:InputMethodService() {
         // Letting the host edit a legacy composing span would bypass its owned range.
         if(keyCode==KeyEvent.KEYCODE_DEL&&active&&viewVisible&&aiGhostShown&&writer.hasGhost){act("backspace");return true}
         if(keyCode==KeyEvent.KEYCODE_BACK && root?.panel?.isNotEmpty()==true){backPanel();return true}
-        if(keyCode==KeyEvent.KEYCODE_BACK&&prefs.flag("settingsAppearancePinned"))return true
         return super.onKeyDown(keyCode,event)
     }
     override fun onKeyUp(keyCode:Int,event:KeyEvent?):Boolean {
         if(keyCode==hardwareShift){
             val toggle=event!=null&&isPhysicalEvent(event)&&!hardwareShiftUsed&&!event.isCanceled
             hardwareShift=null
-            if(toggle){hardwareActive=true;root?.hardwareMode=true;toggleHardwareLanguage()}
+            if(toggle){usePhysicalPresentation();toggleHardwareLanguage()}
             return super.onKeyUp(keyCode,event)
         }
         if(hardwareConsumed.remove(keyCode))return true
@@ -957,10 +956,18 @@ open class ModularImeService:InputMethodService() {
     // System/remote keyboard injection can use VIRTUAL_KEYBOARD without being a
     // soft IME event. Source + SOFT_KEYBOARD distinguish it without dropping text.
     private fun isPhysicalEvent(event:KeyEvent)=active&&event.flags and KeyEvent.FLAG_SOFT_KEYBOARD==0&&event.source and InputDevice.SOURCE_KEYBOARD==InputDevice.SOURCE_KEYBOARD
+    private fun usePhysicalPresentation(){
+        // Physical typing in an appearance editor must not remove the surface being
+        // previewed. The dedicated peripheral preview and ordinary apps remain native menus.
+        val menu=!(prefs.flag("settingsAppearancePinned")&&pkg()==packageName&&!hardwarePreviewTarget())
+        val previous=hardwareActive
+        hardwareActive=menu;root?.hardwareMode=menu
+        if(previous&&!menu){resetHardwareCandidates();root?.frame(frame)}
+    }
     private fun physicalKey(code:Int,event:KeyEvent):Boolean {
         if(!isPhysicalEvent(event))return false
         if(code==KeyEvent.KEYCODE_SPACE&&event.isCtrlPressed&&!event.isAltPressed&&!event.isMetaPressed){
-            if(event.repeatCount==0){hardwareActive=true;root?.hardwareMode=true;toggleHardwareLanguage()};return true
+            if(event.repeatCount==0){usePhysicalPresentation();toggleHardwareLanguage()};return true
         }
         // Preserve standard application shortcuts and shifted selection; only a bare Shift toggles language.
         if(event.isCtrlPressed||event.isAltPressed||event.isMetaPressed||event.isShiftPressed&&code in setOf(KeyEvent.KEYCODE_DPAD_LEFT,KeyEvent.KEYCODE_DPAD_RIGHT,KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_DOWN,KeyEvent.KEYCODE_MOVE_HOME,KeyEvent.KEYCODE_MOVE_END))return false
@@ -974,11 +981,11 @@ open class ModularImeService:InputMethodService() {
             KeyEvent.KEYCODE_PAGE_UP,KeyEvent.KEYCODE_PAGE_DOWN,KeyEvent.KEYCODE_MOVE_HOME,KeyEvent.KEYCODE_MOVE_END,
             KeyEvent.KEYCODE_DPAD_LEFT,KeyEvent.KEYCODE_DPAD_RIGHT,KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_DOWN)&&unicode<=0)return false
         val entering=!hardwareActive
-        hardwareActive=true;root?.hardwareMode=true
+        usePhysicalPresentation()
         if(!viewVisible)showWindow(true)
-        root?.apply {hardwareMode=true;setFloatingViewportHeight(resources.displayMetrics.heightPixels)}
-        clearAssociations();cancelInline();if(entering)requestGhostCursor()
-        if(entering&&frame.raw.isNotEmpty()){
+        root?.apply {hardwareMode=hardwareActive;setFloatingViewportHeight(resources.displayMetrics.heightPixels)}
+        clearAssociations();cancelInline();if(entering&&hardwareActive)requestGhostCursor()
+        if(entering&&hardwareActive&&frame.raw.isNotEmpty()){
             updateHardwareCandidates()
             // Keep the currently visible native page clickable while the absolute iterator loads.
             if(hardwareLoading&&nativePending==0){
@@ -986,6 +993,18 @@ open class ModularImeService:InputMethodService() {
                 root?.hardwareCandidates(frame)
             }
             syncPreeditLocation()
+        }
+        if(!hardwareActive&&composing){
+            val nativeKey=when(code){
+                KeyEvent.KEYCODE_TAB->0xff09
+                KeyEvent.KEYCODE_DPAD_LEFT->0xff51;KeyEvent.KEYCODE_DPAD_UP->0xff52
+                KeyEvent.KEYCODE_DPAD_RIGHT->0xff53;KeyEvent.KEYCODE_DPAD_DOWN->0xff54
+                KeyEvent.KEYCODE_PAGE_UP->0xff55;KeyEvent.KEYCODE_PAGE_DOWN->0xff56
+                KeyEvent.KEYCODE_MOVE_HOME->0xff50;KeyEvent.KEYCODE_MOVE_END->0xff57
+                else->null
+            }
+            if(nativeKey!=null){command(1,nativeKey);return true}
+            if(unicode in '1'.code..'9'.code){command(12,unicode);return true}
         }
         when(code){
             KeyEvent.KEYCODE_TAB->{if(aiGhostShown&&writer.hasGhost){act("accept_ai");return true};if(frame.raw.isNotEmpty()||nativePending>0){moveHardwareCandidate(if(event.isShiftPressed)-1 else 1);return true};return false}
@@ -1223,7 +1242,7 @@ open class ModularImeService:InputMethodService() {
         val correction=if(mode==InputMode.ZH26&&personalLearning()&&nativePending==0){
             val chosen=when(op){
                 2->frame.candidates.firstOrNull {it.source==CandidateSource.NATIVE&&it.index==value}
-                11->(if(hardwareActive)hardwareFrame else expandedFrame)?.candidates?.firstOrNull {it.source==CandidateSource.NATIVE&&it.index==value}
+                11->(if(hardwareActive)hardwareFrame else if(root?.panel=="candidates")expandedFrame else frame)?.candidates?.firstOrNull {it.source==CandidateSource.NATIVE&&it.index==value}
                 3->frame.candidates.firstOrNull {it.source==CandidateSource.NATIVE&&it.index==0}
                 1->if(value==0x20)frame.candidates.firstOrNull {it.source==CandidateSource.NATIVE&&it.index==0}else null
                 else->null
@@ -1462,7 +1481,8 @@ open class ModularImeService:InputMethodService() {
                     is CompletionClient.Event.Text->{
                         if(event.done){
                             val valid=!spelling||evidence==null||mode==InputMode.ZH9||readings?.matches(evidence.raw,event.text)==true
-                            aiText=if(valid){event.text}else{""}
+                            aiText=if(!valid)""else if(spelling)event.text else
+                                AiSuggestionRules.completion(event.text,prefs.number("aiLength",60).coerceIn(20,300),context).orEmpty()
                             aiReady=valid&&aiText.isNotEmpty()
                             aiExposure=if(spelling&&aiReady)aiWords.exposure(AiWordHistory.Kind.SPELL)else null
                             if(!spelling&&aiReady){aiGhostShown=writer.ghost(aiText,prefs.text("aiPreviewMode","composing")=="composing");root?.setGhostAvailable(aiGhostShown);if(aiGhostShown&&!writer.hasHostGhost){root?.completionPreview(aiText);requestGhostCursor()}}
@@ -1621,7 +1641,7 @@ open class ModularImeService:InputMethodService() {
                                 }
                             }
                         }else command(4){writer.commit(selected.text);rememberExpression(selected.text);backPanel();scheduleAi()}
-                    }else command(if(snapshot.expanded)11 else 2,selected.index){
+                    }else command(if(snapshot.expanded||selected.nativeAbsolute)11 else 2,selected.index){
                         if(ui.panel=="candidates"){if(it.raw.isEmpty())backPanel()else expandedCandidates(true)}
                         }
                 }else {

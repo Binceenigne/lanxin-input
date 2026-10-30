@@ -46,7 +46,7 @@ class BurstInputPerformanceTest {
         val pace=(args.getString("burstPace")?.toLongOrNull()?:10L).coerceIn(0,50)
         val route=args.getString("burstRoute","screen");require(route in setOf("screen","physical"))
         val rounds=(args.getString("burstRounds")?.toIntOrNull()?:1).coerceIn(1,3)
-        val cadence=(args.getString("burstCadence")?.toLongOrNull()?:16L);require(cadence in setOf(0L,16L,32L))
+        val cadence=(args.getString("burstCadence")?.toLongOrNull()?:0L);require(cadence in setOf(0L,16L,32L))
         val outer=MeetingInteractionTest()
         val reports=org.json.JSONArray()
         val body:(Any)->Unit={fixture->
@@ -68,7 +68,8 @@ class BurstInputPerformanceTest {
             val configure=engine.javaClass.declaredMethods.firstOrNull {it.name.startsWith("typingCadenceForTest")}
             configure?.apply {isAccessible=true}?.invoke(engine,cadence)
             if(configure!=null){
-                for(raw in listOf("nihao","woaini","shebgqi","znemele","nvlv","sjsjksjsjsjsjsj")){
+                for(raw in listOf("nihao","woaini","shebgqi","znemele","nvlv","sjsjksjsjsjsjsj",
+                    "sj".repeat(16)+"k","jintiantianqihenhaowoxiangqugongyuan")){
                     RimeNative.command(handle,4,0);raw.forEach {RimeNative.command(handle,1,it.code)}
                     val expected=RimeNative.command(handle,0,0)
                     RimeNative.command(handle,4,0);RimeNative.command(handle,1,raw.first().code)
@@ -93,7 +94,7 @@ class BurstInputPerformanceTest {
                 val base=if(pattern=="initials")"sj".repeat((length+1)/2).take(length)else "jintiantianqihenhaowoxiangqugongyuansanburanhouhuijiagongzuo".repeat(4).take(length)
                 val marker=length/2
                 val raw=base.take(marker)+"k"+base.drop(marker)
-                val sent=LongArray(raw.length);val acknowledged=LongArray(raw.length);val nativeAcknowledged=LongArray(raw.length)
+                val requested=LongArray(raw.length);val sent=LongArray(raw.length);val acknowledged=LongArray(raw.length);val nativeAcknowledged=LongArray(raw.length)
                 val dispatch=mutableListOf<Double>();val handler=Handler(Looper.getMainLooper());var stopped=false
                 val batchSizes=mutableListOf<Int>();val batchTimes=mutableListOf<Double>();val batchCpuTimes=mutableListOf<Double>();var nativePasses=0;var fastBatches=0
                 val observe=engine.javaClass.declaredMethods.firstOrNull {it.name.startsWith("observeTypingForTest")}
@@ -120,6 +121,7 @@ class BurstInputPerformanceTest {
                 try {
                     raw.forEachIndexed {index,key->
                         if(pace>0)SystemClock.sleep(pace)
+                        requested[index]=SystemClock.elapsedRealtimeNanos()
                         main {
                             val t=SystemClock.elapsedRealtimeNanos();sent[index]=t
                             if(route=="physical")call(fixture,"press",KeyEvent.KEYCODE_A+(key-'a'),0,0)else call(fixture,"action",key.toString())
@@ -130,9 +132,13 @@ class BurstInputPerformanceTest {
                     main {assertEquals(raw,(field(service,"frame") as EngineFrame).raw)}
                     val widget=raw.indices.map {(acknowledged[it]-sent[it])/1e6}
                     val native=raw.indices.map {(nativeAcknowledged[it]-sent[it])/1e6}
+                    val queued=raw.indices.map {(sent[it]-requested[it])/1e6}
+                    val widgetFromRequest=raw.indices.map {(acknowledged[it]-requested[it])/1e6}
                     reports.put(JSONObject().put("fixture",pattern).put("round",round).put("count",raw.length).put("pace_ms",pace)
                         .put("dispatch_ms",stats(dispatch)).put("widget_ack_ms",stats(widget)).put("native_ack_ms",stats(native))
+                        .put("main_queue_ms",stats(queued)).put("widget_from_request_ms",stats(widgetFromRequest))
                         .put("marker_widget_ms",widget[marker]).put("marker_native_ms",native[marker])
+                        .put("marker_widget_from_request_ms",widgetFromRequest[marker])
                         .put("last_widget_ms",widget.last()).put("last_native_ms",native.last())
                         .put("native_passes",nativePasses).put("fast_batches",fastBatches).put("batch_sizes",stats(batchSizes.map {it.toDouble()})).put("native_batch_ms",stats(batchTimes))
                         .put("native_work_total_ms",batchTimes.sum()).put("native_cpu_ms",stats(batchCpuTimes)).put("native_cpu_total_ms",batchCpuTimes.sum()))

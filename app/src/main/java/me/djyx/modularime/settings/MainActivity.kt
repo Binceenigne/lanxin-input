@@ -19,7 +19,6 @@ import android.os.Looper
 import android.provider.Settings
 import android.text.InputType
 import android.util.Base64
-import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
@@ -103,6 +102,7 @@ class MainActivity:ComponentActivity() {
     private var previewEditor:EditText?=null
     private var previewRequested=false
     private var previewSuspended=false
+    private var previewShowPending=false
     private var feedback:Feedback?=null
     private var backgroundPreview=""
     private var dictionaryBusy=false
@@ -133,6 +133,7 @@ class MainActivity:ComponentActivity() {
     private val captureReceiver=object:BroadcastReceiver(){override fun onReceive(context:Context?,intent:Intent?){publish()}}
     private val resourceListener:()->Unit={publish()}
     private val preferenceListener=SharedPreferences.OnSharedPreferenceChangeListener {_,key->
+        if(key==null || key in setOf("apiBase","model"))ensureSelfAiDefault()
         if(key==null || key in setOf("aiConsent","private","aiApps","excludedApps","apiBase","model"))cancelApiTest(key==null || key in setOf("apiBase","model"))
         if(key==null || key in setOf("aiConsent","aiKeywordReview","private","learning","aiApps","excludedApps","apiBase","model","phrasesRevision","resetLearning","aiKeywords"))cancelKeywordReview()
         if(key==null || key in setOf("aiConsent","private","aiApps","excludedApps","apiBase","model"))cancelThemeGeneration()
@@ -157,6 +158,7 @@ class MainActivity:ComponentActivity() {
     override fun onCreate(state:Bundle?) {
         setTheme(R.style.SettingsTheme)
         super.onCreate(state);prefs=AppPrefs(this);secrets=SecretStore(this)
+        ensureSelfAiDefault()
         AccessibilityCaptureService.initialize(this)
         ContextCompat.registerReceiver(this,captureReceiver,IntentFilter(AccessibilityCaptureService.STATE_CHANGED),ContextCompat.RECEIVER_NOT_EXPORTED)
         bundleSelection=state?.getStringArrayList("bundleSelection")?.filter {it in PreferenceBundle.groups}?.toSet().orEmpty()
@@ -189,7 +191,7 @@ class MainActivity:ComponentActivity() {
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);navigationVersion++;publish()}
     override fun onSaveInstanceState(outState:Bundle){outState.putStringArrayList("bundleSelection",ArrayList(bundleSelection));outState.putBoolean("bundlePickerPending",bundlePickerPending);super.onSaveInstanceState(outState)}
     override fun onResume(){super.onResume();AccessibilityCaptureService.initialize(this);publicationResumed=true;if(::container.isInitialized){container.resume();publish();ResourcePreparation.refresh(this);ResourcePreparation.checkInk();if(previewRequested&&(previewPinned||hardwarePreview))activateAppearancePreview(true)}}
-    override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus&&::prefs.isInitialized&&::container.isInitialized){publish();if(previewRequested&&previewPinned&&!previewSuspended)showPreviewKeyboard()}}
+    override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus&&::prefs.isInitialized&&::container.isInitialized){publish();if(previewRequested&&(previewPinned||hardwarePreview)&&!previewSuspended&&(previewShowPending||container.imeVisible))showPreviewKeyboard(force=previewShowPending,resetPreview=previewShowPending)}}
     override fun onPause(){stopNativeTour();publicationResumed=false;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;cancelApiTest();cancelKeywordReview();cancelThemeGeneration();activateAppearancePreview(false,false);if(::container.isInitialized)container.pause();super.onPause()}
     override fun onDestroy(){runCatching {unregisterReceiver(captureReceiver)};stopNativeTour();runCatching {unregisterReceiver(tourReceiver)};destroyed=true;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;ResourcePreparation.remove(resourceListener);if(inputMethodReceiverRegistered)unregisterReceiver(inputMethodReceiver);if(::prefs.isInitialized){prefs.put("settingsAppearancePreview",false);prefs.put("settingsAppearancePinned",false);prefs.put("settingsHardwarePreview",false);prefs.put("settingsThemePreview","");prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener)};if(::container.isInitialized)container.destroy();testClient.close();keywordClient.close();themeClient.close();feedback?.close();io.shutdown();super.onDestroy()}
     private fun requiredInk()=prefs.text("settingsRequiredInk").split(',').filter {it in ResourcePreparation.languages}.distinct()
@@ -258,7 +260,7 @@ class MainActivity:ComponentActivity() {
         val data=runCatching {JSONObject(payload)}.getOrElse {notifyUser("操作格式无效");return}
         val result=runCatching {command(data)}
         val action=data.optString("action");val id=data.optString("requestId").takeIf {it.matches(Regex("[A-Za-z0-9_-]{1,100}"))}
-        val failure=when(action){"saveTheme"->"配色未保存：请检查八色与名称，最多保留24套自定义配色。";"saveWord"->"词语未保存：请检查词语、编码、词频与重复项，最多保留300条。";else->"操作未完成，请检查配置或资源状态后重试"}
+        val failure=when(action){"saveTheme"->"配色未保存：请检查八色与名称，最多保留24套自定义配色。";"removeTheme"->"配色未删除：它可能已被更新，请重新打开后重试。";"saveWord"->"词语未保存：请检查词语、编码、词频与重复项，最多保留300条。";else->"操作未完成，请检查配置或资源状态后重试"}
         if(id!=null){lastOperation=JSONObject().put("id",id).put("success",result.isSuccess).put("message",if(result.isSuccess)"已保存"else failure);publish()}
         if(result.isFailure){notifyUser(failure);publish()}
     }
@@ -273,6 +275,7 @@ class MainActivity:ComponentActivity() {
                 container.evaluate("window.onBetaEnrollment?.($result)")
             }
             "saveAndTestApi"->saveAndTestApi(data)
+            "settingsEditorFocus"->container.editorFocusChanged(data.getBoolean("editing"))
             "nativeTour"->{
                 val feature=data.getString("feature");val step=data.getString("step")
                 require(feature in NativeDemoScope.features);require(step in setOf("play","stop","end"))
@@ -310,6 +313,7 @@ class MainActivity:ComponentActivity() {
             "previewTheme"->{val item=validatedTheme(data);prefs.put("settingsThemePreview",JSONObject(item.toString()).apply {remove("id")}.toString());publish()}
             "cancelThemePreview"->{prefs.put("settingsThemePreview","");publish()}
             "saveTheme"->saveTheme(data)
+            "removeTheme"->removeTheme(data.getString("id"))
             "generateTheme"->generateTheme(data.getString("intention"),data.optBoolean("fromBackground"))
             "cancelThemeGeneration"->{cancelThemeGeneration();publish()}
             "previewFeedback"->{feedback?.close();feedback=Feedback(this,prefs).also {it.reload()};window.decorView.postDelayed({if(!destroyed)feedback?.tap(window.decorView)},140)}
@@ -363,7 +367,7 @@ class MainActivity:ComponentActivity() {
                 cancelApiTest(true)
                 io.execute {
                     val result=runCatching {secrets.put("apiKey",key)}
-                    runOnUiThread {notifyUser(if(result.isSuccess)"密钥已加密保存"else"密钥保存失败，未降级为明文存储");publish()}
+                    runOnUiThread {if(result.isSuccess)ensureSelfAiDefault(force=true);notifyUser(if(result.isSuccess)"密钥已加密保存"else"密钥保存失败，未降级为明文存储");publish()}
                 }
             }
             "testAi"->{
@@ -418,7 +422,21 @@ class MainActivity:ComponentActivity() {
         if(apiTestBusy){apiTestBusy=false;apiTestSuccess=false;apiTestStatus="连接测试已取消，请重试"}
         else if(invalidateSuccess){apiTestSuccess=false;apiTestStatus="连接配置已更改，请重新测试"}
     }
-    /** A dedicated, explicit fixed-text connection check. It grants no persistent AI consent. */
+    /** Configuring this app defaults its own consent only; global/private/other-app gates stay independent. */
+    private fun ensureSelfAiDefault(force:Boolean=false){
+        if(!force&&prefs.flag("selfAiDefaultInitialized"))return
+        if(!getSharedPreferences("encrypted",MODE_PRIVATE).contains("apiKey"))return
+        val configured=runCatching {
+            AiPreferences.validateModel(prefs.text("model"))
+            val uri=java.net.URI(prefs.text("apiBase").trim())
+            uri.scheme=="https"&&!uri.host.isNullOrBlank()&&uri.userInfo==null&&uri.query==null&&uri.fragment==null
+        }.getOrDefault(false)
+        if(!configured)return
+        val apps=prefs.text("aiApps").lineSequence().map {it.trim()}.filter {it.isNotEmpty()}.toMutableList()
+        if(packageName !in apps)apps+=packageName
+        prefs.raw.edit().putBoolean("selfAiDefaultInitialized",true).putString("aiApps",apps.distinct().joinToString("\n")).apply()
+    }
+    /** Explicit fixed-text connection check. Configured self-use never enables the global network switch. */
     private fun saveAndTestApi(data:JSONObject){
         if(prefs.flag("private")||prefs.excluded(packageName)){notifyUser("当前处于隐私保护，请退出后再测试连接");return}
         val supplied=data.getString("key").trim();val base=data.getString("base").trim().trimEnd('/')
@@ -441,8 +459,11 @@ class MainActivity:ComponentActivity() {
                 saved.onFailure {apiTestBusy=false;apiTestStatus="密钥保存失败，请重新输入";publish()}
                 saved.onSuccess {secret->
                     if(prefs.flag("private")||prefs.excluded(packageName)){cancelApiTest();publish();return@onSuccess}
+                    ensureSelfAiDefault(force=true)
+                    val requestRevision=++apiTestRevision
+                    apiTestBusy=true;apiTestStatus="正在测试连接…";publish()
                     testClient.request(CompletionClient.Config(base,secret,model),CompletionClient.Query(SessionStamp(0,0),"你好，今天","","zh")){event->
-                        if(destroyed||revision!=apiTestRevision)return@request
+                        if(destroyed||requestRevision!=apiTestRevision)return@request
                         when(event){
                             is CompletionClient.Event.Text->if(event.done){apiTestBusy=false;apiTestSuccess=event.text.isNotBlank();apiTestStatus=if(apiTestSuccess)"连接成功"else"服务返回为空，请重试";publish()}
                             is CompletionClient.Event.Error->{apiTestBusy=false;apiTestSuccess=false;apiTestStatus=event.message;publish()}
@@ -456,15 +477,7 @@ class MainActivity:ComponentActivity() {
         val content=findViewById<ViewGroup>(android.R.id.content)
         val root=content.getChildAt(0) as? LinearLayout?:return
         if(root.childCount>0)root.getChildAt(0).layoutParams=LinearLayout.LayoutParams(-1,0,1f)
-        val editor=object:me.djyx.modularime.ui.OwnEditorEditText(this){
-            override fun onKeyPreIme(keyCode:Int,event:KeyEvent):Boolean {
-                if(keyCode==KeyEvent.KEYCODE_BACK && previewRequested && previewPinned && !previewSuspended){
-                    if(event.action==KeyEvent.ACTION_UP)container.evaluate("window.onNativeBack?.()")
-                    return true
-                }
-                return super.onKeyPreIme(keyCode,event)
-            }
-        }.apply {
+        val editor=me.djyx.modularime.ui.OwnEditorEditText(this).apply {
             hint="";contentDescription="外观预览输入框";setSingleLine(false);maxLines=2
             inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             imeOptions=android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
@@ -474,12 +487,6 @@ class MainActivity:ComponentActivity() {
             importantForAutofill=View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         }
         previewEditor=editor;root.addView(editor,LinearLayout.LayoutParams(-1,1))
-        root.viewTreeObserver.addOnGlobalLayoutListener {
-            if(previewRequested&&previewPinned&&!previewSuspended&&hasWindowFocus()&&editor.visibility==View.VISIBLE){
-                val visible=androidx.core.view.ViewCompat.getRootWindowInsets(root)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())==true
-                if(!visible)editor.postDelayed({if(previewRequested&&previewPinned&&!previewSuspended&&!destroyed&&hasWindowFocus())showPreviewKeyboard()},180)
-            }
-        }
     }
     private fun dp(value:Int)=(value*resources.displayMetrics.density+.5f).toInt()
     private fun activateAppearancePreview(enabled:Boolean,updateRequest:Boolean=true){
@@ -489,6 +496,7 @@ class MainActivity:ComponentActivity() {
         prefs.put("settingsAppearancePinned",enabled&&previewPinned&&!previewSuspended)
         previewEditor?.visibility=if(enabled&&!previewSuspended)View.VISIBLE else View.GONE
         if(enabled&&!previewSuspended){
+            if(!wasEnabled)previewShowPending=true
             val dark=prefs.theme().dark
             previewEditor?.let {editor->
                 // Appearance needs a real IME connection, not a visible test field. The
@@ -506,20 +514,33 @@ class MainActivity:ComponentActivity() {
             }
             // Reopening after a tall tool panel must establish the normal keyboard surface.
             // Repeated state publications do not restart the active preview composition.
-            if(!wasEnabled)previewEditor?.takeUnless {it.privateImeOptions==NativeDemoScope.EDITOR_OPTIONS}?.let {getSystemService(InputMethodManager::class.java).restartInput(it)}
-            showPreviewKeyboard()
+            showPreviewKeyboard(force=!wasEnabled,resetPreview=!wasEnabled)
         }else{
+            previewShowPending=false
             prefs.put("settingsThemePreview","")
             if(updateRequest)prefs.raw.edit().remove("settingsPreviewWidthPx").remove("settingsPreviewHeightPx").apply()
             previewEditor?.let {getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(it.windowToken,0);it.clearFocus();if(updateRequest)it.text.clear()}
         }
         publish()
     }
-    private fun showPreviewKeyboard(){
-        if(destroyed||!previewRequested||previewSuspended)return
+    private fun showPreviewKeyboard(force:Boolean=false,resetPreview:Boolean=false){
+        if(destroyed||!previewRequested||previewSuspended||!hasWindowFocus()||(!force&&!container.imeVisible))return
         val selected=Settings.Secure.getString(contentResolver,Settings.Secure.DEFAULT_INPUT_METHOD)?.startsWith("$packageName/")==true
         if(!selected){notifyUser("请先将蓝心选为当前输入法，才能预览真实键盘");return}
-        previewEditor?.let {editor->editor.requestFocus();editor.post {if(previewRequested&&!previewSuspended)getSystemService(InputMethodManager::class.java).showSoftInput(editor,InputMethodManager.SHOW_IMPLICIT)}}
+        container.withDocumentEditorFocus {editing->
+            if(destroyed||!previewRequested||previewSuspended||!hasWindowFocus()||(!force&&!container.imeVisible))return@withDocumentEditorFocus
+            if(editing){previewShowPending=false;container.showDocumentKeyboard();return@withDocumentEditorFocus}
+            previewEditor?.takeIf {it.visibility==View.VISIBLE}?.let {editor->
+                editor.requestFocus()
+                if(resetPreview&&editor.privateImeOptions!=NativeDemoScope.EDITOR_OPTIONS)getSystemService(InputMethodManager::class.java).restartInput(editor)
+                editor.post {
+                    if(!destroyed&&previewRequested&&!previewSuspended&&editor.hasFocus()&&!container.editingDocument&&hasWindowFocus()&&(force||container.imeVisible)){
+                        previewShowPending=false
+                        getSystemService(InputMethodManager::class.java).showSoftInput(editor,InputMethodManager.SHOW_IMPLICIT)
+                    }
+                }
+            }
+        }
     }
     private fun validatedTheme(data:JSONObject,id:String="custom_preview"):JSONObject {
         val item=JSONObject().put("id",id).put("name",data.getString("name").trim()).put("dark",data.getBoolean("dark")).put("colors",data.getJSONObject("colors"))
@@ -528,15 +549,33 @@ class MainActivity:ComponentActivity() {
     }
     private fun saveTheme(data:JSONObject){
         val fromBackground=data.optBoolean("fromBackground")&&prefs.hasBackground()
-        check(!prefs.hasBackground()||fromBackground)
+        val existingId=data.optString("id").takeIf {it.isNotEmpty()}
+        check(!prefs.hasBackground()||fromBackground||existingId!=null)
         val themes=JSONArray(prefs.text("customThemes","[]"))
-        require(themes.length()<AppearancePreferences.MAX_CUSTOM_THEMES){"自定义配色最多24套"}
-        val item=validatedTheme(data,"custom_${UUID.randomUUID().toString().replace("-","")}")
-        themes.put(item);prefs.put("customThemes",AppearancePreferences.validateCustomThemes(themes.toString()))
-        if(prefs.text("colorMode")!="system")prefs.put("colorMode","custom")
-        prefs.put(if(prefs.text("colorMode")=="system")if(item.getBoolean("dark"))"themeDark"else"themeLight"else"theme",item.getString("id"))
-        if(fromBackground)prefs.put("backgroundPaletteEnabled",true)
-        prefs.put("settingsThemePreview","");notifyUser("配色已命名保存并应用");publish()
+        val existingIndex=if(existingId==null)-1 else (0 until themes.length()).firstOrNull {themes.getJSONObject(it).getString("id")==existingId}?:error("配色已变更")
+        require(existingId!=null||themes.length()<AppearancePreferences.MAX_CUSTOM_THEMES){"自定义配色最多24套"}
+        val item=validatedTheme(data,existingId?:"custom_${UUID.randomUUID().toString().replace("-","")}")
+        if(existingIndex>=0)themes.put(existingIndex,item)else themes.put(item)
+        val id=item.getString("id");val dark=item.getBoolean("dark")
+        val edit=prefs.raw.edit().putString("customThemes",AppearancePreferences.validateCustomThemes(themes.toString())).putString("settingsThemePreview","")
+        // Moving an edited palette between light/dark groups must not leave a mismatched system slot.
+        if(dark&&prefs.text("themeLight")==id)edit.putString("themeLight","porcelain")
+        if(!dark&&prefs.text("themeDark")==id)edit.putString("themeDark","ink")
+        if(prefs.text("colorMode")=="system")edit.putString(if(dark)"themeDark"else"themeLight",id)
+        else edit.putString("colorMode","custom").putString("theme",id)
+        if(fromBackground)edit.putBoolean("backgroundPaletteEnabled",true)
+        edit.apply();notifyUser(if(existingId==null)"配色已命名保存并应用"else"配色已更新并应用");publish()
+    }
+    private fun removeTheme(id:String){
+        require(id.startsWith("custom_"))
+        val source=JSONArray(AppearancePreferences.validateCustomThemes(prefs.text("customThemes","[]")))
+        val removed=(0 until source.length()).map {source.getJSONObject(it)}.firstOrNull {it.getString("id")==id}?:error("配色已变更")
+        val kept=JSONArray((0 until source.length()).map {source.getJSONObject(it)}.filter {it.getString("id")!=id})
+        val edit=prefs.raw.edit().putString("customThemes",AppearancePreferences.validateCustomThemes(kept.toString())).putString("settingsThemePreview","")
+        if(prefs.text("theme")==id)edit.putString("theme",if(removed.getBoolean("dark"))"ink"else"porcelain")
+        if(prefs.text("themeLight")==id)edit.putString("themeLight","porcelain")
+        if(prefs.text("themeDark")==id)edit.putString("themeDark","ink")
+        edit.apply();notifyUser("自定义配色已删除");publish()
     }
     private fun themeAllowed()=prefs.flag("aiConsent")&&prefs.allowed(packageName)&&!prefs.flag("private")&&!prefs.excluded(packageName)
     private fun cancelThemeGeneration(){themeGeneration++;themeClient.cancel();if(themeBusy)themeStatus="已停止配色生成";themeBusy=false}

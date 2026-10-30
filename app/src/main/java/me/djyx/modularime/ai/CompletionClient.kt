@@ -136,12 +136,24 @@ class CompletionClient internal constructor(
                 .put(JSONObject().put("type", "image_url").put("image_url",
                     JSONObject().put("url", "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(jpeg))))
         } ?: payload
+        val messages = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt(work)))
+        if (work.task == Task.COMPLETE) {
+            // Fixed examples teach suffix continuation when the source resembles a question
+            // or request. No provider-specific assistant prefill is assumed.
+            for ((source, suffix) in listOf(
+                "这个说法是什么意思" to "，你能举个例子吗？",
+                "帮我" to "把周五的会议改到下午，好吗？"
+            )) {
+                messages.put(JSONObject().put("role", "user").put("content",
+                    JSONObject().put("context", source).put("input", "").toString()))
+                messages.put(JSONObject().put("role", "assistant").put("content", suffix))
+            }
+        }
+        messages.put(JSONObject().put("role", "user").put("content", userContent))
         val body = JSONObject().put("model", model).put("stream", true)
             .put("max_tokens", work.maxTokens)
             .put("thinking", JSONObject().put("type", if (work.thinking == "disabled") "disabled" else "enabled"))
-            .put("messages", JSONArray()
-                .put(JSONObject().put("role", "system").put("content", systemPrompt(work)))
-                .put(JSONObject().put("role", "user").put("content", userContent)))
+            .put("messages", messages)
         if (work.thinking in setOf("low", "medium", "high")) body.put("reasoning_effort", work.thinking)
         val request = Request.Builder().url(endpoint).header("Authorization", "Bearer ${config.key}")
             .header("Accept", "text/event-stream")
@@ -200,13 +212,13 @@ class CompletionClient internal constructor(
                                     // Deliberately ignore reasoning_content, reasoning_details and other hidden fields.
                                     if (content is String && content.isNotEmpty()) {
                                         if (stopped) throw StreamFailure("模型在结束后继续输出；本次结果不可采用")
-                                        if (work.task == Task.COMPLETE && !completionShape(content)) {
+                                        if (work.task == Task.COMPLETE && !AiSuggestionRules.completionShape(content)) {
                                             throw StreamFailure("补全必须是单行短语，且不能包含过量连续空白")
                                         }
                                         // PHRASE is validated as received: sanitizing a control character
                                         // could turn malformed multiline output into an accepted phrase.
                                         full.append(if (work.task == Task.PHRASE) content else TextSafety.safeDelta(content))
-                                        if (work.task == Task.COMPLETE && !completionShape(full)) {
+                                        if (work.task == Task.COMPLETE && !AiSuggestionRules.completionShape(full)) {
                                             throw StreamFailure("补全必须是单行短语，且不能包含过量连续空白")
                                         }
                                         val trimmed = if (work.task == Task.COMPLETE) full.toString().trimEnd() else full.toString().trim()
@@ -242,11 +254,12 @@ class CompletionClient internal constructor(
                             }
                             if (current(job)) {
                                 val result = when (work.task) {
-                                    Task.COMPLETE -> boundedCompletion(full.toString(), work.maxChars)
+                                    Task.COMPLETE -> AiSuggestionRules.completion(full.toString(), work.maxChars, context + work.input)
                                     Task.PHRASE -> AiSuggestionRules.phrase(full.toString(), work.language)
                                     else -> AiContracts.boundedText(full.toString(), work.maxChars,work.profile==Profile.VOICE_WRITE)
                                 }
                                 if (stopped && result != null) out(Event.Text(result, true))
+                                else if (stopped && work.task == Task.COMPLETE) out(Event.Error("补全结果不符合单行续写要求；本次结果不可采用"))
                                 else out(Event.Error("未收到完整流式结果；本次结果不可采用"))
                             }
                         } catch (error: Exception) {
@@ -288,27 +301,6 @@ class CompletionClient internal constructor(
         work.thinking !in setOf("disabled", "enabled", "low", "medium", "high") -> "不支持此思考模式"
         work.imageJpeg != null && !AiContracts.isBoundedJpeg(work.imageJpeg) -> "图片须为不超过 4 MiB 的 JPEG"
         else -> null
-    }
-
-    private fun horizontalSpace(character: Char): Boolean = character == '\t' ||
-        Character.getType(character) == Character.SPACE_SEPARATOR.toInt()
-
-    private fun completionShape(text: CharSequence): Boolean {
-        var spaces = 0
-        for (character in text) {
-            if (character in "\r\n\u000b\u000c\u0085\u2028\u2029") return false
-            spaces = if (horizontalSpace(character)) spaces + 1 else 0
-            if (spaces > 3) return false
-        }
-        return true
-    }
-
-    private fun boundedCompletion(text: String, maxChars: Int): String? {
-        if (!completionShape(text)) return null
-        val body = AiContracts.boundedText(text, maxChars) ?: return null
-        // The model supplies word-boundary spaces. Never invent one or strip an existing one.
-        val result = text.takeWhile(::horizontalSpace) + body
-        return result.takeIf { it.codePointCount(0, it.length) <= maxChars }
     }
 
     private fun systemPrompt(work: Work): String = AiPrompts.system(

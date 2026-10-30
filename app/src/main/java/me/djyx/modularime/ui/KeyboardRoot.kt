@@ -144,7 +144,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         val moved=slot.left!=x||slot.top!=y||slot.width!=slot.measuredWidth||slot.height!=slot.measuredHeight
         if(moved){slot.layout(x,y,x+slot.measuredWidth,y+slot.measuredHeight);if(notify)onFloatingGeometryChanged()}
     }
-    private fun hardwareCandidatesVisible()=lastFrame.raw.isNotEmpty()||aiCandidateText.isNotEmpty()
+    private fun hardwareCandidatesVisible()=hardwareLanguage==InputMode.EN26||lastFrame.raw.isNotEmpty()||aiCandidateText.isNotEmpty()
     private fun applySurfaceVisibility(){
         slot.setBackgroundColor(if(hardwareMode)Color.TRANSPARENT else theme.candidate.toInt())
         ghosts.visibility=if(hardwareMode)GONE else VISIBLE
@@ -456,9 +456,15 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
             (bars?.left?:0)+(bars?.right?:0)
         }else 0
         val availableWidth=(MeasureSpec.getSize(widthSpec)-sideInsets-dp(16)).coerceAtLeast(0)
-        val desiredWidth=if(hardwareMode)minOf(dp(profile.maxWidth),availableWidth)else -1
+        val desiredHeight=if(hardwareMode)hardwareMenu.contentHeight else dp(42)
+        val desiredWidth=if(hardwareMode){
+            // The setting is a cap. Measure the real labels and controls before fixing
+            // the slot width, so short pages and an idle English menu keep no filler.
+            hardwareMenu.measure(MeasureSpec.makeMeasureSpec(minOf(dp(profile.maxWidth),availableWidth),MeasureSpec.AT_MOST),
+                MeasureSpec.makeMeasureSpec(desiredHeight,MeasureSpec.EXACTLY))
+            hardwareMenu.measuredWidth
+        }else -1
         if(params.width!=desiredWidth){params.width=desiredWidth;slot.layoutParams=params}
-        val desiredHeight=if(hardwareMode)dp(profile.rowHeight*(if(profile.card||!profile.hostPreedit)2 else 1)+if(profile.card||!profile.hostPreedit)1 else 0)else dp(42)
         if(params.height!=desiredHeight){params.height=desiredHeight;slot.layoutParams=params}
         super.onMeasure(widthSpec,heightSpec)
         if(floatingMode||hardwareMode){

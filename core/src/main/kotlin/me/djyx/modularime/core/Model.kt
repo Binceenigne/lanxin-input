@@ -2,7 +2,9 @@ package me.djyx.modularime.core
 
 enum class InputMode(val label: String) { ZH26("中文 26 键"), ZH9("中文九键"), EN26("English"), NUMBERS("数字"), SYMBOLS("符号") }
 enum class CandidateSource { NATIVE, RAW, ENGLISH, EMOJI, MEMORY }
-data class Candidate(val text: String, val comment: String = "", val index: Int = 0,val source:CandidateSource=CandidateSource.NATIVE)
+/** Iterator indices address the complete native list; ordinary menu indices address its current page. */
+data class Candidate(val text: String, val comment: String = "", val index: Int = 0,val source:CandidateSource=CandidateSource.NATIVE,
+                     val nativeAbsolute:Boolean=false)
 data class EngineFrame(
     val raw: String = "", val preedit: String = "", val preview: String = "",
     val candidates: List<Candidate> = emptyList(), val commit: String = "",

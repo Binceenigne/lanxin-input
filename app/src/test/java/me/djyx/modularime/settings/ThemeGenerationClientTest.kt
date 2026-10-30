@@ -41,6 +41,7 @@ class ThemeGenerationClientTest {
                 val body=JSONObject(request.body.readUtf8())
                 assertEquals(model.trim(),body.getString("model"))
                 assertFalse(body.getBoolean("stream"))
+                assertTrue(body.getJSONArray("messages").getJSONObject(0).getString("content").contains("2到4字"))
             }
         }finally {client.close();server.shutdown()}
     }

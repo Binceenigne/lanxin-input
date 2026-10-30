@@ -8,12 +8,14 @@ import android.text.InputType
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedText
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
+import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import me.djyx.modularime.ai.CompletionClient
@@ -59,6 +61,7 @@ class MeetingInteractionTest {
         fail(message)
     }
     private fun layout(root:KeyboardRoot){repeat(2){root.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(2400,View.MeasureSpec.AT_MOST));root.layout(0,0,root.measuredWidth,root.measuredHeight)}}
+    private fun views(view:View):Sequence<View> = sequence {yield(view);if(view is ViewGroup)for(i in 0 until view.childCount)yieldAll(views(view.getChildAt(i)))}
     private inner class Fixture(mode:InputMode) {
         val context=ResourceTestFixtures.isolatedContext("meeting")
         val editor=EditText(context).apply {inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE;setText("");setSelection(0)}
@@ -166,6 +169,12 @@ class MeetingInteractionTest {
         assertFalse("A focused text editor was treated as raw key-only input",field<Boolean>(f.service,"directKeysHidden"))
         assertTrue(f.root.hardwareMode)
     }}
+    @Test fun physicalTypingKeepsThePinnedOwnAppearanceKeyboardSurface()=fixture {f->main {
+        f.prefs.put("settingsAppearancePinned",true)
+        f.press(KeyEvent.KEYCODE_A);f.press(KeyEvent.KEYCODE_B);f.press(KeyEvent.KEYCODE_DEL)
+        assertEquals("a",f.editor.text.toString());assertFalse(f.root.hardwareMode)
+        layout(f.root);assertEquals(View.VISIBLE,f.root.keyboardContentView.visibility)
+    }}
     @Test fun missingInputConnectionPassesPhysicalKeysWithoutEnteringTheIme()=fixture(InputMode.ZH26){f->main {
         f.hasConnection=false
         val time=SystemClock.uptimeMillis()
@@ -255,6 +264,44 @@ class MeetingInteractionTest {
         val displayed=main {field<EngineFrame>(f.service,"hardwareFrame").candidates[1]}
         main {f.press(KeyEvent.KEYCODE_2)}
         waitFor("Correct absolute candidate reached editor"){f.editor.text.toString()==displayed.text&&f.frame.raw.isEmpty()}
+    }
+    @Test fun horizontallyAppendedCandidateBeyondTheFirstBatchCommitsItsDisplayedWord()=fixture(InputMode.ZH26){f->
+        startRime(f);main {"shi".forEach {f.action(it.toString())}}
+        waitFor("Screen spelling before iterator loading"){f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0}
+        main {invoke(f.service,"loadHorizontalCandidates")}
+        waitFor("Real horizontal iterator did not append beyond index 64"){
+            !field<Boolean>(f.service,"horizontalLoading")&&f.frame.candidates.any {it.source==CandidateSource.NATIVE&&it.index>=64}
+        }
+        val expected=main {
+            assertFalse(f.root.hardwareMode);assertEquals("",f.root.panel)
+            val displayed=f.frame.candidates.first {it.source==CandidateSource.NATIVE&&it.index>=64}
+            assertTrue(displayed.nativeAbsolute);layout(f.root)
+            val label=views(f.root.getChildAt(1)).filterIsInstance<TextView>().first {it.visibility==View.VISIBLE&&it.text.toString()==displayed.text}
+            assertTrue("The real horizontal label did not dispatch its bound selection",label.performClick())
+            displayed.text
+        }
+        waitFor("The real later horizontal candidate was rejected or selected a different word"){
+            f.editor.text.toString()==expected&&f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0
+        }
+    }
+    @Test fun peripheralPageBeyondTheFirstIteratorBatchCommitsItsDisplayedAbsoluteWord()=fixture(InputMode.ZH26){f->
+        startRime(f);main {f.prefs.put("hardwareStripCandidates",3);"shi".forEach {f.press(KeyEvent.KEYCODE_A+(it-'a'))}}
+        waitFor("Initial peripheral candidates before late-page loading"){
+            f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0&&!field<Boolean>(f.service,"hardwareLoading")
+        }
+        main {invoke(f.service,"loadHardwarePage",arrayOf(Int::class.javaPrimitiveType!!,Int::class.javaPrimitiveType!!),66,1)}
+        waitFor("Real peripheral iterator did not reach its requested late page"){
+            field<Int>(f.service,"hardwareOffset")==66&&!field<Boolean>(f.service,"hardwareLoading")
+        }
+        val displayed=main {
+            val page=field<EngineFrame>(f.service,"hardwareFrame")
+            assertEquals(3,page.candidates.size);assertEquals(1,field<Int>(f.service,"hardwareSelected"))
+            page.candidates[1].also {assertTrue(it.index>=64);assertTrue(it.nativeAbsolute)}
+        }
+        main {f.press(KeyEvent.KEYCODE_SPACE)}
+        waitFor("The displayed late peripheral word did not reach the real editor"){
+            f.editor.text.toString()==displayed.text&&f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0
+        }
     }
     @Test fun arrowImmediatelyAfterQueuedLettersIsNotLostOrSentToHost()=fixture(InputMode.ZH26){f->
         startRime(f);main {f.press(KeyEvent.KEYCODE_N);f.press(KeyEvent.KEYCODE_I);f.press(KeyEvent.KEYCODE_DPAD_RIGHT)}

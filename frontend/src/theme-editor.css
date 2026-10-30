@@ -36,7 +36,7 @@
 .theme-result-card{position:relative;isolation:isolate;overflow:hidden;padding:23px 24px 21px;background:var(--result-canvas);color:var(--result-text);border:1px solid var(--line);box-shadow:5px 7px 0 color-mix(in srgb,var(--accent) 8%,transparent),0 12px 20px color-mix(in srgb,var(--accent) 7%,transparent)}
 .theme-result-card::after{content:'';position:absolute;z-index:-1;width:170px;height:170px;right:-48px;top:-80px;border:1px solid var(--result-accent);transform:rotate(35deg);opacity:.22}
 .theme-result-label{font-size:8px;letter-spacing:.2em;opacity:.65}
-.theme-result-card h3{font-size:28px;line-height:1.4;margin:6px 0 18px;overflow-wrap:anywhere}
+.theme-result-card h3{font-size:28px;line-height:1.4;margin:6px 0 18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .theme-result-swatches{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));height:42px;border:1px solid color-mix(in srgb,var(--result-text) 15%,transparent);box-shadow:2px 3px 0 color-mix(in srgb,var(--result-text) 12%,transparent)}
 .theme-result-swatches>i{min-width:0;border-right:1px solid color-mix(in srgb,var(--result-text) 12%,transparent)}
 .theme-result-card>p{font-size:10px;margin-top:12px;opacity:.7}

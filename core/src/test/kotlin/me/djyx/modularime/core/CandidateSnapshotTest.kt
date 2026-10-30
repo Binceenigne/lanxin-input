@@ -31,4 +31,16 @@ class CandidateSnapshotTest {
         assertTrue(snapshot.expanded);assertEquals(word,snapshot.select("candidate:18:64",stamp,InputMode.ZH26,"shi"))
         assertNull(snapshot.select("candidate:17:64",stamp,InputMode.ZH26,"shi"))
     }
+    @Test fun horizontallyAppendedNativeIndexRetainsItsAbsoluteOrigin(){
+        val stamp=SessionStamp(10,2)
+        val first=Candidate("首屏词",index=0)
+        val later=Candidate("迭代后页词",index=72,nativeAbsolute=true)
+        val snapshot=CandidateSnapshot(19,stamp,InputMode.ZH26,"ni",listOf(first,later))
+        assertFalse(snapshot.expanded)
+        assertFalse(snapshot.select("candidate:19:0",stamp,InputMode.ZH26,"ni")!!.nativeAbsolute)
+        assertTrue(snapshot.select("candidate:19:72",stamp,InputMode.ZH26,"ni")!!.nativeAbsolute)
+        assertEquals(72,later.copy(comment="真实来源").index)
+        assertTrue(later.copy(comment="真实来源").nativeAbsolute)
+        assertNull(snapshot.select("candidate:19:72",stamp.copy(revision=3),InputMode.ZH26,"ni"))
+    }
 }
