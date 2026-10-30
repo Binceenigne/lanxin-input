@@ -147,6 +147,88 @@ class AppEditorConnectionTest {
         key("enter");settled();repeat(3){key("backspace")};settled()
     }
 
+    @Test fun phrasesAreComposedSavedAndEditedInsideTheActualKeyboardWithoutHostWrites(){
+        assumeTrue("Run the own-app editor replay explicitly",InstrumentationRegistry.getArguments().getString("appEditorReplay")=="true")
+        val context=instrumentation.targetContext;val prefs=AppPrefs(context)
+        val keys=setOf("onboardingVersion","aiConsent","learning","mode","englishWordMode")
+        val saved=prefs.raw.all.filterKeys {it in keys};val missing=keys-saved.keys
+        val store=me.djyx.modularime.data.PhraseStore(context)
+        val suffix=java.util.UUID.randomUUID().toString().take(8)
+        val created=mutableListOf<String>()
+        var scenario:ActivityScenario<MainActivity>?=null
+        fun clickTag(tag:String){instrumentation.runOnMainSync {keyboard()!!.findViewWithTag<View>(tag).performClick()}}
+        fun draft()=field<me.djyx.modularime.ui.PhraseDraftEditor?>(keyboard()!!.context as ModularImeService,"phraseDraft")
+        fun action(id:String){instrumentation.runOnMainSync {keyboard()!!.action(id)}}
+        fun waitDraft(){waitFor("The in-keyboard phrase editor did not open"){draft()!=null&&draft()!!.isShown}}
+        try {
+            instrumentation.runOnMainSync {prefs.raw.edit().putInt("onboardingVersion",2).putBoolean("aiConsent",false).putBoolean("learning",false).putBoolean("englishWordMode",false).putString("mode","ZH26").commit()}
+            scenario=ActivityScenario.launch(Intent(context,MainActivity::class.java).putExtra("page","appearance").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            waitFor("Appearance keyboard ready"){keyboard()!=null};settled()
+            var host=""
+            instrumentation.runOnMainSync {host=(keyboard()!!.context as ModularImeService).currentInputConnection!!.getExtractedText(android.view.inputmethod.ExtractedTextRequest(),0)!!.text.toString()}
+            action("phrases")
+            waitFor("Phrase add target ready"){descendants(keyboard()!!).any {it.contentDescription=="添加常用语"}}
+            instrumentation.runOnMainSync {descendants(keyboard()!!).first {it.contentDescription=="添加常用语"}.performClick()}
+            waitDraft();settled()
+            for(c in "nihao")key(c.toString());settled()
+            var selected=""
+            instrumentation.runOnMainSync {
+                val root=keyboard()!!;val ime=root.context as ModularImeService;val frame=field<EngineFrame>(ime,"frame")
+                val first=frame.candidates.first {it.source==me.djyx.modularime.core.CandidateSource.NATIVE}
+                selected=first.text;val snapshot=field<CandidateSnapshot>(ime,"candidateSnapshot")
+                root.action("candidate:${snapshot.version}:${first.index}")
+            };settled()
+            waitFor("Real Chinese candidate did not reach the local draft"){draft()?.value==selected}
+            action("mode:EN26")
+            waitFor("English keyboard ready"){field<me.djyx.modularime.core.InputMode>(keyboard()!!.context as ModularImeService,"mode")==me.djyx.modularime.core.InputMode.EN26}
+            for(c in "hello")key(c.toString());key("enter")
+            // Exercise the real local editor caret and textarea hit region, not just controller injection.
+            instrumentation.runOnMainSync {
+                val root=keyboard()!!;val editor=draft()!!.editor;val rect=android.graphics.Rect(0,0,editor.width,editor.height);root.offsetDescendantRectToMyCoords(editor,rect)
+                assertTrue("Phrase field is outside the IME touchable region",root.touchRegion().contains(rect.centerX(),rect.centerY()))
+                assertTrue("Phrase field overlaps the keyboard",draft()!!.bottom<=root.getChildAt(2).top)
+                val at=IntArray(2);draft()!!.getLocationOnScreen(at);assertTrue(at[1]>=0)
+                val writer=field<me.djyx.modularime.ime.CommitController>(root.context as ModularImeService,"writer")
+                writer.commit(suffix)
+            }
+            // Saving an unfinished English word must finalize it once, never duplicate it.
+            action("english_word");for(c in "hello")key(c.toString())
+            val expected=selected+"hello\n"+suffix+"hello";created+=expected
+            waitFor("Local draft text mismatch"){draft()?.value==expected}
+            var keyboardBounds=android.graphics.Rect()
+            instrumentation.runOnMainSync {val root=keyboard()!!;val at=IntArray(2);root.getLocationOnScreen(at);keyboardBounds=android.graphics.Rect(at[0],at[1]+root.solidTop,at[0]+root.width,at[1]+root.height)}
+            val screen=instrumentation.uiAutomation.takeScreenshot()
+            keyboardBounds.intersect(0,0,screen.width,screen.height)
+            val bitmap=android.graphics.Bitmap.createBitmap(screen,keyboardBounds.left,keyboardBounds.top,keyboardBounds.width(),keyboardBounds.height())
+            java.io.File(context.filesDir,"phrase-editor-proof.png").outputStream().use {bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle();screen.recycle()
+            clickTag("phrase_draft_save")
+            waitFor("Phrase save did not return to its list"){draft()==null&&keyboard()?.panel=="clipboard"}
+            assertTrue("New multiline phrase was not saved once",store.all().contains(expected));store.setPinned(listOf(expected),true)
+            action("phrases")
+            waitFor("Saved phrase card missing"){descendants(keyboard()!!).any {it.isClickable&&it.contentDescription?.startsWith(expected)==true}}
+            instrumentation.runOnMainSync {descendants(keyboard()!!).first {it.isClickable&&it.contentDescription?.startsWith(expected)==true}.performLongClick()}
+            waitFor("Selection editor footer missing"){descendants(keyboard()!!).filterIsInstance<android.widget.TextView>().any {it.text=="编辑"&&it.isEnabled}}
+            instrumentation.runOnMainSync {descendants(keyboard()!!).filterIsInstance<android.widget.TextView>().first {it.text=="编辑"}.performClick()}
+            waitDraft();key("backspace")
+            val edited=expected.dropLast(1);created+=edited
+            clickTag("phrase_draft_save");waitFor("Edited phrase did not return"){draft()==null&&keyboard()?.panel=="clipboard"}
+            assertTrue(store.isPinned(edited));assertFalse(store.all().contains(expected))
+            instrumentation.runOnMainSync {descendants(keyboard()!!).first {it.contentDescription=="添加常用语"}.performClick()}
+            waitDraft();key("x");clickTag("phrase_draft_cancel")
+            waitFor("Discard confirmation missing"){keyboard()?.findViewWithTag<View>("gesture_confirmation")!=null}
+            instrumentation.runOnMainSync {descendants(keyboard()!!).filterIsInstance<android.widget.TextView>().first {it.text=="放弃"}.performClick()}
+            waitFor("Cancel did not return to list"){draft()==null&&keyboard()?.panel=="clipboard"}
+            instrumentation.runOnMainSync {
+                val ime=keyboard()!!.context as ModularImeService
+                assertEquals("Phrase editing wrote into the host app",host,ime.currentInputConnection!!.getExtractedText(android.view.inputmethod.ExtractedTextRequest(),0)!!.text.toString())
+                assertEquals("lanxin.settings.preview",ime.currentInputEditorInfo?.privateImeOptions)
+            }
+        }finally {
+            scenario?.close();store.removeAll(created)
+            instrumentation.runOnMainSync {val edit=prefs.raw.edit();missing.forEach(edit::remove);saved.forEach{(key,value)->when(value){is String->edit.putString(key,value);is Boolean->edit.putBoolean(key,value);is Int->edit.putInt(key,value)}};edit.commit()}
+        }
+    }
+
     @Test fun toolbarCustomizationUpdatesActualBottomBarWithoutClosingEditor(){
         assumeTrue("Run the own-app editor replay explicitly",InstrumentationRegistry.getArguments().getString("appEditorReplay")=="true")
         val context=instrumentation.targetContext;val prefs=AppPrefs(context)

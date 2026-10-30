@@ -1,0 +1,32 @@
+{
+  "baseline": "f9926f6",
+  "static": 273,
+  "coreJvm": 113,
+  "appJvm": 71,
+  "androidNativeBuild": "passed; unchanged native targets reused",
+  "lint": {
+    "errors": 0,
+    "warnings": 139
+  },
+  "deviceTests": {
+    "emulator-final": {
+      "passed": 66,
+      "skipped": 1,
+      "failed": 0,
+      "seconds": 102.713
+    },
+    "phone-final": {
+      "passed": 66,
+      "skipped": 1,
+      "failed": 0,
+      "seconds": 66.547
+    }
+  },
+  "skippedTest": "configuredFlashCanWriteDirectlyWithoutOpeningAnAiPanel (explicit live AI opt-in absent)",
+  "apk": {
+    "bytes": 102398270,
+    "sha256": "1d33da2e5ff1ad61addd4324f0ba7bd7a80591b5068e3606fc8e41dd688455dd",
+    "phoneInstalledHashMatches": true
+  },
+  "scope": "Native phrase editor and focused regression; not full suite, human ASR or model download testing."
+}

@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+键盘内常用语编辑：`PhraseDraftEditor`提供独立原生多行编辑器和本地InputConnection；`ModularImeService.editPhrase/savePhraseDraft/closePhraseDraft`负责目标隔离、引擎生命周期、验证和后台保存。`KeyboardRoot.phraseEditor`在候选栏上方挂载编辑区，触摸范围和悬浮定位包含该区域；宿主写入仍统一经过CommitController。见[专项验收](verification/phrase-editor.md)。
+
 触摸板与工具栏补丁：`CommitController.beginCursorGesture/moveCursor`维护手势期间固定起点、延迟空格删除与宿主上下移动顺序；`ModularImeService`排队到终点完成后结束，`KeyGestureRouter/CursorTouchpad`补入抬手位移。`ToolbarEditor`独立编辑顶部/底部、按位置操作底部重复项，复用原生互斥确认和实时底栏预览。见[专项验收](verification/trackpad-toolbar.md)。
 
 Beta1：`OwnEditorReadbacks` 为App自己注册且当前聚焦的编辑器提供同线程只读连接；宿主写入仍走框架连接和`CommitController`，失效token不回退为阻塞读取。`OwnEditorEditText`及AgentWeb自有WebView登记弱引用，`VoiceReadinessLog`只保存64条可用状态变化。`BetaEnrollment`从本机构建资产解析临时配置，不向Vue回传密钥。
