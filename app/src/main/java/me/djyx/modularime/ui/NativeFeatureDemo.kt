@@ -113,6 +113,9 @@ class NativeFeatureDemo(
         keyboard.onGlobalInkStarted={canvas->inkCanvas=canvas;inkWords=emptyList();inkSettled=false}
         keyboard.onGlobalInkStrokes={canvas,strokes->recognizeInk(canvas,strokes)}
         keyboard.onGlobalInkFinished={keyboard.endGlobalInk();inkCanvas=null}
+        // setInputView and this call share the main-thread transaction. Publish active
+        // only after replacing KeyboardRoot's constructor placeholder with real rows.
+        chinese=false;frame=EngineFrame();keyboard.keyboard(InputMode.EN26);keyboard.frame(frame);demoCaption()
         emit("准备演示，仅使用下方专用测试框")
         post(500,::next)
         return true
@@ -242,7 +245,9 @@ class NativeFeatureDemo(
             keyboard.completionPreview(text);keyboard.setGhostAvailable(true);demoCaption()
         }else keyboard.aiText("演示 · $text",true,kind)
     }
-    private fun demoCaption(){keyboard.aiText("演示 · 预设文案 · 不联网",false,"demo")}
+    // The enclosing tutorial already labels presets. Keep the real suggestion corner
+    // clear until the demonstrated feature actually has a suggestion to show.
+    private fun demoCaption(){keyboard.clearAi()}
     private fun clearSuggestion(){suggestion="";keyboard.completionPreview("");keyboard.setGhostAvailable(false);demoCaption()}
     private fun openPanel(scene:String=defaultScene){
         panelRun++
@@ -560,7 +565,7 @@ class NativeFeatureDemo(
 private class DemoPreferences(source:Map<String,*>):SharedPreferences {
     private val keys=setOf("texture","theme","themeLight","themeDark","colorMode","customThemes","rowHeight","keyWidthPercent","keyHeightPercent","fontScale","keyFontSize","haptic","sound","animations")
     private val values=linkedMapOf<String,Any?>().apply {
-        source.filterKeys {it in keys||it.startsWith("color.")}.forEach {(key,value)->put(key,value)}
+        source.filterKeys {it in this@DemoPreferences.keys||it.startsWith("color.")}.forEach {(key,value)->put(key,value)}
         put("layout","full");put("keyboardWidth",100);put("bottomMode","system");put("bottomActions","ime,hide");put("toolbar","menu,ai_mode,ai,layout,voice,ink,hide");put("backgroundEnabled",false);put("learning",false);put("spaceTouchpad",true);put("touchpadLocation","space");put("touchpadEdgeRepeat",false);put("spaceDoubleSwipeSelect",true);put("spaceHoldVoice",true);put("swipeDeletePreedit",true);put("doubleSwipeDeleteAll",false);put("flick",true);put("globalHandwriting",false)
     }
     private val listeners=mutableSetOf<SharedPreferences.OnSharedPreferenceChangeListener>()

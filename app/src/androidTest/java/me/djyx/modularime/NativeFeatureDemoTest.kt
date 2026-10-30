@@ -52,18 +52,71 @@ class NativeFeatureDemoTest {
     private fun main(block:()->Unit)=instrumentation.runOnMainSync(block)
     private fun writer(demo:NativeFeatureDemo)=NativeFeatureDemo::class.java.getDeclaredField("writer").apply {isAccessible=true}.get(demo) as CommitController
     private fun layout(demo:NativeFeatureDemo){val root=demo.view;repeat(2){root.measure(View.MeasureSpec.makeMeasureSpec(demo.keyboard.dp(360),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(demo.keyboard.dp(900),View.MeasureSpec.AT_MOST));root.layout(0,0,root.measuredWidth,root.measuredHeight)}}
-    @Test fun playbackPointerNeverAddsHeightBeyondTheKeyboardAndShrinksAfterPanels()=main {
+    @Test fun playbackPointerNeverAddsHeightBeyondTheKeyboardAndShrinksAfterPanels(){
         val base=instrumentation.targetContext;val name="native-demo-height-${UUID.randomUUID()}"
+        lateinit var demo:NativeFeatureDemo;var feedback:Feedback?=null;var created=false
+        ActivityScenario.launch(PhraseEditorActivity::class.java).use {scenario->
+            scenario.onActivity {activity->
+                activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+                // The host Activity normally focuses an EditText and requests the real IME.
+                // Remove that target before constructing this independently rendered keyboard.
+                activity.setContentView(FrameLayout(activity).apply {isFocusableInTouchMode=true;requestFocus()})
+            }
+            fun settle(){
+                val frames=java.util.concurrent.CountDownLatch(1)
+                scenario.onActivity {activity->activity.window.decorView.postOnAnimation {activity.window.decorView.postOnAnimation {frames.countDown()}}}
+                assertTrue("The window did not finish its layout frames",frames.await(5,java.util.concurrent.TimeUnit.SECONDS))
+                instrumentation.waitForIdleSync()
+            }
+            try {
+                var hidden=false;val deadline=SystemClock.uptimeMillis()+8000
+                while(!hidden&&SystemClock.uptimeMillis()<deadline){
+                    scenario.onActivity {activity->
+                        activity.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(activity.window.decorView.windowToken,0)
+                        if(android.os.Build.VERSION.SDK_INT>=30)activity.window.insetsController?.hide(android.view.WindowInsets.Type.ime())
+                        hidden=androidx.core.view.ViewCompat.getRootWindowInsets(activity.window.decorView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())==false
+                    }
+                    if(!hidden)SystemClock.sleep(40)
+                }
+                assertTrue("The host's production IME still constrains the height fixture",hidden);settle()
+                scenario.onActivity {activity->
+                    val context=object:ContextWrapper(activity){override fun getSharedPreferences(ignored:String,mode:Int)=base.getSharedPreferences(name,mode)}
+                    val prefs=AppPrefs(context).apply {put("animations",false);put("haptic",false);put("sound",false)};feedback=Feedback(context,prefs)
+                    val info=EditorInfo().apply {packageName=base.packageName;privateImeOptions=NativeDemoScope.EDITOR_OPTIONS;inputType=1};val editor=Editor(context,"")
+                    demo=NativeFeatureDemo(context,prefs,feedback!!,19,{info},{editor},{true},{},{});created=true
+                    activity.setContentView(FrameLayout(activity).apply {addView(demo.view,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))})
+                    demo.keyboard.keyboard(me.djyx.modularime.core.InputMode.EN26)
+                }
+                settle();var normal=0
+                scenario.onActivity {
+                    assertTrue(demo.view.isAttachedToWindow);normal=demo.keyboard.height
+                    assertEquals(normal,demo.view.height);assertTrue(normal>0);assertTrue(normal<demo.keyboard.dp(900))
+                    val body=demo.keyboard.getChildAt(2);val initialBody=body.layoutParams.height
+                    demo.keyboard.panel("演示工具","menu",500)
+                    assertTrue("Panel target did not grow: ${body.layoutParams.height} <= $initialBody; display=${demo.keyboard.resources.displayMetrics.heightPixels}px density=${demo.keyboard.d}",body.layoutParams.height>initialBody)
+                }
+                settle()
+                scenario.onActivity {
+                    assertEquals(demo.keyboard.height,demo.view.height)
+                    assertTrue("The attached panel did not grow: ${demo.view.height} <= $normal",demo.view.height>normal)
+                    demo.keyboard.keyboard(me.djyx.modularime.core.InputMode.EN26)
+                }
+                settle();scenario.onActivity {assertEquals(normal,demo.view.height);assertEquals(demo.keyboard.height,demo.view.height)}
+            }finally {main {if(created)demo.dispose();feedback?.close();base.deleteSharedPreferences(name)}}
+        }
+    }
+    @Test fun activeStateAlreadyHasRealRowsInsteadOfTheConstructorHeight()=main {
+        val base=instrumentation.targetContext;val name="native-demo-initial-${UUID.randomUUID()}"
         val context=object:ContextWrapper(base){override fun getSharedPreferences(ignored:String,mode:Int)=base.getSharedPreferences(name,mode)}
-        val prefs=AppPrefs(context).apply {put("animations",false);put("haptic",false);put("sound",false)};val feedback=Feedback(context,prefs)
+        val prefs=AppPrefs(context).apply {put("rowHeight",52);put("animations",false);put("haptic",false);put("sound",false)};val feedback=Feedback(context,prefs)
         val info=EditorInfo().apply {packageName=base.packageName;privateImeOptions=NativeDemoScope.EDITOR_OPTIONS;inputType=1};val editor=Editor(context,"")
-        val demo=NativeFeatureDemo(context,prefs,feedback,19,{info},{editor},{true},{},{})
+        lateinit var demo:NativeFeatureDemo;var published=false
+        demo=NativeFeatureDemo(context,prefs,feedback,18,{info},{editor},{true},{state->if(state.active){published=true;assertEquals(demo.keyboard.dp(demo.keyboard.keyboardHeight()),demo.keyboard.getChildAt(2).layoutParams.height)}},{})
         try {
-            demo.keyboard.keyboard(me.djyx.modularime.core.InputMode.EN26);layout(demo)
-            val normal=demo.keyboard.height;assertEquals(normal,demo.view.height);assertTrue(normal<demo.keyboard.dp(900))
-            demo.keyboard.panel("演示工具","menu",500);layout(demo);assertEquals(demo.keyboard.height,demo.view.height);assertTrue(demo.view.height>normal)
-            demo.keyboard.keyboard(me.djyx.modularime.core.InputMode.EN26);layout(demo)
-            assertEquals(normal,demo.view.height);assertEquals(demo.keyboard.height,demo.view.height)
+            assertEquals("Teaching must inherit the user's actual row height",52,demo.keyboard.rowHeight())
+            assertFalse("Teaching lost the source animation preference",demo.keyboard.prefs.flag("animations",true))
+            assertTrue(demo.play("completion"));assertTrue(published)
         }finally {demo.dispose();feedback.close();base.deleteSharedPreferences(name)}
     }
     private fun replay(feature:String,verify:(String,List<NativeFeatureDemo.State>)->Unit={_,_->}){

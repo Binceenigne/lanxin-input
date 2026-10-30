@@ -74,7 +74,13 @@ class MainActivity:ComponentActivity() {
         tourActive=intent.getBooleanExtra("active",false);tourStep=intent.getIntExtra("stepIndex",0);tourCount=intent.getIntExtra("stepCount",0);tourCompleted=intent.getBooleanExtra("completed",false)
         // Keep the finished preset editor private until it closes, avoiding real AI requests
         // against demo content when the user's normal completion mode is enabled.
-        if(!tourActive)prefs.put("settingsPreviewTour",false)
+        if(!tourActive){
+            prefs.put("settingsPreviewTour",false)
+            // Playback owns the forced preview only while it runs. Keep its editor
+            // private and its result visible, but allow hide/back and a fresh replay.
+            previewRequested=false
+            prefs.put("settingsAppearancePreview",false)
+        }
         publish()
     }}
     private fun stopNativeTour(){

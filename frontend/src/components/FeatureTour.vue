@@ -20,9 +20,11 @@ const activeNative=computed(()=>owned.value===feature.value&&!!state.value?.nati
 const playing=computed(()=>pending.value||activeNative.value||appPlaying.value)
 const current=computed(()=>state.value?.nativeTour?.feature===feature.value?state.value.nativeTour:undefined)
 const stepCount=computed(()=>Math.max(0,current.value?.stepCount??0)),stepIndex=computed(()=>Math.min(stepCount.value,Math.max(0,current.value?.stepIndex??0)))
-function stop(){playRevision++;appRef.value?.stop();appPlaying.value=false;appKind.value=null;allAppsStarted=false;awaitingNativeStart=false;if(owned.value)send('nativeTour',{feature:owned.value,step:'stop'});owned.value='';pending.value=false}
+function stop(notifyNative=true){playRevision++;appRef.value?.stop();appPlaying.value=false;appKind.value=null;allAppsStarted=false;awaitingNativeStart=false;if(notifyNative&&owned.value)send('nativeTour',{feature:owned.value,step:'stop'});owned.value='';pending.value=false}
 async function play(){
- stop();hasPlayed.value=true
+ // The native play command already cancels the previous generation. Sending a
+ // separate stop would hide/blur the editor immediately before restarting it.
+ stop(false);hasPlayed.value=true
  if(localFeature.value){
   const revision=playRevision;appKind.value=localFeature.value;appPlaying.value=true;await nextTick()
   const result=await appRef.value?.play();if(revision===playRevision)appPlaying.value=false

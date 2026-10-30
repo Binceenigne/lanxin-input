@@ -135,13 +135,19 @@ class DeviceUiFlowReplayTest {
                 if(keyboard!=null&&frame!=null){
                     geometry=JSONObject().put("supported",true).put("keyboardHeight",keyboard.height).put("frameHeight",frame.height)
                         .put("normalKeyboardHeight",normalKeyboardHeight).put("navigationInset",nav)
+                        .put("rowHeightDp",keyboard.rowHeight()).put("bodyTargetHeight",keyboard.getChildAt(2).layoutParams.height)
+                        .put("ghostHeight",keyboard.getChildAt(0).height).put("slotHeight",keyboard.getChildAt(1).height)
+                        .put("bodyHeight",keyboard.getChildAt(2).height).put("accessoryHeight",keyboard.getChildAt(3).height)
+                        .put("bottomMode",keyboard.prefs.text("bottomMode","system")).put("bottomHeightDp",keyboard.prefs.number("bottomHeight",54))
+                        .put("keyboardNavigationInset",ViewCompat.getRootWindowInsets(keyboard)?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom?:0)
                     ready=!keyboard.isLayoutRequested&&!frame.isLayoutRequested&&frame.height>0
                 }
             };ready
         }
+        evidence.put("nativeTourActiveGeometry",geometry);writeEvidence()
         assertTrue("Geometry was measured after playback had already ended",nativeTour(scenario).optBoolean("active"))
-        assertEquals("The pointer wrapper added height beyond its real keyboard",geometry.getInt("keyboardHeight"),geometry.getInt("frameHeight"))
-        assertTrue("Active playback exceeded the normal keyboard plus real navigation inset",geometry.getInt("frameHeight")<=normalKeyboardHeight+geometry.getInt("navigationInset")+1)
+        assertEquals("The pointer wrapper added height beyond its real keyboard: $geometry",geometry.getInt("keyboardHeight"),geometry.getInt("frameHeight"))
+        assertTrue("Active playback exceeded the normal keyboard plus real navigation inset: $geometry",geometry.getInt("frameHeight")<=normalKeyboardHeight+geometry.getInt("navigationInset")+1)
         return geometry
     }
     private fun page(scenario:ActivityScenario<MainActivity>,name:String){
@@ -426,6 +432,24 @@ class DeviceUiFlowReplayTest {
             evidence.put("nativeAutomaticCompletionTour",completedTour)
             run(active,"const pane=document.querySelector('dialog[open] .modal-body');pane.scrollTop=pane.scrollHeight")
             screenshot(active,"05-native-auto-tour",preview=true)
+            assertFalse("Completed teaching kept the appearance preview lock",prefs.flag("settingsAppearancePreview"))
+            active.onActivity {activity->
+                val editor=descendants(activity.window.decorView).filterIsInstance<EditText>().single {it.visibility==View.VISIBLE}
+                assertEquals("Completed presets lost their private editor scope",NativeDemoScope.EDITOR_OPTIONS,editor.privateImeOptions)
+                if(Build.VERSION.SDK_INT>=29)WindowInspector.getGlobalWindowViews().asSequence().flatMap(::descendants)
+                    .filterIsInstance<KeyboardRoot>().single {it.isAttachedToWindow&&it.isShown}.action("hide")
+            }
+            if(Build.VERSION.SDK_INT>=29)waitFor("completed teaching keyboard can stay collapsed"){
+                var hidden=false;active.onActivity {hidden=ViewCompat.getRootWindowInsets(it.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime())==false};hidden
+            }
+            val previousGeneration=prefs.number("settingsTourGeneration",0)
+            click(active,"dialog[open] .modal-footer [data-demo-play]")
+            waitFor("the same help dialog restarts native playback"){
+                val tour=nativeTour(active);prefs.number("settingsTourGeneration",0)>previousGeneration&&tour.optBoolean("active")&&tour.optInt("stepCount")>0
+            }
+            waitFor("replayed teaching completes without leaving its help dialog",45000){val tour=nativeTour(active);tour.optBoolean("completed")&&!tour.optBoolean("active")}
+            assertFalse(prefs.flag("settingsAppearancePreview"));assertFalse(prefs.flag("aiConsent"))
+            evidence.put("completedTourCanHideAndReplay",true)
             click(active,"dialog[open] .modal-footer .button.primary")
             waitFor("closing playback releases its native editor"){!prefs.flag("settingsAppearancePreview")}
             click(active,".settings-back");dom(active,"[data-settings-page=ai]");click(active,".settings-back");dom(active,"[data-settings-page=root]")

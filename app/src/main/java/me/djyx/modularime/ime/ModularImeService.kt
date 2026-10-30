@@ -51,10 +51,12 @@ open class ModularImeService:InputMethodService() {
     private var clipboardRequest=0L
     private fun clearAssociations(){associationRequest++;associationItems=emptyList();associationAnchor=""}
     private fun speechLanguage()=prefs.text("speechLanguage","keyboard").let {if(it in setOf("auto","zh","en"))it else if(mode==InputMode.EN26)"en"else"auto"}
+    // Voice partials own their composing span; an empty Rime frame must never clear it.
+    private fun voiceOwnsEditor()=holdVoice!=null||root?.panel=="voice"
     private fun prewarmModels(){if(!privacy().sensitive){speech.prewarm(speechLanguage());ink.prewarm(if(mode==InputMode.EN26)"en-US"else"zh-Hans")}}
     private fun showAssociations(){
         val ui=root?:return
-        if(hardwareActive)return
+        if(hardwareActive||voiceOwnsEditor())return
         if(assistantDraft!=null){renderDraft();return}
         if(privacy().sensitive || frame.raw.isNotEmpty() || en.isNotEmpty() || ui.panel !in listOf("","ink","candidates"))return
         if(!predictionEligibility.matches(aiContext())){if(ui.panel=="ink")ui.inkToolbar()else ui.frame(frame);return}
@@ -63,7 +65,7 @@ open class ModularImeService:InputMethodService() {
         ui.pendingCandidates()
         val ticket=++associationRequest;val session=gate.stamp()
         associationEngine.suggest(anchor){result->
-            if(active&&viewVisible&&gate.sameEditor(session)&&ticket==associationRequest&&!privacy().sensitive&&frame.raw.isEmpty()&&en.isEmpty()&&ui.panel in listOf("","ink")&&writer.context(24)==anchor){
+            if(active&&viewVisible&&!voiceOwnsEditor()&&gate.sameEditor(session)&&ticket==associationRequest&&!privacy().sensitive&&frame.raw.isEmpty()&&en.isEmpty()&&ui.panel in listOf("","ink")&&writer.context(24)==anchor){
                 associationItems=(aiWords.associations(anchor,personalLearning())+result.getOrDefault(emptyList())).distinct().take(12);associationAnchor=anchor;refreshRightAi()
                 if(associationItems.isNotEmpty())ui.candidateOnly(associationItems,true){word->
                     if(word in associationItems && writer.context(24)==associationAnchor){
@@ -189,7 +191,7 @@ open class ModularImeService:InputMethodService() {
     private val hardwareNavigation=java.util.ArrayDeque<HardwareNavigation>()
     private fun hostPreedit()=if(hardwareActive)HardwareCandidates.profile(prefs::text,prefs::number).hostPreedit else prefs.text("screenPreeditLocation","menu")=="host"
     private fun syncPreeditLocation(){
-        if(!chinese()||assistantDraft!=null||aiGhostShown)return
+        if(!chinese()||assistantDraft!=null||aiGhostShown||voiceOwnsEditor())return
         val text=if(hostPreedit()&&!privacy().sensitive)frame.preedit.ifEmpty {frame.raw}else ""
         writer.compose(text)
     }
@@ -768,7 +770,7 @@ open class ModularImeService:InputMethodService() {
             closeDraft();root?.keyboard(mode,shift,enterLabel());root?.notice("光标已变化，指令已取消")
         }
         cancelWork();if(captureResumed||(viewVisible&&captureEditor?.let {!captureMatches(it)}==true))cancelCapture()
-        nativeCommitAcknowledged=(ownCommit||ownPreedit)&&chinese()
+        nativeCommitAcknowledged=(ownCommit||ownPreedit)&&chinese()&&!voiceOwnsEditor()
         if(root?.panel=="edit"){nativeCommitAcknowledged=false;cancelAi();gate.edit();return}
         cancelAi();gate.edit()
         if(!ownCommit&&!ownPreedit&&((writer.composing.isNotEmpty() && (candidatesEnd<0 || newStart!=candidatesEnd || newEnd!=candidatesEnd)) || (chinese() && frame.raw.isNotEmpty() && oldStart==oldEnd && newStart!=oldStart))) {
@@ -1143,7 +1145,7 @@ open class ModularImeService:InputMethodService() {
         if(value.raw.isEmpty()&&nativePending==0)main.post(::reloadGrammarIfIdle)
     }
     private fun requestAuxiliary(value:EngineFrame,stamp:SessionStamp){
-        if(!active||!viewVisible||!gate.accepts(stamp)||value.raw.isBlank()||privacy().sensitive)return
+        if(!active||!viewVisible||voiceOwnsEditor()||!gate.accepts(stamp)||value.raw.isBlank()||privacy().sensitive)return
         val lookupMode=mode;val learn=personalLearning();val version=frame.candidateVersion
         val words=english;val icons=emojis;val pinyin=readings
         val personal=if(learn)personalLexicon.suggest(value.raw,if(lookupMode==InputMode.EN26)"en"else"zh")else emptyList()
@@ -1162,11 +1164,12 @@ open class ModularImeService:InputMethodService() {
                 (extra+items).distinctBy {it.text}
             }
         }){result->
-            if(!active||!viewVisible||!gate.accepts(stamp)||mode!=lookupMode||privacy().sensitive||personalLearning()!=learn||frame.candidateVersion!=version||frame.raw!=value.raw)return@submit
+            if(!active||!viewVisible||voiceOwnsEditor()||!gate.accepts(stamp)||mode!=lookupMode||privacy().sensitive||personalLearning()!=learn||frame.candidateVersion!=version||frame.raw!=value.raw)return@submit
             result.onSuccess {publishAuxiliaryResult(value.copy(candidates=it),stamp)}
         }
     }
     private fun publishAuxiliaryResult(value:EngineFrame,stamp:SessionStamp){
+        if(voiceOwnsEditor())return
         val expanded=expandedSnapshot
         val refreshExpanded=mode==InputMode.EN26 && root?.panel=="candidates" && expanded?.mode==InputMode.EN26 &&
             expanded.stamp==stamp && expanded.raw==value.raw
@@ -1262,7 +1265,7 @@ open class ModularImeService:InputMethodService() {
         else ui.clearAi()
     }
     private fun aiSurface()=root?.panel in listOf("","ink")
-    private fun aiCanRun()=active&&viewVisible&&privacy().network&&assistantDraft==null&&!workStreaming&&cursorGesture==null&&holdVoice==null&&globalInk==null&&aiSurface()&&writer.selected().isEmpty()
+    private fun aiCanRun()=active&&viewVisible&&privacy().network&&assistantDraft==null&&!workStreaming&&cursorGesture==null&&!voiceOwnsEditor()&&globalInk==null&&aiSurface()&&writer.selected().isEmpty()
     private fun scheduleInline(){
         // scheduleAi has checked privacy/selection. Test cheap feature gates before host readback.
         if(hardwareActive||!prefs.flag("aiInline")||frame.raw.isNotEmpty()||en.isNotEmpty()||inkSpelling.isNotEmpty())return
@@ -1808,7 +1811,7 @@ open class ModularImeService:InputMethodService() {
         box.addView(SeekBar(this).apply {max=40;progress=prefs.number("vibrationMs",8);setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{override fun onStartTrackingTouch(s:SeekBar){};override fun onStopTrackingTouch(s:SeekBar){feedback.tap(s)};override fun onProgressChanged(s:SeekBar,v:Int,from:Boolean){if(from){prefs.put("vibrationMs",v);duration.text="振动时长 · $v ms"}}})})
     }
     private fun showToolbar(){val ui=root?:return;cancelAi();ToolbarEditor(ui){backPanel()}}
-    private fun showVoice(){val ui=root?:return;inkSpelling=emptyList();cancelAi()
+    private fun showVoice(){val ui=root?:return;inkSpelling=emptyList();auxiliary.cancel();clearAssociations();predictionEligibility.clear();inlineAnchor=null;cancelAi()
         if(privacy().sensitive){ui.notice("私密输入中禁用语音服务");return}
         if(!ResourcePreparation.speech){ui.notice("离线语音模型未就绪，请在 App 下载完成后使用");return}
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){startActivity(Intent(this,MicrophonePermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return}
@@ -1826,10 +1829,16 @@ open class ModularImeService:InputMethodService() {
                 val routed=if(continued!=null&&wakeEnabled())WakeTriggers.Route.Prompt(WakeTriggers.Match(continued,value.trim()),false,done)else wake.update(value,done,wakeEnabled())
                 consumeVoiceRoute(routed,done,voice){pendingPrompt=it}
 
-            }},{msg->if(valid())voice.status(msg)},{level->if(valid())voice.level(level)},language=speechLanguage(),ended={if(valid()){writer.finish();voice.ended();renderDraft()}})
+            }},{msg->if(valid())voice.status(msg)},{level->if(valid())voice.level(level)},language=speechLanguage(),ended={if(valid())finishVoiceRecognition(voice)})
         }
         voice=VoicePanel(ui,{prefs.text("speechLanguage","keyboard")},{id->prefs.put("speechLanguage",id);speech.prewarm(speechLanguage())},{begin();if(pendingPrompt!=null)voice.assistantPrompt("")},{speech.stop()},{pendingPrompt=null;speechRevision++;speech.close();writer.finish();voice.transcription()})
         begin()
+    }
+    private fun finishVoiceRecognition(voice:VoicePanel){
+        // A final transcription already finished its composition. Error/stop completion
+        // still finalizes a partial once, without another host mutation on ended().
+        if(writer.composing.isNotEmpty())writer.finish()
+        voice.ended();renderDraft()
     }
     /** Called only after the recorder's editor/revision/privacy guard; instructions never compose. */
     private fun consumeVoiceRoute(route:WakeTriggers.Route,done:Boolean,voice:VoicePanel,pending:(WakeTriggers.Rule?)->Unit){
@@ -1838,7 +1847,7 @@ open class ModularImeService:InputMethodService() {
                 voice.transcription()
                 if(route.text.isNotBlank()||done)writer.compose(route.text)
                 renderDraft();if(done){
-                    writer.finish()
+                    if(writer.composing.isNotEmpty())writer.finish()
                     if(assistantDraft!=null){
                         renderDraft()
                     }

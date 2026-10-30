@@ -9,6 +9,8 @@ import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.BaseInputConnection
+import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
 import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -36,6 +38,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Native production routing + real CompletionClient SSE parser; no recorder/model output is faked
  * in production. HTTPS responses are intercepted inside this fixture; nothing leaves the device. */
@@ -62,7 +65,13 @@ class AiWakeFlowTest {
         val prefix="wake-flow-${UUID.randomUUID()}-";val names=mutableSetOf<String>()
         val context=object:ContextWrapper(base){override fun getSharedPreferences(name:String,mode:Int)=base.getSharedPreferences(prefix+name,mode).also {names+=prefix+name}}
         val editor=EditText(context).apply {setText("原文：");setSelection(text.length)}
-        val connection=editor.onCreateInputConnection(EditorInfo())!!
+        var composingWrites=0;var finishWrites=0;var commitWrites=0
+        private val ordinary=editor.onCreateInputConnection(EditorInfo())!!
+        val connection=object:InputConnectionWrapper(ordinary,false){
+            override fun setComposingText(text:CharSequence?,newCursorPosition:Int):Boolean {composingWrites++;return super.setComposingText(text,newCursorPosition)}
+            override fun finishComposingText():Boolean {finishWrites++;return super.finishComposingText()}
+            override fun commitText(text:CharSequence?,newCursorPosition:Int):Boolean {commitWrites++;return super.commitText(text,newCursorPosition)}
+        }
         var inputType=InputType.TYPE_CLASS_TEXT
         val service=object:ModularImeService(){
             override fun getCurrentInputConnection()=connection
@@ -72,9 +81,9 @@ class AiWakeFlowTest {
         val local=LocalStore(context);val associations=AssociationEngine(base);val secret=SecretStore(context)
         val writer=CommitController {field<me.djyx.modularime.ime.AssistantDraft?>(service,"assistantDraft")?.connection?:connection}
         val root=KeyboardRoot(context,prefs,feedback){invoke(service,"act",arrayOf(String::class.java),it)}
-        val request=AtomicReference<JSONObject>();val release=CountDownLatch(1);val pipe=Pipe(16384)
+        val request=AtomicReference<JSONObject>();val requests=AtomicInteger();val deliveries=AtomicInteger();val release=CountDownLatch(1);val pipe=Pipe(16384)
         private val http=OkHttpClient.Builder().addInterceptor {chain->
-            val buffer=Buffer();chain.request().body!!.writeTo(buffer);request.set(JSONObject(buffer.readUtf8()))
+            requests.incrementAndGet();val buffer=Buffer();chain.request().body!!.writeTo(buffer);request.set(JSONObject(buffer.readUtf8()))
             Thread {
                 runCatching {pipe.sink.buffer().use {sink->
                     fun emit(text:String){sink.writeUtf8("data: "+JSONObject().put("choices",org.json.JSONArray().put(JSONObject().put("delta",JSONObject().put("content",text)))).toString()+"\n\n");sink.flush()}
@@ -87,7 +96,7 @@ class AiWakeFlowTest {
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
                 .body(object:ResponseBody(){val source=pipe.source.buffer();override fun contentType()="text/event-stream".toMediaType();override fun contentLength()=-1L;override fun source()=source}).build()
         }.build()
-        val client=CompletionClient(http,{Handler(Looper.getMainLooper()).post(it)},{SystemClock.uptimeMillis()})
+        val client=CompletionClient(http,{task->Handler(Looper.getMainLooper()).post {task();deliveries.incrementAndGet()}},{SystemClock.uptimeMillis()})
         val voice=VoicePanel(root,{"auto"},{},{},{})
         var pending:WakeTriggers.Rule?=null
         init {
@@ -122,6 +131,119 @@ class AiWakeFlowTest {
         finally{try{main {f.close()}}catch(error:Throwable){if(failure!=null)failure.addSuppressed(error)else throw error}}
     }
     private fun router()=WakeTriggers.VoiceSession(WakeTriggers.voiceRules(listOf(WakeTriggers.Rule("小蓝","reply"),WakeTriggers.Rule("小兰","translate"))))
+
+    /** Synthetic recognizer callbacks, routed unchanged through production service + real editor.
+     * This verifies transcription ownership and IPC, not acoustic model accuracy. */
+    @Test fun ordinaryTranscriptionSurvivesRealAndDelayedHostAcksWithoutRimeOrAiRewritingIt(){
+        for(mode in listOf(InputMode.ZH26,InputMode.ZH9,InputMode.EN26))for(location in listOf("menu","host"))fixture {f->main {
+            put(f.service,"mode",mode);f.prefs.put("screenPreeditLocation",location)
+            for(key in listOf("aiInputMode","aiProofread","aiInline"))f.prefs.put(key,true)
+            val gate=field<SessionGate>(f.service,"gate")
+            val first="今天识别原样";val revised="今天识别原样，保留错字和标点。"
+            val start=f.editor.selectionEnd
+            f.route(WakeTriggers.Route.Transcribe(first),false)
+            val firstEnd=f.editor.selectionEnd
+            val from=BaseInputConnection.getComposingSpanStart(f.editor.text)
+            val firstTo=BaseInputConnection.getComposingSpanEnd(f.editor.text)
+            assertEquals(start,from);assertEquals(start+first.length,firstTo)
+            val beforeAck=gate.stamp();val version=field<EngineFrame>(f.service,"frame").candidateVersion
+            f.service.onUpdateSelection(start,start,firstEnd,firstEnd,from,firstTo)
+            assertFalse("A voice ACK weakened strict AI revision invalidation",gate.accepts(beforeAck))
+            assertTrue(gate.sameEditor(beforeAck))
+            assertEquals("Rime ACK rebinding cleared a voice partial in $mode/$location","原文："+first,f.editor.text.toString())
+            assertEquals(first,f.writer.composing);assertEquals(version,field<EngineFrame>(f.service,"frame").candidateVersion)
+            f.route(WakeTriggers.Route.Transcribe(first),false)
+            assertEquals("Identical recognizer partial rewrote the editor",1,f.composingWrites)
+            val middle="今天识别原样，保留错字"
+            f.route(WakeTriggers.Route.Transcribe(middle),false)
+            val middleEnd=f.editor.selectionEnd
+            f.route(WakeTriggers.Route.Transcribe(revised),false)
+            val revisedEnd=f.editor.selectionEnd
+            // This not-yet-delivered ACK describes the intermediate shorter composition.
+            f.service.onUpdateSelection(firstEnd,firstEnd,middleEnd,middleEnd,from,start+middle.length)
+            assertEquals("A late partial ACK erased the newer recognizer result","原文："+revised,f.editor.text.toString())
+            f.service.onUpdateSelection(middleEnd,middleEnd,revisedEnd,revisedEnd,from,start+revised.length)
+            assertEquals(revised,f.writer.composing);assertEquals(3,f.composingWrites);assertEquals(0,f.finishWrites)
+            // Exercise both the direct preedit sync and a late local lookup publication.
+            invoke(f.service,"syncPreeditLocation")
+            val lateLocal=EngineFrame(raw="ni",preedit="你",candidates=listOf(Candidate("你")))
+            invoke(f.service,"publishAuxiliaryResult",arrayOf(EngineFrame::class.java,SessionStamp::class.java),lateLocal,gate.stamp())
+            assertEquals("A late local lookup took over a recognizer-owned span",revised,f.writer.composing)
+            assertEquals("原文："+revised,f.editor.text.toString());assertEquals(version,field<EngineFrame>(f.service,"frame").candidateVersion)
+            invoke(f.service,"scheduleAi",arrayOf(Boolean::class.javaPrimitiveType!!),true)
+            invoke(f.service,"showAssociations")
+            assertNull(f.request.get());assertNull(field<Any?>(f.service,"aiTask"));assertNull(field<Any?>(f.service,"inlineTask"))
+            assertFalse(f.writer.hasGhost);assertTrue(field<List<String>>(f.service,"associationItems").isEmpty())
+            f.route(WakeTriggers.Route.Transcribe(revised),true)
+            invoke(f.service,"finishVoiceRecognition",arrayOf(VoicePanel::class.java),f.voice)
+            invoke(f.service,"finishVoiceRecognition",arrayOf(VoicePanel::class.java),f.voice)
+            assertEquals("Final/ended must finish once, without clearing and reinserting the transcript",1,f.finishWrites)
+            assertEquals(3,f.composingWrites);assertEquals(0,f.commitWrites)
+            assertEquals("原文："+revised,f.editor.text.toString());assertEquals("",f.writer.composing)
+            assertEquals(-1,BaseInputConnection.getComposingSpanStart(f.editor.text));assertNull(f.request.get())
+        }}
+    }
+
+    @Test fun delayedAiCompletionCannotReplaceATranscriptionAfterVoiceTakesOwnership()=fixture {f->
+        main {
+            f.root.keyboard(InputMode.EN26)
+            for(key in listOf("aiInputMode","aiProofread","aiInline"))f.prefs.put(key,true)
+            field<CompletionClient>(f.service,"completion").close();put(f.service,"completion",f.client)
+            invoke(f.service,"scheduleAi",arrayOf(Boolean::class.javaPrimitiveType!!),true)
+        }
+        waitFor("The pre-voice completion request did not reach the local interceptor"){f.request.get()!=null&&f.deliveries.get()>=1}
+        val recognized="识别所得，保持原句。"
+        main {
+            // A real voice panel transition closes the AI surface even before cancellation.
+            VoicePanel(f.root,{"auto"},{},{},{})
+            f.route(WakeTriggers.Route.Transcribe(recognized),false)
+            invoke(f.service,"scheduleAi",arrayOf(Boolean::class.javaPrimitiveType!!),true)
+            invoke(f.service,"showAssociations")
+        }
+        f.release.countDown()
+        waitFor("The delayed completion terminal callback was not delivered"){f.deliveries.get()>=2}
+        main {
+            assertEquals("原文："+recognized,f.editor.text.toString());assertEquals(recognized,f.writer.composing)
+            assertFalse(f.writer.hasGhost);assertNull(field<Any?>(f.service,"aiTask"));assertNull(field<Any?>(f.service,"inlineTask"))
+            assertEquals("Voice scheduled an extra AI request",1,f.requests.get())
+            f.route(WakeTriggers.Route.Transcribe(recognized),true)
+            assertEquals("原文："+recognized,f.editor.text.toString());assertEquals(1,f.finishWrites)
+        }
+    }
+
+    @Test fun recorderEndWithoutAFinalResultKeepsThePartialAndFinalizesOnlyOnce()=fixture {f->main {
+        val partial="录音中断前的原句。"
+        f.route(WakeTriggers.Route.Transcribe(partial),false)
+        invoke(f.service,"finishVoiceRecognition",arrayOf(VoicePanel::class.java),f.voice)
+        invoke(f.service,"finishVoiceRecognition",arrayOf(VoicePanel::class.java),f.voice)
+        assertEquals("原文："+partial,f.editor.text.toString());assertEquals("",f.writer.composing)
+        assertEquals(1,f.composingWrites);assertEquals(1,f.finishWrites);assertEquals(0,f.commitWrites)
+        assertNull(f.request.get())
+    }}
+
+    @Test fun emptyFinalWithdrawsOnlyTheOwnedPartialAndFinishesOnce()=fixture {f->main {
+        f.route(WakeTriggers.Route.Transcribe("待修订的片段"),false)
+        f.route(WakeTriggers.Route.Transcribe(""),true)
+        invoke(f.service,"finishVoiceRecognition",arrayOf(VoicePanel::class.java),f.voice)
+        assertEquals("原文：",f.editor.text.toString());assertEquals("",f.writer.composing)
+        assertEquals(2,f.composingWrites);assertEquals(1,f.finishWrites);assertEquals(0,f.commitWrites)
+    }}
+
+    @Test fun heldTranscriptionHasNoPartialHostWritesAndRepeatedReleaseCannotCommitTwice()=fixture {f->main {
+        for(key in listOf("aiInputMode","aiProofread","aiInline"))f.prefs.put(key,true)
+        val type=ModularImeService::class.java.declaredClasses.single {it.simpleName=="HoldVoice"}
+        val constructor=type.declaredConstructors.single {it.parameterTypes.size==9}.apply {isAccessible=true}
+        val recognized="长按语音原样，未经自动改写。"
+        val run=constructor.newInstance(f.connection,field<SessionGate>(f.service,"gate").stamp(),f.writer.context(160),f.writer.cursorRange(),HoldVoiceOverlay(f.root),WakeTriggers.VoiceSession(emptyList()),recognized,true,true)
+        put(f.service,"holdVoice",run)
+        invoke(f.service,"scheduleAi",arrayOf(Boolean::class.javaPrimitiveType!!),true)
+        assertEquals("原文：",f.editor.text.toString());assertEquals(0,f.composingWrites);assertEquals(0,f.commitWrites);assertNull(f.request.get())
+        invoke(f.service,"finishHoldVoice",arrayOf(type),run)
+        invoke(f.service,"finishHoldVoice",arrayOf(type),run)
+        invoke(f.service,"handleGestureAction",arrayOf(String::class.java),"hold_voice_end")
+        assertEquals("原文："+recognized,f.editor.text.toString());assertEquals(1,f.commitWrites);assertEquals(0,f.composingWrites)
+        assertNull(field<Any?>(f.service,"holdVoice"));assertNull(f.request.get())
+    }}
 
     @Test fun voicePrefixBuffersThenSendsOnlyTheInstructionAndStreamsBeforeDone()=fixture {f->
         val router=router()
