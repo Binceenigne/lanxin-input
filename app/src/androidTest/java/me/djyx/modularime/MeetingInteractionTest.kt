@@ -295,12 +295,18 @@ class MeetingInteractionTest {
         }
         val displayed=main {
             val page=field<EngineFrame>(f.service,"hardwareFrame")
+            assertEquals(66,field<Int>(f.service,"hardwareOffset"))
             assertEquals(3,page.candidates.size);assertEquals(1,field<Int>(f.service,"hardwareSelected"))
-            page.candidates[1].also {assertTrue(it.index>=64);assertTrue(it.nativeAbsolute)}
+            val choice=page.candidates[1].also {assertTrue(it.index>=64);assertTrue(it.nativeAbsolute)}
+            val snapshot=field<CandidateSnapshot>(f.service,"hardwareSnapshot")
+            assertEquals(choice,snapshot.select("candidate:${snapshot.version}:${choice.index}",f.gate.stamp(),InputMode.ZH26,f.frame.raw))
+            f.press(KeyEvent.KEYCODE_SPACE)
+            choice
         }
-        main {f.press(KeyEvent.KEYCODE_SPACE)}
-        waitFor("The displayed late peripheral word did not reach the real editor"){
-            f.editor.text.toString()==displayed.text&&f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0
+        waitFor("The late peripheral confirmation did not drain"){field<Int>(f.service,"nativePending")==0}
+        main {
+            assertEquals("The selected late candidate was not committed",displayed.text,f.editor.text.toString())
+            assertEquals("The selected single-syllable candidate left spelling","",f.frame.raw)
         }
     }
     @Test fun arrowImmediatelyAfterQueuedLettersIsNotLostOrSentToHost()=fixture(InputMode.ZH26){f->

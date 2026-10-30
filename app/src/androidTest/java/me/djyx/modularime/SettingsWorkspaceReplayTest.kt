@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
+import android.view.MotionEvent
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebView
 import android.widget.EditText
@@ -76,6 +77,19 @@ class SettingsWorkspaceReplayTest {
     }
     private fun click(scenario:ActivityScenario<MainActivity>,selector:String){
         run(scenario,"const button=document.querySelector(${JSONObject.quote(selector)});if(!button||button.disabled)throw Error('control unavailable');button.click()")
+    }
+    private fun longPress(scenario:ActivityScenario<MainActivity>,selector:String){
+        run(scenario,"document.querySelector(${JSONObject.quote(selector)}).scrollIntoView({block:'center'})")
+        SystemClock.sleep(200)
+        val bounds=inspect(scenario,"(()=>{const r=document.querySelector(${JSONObject.quote(selector)}).getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,width:innerWidth}})()")
+        var x=0f;var y=0f
+        scenario.onActivity {activity->val web=descendants(activity.window.decorView).filterIsInstance<WebView>().single();val at=IntArray(2);web.getLocationOnScreen(at);val scale=web.width/bounds.getDouble("width");x=(at[0]+bounds.getDouble("x")*scale).toFloat();y=(at[1]+bounds.getDouble("y")*scale).toFloat()}
+        val down=SystemClock.uptimeMillis()
+        for(action in listOf(MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP)){
+            if(action==MotionEvent.ACTION_UP)SystemClock.sleep(650)
+            val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,x,y,0)
+            try{instrumentation.sendPointerSync(event)}finally{event.recycle()}
+        }
     }
     private fun tab(scenario:ActivityScenario<MainActivity>,index:Int){
         click(scenario,".studio-tabs button:nth-child(${index+1})")
@@ -243,8 +257,8 @@ class SettingsWorkspaceReplayTest {
             waitFor("all-black real save acknowledgement"){!boolean(active,"document.querySelector('.studio-subpage')!==null")&&JSONArray(prefs.text("customThemes")).length()==2}
             val rawBlack=JSONArray(prefs.text("customThemes")).getJSONObject(1).getJSONObject("colors")
             assertTrue("Raw saved colors were silently rewritten",rawBlack.keys().asSequence().all {rawBlack.getString(it)=="#000000"})
-            val contrast=inspect(active,"(()=>{const css=getComputedStyle(document.body),root=getComputedStyle(document.documentElement);const rgb=s=>(s.match(/[0-9.]+/g)||[]).slice(0,3).map(Number);const lum=c=>c.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);const ratio=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);return {primary:ratio(rgb(css.color),rgb(css.backgroundColor)),backVisible:!!document.querySelector('.bottom-nav button'),lightBase:root.getPropertyValue('--bg').trim().toLowerCase()==='#eff1f5'}})()")
-            assertTrue("An all-black keyboard palette made settings text unreadable",contrast.getDouble("primary")>=4.5);assertTrue(contrast.getBoolean("backVisible"));assertTrue(contrast.getBoolean("lightBase"))
+            val contrast=inspect(active,"(()=>{const css=getComputedStyle(document.body),root=getComputedStyle(document.documentElement);const rgb=s=>(s.match(/[0-9.]+/g)||[]).slice(0,3).map(Number);const lum=c=>c.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);const ratio=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);return {primary:ratio(rgb(css.color),rgb(css.backgroundColor)),backVisible:!!document.querySelector('.bottom-nav button'),customBase:root.getPropertyValue('--bg').trim().toLowerCase()==='#000000'}})()")
+            assertTrue("An all-black keyboard palette made settings text unreadable",contrast.getDouble("primary")>=4.5);assertTrue(contrast.getBoolean("backVisible"));assertTrue(contrast.getBoolean("customBase"))
             click(active,".create-theme-actions button:first-child");waitDom(active,".studio-subpage .eight-colors");assertDraft(active,List(8){"#000000"},"我的配色")
             run(active,"document.querySelectorAll('.color-slot input:not([type=color])')[7].focus()")
             waitFor("actual deep color input focus"){boolean(active,"document.activeElement===document.querySelectorAll('.color-slot input:not([type=color])')[7]")}
@@ -258,6 +272,42 @@ class SettingsWorkspaceReplayTest {
         }finally {
             scenario?.close()
             instrumentation.runOnMainSync {val edit=prefs.raw.edit();before.forEach {(key,value)->put(edit,key,value)};check(edit.commit())}
+        }
+    }
+
+    @Test fun customPaletteLongPressEditsRemovesAndColorsTheActualApp(){
+        assumeTrue("Run the real settings workspace replay explicitly",InstrumentationRegistry.getArguments().getString("meetingReplay")=="true")
+        val context=instrumentation.targetContext;val prefs=AppPrefs(context)
+        val keys=setOf("onboardingVersion","appTheme","theme","themeLight","themeDark","colorMode","customThemes","appearanceTab","aiConsent","learning","backgroundEnabled")
+        val saved=keys.associateWith {prefs.raw.all[it]}
+        val colors=JSONObject().put("canvas","#E7F1F6").put("candidate","#DDE9F1").put("label","#172B40").put("muted","#526C82")
+            .put("accent","#285C91").put("accent2","#467D91").put("fill","#F6FAFC").put("border","#A4B8CC")
+        val palette=JSONObject().put("id","custom_window_fixture").put("name","回放配色长名称省略测试").put("dark",false).put("colors",colors)
+        var scenario:ActivityScenario<MainActivity>?=null
+        try {
+            instrumentation.runOnMainSync {prefs.raw.edit().putInt("onboardingVersion",2).putString("appTheme","system").putString("colorMode","custom")
+                .putString("theme","custom_window_fixture").putString("customThemes",JSONArray().put(palette).toString()).putInt("appearanceTab",1)
+                .putBoolean("aiConsent",false).putBoolean("learning",false).putBoolean("backgroundEnabled",false).commit()}
+            directory=File(context.filesDir,"burst-appearance").apply {check(isDirectory||mkdirs())}
+            val active=ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java).putExtra("page","appearance").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));scenario=active
+            waitDom(active,".studio-tabs");tab(active,1)
+            waitFor("custom canvas reaches the App"){boolean(active,"getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toUpperCase()==='#E7F1F6'")}
+            val nameStyle=inspect(active,"(()=>{const e=document.querySelector('.theme-choice.selected .theme-name'),s=getComputedStyle(e);return {overflow:s.textOverflow,wrap:s.whiteSpace}})()")
+            assertEquals("ellipsis",nameStyle.getString("overflow"));assertEquals("nowrap",nameStyle.getString("wrap"))
+            longPress(active,".theme-choice.selected");waitDom(active,"dialog[open] .modal-footer")
+            click(active,"dialog[open] .modal-footer button:first-child");waitDom(active,".theme-editor-meta input")
+            run(active,"const e=document.querySelector('.theme-editor-meta input');e.value='回放海风';e.dispatchEvent(new Event('input',{bubbles:true}))")
+            click(active,".studio-subpage>button.button.primary")
+            waitFor("long-press edit updates the original palette"){JSONArray(prefs.text("customThemes")).let {it.length()==1&&it.getJSONObject(0).getString("id")=="custom_window_fixture"&&it.getJSONObject(0).getString("name")=="回放海风"}&&!boolean(active,"!!document.querySelector('.studio-subpage')")}
+            screenshot(active,"custom-palette-edited")
+            longPress(active,".theme-choice.selected");waitDom(active,"dialog[open] .modal-footer")
+            click(active,"dialog[open] .modal-footer button.danger")
+            waitFor("long-press deletion removes the palette and restores default"){JSONArray(prefs.text("customThemes")).length()==0&&prefs.text("theme")=="porcelain"}
+            waitFor("App follows the restored palette"){boolean(active,"getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toLowerCase()==='#eff1f5'")}
+            screenshot(active,"custom-palette-deleted")
+        }finally {
+            scenario?.close()
+            instrumentation.runOnMainSync {val edit=prefs.raw.edit();saved.forEach {(key,value)->put(edit,key,value)};edit.commit()}
         }
     }
 }

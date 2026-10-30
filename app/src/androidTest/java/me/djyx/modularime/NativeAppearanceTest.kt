@@ -98,14 +98,14 @@ class NativeAppearanceTest {
         prefs.put("hardwareStripRowHeight",34);prefs.put("hardwareStripMaxWidth",460)
         prefs.put("hardwareLayout","card");root.keyboard(InputMode.ZH26);root.hardwareMode=true;root.setFloatingViewportHeight(2400)
         root.frame(EngineFrame(raw="ni",preedit="ni",candidates=listOf(Candidate("你")),candidateVersion=1))
-        layout(root);val slot=root.getChildAt(1);assertEquals(root.dp(97),slot.height);assertEquals(root.dp(320),slot.width)
+        layout(root);val slot=root.getChildAt(1);assertEquals(root.dp(97),slot.height);assertTrue(slot.width in 1..root.dp(320))
         if(android.os.Build.VERSION.SDK_INT>=33){
             val bounds=android.view.inputmethod.EditorBoundsInfo.Builder().setEditorBounds(android.graphics.RectF(140f,500f,680f,640f)).build()
             root.hardwareAnchor(CursorAnchorInfo.Builder().setMatrix(Matrix()).setEditorBoundsInfo(bounds).build());layout(root)
             assertEquals(140,slot.left);assertEquals(640+root.dp(6),slot.top)
         }
         prefs.put("hardwareLayout","strip");root.frame(EngineFrame(raw="ni",preedit="ni",candidates=listOf(Candidate("你")),candidateVersion=2));layout(root)
-        assertEquals(root.dp(34),slot.height);assertEquals(minOf(root.dp(460),1200-root.dp(16)),slot.width)
+        assertEquals(root.dp(34),slot.height);assertTrue(slot.width in 1..minOf(root.dp(460),1200-root.dp(16)))
         prefs.put("screenPreeditLocation","host");root.hardwareMode=false;root.frame(EngineFrame(raw="ni",preedit="ni"));layout(root)
         assertEquals(root.dp(42),slot.height);assertEquals("",root.preedit.text.toString())
     }

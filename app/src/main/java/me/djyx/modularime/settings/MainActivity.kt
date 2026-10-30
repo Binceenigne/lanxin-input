@@ -195,11 +195,23 @@ class MainActivity:ComponentActivity() {
     override fun onPause(){stopNativeTour();publicationResumed=false;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;cancelApiTest();cancelKeywordReview();cancelThemeGeneration();activateAppearancePreview(false,false);if(::container.isInitialized)container.pause();super.onPause()}
     override fun onDestroy(){runCatching {unregisterReceiver(captureReceiver)};stopNativeTour();runCatching {unregisterReceiver(tourReceiver)};destroyed=true;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;ResourcePreparation.remove(resourceListener);if(inputMethodReceiverRegistered)unregisterReceiver(inputMethodReceiver);if(::prefs.isInitialized){prefs.put("settingsAppearancePreview",false);prefs.put("settingsAppearancePinned",false);prefs.put("settingsHardwarePreview",false);prefs.put("settingsThemePreview","");prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener)};if(::container.isInitialized)container.destroy();testClient.close();keywordClient.close();themeClient.close();feedback?.close();io.shutdown();super.onDestroy()}
     private fun requiredInk()=prefs.text("settingsRequiredInk").split(',').filter {it in ResourcePreparation.languages}.distinct()
+    private var appAppearanceKey=""
     private fun updateAppearance(){
-        val dark=when(prefs.text("appTheme","system")){"dark"->true;"light"->false;else->(resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES}
-        if(appearanceDark==dark)return
+        val systemDark=(resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES
+        val appMode=prefs.text("appTheme","system");val raw=prefs.text("customThemes","[]")
+        val id=when(prefs.text("colorMode","custom")){
+            "system"->prefs.text(if(systemDark)"themeDark"else"themeLight",if(systemDark)"ink"else"porcelain")
+            "light"->prefs.text("themeLight","porcelain");"dark"->prefs.text("themeDark","ink")
+            else->prefs.text("theme","porcelain")
+        }
+        val key="$appMode:$systemDark:$id:$raw"
+        if(appAppearanceKey==key)return
+        appAppearanceKey=key
+        val custom=AppearancePreferences.customThemes(raw).firstOrNull {it.id==id&&
+            (appMode !in setOf("light","dark")||it.dark==(appMode=="dark"))}
+        val dark=custom?.dark?:when(appMode){"dark"->true;"light"->false;else->systemDark}
         appearanceDark=dark
-        container.appearance(dark)
+        container.appearance(dark,custom?.canvas?.toInt())
     }
     private fun snapshot():JSONObject {
         val p=JSONObject();flags.forEach {(k,v)->p.put(k,prefs.flag(k,v))};ranges.forEach {(k,v)->p.put(k,prefs.number(k,v.third))};texts.forEach {(k,v)->p.put(k,prefs.text(k,v))};p.put("toolbar",prefs.toolbarItems().joinToString(","))

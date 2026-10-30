@@ -3,12 +3,14 @@ package me.djyx.modularime
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import me.djyx.modularime.data.AppPrefs
 import me.djyx.modularime.data.SecretStore
 import me.djyx.modularime.settings.MainActivity
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicReference
 
 /** Isolated configuration only. No Activity window, HTTP request or real credentials. */
 @RunWith(AndroidJUnit4::class)
@@ -16,13 +18,17 @@ class SelfAiConfigurationTest {
     private fun fixture(block:(Context,AppPrefs,(Boolean)->Unit)->Unit){
         val context=ResourceTestFixtures.isolatedContext("self-ai-default")
         try {
-            val activity=MainActivity();val prefs=AppPrefs(context)
-            ContextWrapper::class.java.getDeclaredMethod("attachBaseContext",Context::class.java)
-                .apply {isAccessible=true}.invoke(activity,context)
-            MainActivity::class.java.getDeclaredField("prefs").apply {isAccessible=true}.set(activity,prefs)
+            val prefs=AppPrefs(context);val activity=AtomicReference<MainActivity>()
+            val inst=InstrumentationRegistry.getInstrumentation()
+            inst.runOnMainSync {
+                activity.set(MainActivity())
+                ContextWrapper::class.java.getDeclaredMethod("attachBaseContext",Context::class.java)
+                    .apply {isAccessible=true}.invoke(activity.get(),context)
+                MainActivity::class.java.getDeclaredField("prefs").apply {isAccessible=true}.set(activity.get(),prefs)
+            }
             val applyDefault=MainActivity::class.java.getDeclaredMethod("ensureSelfAiDefault",Boolean::class.javaPrimitiveType!!)
                 .apply {isAccessible=true}
-            block(context,prefs){force->applyDefault.invoke(activity,force);Unit}
+            block(context,prefs){force->inst.runOnMainSync {applyDefault.invoke(activity.get(),force)}}
         }finally {ResourceTestFixtures.cleanup(context)}
     }
     private fun configure(context:Context,prefs:AppPrefs){

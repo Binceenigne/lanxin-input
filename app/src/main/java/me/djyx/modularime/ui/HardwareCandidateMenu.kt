@@ -6,6 +6,7 @@ import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.*
 import me.djyx.modularime.core.*
 
@@ -13,11 +14,24 @@ import me.djyx.modularime.core.*
 class HardwareCandidateMenu(private val ui:KeyboardRoot):LinearLayout(ui.context) {
     private var binding=0L
     private val profile get()=HardwareCandidates.profile(ui.prefs::text,ui.prefs::number)
+    private data class ContentRow(val padding:Int,val parts:List<View>)
+    private val contentRows=mutableListOf<ContentRow>()
     var contentHeight=ui.dp(profile.rowHeight);private set
     init {orientation=VERTICAL;tag="hardware_candidate_menu";clipToOutline=true;elevation=ui.dp(3).toFloat()}
+    /** Weight and scroll viewports distribute the final width; neither defines its
+     * intrinsic size. Measure the actual row contents independently before capping. */
+    fun contentWidth(limit:Int):Int {
+        val unlimited=MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED)
+        return (contentRows.maxOfOrNull {row->row.padding+row.parts.sumOf {part->
+            val params=part.layoutParams
+            val margins=(params as? ViewGroup.MarginLayoutParams)?.let {it.leftMargin+it.rightMargin}?:0
+            val width=if(params.width>0)params.width else {part.measure(unlimited,unlimited);part.measuredWidth}
+            width+margins
+        }}?:0).coerceAtMost(limit.coerceAtLeast(0))
+    }
     fun bind(frame:EngineFrame,selected:Int,previous:Boolean,next:Boolean,mode:InputMode,aiText:String="",chooseAi:()->Unit={}){
         val revision=++binding;val p=profile;val theme=ui.theme
-        removeAllViews();background=GradientDrawable().apply {setColor(theme.candidate.toInt());cornerRadius=ui.dp(p.radius).toFloat();setStroke(ui.dp(1), (theme.muted.toInt() and 0xffffff) or 0x22000000)}
+        removeAllViews();contentRows.clear();background=GradientDrawable().apply {setColor(theme.candidate.toInt());cornerRadius=ui.dp(p.radius).toFloat();setStroke(ui.dp(1), (theme.muted.toInt() and 0xffffff) or 0x22000000)}
         val showPreedit=!p.hostPreedit&&frame.raw.isNotEmpty()
         val headerVisible=p.card||showPreedit
         val candidatesVisible=frame.candidates.isNotEmpty()||aiText.isNotBlank()
@@ -25,13 +39,17 @@ class HardwareCandidateMenu(private val ui:KeyboardRoot):LinearLayout(ui.context
         contentHeight=ui.dp(p.rowHeight*(if(twoRows)2 else 1)+if(twoRows)1 else 0)
         if(headerVisible){
             val header=LinearLayout(context).apply {gravity=Gravity.CENTER_VERTICAL;setPadding(ui.dp(10),0,ui.dp(4),0)}
-            header.addView(TextView(context).apply {text=if(showPreedit)HardwareCandidates.displayPreedit(frame.preedit.ifEmpty {frame.raw},p.maxLength)else "";contentDescription=if(showPreedit)frame.preedit.ifEmpty {frame.raw}else "";setTextColor(theme.label.toInt());textSize=p.preeditFont.toFloat();setSingleLine();ellipsize=android.text.TextUtils.TruncateAt.START;typeface=Typeface.DEFAULT},LayoutParams(0,-1,1f))
-            header.addView(tools(mode,revision),LayoutParams(-2,-1));addView(header,LayoutParams(-1,ui.dp(p.rowHeight)))
+            val preedit=TextView(context).apply {text=if(showPreedit)HardwareCandidates.displayPreedit(frame.preedit.ifEmpty {frame.raw},p.maxLength)else "";contentDescription=if(showPreedit)frame.preedit.ifEmpty {frame.raw}else "";setTextColor(theme.label.toInt());textSize=p.preeditFont.toFloat();setSingleLine();ellipsize=android.text.TextUtils.TruncateAt.START;typeface=Typeface.DEFAULT}
+            val controls=tools(mode,revision)
+            header.addView(preedit,LayoutParams(0,-1,1f));header.addView(controls,LayoutParams(-2,-1))
+            contentRows.add(ContentRow(header.paddingLeft+header.paddingRight,listOf(preedit,controls)))
+            addView(header,LayoutParams(-1,ui.dp(p.rowHeight)))
             if(!candidatesVisible)return
             addView(View(context).apply {setBackgroundColor((theme.muted.toInt() and 0xffffff) or 0x22000000)},LayoutParams(-1,ui.dp(1)))
         }
         val row=LinearLayout(context).apply {gravity=Gravity.CENTER_VERTICAL;setPadding(ui.dp(4),ui.dp(3),ui.dp(4),ui.dp(3))}
-        if(previous||next){row.addView(control("left","上一页","hardware_page:-1",revision,previous),LayoutParams(ui.dp(28),-1))}
+        val rowParts=mutableListOf<View>()
+        if(previous||next){control("left","上一页","hardware_page:-1",revision,previous).let {row.addView(it,LayoutParams(ui.dp(28),-1));rowParts.add(it)}}
         val scroll=HorizontalScrollView(context).apply {isHorizontalScrollBarEnabled=false;isFillViewport=false}
         val list=LinearLayout(context);var active:View?=null
         val highlights=mutableListOf<(Boolean)->Unit>();var pointerIndex=-1
@@ -61,9 +79,10 @@ class HardwareCandidateMenu(private val ui:KeyboardRoot):LinearLayout(ui.context
             setCompoundDrawables(LucideIcons.drawable(context,"ai",theme.accent.toInt(),ui.dp(16)),null,null,null);compoundDrawablePadding=ui.dp(4);contentDescription="AI 建议：$aiText"
             setOnClickListener {if(binding==revision)chooseAi()}
         },LayoutParams(-2,-1))
-        scroll.addView(list,FrameLayout.LayoutParams(-2,-1));row.addView(scroll,LayoutParams(0,-1,1f))
-        if(previous||next)row.addView(control("right","下一页","hardware_page:1",revision,next),LayoutParams(ui.dp(28),-1))
-        if(!p.card&&!showPreedit)row.addView(tools(mode,revision),LayoutParams(-2,-1))
+        scroll.addView(list,FrameLayout.LayoutParams(-2,-1));row.addView(scroll,LayoutParams(0,-1,1f));rowParts.add(list)
+        if(previous||next)control("right","下一页","hardware_page:1",revision,next).let {row.addView(it,LayoutParams(ui.dp(28),-1));rowParts.add(it)}
+        if(!p.card&&!showPreedit)tools(mode,revision).let {row.addView(it,LayoutParams(-2,-1));rowParts.add(it)}
+        contentRows.add(ContentRow(row.paddingLeft+row.paddingRight,rowParts))
         addView(row,LayoutParams(-1,ui.dp(p.rowHeight)))
         active?.let {item->scroll.post {if(binding==revision)scroll.smoothScrollTo((item.left-(scroll.width-item.width)/2).coerceAtLeast(0),0)}}
     }

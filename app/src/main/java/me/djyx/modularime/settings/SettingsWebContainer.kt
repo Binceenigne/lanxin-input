@@ -206,8 +206,8 @@ class SettingsWebContainer(
         if(!destroyed && documentEditorFocused && ::web.isInitialized && web.hasFocus())
             activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(web,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
     }
-    fun appearance(dark: Boolean) {
-        val color = Color.parseColor(if (dark) "#282c34" else "#eff1f5")
+    fun appearance(dark: Boolean, canvas: Int? = null) {
+        val color = canvas ?: Color.parseColor(if (dark) "#282c34" else "#eff1f5")
         root.setBackgroundColor(color)
         if (::web.isInitialized) web.setBackgroundColor(color)
         WindowInsetsControllerCompat(activity.window, root).apply {

@@ -460,9 +460,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         val desiredWidth=if(hardwareMode){
             // The setting is a cap. Measure the real labels and controls before fixing
             // the slot width, so short pages and an idle English menu keep no filler.
-            hardwareMenu.measure(MeasureSpec.makeMeasureSpec(minOf(dp(profile.maxWidth),availableWidth),MeasureSpec.AT_MOST),
-                MeasureSpec.makeMeasureSpec(desiredHeight,MeasureSpec.EXACTLY))
-            hardwareMenu.measuredWidth
+            hardwareMenu.contentWidth(minOf(dp(profile.maxWidth),availableWidth))
         }else -1
         if(params.width!=desiredWidth){params.width=desiredWidth;slot.layoutParams=params}
         if(params.height!=desiredHeight){params.height=desiredHeight;slot.layoutParams=params}

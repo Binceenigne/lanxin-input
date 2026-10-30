@@ -148,13 +148,13 @@ class HardwareCandidateFlowTest {
                     val slot=root.getChildAt(1);val menu=descendants(slot).single {it.tag=="hardware_candidate_menu"}
                     assertEquals("Idle English tools were hidden",View.VISIBLE,slot.visibility)
                     assertEquals("Idle English menu kept a blank candidate row",root.dp(HardwareCandidates.profile(prefs::text,prefs::number).rowHeight),menu.height)
-                    assertTrue("Idle English menu filled its maximum width",menu.width in 1 until width-root.dp(16))
+                    assertTrue("Idle English menu filled its maximum width ($style menu=${menu.width}, slot=${slot.width}, cap=${width-root.dp(16)})",menu.width in 1 until width-root.dp(16))
                     val language=descendants(menu).filterIsInstance<TextView>().single {it.contentDescription=="切换中英文；长按打开屏幕键盘"}
                     assertEquals("英",language.text.toString());assertEquals(root.dp(32),language.width)
                     assertTrue(language.performClick());assertEquals("hardware_language",actions.last())
                     root.keyboard(InputMode.ZH26)
                     root.frame(frame.copy(candidates=frame.candidates.take(1),hasNext=false));layout()
-                    assertTrue("A one-word real page retained blank maximum-width space",menu.width in 1 until width-root.dp(16))
+                    assertTrue("A one-word real page retained blank maximum-width space ($style menu=${menu.width}, slot=${slot.width}, cap=${width-root.dp(16)})",menu.width in 1 until width-root.dp(16))
                     val oneWidth=menu.width
                     root.frame(frame.copy(candidates=frame.candidates.take(2),hasNext=false));layout()
                     assertTrue(menu.width>=oneWidth)
