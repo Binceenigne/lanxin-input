@@ -481,7 +481,15 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
             if(changed)onFloatingGeometryChanged()
         }
     }
+    private var nativeInputPending=false
+    /** Typed source only, while real Rime candidates are pending. No candidate data is invented. */
+    fun pendingNativeInput(value:EngineFrame){
+        val first=!nativeInputPending;nativeInputPending=true
+        ghosts.frame(if(prefs.text("screenPreeditLocation","menu")=="host")value.copy(preedit="")else value)
+        if(first&&panel.isEmpty())pendingCandidates()
+    }
     fun frame(value:EngineFrame,holdCandidates:Boolean=false) {
+        nativeInputPending=false
         lastFrame=value;ghosts.frame(if(prefs.text("screenPreeditLocation","menu")=="host")value.copy(preedit="")else value)
         if(hardwareMode){hardwareCandidates(if(holdCandidates)value.copy(candidates=emptyList())else value);return}
         if(panel.isNotEmpty())return

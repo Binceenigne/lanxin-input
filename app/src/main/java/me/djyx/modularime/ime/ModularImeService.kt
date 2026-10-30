@@ -183,14 +183,19 @@ open class ModularImeService:InputMethodService() {
     private var frame=EngineFrame()
     private var frameStamp=SessionStamp(0,0)
     private var candidateVersion=0L
+    private val pendingPreedit=PendingPreedit()
+    private fun eagerPreedit()=mode==InputMode.ZH26&&!hardwareActive&&!hostPreedit()&&!privacy().sensitive&&
+        !voiceOwnsEditor()&&!inkOwnsEditor()&&nativeDemo==null&&root?.panel in setOf("","candidates")
+    private fun showPendingPreedit(){if(eagerPreedit())pendingPreedit.preview()?.let {root?.pendingNativeInput(it)}}
     private var candidateSnapshot:CandidateSnapshot?=null
     private var expandedSnapshot:CandidateSnapshot?=null
     private var expandedFrame:EngineFrame?=null
     private fun publishFrame(value:EngineFrame,stamp:SessionStamp,holdCandidates:Boolean=false){
         frame=value.copy(commit="",candidateVersion=++candidateVersion);frameStamp=stamp
-        candidateSnapshot=CandidateSnapshot(frame.candidateVersion,stamp,mode,frame.raw,frame.candidates)
+        candidateSnapshot=if(eagerPreedit()&&pendingPreedit.isPending)null else CandidateSnapshot(frame.candidateVersion,stamp,mode,frame.raw,frame.candidates)
         syncPreeditLocation()
-        root?.frame(frame,holdCandidates)
+        if(eagerPreedit()&&pendingPreedit.isPending)root?.pendingNativeInput(pendingPreedit.preview()?:frame.copy(candidates=emptyList()))
+        else root?.frame(frame,holdCandidates)
         if(hardwareActive)updateHardwareCandidates()
     }
     private fun publishCandidateBoard(value:EngineFrame,stamp:SessionStamp){
@@ -1226,6 +1231,7 @@ open class ModularImeService:InputMethodService() {
             chosen?.let {CorrectionEvidence.intent(frame,it)}
         }else null
         val s=changed();nativePending++
+        pendingPreedit.enqueue(s,op,value,frame);showPendingPreedit()
         if(correction!=null){if(correctionIntents.size>=32)correctionIntents.remove(correctionIntents.keys.first());correctionIntents[s]=correction}
         engine.command(s,op,value){result ->
             if(!active || !gate.sameEditor(s))return@command
@@ -1234,6 +1240,7 @@ open class ModularImeService:InputMethodService() {
         }
     }
     private fun applyFrame(value:EngineFrame,stamp:SessionStamp) {
+        pendingPreedit.acknowledge(stamp,value)
         val decision=privacy()
         writer.trackCommitAcknowledgements(chinese()&&!decision.sensitive)
         // Commits from older revisions in the SAME ordered native session must not be discarded.
@@ -1359,7 +1366,7 @@ open class ModularImeService:InputMethodService() {
         root?.completionPreview("");root?.setGhostAvailable(aiGhostShown);aiProofreading=false;aiConfirmedPrefix="";aiTask?.let(main::removeCallbacks);aiTask=null;completion.cancel();aiText="";aiReady=false;aiQuery=null;aiExposure=null;root?.clearAi()
         if(clearInline)cancelInline()
     }
-    private fun cancelAsync(keepDraft:Boolean=false){horizontalRequest++;horizontalLoading=false;resetHardwareCandidates();nativeCommitAcknowledged=false;cancelGestureState();auxiliary.cancel();correctionIntents.clear();correctionSession.clear();candidateSnapshot=null;expandedSnapshot=null;expandedFrame=null;clipboardRequest++;clipboardSelecting=false;clipboardSelected.clear();clearAssociations();predictionEligibility.clear();inlineAnchor=null;root?.clearAiCandidate();inkSpelling=emptyList();cancelAi();cancelWork();if(captureResumed||(captureEditor!=null&&captureToken==null))cancelCapture();if(assistantDraft!=null&&!keepDraft)closeDraft(false);if(phraseDraft!=null&&!keepDraft)closePhraseDraft(false);speechRevision++;speech.close();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null}
+    private fun cancelAsync(keepDraft:Boolean=false){pendingPreedit.clear();horizontalRequest++;horizontalLoading=false;resetHardwareCandidates();nativeCommitAcknowledged=false;cancelGestureState();auxiliary.cancel();correctionIntents.clear();correctionSession.clear();candidateSnapshot=null;expandedSnapshot=null;expandedFrame=null;clipboardRequest++;clipboardSelecting=false;clipboardSelected.clear();clearAssociations();predictionEligibility.clear();inlineAnchor=null;root?.clearAiCandidate();inkSpelling=emptyList();cancelAi();cancelWork();if(captureResumed||(captureEditor!=null&&captureToken==null))cancelCapture();if(assistantDraft!=null&&!keepDraft)closeDraft(false);if(phraseDraft!=null&&!keepDraft)closePhraseDraft(false);speechRevision++;speech.close();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null}
     private fun aiContext()=TextSafety.tailCodePoints(writer.context(160),80)
     private fun markCommitted(origin:CommitOrigin=CommitOrigin.KEYBOARD){
         val context=aiContext()
