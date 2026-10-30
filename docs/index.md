@@ -1,5 +1,9 @@
 # 组件与页面索引
 
+设置整理：`VocabularyManager/lexicon` 管理个人词库的对齐布局、校验和原生保存回执；`AppPicker/apps` 共用本机应用复选列表，`InstalledAppIcons` 只为 PackageManager 已枚举应用提供有界缓存的本地图标，`SettingsWebContainer` 限定图标路径。`workspace` 的 input-method 路由显示独立输入法状态，完成引导后的显式设置导航退出手动引导回放。
+
+`demos/DemoCatalog/FeatureTour` 对接原生脚本状态；`app-demos/AppFeatureDemo` 为领域词和万象提供标明不联网、不保存的完整预设操作教学。`AiPreferences.validateModel` 及备份白名单统一验证可编辑模型 ID；MainActivity、ModularImeService 和 ThemeGenerationClient 均读取配置，不固定覆盖用户选择。
+
 外设候选与自动演示修订：`core/HardwareCandidates` 与 `ui/HardwareCandidateMenu` 定义条形/双层独立配置、真实候选分页、光标/编辑框锚点及屏幕钳制；`ModularImeService` 路由独立 Shift、方向翻页、原文回车和有序确认。`CommitController` 对宿主音节及提交的迟到回调保留内容证明。`NativeFeatureDemo` 是仅本 App 专用编辑器可运行的自动原生触摸脚本，AI预设明确标记且无网络，Rime采用独立无学习会话。`FeatureTour` 仅展示原生播放状态。
 
 `TouchpadJoystick.edgeRepeat` 默认关闭，显式开启后外圈扩大到约90%可用行程；`ResourceReadiness` 区分检查、下载、准备与确认就绪，未知进度不再夹到99%。Vue `HardwareKeyboardSettings` 对应原生白名单及备份；`ThemeEditor/theme-flow` 分意象、生成、预览应用；设置工具栏入口直接打开原生调控页。当前测试结果见 `docs/STATUS.md`，未运行项目不作为完成证明。

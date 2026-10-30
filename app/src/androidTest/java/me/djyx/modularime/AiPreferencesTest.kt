@@ -71,4 +71,30 @@ class AiPreferencesTest {
         for(value in listOf(JSONObject().put("aiSpellDelay",50),JSONObject().put("aiWriteVariants",4),JSONObject().put("aiKeywords","x".repeat(513))))
             reject {PreferenceBundle.restore(context,PreferenceBundle.Contents(mapOf("settings" to value)),setOf("settings"))}
     }
+    @Test fun customModelPreferenceIsNormalizedAndSurvivesSettingsBackupWithoutGrantingNetwork()=isolated {context->
+        val prefs=AppPrefs(context)
+        prefs.put("model","  Provider/custom-model.v2:free  ")
+        assertEquals("Provider/custom-model.v2:free",prefs.text("model"))
+        prefs.raw.edit().putBoolean("aiConsent",true).putString("aiApps","com.example.editor").commit()
+        val snapshot=PreferenceBundle.snapshot(context,setOf("settings"))
+        assertEquals("Provider/custom-model.v2:free",snapshot.sections.getValue("settings").getString("model"))
+        val encoded=ByteArrayOutputStream().also {PreferenceBundle.write(snapshot,it)}.toByteArray()
+        prefs.put("model",AiPreferences.DEFAULT_MODEL)
+        PreferenceBundle.restore(context,PreferenceBundle.read(encoded.inputStream()),setOf("settings"))
+        assertEquals("Provider/custom-model.v2:free",prefs.text("model"))
+        assertFalse(prefs.flag("aiConsent"));assertEquals("",prefs.text("aiApps"))
+        for(value in listOf("invalid model","x".repeat(161)))reject {prefs.put("model",value)}
+        assertEquals("Provider/custom-model.v2:free",prefs.text("model"))
+        prefs.put("model","  ")
+        assertEquals("",prefs.text("model"))
+        assertEquals("",PreferenceBundle.snapshot(context,setOf("settings")).sections.getValue("settings").getString("model"))
+    }
+    @Test fun invalidImportedModelCannotPartiallyChangeOtherPreferences()=isolated {context->
+        val prefs=AppPrefs(context);prefs.put("model","provider/original");prefs.put("rowHeight",54)
+        for(value in listOf<Any>("provider/model name","provider/model\u0085id","x".repeat(161),42)){
+            val settings=JSONObject().put("rowHeight",70).put("model",value)
+            reject {PreferenceBundle.restore(context,PreferenceBundle.Contents(mapOf("settings" to settings)),setOf("settings"))}
+            assertEquals("provider/original",prefs.text("model"));assertEquals(54,prefs.number("rowHeight",0))
+        }
+    }
 }

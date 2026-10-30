@@ -2,7 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import orchid from '../brand.svg'
 import { state as ui, navigate, closeActiveModal } from '../workspace'
-import { allResourcesReady, native, prefs, send, state } from '../state'
+import { allResourcesReady, announce, native, prefs, send, state } from '../state'
+import { aiServiceConfigured, normalizedModelId } from '../ai'
 import { adjacentSetupPage, chapterFor, onboardingCanFinish, setupPages, type SetupPage } from '../onboarding'
 import UiIcon from '../components/UiIcon.vue'
 import BaseModal from '../components/BaseModal.vue'
@@ -15,7 +16,7 @@ import TouchpadSettings from '../components/TouchpadSettings.vue'
 import Control from '../components/SettingControl.vue'
 import HelpTip from '../components/HelpTip.vue'
 import '../onboarding.css'
-const page=ref<SetupPage>(ui.onboardingStep===1?'activate':'welcome'),direction=ref('forward'),privacyOpen=ref(false),consent=ref(false),apiKey=ref(''),apiBase=ref(String(prefs.apiBase)),showKey=ref(false),testRevision=ref(-1),tested=ref(false),testRequested=ref(false)
+const page=ref<SetupPage>(ui.onboardingStep===1?'activate':'welcome'),direction=ref('forward'),privacyOpen=ref(false),consent=ref(false),apiKey=ref(''),apiBase=ref(String(prefs.apiBase)),apiModel=ref(String(prefs.model)),showKey=ref(false),testRevision=ref(-1),tested=ref(false),testRequested=ref(false)
 const largeScreen=computed(()=>state.value?.largeScreen??window.matchMedia('(min-width: 840px)').matches)
 const chapter=computed(()=>chapterFor(page.value)),hero=computed(()=>['welcome','activate','ai-intro','appearance-intro'].includes(page.value))
 const chapters=['初见蓝心','启用输入法','连接 AI','你的键盘'],chaptersStart:SetupPage[]=['welcome','activate','ai-intro','appearance-intro'],furthest=ref(ui.onboardingStep)
@@ -46,7 +47,8 @@ const copy:Record<SetupPage,[string,string,string,string,string,string]>={
 }
 const info=computed(()=>copy[page.value]),appearance=computed(()=>chapter.value===3&&!hero.value&&page.value!=='complete'),tourKind=computed(()=>['completion','spelling','prediction','assistant'].includes(page.value)?page.value:'')
 const canFinish=computed(()=>onboardingCanFinish(allResourcesReady.value,!!state.value?.enabled,!!state.value?.selected))
-const nextDisabled=computed(()=>!native.value||(page.value==='api-config'&&!tested.value)||(page.value==='resources'&&!state.value?.resources.consented&&!allResourcesReady.value)||(page.value==='complete'&&!canFinish.value))
+const canTestApi=computed(()=>native.value&&!state.value?.apiTest?.busy&&aiServiceConfigured(apiBase.value,apiModel.value,!!apiKey.value.trim()||!!state.value?.apiKeyConfigured))
+const nextDisabled=computed(()=>!native.value||(page.value==='api-config'&&!tested.value)||(page.value==='resources'&&!state.value?.onboarded&&!state.value?.resources.consented&&!allResourcesReady.value)||(page.value==='complete'&&!canFinish.value))
 const stage=ref<HTMLElement|null>(null)
 const resourceReturn=ref<SetupPage|null>(null)
 let apiAdvance:ReturnType<typeof setTimeout>|undefined
@@ -64,7 +66,13 @@ function next(){
 }
 function back(){if(closeActiveModal())return;if(page.value==='resources'&&resourceReturn.value){go(resourceReturn.value);return}if(page.value==='welcome'){if(state.value?.onboarded)ui.onboardingOpen=false;else send('close');return}go(adjacentSetupPage(page.value,-1,largeScreen.value))}
 function agree(){privacyOpen.value=false;go('resources')}
-function testApi(){cancelApiAdvance();testRevision.value=state.value?.apiTest?.revision??-1;tested.value=false;testRequested.value=true;if(send('saveAndTestApi',{key:apiKey.value,base:apiBase.value})){apiKey.value='';showKey.value=false}}
+function testApi(){
+ if(!canTestApi.value)return
+ let model:string
+ try{model=normalizedModelId(apiModel.value)}catch(error){announce(error instanceof Error?error.message:'模型 ID 无效');return}
+ cancelApiAdvance();testRevision.value=state.value?.apiTest?.revision??-1;tested.value=false;testRequested.value=true
+ if(send('saveAndTestApi',{key:apiKey.value,base:apiBase.value,model})){apiKey.value='';showKey.value=false}
+}
 let touchY=0,touchX=0
 function swipeStart(event:TouchEvent){const touch=event.changedTouches[0];if(touch){touchY=touch.clientY;touchX=touch.clientX}}
 function swipeEnd(event:TouchEvent){if(!hero.value)return;const touch=event.changedTouches[0];if(!touch)return;const y=touch.clientY-touchY,x=touch.clientX-touchX;if(Math.abs(y)>64&&Math.abs(y)>Math.abs(x)*1.5){if(y<0)next();else back()}}
@@ -80,7 +88,9 @@ watch(()=>state.value?.apiTest,test=>{
  const revision=test.revision
  apiAdvance=setTimeout(()=>{apiAdvance=undefined;const current=state.value?.apiTest;if(page.value==='api-config'&&testRequested.value&&current?.revision===revision&&current.success&&!current.busy)go('ai-enable')},650)
 },{deep:true})
-watch(apiBase,()=>{cancelApiAdvance();tested.value=false;testRequested.value=false})
+function changedConnection(){cancelApiAdvance();tested.value=false;testRequested.value=false;if(state.value?.apiTest?.busy)send('cancelAi')}
+watch([apiBase,apiModel],changedConnection)
+watch(()=>prefs.model,value=>{if(String(value)!==apiModel.value.trim())apiModel.value=String(value)})
 watch(apiKey,value=>{if(value.trim()){cancelApiAdvance();tested.value=false;testRequested.value=false}})
 watch(appearance,enabled=>{if(native.value)send('appearancePreview',{enabled})})
 const previousBack=window.onNativeBack
@@ -100,7 +110,7 @@ onBeforeUnmount(()=>{cancelApiAdvance();if(window.onNativeBack===back)window.onN
      <ResourceOverview v-if="page==='resources'" onboarding/>
      <div v-else-if="page==='enable'||page==='select'" class="setup-system"><span class="setup-system-icon"><UiIcon :name="info[5]" :size="42"/></span><span class="tag">{{ page==='enable'?(state?.enabled?'已启用':'等待系统确认'):(state?.selected?'已选择':'等待系统确认') }}</span><p>设置状态直接读取 Android。完成后返回蓝心，这一步会自动向前。</p><button class="button primary" :disabled="!native" @click="next">{{ info[4] }}<UiIcon name="arrow-up-right" :size="17"/></button><p class="footnote">启用输入法不会自动开启云端 AI。</p></div>
      <div v-else-if="page==='api-question'" class="setup-api-question"><button class="setup-choice" :disabled="!native" @click="go('api-config')"><UiIcon name="key" :size="26"/><span><strong>我有 API Key</strong><small>配置服务地址，保存并测试连接</small></span><UiIcon name="arrow-right" :size="18"/></button><button class="setup-choice" :disabled="!native" @click="go('appearance-intro')"><UiIcon name="keyboard" :size="26"/><span><strong>暂时没有，稍后设置</strong><small>先体验本机输入、语音与手写</small></span><UiIcon name="arrow-right" :size="18"/></button><p class="footnote">之后可在「设置 → 大模型服务」完成配置。</p></div>
-     <template v-else-if="page==='api-config'"><div class="card setup-api-form"><label for="setup-api-base">HTTPS 服务地址<HelpTip title="HTTPS 服务地址" detail="填写兼容 Chat Completions 的 HTTPS Base URL，通常以 /v1 结尾。不在地址中包含账号、查询参数或片段。密钥只交给你选择的服务商。"/></label><input id="setup-api-base" v-model="apiBase" :disabled="!native||state?.apiTest?.busy" type="url" autocomplete="off" spellcheck="false"><label for="setup-api-key">API Key<span class="key-status">{{ state?.apiKeyConfigured?'已加密保存，可直接重测':'等待配置' }}</span></label><div class="key-input"><input id="setup-api-key" v-model="apiKey" :type="showKey?'text':'password'" :disabled="!native||state?.apiTest?.busy" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8192" :placeholder="state?.apiKeyConfigured?'留空使用已保存的密钥':'粘贴服务商提供的密钥'"><button class="text-button" @click="showKey=!showKey">{{ showKey?'隐藏':'显示' }}</button></div><p class="setting-detail">密钥由 Android Keystore 加密，不回传网页，也不进入备份。此按钮只发起你主动选择的固定连接测试，总授权在下一步决定。</p><button class="button primary" :disabled="!native||state?.apiTest?.busy||(!apiKey.trim()&&!state?.apiKeyConfigured)" @click="testApi"><UiIcon :name="tested?'check':'globe'" :size="17"/>{{ state?.apiTest?.busy?'正在真实测试…':tested?'连接成功，重新测试':'保存并测试连接' }}</button><p v-if="state?.apiTest?.status" class="setup-test-result" :class="{success:tested}" role="status">{{ state.apiTest.status }}</p></div><button class="text-button" @click="go('appearance-intro')">暂时跳过 AI 配置<UiIcon name="arrow-right" :size="16"/></button></template>
+     <template v-else-if="page==='api-config'"><div class="card setup-api-form"><label for="setup-api-base">HTTPS 服务地址<HelpTip title="HTTPS 服务地址" detail="填写兼容 Chat Completions 的 HTTPS Base URL，通常以 /v1 结尾。不在地址中包含账号、查询参数或片段。密钥只交给你选择的服务商。"/></label><input id="setup-api-base" v-model="apiBase" :disabled="!native||state?.apiTest?.busy" type="url" placeholder="https://你的服务地址/v1" autocomplete="off" spellcheck="false"><label for="setup-api-model">模型 ID<HelpTip title="模型 ID" detail="填写服务商提供的模型 ID，需要兼容 Chat Completions；不同模型对思考参数的支持可能不同。"/></label><input id="setup-api-model" v-model="apiModel" :disabled="!native||state?.apiTest?.busy" maxlength="160" placeholder="按服务商提供的模型 ID 填写" autocomplete="off" autocapitalize="off" spellcheck="false"><label for="setup-api-key">API Key<span class="key-status">{{ state?.apiKeyConfigured?'已加密保存，可直接重测':'等待配置' }}</span></label><div class="key-input"><input id="setup-api-key" v-model="apiKey" :type="showKey?'text':'password'" :disabled="!native||state?.apiTest?.busy" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8192" :placeholder="state?.apiKeyConfigured?'留空使用已保存的密钥':'粘贴服务商提供的密钥'"><button class="text-button" @click="showKey=!showKey">{{ showKey?'隐藏':'显示' }}</button></div><p class="setting-detail">密钥由 Android Keystore 加密，不回传网页，也不进入备份。此按钮只发起你主动选择的固定连接测试，总授权在下一步决定。</p><button class="button primary" :disabled="!canTestApi" @click="testApi"><UiIcon :name="tested?'check':'globe'" :size="17"/>{{ state?.apiTest?.busy?'正在真实测试…':tested?'连接成功，重新测试':'保存并测试连接' }}</button><p v-if="state?.apiTest?.status" class="setup-test-result" :class="{success:tested}" role="status">{{ state.apiTest.status }}</p></div><button class="text-button" @click="go('appearance-intro')">暂时跳过 AI 配置<UiIcon name="arrow-right" :size="16"/></button></template>
      <template v-else-if="page==='ai-enable'"><div class="card settings-list"><Control name="aiConsent" label="允许云端 AI" detail="只在你逐个授权的应用中发送当前输入和有限上下文。"/></div><div class="setup-boundary"><UiIcon name="shield" :size="21"/><p>密码、数字、验证码、私密与禁止学习字段始终拦截。没有输入、按键或音频日志。应用授权可在设置中逐个选择。</p></div></template>
      <template v-else-if="tourKind"><FeatureTour :kind="tourKind" inline/><div class="card settings-list"><Control v-if="page==='completion'" name="aiInputMode" label="开启输入补全" detail="仍需云端总授权与当前应用许可。"/><Control v-else-if="page==='spelling'" name="aiProofread" label="开启拼写建议" detail="停顿后生成，点按才采用。"/><Control v-else-if="page==='prediction'" name="aiInline" label="开启智能联想" detail="文字上屏后生成，点按才采用。"/><Control v-else name="aiWake" label="允许关键词唤醒" detail="拼音与手写需点带星候选；主动语音以“小蓝/小兰”开头时进入写作。"/></div></template>
      <template v-else-if="page==='accessibility'"><div class="setup-accessibility card"><UiIcon name="scan" :size="34"/><h2>蓝心 · 主动截图回复</h2><p>在系统无障碍中开启后，点击截屏回复才截取一张画面。服务不读取界面文字节点、不监听按键，也不持续录屏。</p><span class="tag">{{ state?.accessibilityCaptureReady?'服务已连接':'当前使用系统逐次确认' }}</span><button class="button secondary" :disabled="!native||!state?.accessibilityCaptureSupported" @click="send('openAccessibilityCapture')">{{ state?.accessibilityCaptureReady?'管理无障碍截图':'前往系统开启（可选）' }}<UiIcon name="arrow-up-right" :size="17"/></button><p class="footnote">{{ state?.accessibilityCaptureSupported?'不开启也能使用系统截图确认。':'此能力需要 Android 11 或更高版本。' }}</p></div></template>

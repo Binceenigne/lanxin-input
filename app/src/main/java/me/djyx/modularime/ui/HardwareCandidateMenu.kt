@@ -28,13 +28,16 @@ class HardwareCandidateMenu(private val ui:KeyboardRoot):LinearLayout(ui.context
         if(previous||next){row.addView(control("left","上一页","hardware_page:-1",revision,previous),LayoutParams(ui.dp(28),-1))}
         val scroll=HorizontalScrollView(context).apply {isHorizontalScrollBarEnabled=false;isFillViewport=false}
         val list=LinearLayout(context);var active:View?=null
+        val highlights=mutableListOf<(Boolean)->Unit>();var pointerIndex=-1
+        fun highlight(index:Int){pointerIndex=index;highlights.forEachIndexed {i,paint->paint(i==if(pointerIndex>=0)pointerIndex else selected)}}
         frame.candidates.take(p.count).forEachIndexed {i,candidate->
             val item=TextView(context).apply {
                 tag="hardware_candidate_$i";text="${i+1} ${candidate.text}";textSize=p.font.toFloat();typeface=Typeface.DEFAULT;gravity=Gravity.CENTER;setSingleLine();setPadding(ui.dp(10),0,ui.dp(10),0)
                 contentDescription="候选 ${i+1}，${candidate.text}";isClickable=true;isFocusable=true
-                fun paint(hover:Boolean){val chosen=hover||i==selected;isSelected=chosen;setTextColor(if(chosen)ThemeContrast.readable(0xffffffffL,listOf(theme.accent),4.5).toInt()else theme.label.toInt());background=GradientDrawable().apply {cornerRadius=ui.dp((p.radius-2).coerceAtLeast(0)).toFloat();setColor(if(chosen)theme.accent.toInt()else Color.TRANSPARENT)}}
-                paint(false)
-                setOnHoverListener {_,event->paint(event.actionMasked!=MotionEvent.ACTION_HOVER_EXIT);false}
+                fun paint(chosen:Boolean){isSelected=chosen;setTextColor(if(chosen)ThemeContrast.readable(0xffffffffL,listOf(theme.accent),4.5).toInt()else theme.label.toInt());background=GradientDrawable().apply {cornerRadius=ui.dp((p.radius-2).coerceAtLeast(0)).toFloat();setColor(if(chosen)theme.accent.toInt()else Color.TRANSPARENT)}}
+                highlights.add(::paint);paint(i==selected)
+                setOnHoverListener {_,event->highlight(if(event.actionMasked==MotionEvent.ACTION_HOVER_EXIT)-1 else i);false}
+                setOnTouchListener {_,event->when(event.actionMasked){MotionEvent.ACTION_DOWN->highlight(i);MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->highlight(-1)};false}
                 setOnClickListener {if(binding==revision){ui.feedback.tap(this,"candidate");ui.action("candidate:${frame.candidateVersion}:${candidate.index}")}}
             }
             list.addView(item,LayoutParams(-2,-1));if(i==selected)active=item

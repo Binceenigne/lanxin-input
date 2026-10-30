@@ -22,6 +22,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import me.djyx.modularime.data.AppPrefs
+import me.djyx.modularime.core.HardwareCandidates
+import me.djyx.modularime.core.NativeDemoScope
 import me.djyx.modularime.settings.MainActivity
 import me.djyx.modularime.settings.ResourcePreparation
 import me.djyx.modularime.ui.KeyboardRoot
@@ -84,6 +86,41 @@ class DeviceUiFlowReplayTest {
     }
     private fun row(scenario:ActivityScenario<MainActivity>,label:String){
         run(scenario,"const button=[...document.querySelectorAll('button.setting-row')].find(b=>b.querySelector('.row-label')?.textContent.trim()===${JSONObject.quote(label)});if(!button||button.disabled)throw Error('required settings entry unavailable');button.click()")
+    }
+    private fun horizontalFit(scenario:ActivityScenario<MainActivity>,label:String){
+        assertTrue("$label overflowed horizontally",boolean(scenario,"document.documentElement.scrollWidth<=innerWidth+1"))
+    }
+    private fun range(scenario:ActivityScenario<MainActivity>,id:String,value:Int){
+        dom(scenario,"#$id")
+        run(scenario,"const control=document.getElementById(${JSONObject.quote(id)});control.value='$value';control.dispatchEvent(new Event('input',{bubbles:true}))")
+    }
+    private fun choice(scenario:ActivityScenario<MainActivity>,key:String,index:Int){
+        dom(scenario,"#pref-$key-label")
+        run(scenario,"document.getElementById('pref-$key-label').closest('.setting-field').querySelectorAll('.choice-group>button')[$index].click()")
+    }
+    private fun nativeTour(scenario:ActivityScenario<MainActivity>):JSONObject {
+        var result=JSONObject()
+        scenario.onActivity {activity->
+            fun field(key:String)=MainActivity::class.java.getDeclaredField(key).apply {isAccessible=true}.get(activity)
+            result=JSONObject().put("active",field("tourActive")).put("feature",field("tourFeature"))
+                .put("status",field("tourStatus")).put("stepIndex",field("tourStep"))
+                .put("stepCount",field("tourCount")).put("completed",field("tourCompleted"))
+        }
+        return result
+    }
+    private fun nativeSnapshot(scenario:ActivityScenario<MainActivity>):JSONObject {
+        var result=JSONObject()
+        scenario.onActivity {activity->result=MainActivity::class.java.getDeclaredMethod("snapshot").apply {isAccessible=true}.invoke(activity) as JSONObject}
+        return result
+    }
+    private fun nativeToolbarShown(scenario:ActivityScenario<MainActivity>):Boolean {
+        if(Build.VERSION.SDK_INT<29)return false
+        var shown=false
+        scenario.onActivity {
+            shown=WindowInspector.getGlobalWindowViews().asSequence().flatMap(::descendants)
+                .filterIsInstance<KeyboardRoot>().any {it.isAttachedToWindow&&it.isShown&&it.panel=="toolbar"}
+        }
+        return shown
     }
     private fun page(scenario:ActivityScenario<MainActivity>,name:String){
         dom(scenario,".setup-flow[data-setup-page='$name']")
@@ -192,8 +229,9 @@ class DeviceUiFlowReplayTest {
             "private" to false,"learning" to false,"clipboardHistory" to false,"haptic" to false,"sound" to false,"mode" to "ZH26","appTheme" to "light","colorMode" to "custom","theme" to "porcelain",
             "backgroundEnabled" to false,"texture" to "jelly","layout" to "full","fontScale" to 100,"rowHeight" to 52,"keyboardWidth" to 100,"keyboardOffset" to 50,
             "spaceTouchpad" to true,"touchpadLocation" to "space","bottomMode" to "system","bottomActions" to "ime,hide",
-        )
-        val owned=fixture.keys+setOf("settingsAppearancePreview","settingsThemePreview","settingsPreviewWidthPx","settingsPreviewHeightPx","settingsPreviewTour","settingsTourGeneration")
+            "touchpadEdgeRepeat" to false,"aiApps" to "","excludedApps" to "","aiScenarios" to "{}","model" to "deepseek-flash",
+        ).apply {putAll(HardwareCandidates.strings);HardwareCandidates.ranges.forEach {(key,value)->put(key,value.third)}}
+        val owned=fixture.keys+setOf("settingsAppearancePreview","settingsThemePreview","settingsPreviewWidthPx","settingsPreviewHeightPx","settingsPreviewTour","settingsTourGeneration","settingsTourFeature")
         val before=owned.associateWith {prefs.raw.all[it]}
         directory=File(context.filesDir,"device-ui-replay").apply {check(isDirectory||mkdirs())};writeEvidence()
         var scenario:ActivityScenario<MainActivity>?=null
@@ -208,10 +246,27 @@ class DeviceUiFlowReplayTest {
             click(active,".setup-hero-cta");dom(active,"dialog[open] .privacy-consent input")
             assertTrue("Privacy acceptance must require the checkbox",boolean(active,"document.querySelector('dialog[open] .modal-footer>.button.primary').disabled"))
             click(active,"dialog[open] .privacy-consent input");click(active,"dialog[open] .modal-footer>.button.primary");page(active,"resources")
-            // The closed download dialog remains mounted via Teleport; inspect the active
-            // chapter rather than counting that hidden copy as another visible resource UI.
-            val resources=inspect(active,"(()=>{const flow=document.querySelector('.setup-flow[data-setup-page=resources]');const bundles=[...flow.querySelectorAll('.resource-bundle')];return {bundles:bundles.length,visibleBundles:bundles.filter(b=>b.getClientRects().length>0).length,total:flow.querySelectorAll('.resource-bundle [role=progressbar]').length,actions:flow.querySelectorAll('.resource-bundle .inline-actions button').length,ready:!!flow.querySelector('.resource-ready'),individual:flow.querySelectorAll('.resource-task,.resource-ink-row').length,globalBars:document.querySelectorAll('.global-download [role=progressbar]').length}})()")
-            assertEquals(1,resources.getInt("bundles"));assertEquals(1,resources.getInt("visibleBundles"));assertEquals(1,resources.getInt("total"));assertEquals(0,resources.getInt("individual"))
+            // A known real percentage has exactly one bar. Local checks and preparation
+            // have no invented percentage or synthetic 99% completion to assert against.
+            var resources=JSONObject()
+            waitFor("resource publication matches genuine checking or known progress"){
+                var status=JSONObject();active.onActivity {status=ResourcePreparation.json()};val percent=status.optInt("percent",-1)
+                val checking=status.optBoolean("checking")||status.optString("phase")=="checking"
+                val unknown=checking||status.optBoolean("indeterminate")||status.optString("progressStage") in setOf("checking","preparing","unknown")
+                val expected=when {
+                    unknown->null
+                    status.optBoolean("allReady")->100
+                    (status.optBoolean("consented")||status.optBoolean("running"))&&percent in 0..99&&status.optString("phase")!="ink"->percent
+                    else->null
+                }
+                val current=inspect(active,"(()=>{const flow=document.querySelector('.setup-flow[data-setup-page=resources]');const bundles=[...flow.querySelectorAll('.resource-bundle')],number=flow.querySelector('.resource-total strong');return {bundles:bundles.length,visibleBundles:bundles.filter(b=>b.getClientRects().length>0).length,total:flow.querySelectorAll('.resource-bundle [role=progressbar]').length,known:!!number,percent:number?parseInt(number.textContent,10):-1,label:flow.querySelector('.resource-total').textContent,actions:flow.querySelectorAll('.resource-bundle .inline-actions button').length,ready:!!flow.querySelector('.resource-ready'),individual:flow.querySelectorAll('.resource-task,.resource-ink-row').length,globalBars:document.querySelectorAll('.global-download [role=progressbar]').length}})()")
+                val matched=current.getBoolean("known")==(expected!=null)&&current.getInt("total")==(if(expected==null)0 else 1)
+                val valueMatches=expected==null||current.getInt("percent")==expected
+                val checkingMatches=!checking||current.getString("label").contains("正在检查本机资源")
+                if(matched&&valueMatches&&checkingMatches){resources=current.put("nativeStage",status.optString("progressStage")).put("nativeChecking",checking);true}else false
+            }
+            assertEquals(1,resources.getInt("bundles"));assertEquals(1,resources.getInt("visibleBundles"));assertEquals(if(resources.getBoolean("known"))1 else 0,resources.getInt("total"));assertEquals(0,resources.getInt("individual"))
+            assertFalse("Unknown resource state exposed a fabricated percentage",!resources.getBoolean("known")&&resources.getString("label").contains("%"))
             assertEquals(if(resources.getBoolean("ready"))0 else 1,resources.getInt("actions"));assertEquals(0,resources.getInt("globalBars"))
             evidence.put("resourceUi",resources);screenshot(active,"01-resources")
             // Resource readiness stays genuine. Re-enter the already-enabled flow from Home if
@@ -220,7 +275,12 @@ class DeviceUiFlowReplayTest {
             evidence.put("resourceNextBlockedWithoutDownload",blocked)
             if(blocked){
                 instrumentation.runOnMainSync {prefs.put("onboardingVersion",2)};dom(active,".home-dashboard")
-                click(active,".home-state-list>button:first-child");page(active,"activate")
+                // Replaying an optional guide is an explicit settings action. The Home
+                // input-method status entry must no longer restart the guide.
+                click(active,".bottom-nav>button:nth-child(3)");dom(active,"[data-settings-page=root]")
+                row(active,"隐私与通用");dom(active,"[data-settings-page=privacy]");row(active,"重新查看引导");page(active,"welcome")
+                click(active,".setup-hero-cta");click(active,"dialog[open] .privacy-consent input");click(active,"dialog[open] .modal-footer>.button.primary");page(active,"resources")
+                next(active,"activate")
             }else next(active,"activate")
             click(active,".setup-hero-cta");page(active,"enable");next(active,"select");next(active,"ai-intro")
             click(active,".setup-hero-cta");page(active,"api-question")
@@ -260,8 +320,148 @@ class DeviceUiFlowReplayTest {
             assertTrue("Touch retained mouse hover feedback",boolean(active,"document.documentElement.dataset.hover==='false'"))
             assertFalse("A pressed state latched after finger release",boolean(active,"document.querySelector('button:active')!==null"))
             screenshot(active,"04-settings-ai")
+            row(active,"输入补全");dom(active,"[data-settings-page=completion]")
+            click(active,"#ai-feature-ghost .feature-help-trigger");dom(active,"dialog[open] .tour-real>.button.secondary")
+            assertTrue("The automated example lost its explicit scope label",boolean(active,"document.querySelector('dialog[open] .tour-example-label').textContent.includes('预设演示')&&document.querySelector('dialog[open] .tour-example-label').textContent.includes('不联网')"))
+            click(active,"dialog[open] .tour-real>.button.secondary")
+            waitFor("the actual native completion playback starts"){
+                val tour=nativeTour(active);tour.optString("feature")=="completion"&&tour.optBoolean("active")&&tour.optInt("stepCount")>0
+            }
+            active.onActivity {activity->
+                val editor=descendants(activity.window.decorView).filterIsInstance<EditText>().single {it.visibility==View.VISIBLE}
+                assertEquals("Playback escaped the dedicated editor",NativeDemoScope.EDITOR_OPTIONS,editor.privateImeOptions)
+            }
+            var completedTour=JSONObject()
+            waitFor("one-click native playback completes without manual step buttons",45000){
+                val tour=nativeTour(active)
+                if(tour.optString("feature")=="completion"&&tour.optBoolean("completed")&&!tour.optBoolean("active")&&tour.optInt("stepCount")>0&&tour.optInt("stepIndex")==tour.optInt("stepCount")){completedTour=tour;true}else false
+            }
+            waitFor("the browser shows the native completed step count"){
+                boolean(active,"(()=>{const p=document.querySelector('dialog[open] .tour-step-progress [role=progressbar]');return !!p&&Number(p.getAttribute('aria-valuenow'))===${completedTour.getInt("stepCount")}&&Number(p.getAttribute('aria-valuemax'))===${completedTour.getInt("stepCount")}})()")
+            }
+            assertFalse("Preset playback enabled persistent cloud access",prefs.flag("aiConsent"))
+            horizontalFit(active,"The automated tour")
+            evidence.put("nativeAutomaticCompletionTour",completedTour)
+            run(active,"const pane=document.querySelector('dialog[open] .modal-body');pane.scrollTop=pane.scrollHeight")
+            screenshot(active,"05-native-auto-tour",preview=true)
+            click(active,"dialog[open] .modal-footer>.button.primary")
+            waitFor("closing playback releases its native editor"){!prefs.flag("settingsAppearancePreview")}
+            click(active,".settings-back");dom(active,"[data-settings-page=ai]");click(active,".settings-back");dom(active,"[data-settings-page=root]")
+
+            row(active,"外设键盘");dom(active,".hardware-settings")
+            assertEquals("External settings must expose each selected profile's seven dimensions","7",evaluate(active,"document.querySelectorAll('.hardware-settings input[type=range]').length"))
+            click(active,".hardware-layouts>button:nth-child(2)");range(active,"pref-hardwareCardCandidates",3)
+            choice(active,"hardwareCardPreeditLocation",0)
+            waitFor("card profile writes acknowledge independently"){
+                prefs.number("hardwareCardCandidates",5)==3&&prefs.text("hardwareCardPreeditLocation","menu")=="host"
+            }
+            assertEquals(7,prefs.number("hardwareStripCandidates",7));assertEquals("menu",prefs.text("screenPreeditLocation","menu"))
+            click(active,".hardware-layouts>button:first-child");choice(active,"hardwareStripPreeditLocation",1)
+            range(active,"pref-hardwareStripMaxLength",48)
+            waitFor("strip display options preserve card and screen settings"){
+                prefs.text("hardwareStripPreeditLocation","host")=="menu"&&prefs.number("hardwareStripMaxLength",60)==48
+            }
+            assertEquals("host",prefs.text("hardwareCardPreeditLocation","menu"));assertEquals(40,prefs.number("hardwareCardMaxLength",40))
+            assertEquals("menu",prefs.text("screenPreeditLocation","menu"));horizontalFit(active,"External keyboard settings")
+            evidence.put("externalProfilesIndependent",true);screenshot(active,"06-hardware-settings")
+            click(active,".settings-back");dom(active,"[data-settings-page=root]")
+
+            val toolbarBefore=prefs.toolbarItems()
+            row(active,"工具栏")
+            waitFor("the settings entry directly opens the real native toolbar editor"){
+                prefs.flag("settingsAppearancePreview")&&nativeToolbarShown(active)
+            }
+            assertTrue("A separate HTML toolbar editor replaced the native panel",boolean(active,"!!document.querySelector('[data-settings-page=root]')&&!document.querySelector('.order-list')&&!document.querySelector('[data-settings-page=toolbar]')"))
+            horizontalFit(active,"Settings above the native toolbar editor");screenshot(active,"07-native-toolbar",preview=true)
+            click(active,".topbar-back")
+            waitFor("top Back closes only the native toolbar preview"){!prefs.flag("settingsAppearancePreview")}
+            dom(active,".bottom-nav>button:nth-child(2)");assertEquals(toolbarBefore,prefs.toolbarItems())
+            evidence.put("toolbarEntryUsesNativeEditor",true)
+
+            click(active,".bottom-nav>button:nth-child(2)");dom(active,".appearance-studio");nativePreview(active,prefs)
+            assertFalse("The texture picker restored redundant current-state prose",boolean(active,"document.querySelector('.texture-current')!==null"))
+            click(active,".studio-tabs>button:nth-child(2)");click(active,".create-theme-actions>.button:nth-child(2)");dom(active,".theme-idea-stage")
+            assertEquals("The theme journey must expose intention, generation and preview","3",evaluate(active,"document.querySelectorAll('.theme-journey>li').length"))
+            assertTrue("The theme journey skipped its intention stage",boolean(active,"document.querySelector('.theme-journey>li:first-child').getAttribute('aria-current')==='step'&&!document.querySelector('.theme-refine-fields')&&!document.querySelector('.theme-generating-stage')"))
+            run(active,"const text=document.getElementById('theme-intention');text.value='雨后森林';text.dispatchEvent(new Event('input',{bubbles:true}))")
+            assertTrue("Entering an intention bypassed the cloud permission gate",boolean(active,"document.querySelector('.theme-editor-actions>.button.primary').disabled"))
+            horizontalFit(active,"The compact theme intention form")
+            assertTrue("The fixed theme action left the visible viewport",boolean(active,"(()=>{const r=document.querySelector('.theme-editor-actions>.button.primary').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1})()"))
+            active.onActivity {activity->assertFalse("The offline replay started model generation",MainActivity::class.java.getDeclaredField("themeBusy").apply {isAccessible=true}.getBoolean(activity))}
+            evidence.put("themeJourneyAndOfflineGate",true);screenshot(active,"08-theme-intention",preview=true)
+            click(active,".theme-studio .settings-back");dom(active,".studio-tabs");click(active,".topbar-back");dom(active,".home-dashboard")
+
+            click(active,".home-state-list>button:first-child");dom(active,"[data-settings-page=input-method]")
+            assertFalse("Input-method status unexpectedly restarted onboarding",boolean(active,"!!document.querySelector('.setup-flow')"))
+            assertTrue("The status page omitted its real system actions",boolean(active,"document.querySelectorAll('[data-settings-page=input-method] .setting-field>.button').length===2"))
+            horizontalFit(active,"Input-method status");screenshot(active,"09-input-method-status")
+            click(active,".settings-back");dom(active,"[data-settings-page=root]")
+            row(active,"应用授权");dom(active,"[data-app-preference=aiApps]")
+            val ownPackage=context.packageName
+            val ownAuth="[data-app-preference=aiApps] .app-picker-choice input[type=checkbox][id$='-$ownPackage']"
+            dom(active,ownAuth)
+            run(active,"document.querySelector(${JSONObject.quote(ownAuth)}).closest('.app-picker-row').scrollIntoView({block:'center'})")
+            waitFor("the real installed application name and local icon are rendered"){
+                val apps=nativeSnapshot(active).getJSONArray("installedApps")
+                val app=(0 until apps.length()).map {apps.getJSONObject(it)}.firstOrNull {it.optString("packageName")==ownPackage}
+                if(app==null||app.optString("icon").isBlank())false else {
+                    val name=JSONObject.quote(app.getString("label"));val icon=JSONObject.quote(app.getString("icon"))
+                    boolean(active,"(()=>{const row=document.querySelector(${JSONObject.quote(ownAuth)}).closest('.app-picker-row'),image=row.querySelector('img');return row.querySelector('strong').textContent===$name&&!!image&&image.src===$icon&&image.complete&&image.naturalWidth>0&&image.src.startsWith('https://appassets.androidplatform.net/app-icons/')})()")
+                }
+            }
+            assertFalse("Application grants restored a package-name textarea",boolean(active,"!!document.querySelector('[data-app-preference=aiApps] textarea')"))
+            click(active,ownAuth)
+            waitFor("only this application's explicit AI grant is saved"){prefs.text("aiApps").lineSequence().filter {it.isNotBlank()}.toList()==listOf(ownPackage)}
+            run(active,"const choice=document.querySelector(${JSONObject.quote(ownAuth)}).closest('.app-picker-row').querySelector('select');choice.value='proofread';choice.dispatchEvent(new Event('change',{bubbles:true}))")
+            waitFor("the selected application's independent scene is acknowledged"){JSONObject(prefs.text("aiScenarios","{}")).optString(ownPackage)=="proofread"}
+            horizontalFit(active,"Installed application authorization");screenshot(active,"10-app-authorization")
+            click(active,".settings-back");dom(active,"[data-settings-page=root]");row(active,"隐私与通用");dom(active,"[data-app-preference=excludedApps]")
+            val ownExcluded="[data-app-preference=excludedApps] .app-picker-choice input[type=checkbox][id$='-$ownPackage']"
+            dom(active,ownExcluded);click(active,ownExcluded)
+            waitFor("the same real application picker saves this application's privacy exclusion"){prefs.text("excludedApps").lineSequence().filter {it.isNotBlank()}.toList()==listOf(ownPackage)}
+            assertTrue("Privacy uses a different package-entry form",boolean(active,"!!document.querySelector('[data-app-preference=excludedApps] .app-picker-search')&&!document.querySelector('#pref-excludedApps')"))
+            run(active,"document.querySelector(${JSONObject.quote(ownExcluded)}).closest('.app-picker-row').scrollIntoView({block:'center'})")
+            horizontalFit(active,"Application privacy picker");screenshot(active,"11-app-privacy")
+            click(active,".settings-back");dom(active,"[data-settings-page=root]");row(active,"应用授权");dom(active,ownAuth)
+            waitFor("privacy exclusion remains visible beside the independently granted application"){
+                boolean(active,"document.querySelector(${JSONObject.quote(ownAuth)}).closest('.app-picker-row').textContent.includes('已被隐私设置排除')")
+            }
+            click(active,".settings-back");dom(active,"[data-settings-page=root]");row(active,"个人词库与常用语");dom(active,".dictionary-manager")
+            assertEquals("The personal dictionary action row lost import, export or add","3",evaluate(active,"document.querySelectorAll('.dictionary-tools>.button').length"))
+            horizontalFit(active,"Personal dictionary management");screenshot(active,"12-personal-dictionary")
+            click(active,".settings-back");dom(active,"[data-settings-page=root]");row(active,"大模型服务");dom(active,"#pref-model")
+            run(active,"const model=document.getElementById('pref-model');if(model.readOnly)throw Error('model remains read-only');model.value='vendor/demo-model:fast';model.dispatchEvent(new Event('input',{bubbles:true}));model.dispatchEvent(new Event('change',{bubbles:true}))")
+            waitFor("a custom provider model ID persists through the real native preference bridge"){
+                prefs.text("model")=="vendor/demo-model:fast"&&nativeSnapshot(active).getJSONObject("prefs").getString("model")=="vendor/demo-model:fast"
+            }
+            click(active,".settings-back");dom(active,"[data-settings-page=root]");row(active,"大模型服务");dom(active,"#pref-model")
+            assertTrue("Leaving settings lost the custom model ID",boolean(active,"document.getElementById('pref-model').value==='vendor/demo-model:fast'"))
+            assertFalse("Custom model configuration started a connection request",nativeSnapshot(active).getJSONObject("apiTest").getBoolean("busy"))
+            assertFalse("Custom model configuration enabled cloud AI",prefs.flag("aiConsent"))
+            horizontalFit(active,"Custom model configuration");screenshot(active,"13-custom-model-settings")
+            click(active,".settings-back");dom(active,"[data-settings-page=root]");row(active,"功能演示");dom(active,".demo-catalog")
+            assertEquals("The demo directory lost an agreed native or local preset entry","25",evaluate(active,"document.querySelectorAll('.demo-catalog [data-demo-entry]').length"))
+            val keywordsBefore=prefs.text("aiKeywords");val customThemesBefore=prefs.text("customThemes","[]");val themeBefore=prefs.text("theme")
+            click(active,"[data-demo-entry=domain_keywords]");dom(active,"dialog[open] [data-app-demo=domain_keywords]")
+            click(active,"dialog[open] .app-demo-playback>.button")
+            waitFor("the local preset actually adopts and edits its isolated keyword field"){
+                boolean(active,"document.querySelector('dialog[open] [data-app-demo-control=keywords]')?.value==='产品设计，Rime 输入方案，离线语音，专业术语'&&document.querySelector('dialog[open] [data-app-demo=domain_keywords]').getAttribute('aria-busy')==='false'")
+            }
+            assertEquals("The local keyword example changed the real saved keywords",keywordsBefore,prefs.text("aiKeywords"))
+            horizontalFit(active,"Local keyword preset flow");screenshot(active,"14-keyword-local-preset")
+            click(active,"dialog[open] .modal-footer>.button");click(active,"[data-demo-entry=theme_generate]");dom(active,"dialog[open] [data-app-demo=theme_generate]")
+            click(active,"dialog[open] .app-demo-playback>.button")
+            waitFor("the local theme preset actually refines and applies only its own preview"){
+                boolean(active,"!!document.querySelector('dialog[open] .app-demo-palette.is-applied')&&document.querySelector('dialog[open] [data-app-demo-control=accent]').value.toLowerCase()==='#426b88'&&document.querySelector('dialog[open] [data-app-demo=theme_generate]').getAttribute('aria-busy')==='false'")
+            }
+            assertEquals(customThemesBefore,prefs.text("customThemes","[]"));assertEquals(themeBefore,prefs.text("theme"))
+            assertFalse("Local preset teaching enabled cloud AI",prefs.flag("aiConsent"))
+            horizontalFit(active,"Local theme preset flow");screenshot(active,"15-theme-local-preset")
+            click(active,"dialog[open] .modal-footer>.button")
+            evidence.put("inputMethodStatusIsIndependent",true).put("installedAppNameAndLocalIcon",true).put("appPickersPreserveIndependentConsent",true).put("personalDictionaryLayoutOnly",true).put("customModelPersistsViaNativeSnapshot",true)
+                .put("localPresetTeachingPreservesRealKeywordsAndThemes",true)
             evidence.put("touchClearedHover",true).put("nativePreviewPages",JSONArray(listOf("size","bottom","keys","feedback","textures","colors")))
-                .put("complete",true).put("scope","phone Vue/navigation/native-preview replay; no transport, model recognition, IME typing/crash or frame-rate claim")
+                .put("complete",true).put("scope","phone Vue/navigation/native-preview, native preset playback and independent external-profile settings; no transport, real AI generation, model recognition, external hardware or frame-rate claim")
             writeEvidence()
             instrumentation.sendStatus(2,Bundle().apply {putString("stream","DEVICE_UI_REPLAY_JSON ${evidence.toString()}\n")})
         }finally {

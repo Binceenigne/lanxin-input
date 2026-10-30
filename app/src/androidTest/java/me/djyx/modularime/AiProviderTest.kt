@@ -29,7 +29,7 @@ class AiProviderTest {
             .putString("apiBase","https://nl.easyclin.cn/v1").putString("model","deepseek-flash")
             .putBoolean("aiConsent",true).putString("aiApps","me.djyx.modularime.test")
             .putBoolean("aiWake",true).putBoolean("aiInline",false).putBoolean("aiInputMode",false).putBoolean("aiProofread",false).commit()
-        val config=CompletionClient.Config(key=key)
+        val config=CompletionClient.Config(baseUrl="https://nl.easyclin.cn/v1",key=key,model="deepseek-flash")
         val clients=List(3){CompletionClient()}
         val failures=java.util.Collections.synchronizedList(mutableListOf<String>())
         try {

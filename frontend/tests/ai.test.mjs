@@ -52,3 +52,15 @@ test('domain keywords allow bounded user-authored lines without control characte
   assert.equal(validKeywords('a\u0000b'), false)
   assert.equal(validKeywords('a\tb'), false)
 })
+import {aiServiceConfigured,normalizedModelId} from '../src/ai.ts'
+
+test('provider model IDs preserve visible routing characters and reject blanks or controls',()=>{
+ for(const value of ['deepseek-flash','provider/model:version','模型-v2.1_id'])assert.equal(normalizedModelId(` ${value} `),value)
+ for(const value of ['', ' ', 'a b', 'a\tb', 'a\u0085b', 'a\u3000b', 'a'.repeat(161)])assert.throws(()=>normalizedModelId(value))
+ assert.equal(normalizedModelId('a'.repeat(160)).length,160)
+})
+test('an empty provider configuration never enables a connection request',()=>{
+ assert.equal(aiServiceConfigured('','',true),false)
+ for(const [base,model,key] of [['','vendor/model',true],['https://provider.invalid/v1','',true],['https://provider.invalid/v1','vendor/model',false],['http://provider.invalid/v1','vendor/model',true],['https://user:secret@provider.invalid/v1','vendor/model',true]])assert.equal(aiServiceConfigured(base,model,key),false)
+ assert.equal(aiServiceConfigured(' https://provider.invalid/v1 ',' vendor/model:fast ',true),true)
+})

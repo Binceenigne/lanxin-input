@@ -46,6 +46,62 @@ class NativeFeatureDemoTest {
     private fun main(block:()->Unit)=instrumentation.runOnMainSync(block)
     private fun writer(demo:NativeFeatureDemo)=NativeFeatureDemo::class.java.getDeclaredField("writer").apply {isAccessible=true}.get(demo) as CommitController
     private fun layout(demo:NativeFeatureDemo){val root=demo.view;repeat(2){root.measure(View.MeasureSpec.makeMeasureSpec(demo.keyboard.dp(360),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(demo.keyboard.dp(900),View.MeasureSpec.AT_MOST));root.layout(0,0,root.measuredWidth,root.measuredHeight)}}
+    private fun replay(feature:String,verify:(String,List<NativeFeatureDemo.State>)->Unit={_,_->}){
+        val base=instrumentation.targetContext;val name="native-demo-$feature-${UUID.randomUUID()}"
+        val context=object:ContextWrapper(base){override fun getSharedPreferences(ignored:String,mode:Int)=base.getSharedPreferences(name,mode)}
+        lateinit var demo:NativeFeatureDemo;lateinit var editor:Editor;lateinit var prefs:AppPrefs;lateinit var feedback:Feedback
+        var saved:Map<String,*> = emptyMap<String,Any?>();val latest=AtomicReference<NativeFeatureDemo.State>();val history=mutableListOf<NativeFeatureDemo.State>()
+        main {
+            editor=Editor(context,"");prefs=AppPrefs(context).apply {put("animations",false);put("haptic",false);put("sound",false);put("aiConsent",false);put("learning",true)}
+            saved=prefs.raw.all.toMap();feedback=Feedback(context,prefs)
+            val info=EditorInfo().apply {packageName=base.packageName;fieldId=42;privateImeOptions=NativeDemoScope.EDITOR_OPTIONS;inputType=1}
+            demo=NativeFeatureDemo(context,prefs,feedback,20,{info},{editor},{true},{latest.set(it);history.add(it);layout(demo)},{})
+            layout(demo);assertTrue(feature,demo.play(feature))
+        }
+        try {
+            val deadline=SystemClock.uptimeMillis()+45000
+            while(SystemClock.uptimeMillis()<deadline&&latest.get()?.active!=false)SystemClock.sleep(40)
+            main {
+                val final=latest.get();assertEquals("$feature: ${final?.status}",true,final?.completed);assertFalse(feature,demo.active)
+                assertTrue(feature,final!!.stepCount>0);assertEquals(feature,final.stepCount,final.stepIndex)
+                assertEquals("$feature changed persisted settings",saved,prefs.raw.all)
+                assertTrue(feature,history.all {it.status.contains("预设演示")&&it.status.contains("不联网")})
+                verify(editor.text.toString(),history)
+            }
+        }finally {main {demo.dispose();feedback.close();base.deleteSharedPreferences(name)}}
+    }
+    @Test fun eachAiSceneActuallyUsesItsNativeControlsAndOnlyAcceptsIntoThePracticeEditor(){
+        replay("reply"){text,history->assertEquals("这是用于说明回复采用操作的固定演示文字。",text);assertTrue(history.any {it.status.contains("重试")})}
+        replay("write"){text,history->assertEquals("这是用于说明写作采用操作的固定演示文字。",text);assertTrue(history.any {it.status.contains("取消")});assertFalse(text.contains("hello"))}
+        replay("proofread"){text,_->assertEquals("这句话表达得更清楚。",text)}
+        replay("translate"){text,_->assertEquals("Hello, world.",text)}
+    }
+    @Test fun menusDefaultsStopAndAiInputHaveActualCompletionConditions(){
+        replay("panel"){text,history->assertEquals("",text);assertTrue(history.any {it.status.contains("长按更多键")})}
+        replay("default_action"){text,_->assertEquals("",text)}
+        replay("ai_stop"){text,_->assertEquals("停止只保留已正式上屏的文字。",text)}
+        replay("ai_input"){text,_->assertEquals("今天想去公园散步。",text)}
+        replay("inline"){text,_->assertEquals("今天想去公园散步",text)}
+    }
+    @Test fun everyLocalTouchLeafRunsRealGestureDispatchIncludingOwnedSpaceUndo(){
+        for(feature in listOf("space_voice","space_select","bottom_select","edge_repeat","flick","delete_all"))replay(feature){text,_->
+            when(feature){"space_voice"->assertEquals("按住语音不会插入空格。",text);"flick"->assertEquals("1",text);"delete_all"->assertEquals("",text);else->assertTrue(text.isNotEmpty())}
+        }
+    }
+    @Test fun realRimeSpellingAndWakeEntriesRemainPrivateWhileVoiceUsesExplicitPresetRouting(){
+        replay("spell"){text,_->assertEquals("生气",text)}
+        replay("text_keyword"){text,_->assertEquals("",text)}
+        replay("delete_preedit"){text,_->assertEquals("这段正文应保留。",text)}
+        replay("voice_wake"){text,history->assertEquals("",text);assertTrue(history.any {it.status.contains("不伪造识别")})}
+    }
+    @Test fun handwritingUsesRealStrokesAndAvailableModelsWithoutInventingMissingResults(){
+        replay("handwriting"){text,history->
+            assertTrue(history.any {it.status.contains("真实跨键")});assertTrue(history.any {it.status.contains("全屏手写")})
+            assertTrue(text.contains("a"))
+            // A missing/failed model is a stated boundary, never a hard-coded recognition word.
+            if(history.any {it.status.contains("模型未下载")||it.status.contains("没有放入")})assertTrue(history.any {it.status.contains("没有")||it.status.contains("缺模型")})
+        }
+    }
     @Test fun completionAutomaticallyRefreshesAdoptsAndDiscardsWithoutChangingSavedSettings(){
         val base=instrumentation.targetContext;val name="native-demo-${UUID.randomUUID()}"
         val context=object:ContextWrapper(base){override fun getSharedPreferences(ignored:String,mode:Int)=base.getSharedPreferences(name,mode)}

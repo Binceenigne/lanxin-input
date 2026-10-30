@@ -33,7 +33,7 @@ import com.just.agentweb.AgentWebConfig
 import com.just.agentweb.DefaultWebClient
 import java.io.ByteArrayInputStream
 
-/** Settings is the only Web surface. A fixed local origin and three assets form the entire sandbox. */
+/** Settings is the only Web surface: three fixed assets and explicitly allowlisted local app icons. */
 class SettingsWebContainer(
     private val activity: ComponentActivity,
     private val onReady: () -> Unit,
@@ -49,6 +49,7 @@ class SettingsWebContainer(
     private lateinit var web: WebView
     private val root = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
     private var destroyed = false
+    val appIcons=InstalledAppIcons(activity.applicationContext)
     var loaded = false; private set
     var imeVisible = false; private set
     private val loader = WebViewAssetLoader.Builder()
@@ -154,6 +155,12 @@ class SettingsWebContainer(
 
     private fun isPage(url: String): Boolean = url.substringBefore('#') == PAGE
     private fun response(uri: Uri): WebResourceResponse {
+        if(uri.scheme=="https"&&uri.host=="appassets.androidplatform.net"&&uri.port == -1&&uri.userInfo==null&&uri.query==null&&uri.fragment==null&&uri.path==uri.encodedPath&&uri.path?.startsWith("/app-icons/")==true){
+            appIcons.read(uri.path!!.removePrefix("/app-icons/"))?.let {bytes->
+                return WebResourceResponse("image/png",null,200,"OK",mapOf("Cache-Control" to "no-store","X-Content-Type-Options" to "nosniff","Referrer-Policy" to "no-referrer"),ByteArrayInputStream(bytes))
+            }
+            return blocked()
+        }
         if (uri.scheme == "https" && uri.host == "appassets.androidplatform.net" && uri.port == -1 &&
             uri.userInfo == null && uri.query == null && uri.path in paths && uri.encodedPath == uri.path) {
             loader.shouldInterceptRequest(uri)?.let { response ->
@@ -179,6 +186,7 @@ class SettingsWebContainer(
     fun pause() { if (::agent.isInitialized) agent.webLifeCycle.onPause() }
     fun destroy() {
         destroyed = true; loaded = false
+        appIcons.clear()
         if (::web.isInitialized && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) WebViewCompat.removeWebMessageListener(web, "Jiayu")
         if (::agent.isInitialized) agent.destroy()
     }

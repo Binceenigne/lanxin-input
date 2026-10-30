@@ -5,6 +5,16 @@ import org.json.JSONObject
 
 /** Bounded user-authored AI configuration. It contains no captured input history. */
 object AiPreferences {
+    const val DEFAULT_MODEL = ""
+    const val MAX_MODEL_CHARS = 160
+    fun validateModel(value:String,allowEmpty:Boolean=false):String {
+        val model=value.trim()
+        if(allowEmpty&&model.isEmpty())return ""
+        require(model.length in 1..MAX_MODEL_CHARS&&model.none {it.isWhitespace()||it.isISOControl()||it=='\uFEFF'}) {
+            "模型 ID 需为1至160个字符，不能包含空白或控制字符"
+        }
+        return model
+    }
     const val DEFAULT_WAKE_RULES = "[{\"word\":\"小蓝\",\"action\":\"panel\",\"enabled\":true},{\"word\":\"小兰\",\"action\":\"panel\",\"enabled\":true},{\"word\":\"写作\",\"action\":\"write\",\"enabled\":true},{\"word\":\"回复\",\"action\":\"reply\",\"enabled\":true}]"
     val wakeActions = setOf("panel", "reply", "write", "proofread", "translate")
     data class WakeRule(val word: String, val action: String, val enabled: Boolean)

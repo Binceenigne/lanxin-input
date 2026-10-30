@@ -45,7 +45,7 @@ class CompletionClientTest {
     private lateinit var server: MockWebServer
     private val clients = mutableListOf<CompletionClient>()
     // A local MockWebServer-only fixture, never a usable service credential.
-    private val config = CompletionClient.Config(key = "local-test-fixture")
+    private val config = CompletionClient.Config(baseUrl="https://fixture.example/v1",key="local-test-fixture",model="fixture-model")
     private val work = CompletionClient.Work("请问会议几点开始？", "礼貌回复稍后确认", CompletionClient.Task.REPLY)
 
     @Before fun setUp() { server = MockWebServer(); server.start() }
@@ -115,10 +115,43 @@ class CompletionClientTest {
         val request = server.takeRequest(2, TimeUnit.SECONDS)!!
         assertEquals("/v1/chat/completions", request.path)
         val body = JSONObject(request.body.readUtf8())
-        assertEquals("deepseek-flash", body.getString("model"))
+        assertEquals("fixture-model", body.getString("model"))
         assertTrue(body.getBoolean("stream"))
         assertEquals("disabled", body.getJSONObject("thinking").getString("type"))
         assertFalse(body.has("reasoning_effort"))
+    }
+
+    @Test fun customProviderModelIdsAreUsedInCompatibilityAndWorkRequestBodies(){
+        val engine=client();val custom=config.copy(model="  Provider/custom-model.v2:free  ")
+        server.enqueue(success("天气很好。"))
+        val compatibility=Recorder()
+        engine.request(custom,CompletionClient.Query(SessionStamp(1,2),"今天","","zh"),compatibility::emit)
+        assertTrue(compatibility.terminal() is CompletionClient.Event.Text)
+        val first=JSONObject(server.takeRequest(2,TimeUnit.SECONDS)!!.body.readUtf8())
+        assertEquals("Provider/custom-model.v2:free",first.getString("model"))
+        server.enqueue(success("稍后确认。"))
+        val explicit=Recorder();engine.requestWork(custom,work,explicit::emit)
+        assertTrue(explicit.terminal() is CompletionClient.Event.Text)
+        assertEquals("Provider/custom-model.v2:free",JSONObject(server.takeRequest(2,TimeUnit.SECONDS)!!.body.readUtf8()).getString("model"))
+    }
+
+    @Test fun malformedCustomModelIdsNeverReachTheTransport(){
+        val engine=client()
+        for(model in listOf(" ","provider/model name","provider/model\u0085id","provider/model\u00a0id","x".repeat(161))){
+            val record=Recorder();engine.requestWork(config.copy(model=model),work,record::emit)
+            assertTrue(record.terminal() is CompletionClient.Event.Error)
+        }
+        assertEquals(0,server.requestCount)
+    }
+    @Test fun unconfiguredDefaultsDoNotFallbackToAnyProviderOrModel(){
+        val defaults=CompletionClient.Config(key="local-test-fixture")
+        assertEquals("",defaults.baseUrl);assertEquals("",defaults.model)
+        val engine=client()
+        for(value in listOf(defaults,defaults.copy(baseUrl=config.baseUrl),defaults.copy(model=config.model))){
+            val record=Recorder();engine.requestWork(value,work,record::emit)
+            assertTrue(record.terminal() is CompletionClient.Event.Error)
+        }
+        assertEquals(0,server.requestCount)
     }
 
     @Test fun eachTaskSendsItsOwnPromptAndKeepsSourceAndHintsOutOfTheSystemRole() {

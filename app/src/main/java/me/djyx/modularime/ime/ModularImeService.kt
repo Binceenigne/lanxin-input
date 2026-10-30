@@ -185,17 +185,19 @@ open class ModularImeService:InputMethodService() {
     private var hardwareSnapshot:CandidateSnapshot?=null
     private var hardwareRequest=0L
     private var hardwareLoading=false
+    private data class HardwareNavigation(val stamp:SessionStamp,val delta:Int,val page:Boolean)
+    private val hardwareNavigation=java.util.ArrayDeque<HardwareNavigation>()
     private fun hostPreedit()=if(hardwareActive)HardwareCandidates.profile(prefs::text,prefs::number).hostPreedit else prefs.text("screenPreeditLocation","menu")=="host"
     private fun syncPreeditLocation(){
         if(!chinese()||assistantDraft!=null||aiGhostShown)return
         val text=if(hostPreedit()&&!privacy().sensitive)frame.preedit.ifEmpty {frame.raw}else ""
         writer.compose(text)
     }
-    private fun resetHardwareCandidates(){hardwareRequest++;hardwareLoading=false;hardwareQuery="";hardwareOffset=0;hardwareSelected=0;hardwareFrame=null;hardwareSnapshot=null}
+    private fun resetHardwareCandidates(clearNavigation:Boolean=true){hardwareRequest++;hardwareLoading=false;hardwareQuery="";hardwareOffset=0;hardwareSelected=0;hardwareFrame=null;hardwareSnapshot=null;if(clearNavigation)hardwareNavigation.clear()}
     private fun updateHardwareCandidates(){
         if(!hardwareActive)return
         val query="${gate.epoch}:${mode}:${frame.raw}:${frame.rawCaret}"
-        if(query!=hardwareQuery){resetHardwareCandidates();hardwareQuery=query}
+        if(query!=hardwareQuery){resetHardwareCandidates(false);hardwareQuery=query}
         if(frame.raw.isEmpty()){hardwareFrame=null;hardwareSnapshot=null;return}
         if(nativePending>0){hardwareSnapshot=null;return}
         loadHardwarePage(hardwareOffset,hardwareSelected)
@@ -213,20 +215,23 @@ open class ModularImeService:InputMethodService() {
             val page=value.copy(raw=frame.raw,preedit=frame.preedit,candidates=value.candidates.take(count),hasNext=value.hasNext||value.candidates.size>count,candidateVersion=++candidateVersion)
             hardwareFrame=page;hardwareSnapshot=CandidateSnapshot(page.candidateVersion,stamp,mode,raw,page.candidates,absolute)
             root?.hardwareCandidates(page,hardwareSelected,target>0,page.hasNext)
+            val navigation=hardwareNavigation.toList();hardwareNavigation.clear()
+            navigation.filter {gate.accepts(it.stamp)}.forEach {moveHardwareCandidate(it.delta,it.page)}
         }
         if(chinese()&&engineAvailable&&!PreeditMapping.hasInvalidUmlautInput(raw)){
-            // Keep the same ranked prefix as the screen keyboard. Moving every auxiliary
-            // English/emoji item before native results would change what physical "1" means.
-            val leading=frame.candidates.mapIndexed {i,item->if(item.source==CandidateSource.NATIVE)item else item.copy(index=-20000-i)}
-            val nativeStart=(leading.filter {it.source==CandidateSource.NATIVE}.maxOfOrNull {it.index}?:-1)+1
-            val nativeOffset=nativeStart+(target-leading.size).coerceAtLeast(0)
+            // Fetch absolute native indices even when the screen menu was on another page.
+            // Personal codes lead; ordinary English/emoji extras follow two native choices.
+            val extra=frame.candidates.filter {it.source!=CandidateSource.NATIVE}.mapIndexed {i,item->item.copy(index=-20000-i)}
+            val personal=extra.filter {it.comment=="个人词库"};val mixed=extra.filter {it.comment!="个人词库"}
+            val nativeOffset=if(target<extra.size+2)0 else target-extra.size
             engine.command(stamp,10,nativeOffset){result->
-                result.onSuccess {deliver(it.copy(candidates=leading.drop(target)+it.candidates),true)}.onFailure {if(request==hardwareRequest){hardwareLoading=false;root?.notice("候选加载失败，可再次翻页")}}
+                result.onSuccess {val items=if(nativeOffset==0)(personal+it.candidates.take(2)+mixed+it.candidates.drop(2)).drop(target)else it.candidates;deliver(it.copy(candidates=items),true)}
+                    .onFailure {if(request==hardwareRequest){hardwareLoading=false;hardwareNavigation.clear();root?.notice("候选加载失败，可再次翻页")}}
             }
         }else deliver(frame.copy(candidates=frame.candidates.drop(target),hasNext=false),false)
     }
     private fun moveHardwareCandidate(delta:Int,page:Boolean=false){
-        if(hardwareLoading||nativePending>0)return
+        if(hardwareLoading||nativePending>0){if(hardwareNavigation.size<64)hardwareNavigation.addLast(HardwareNavigation(gate.stamp(),delta,page));return}
         val value=hardwareFrame?:return;val count=HardwareCandidates.profile(prefs::text,prefs::number).count
         val next=hardwareSelected+delta
         when {
@@ -271,6 +276,7 @@ open class ModularImeService:InputMethodService() {
         "keyWidthPercent","keyHeightPercent","fontScale","keyFontSize","rowHeight","layout","splitGap","oneHandWidth","oneHandSide","editTouchpad","spaceTouchpad","touchpadLocation","bottomMode","bottomActions","bottomHeight","bottomIconSize","bottomMargin","toolbar","imageScale","imageOffsetX","imageOffsetY")
     private val preferenceListener=android.content.SharedPreferences.OnSharedPreferenceChangeListener {_,key->
         if(!serviceDestroyed&&(key==null||key in setOf("private","clipboardHistory","excludedApps")))refreshClipboardPolicy()
+        if(!serviceDestroyed&&key in setOf("apiBase","model")){cancelAi();cancelWork();if(captureEditor!=null)cancelCapture()}
         if(key!=null&&!serviceDestroyed){
             when {
                 key in setOf("floatX","floatY","floatWidth","floatHeight")->root?.refreshLayoutGeometry()
@@ -364,7 +370,7 @@ open class ModularImeService:InputMethodService() {
         val task=Runnable {captureRetry=null;resumeCapture()}
         captureRetry=task;main.postDelayed(task,delay)
     }
-    private fun aiConfig()=CompletionClient.Config(prefs.text("apiBase","https://nl.easyclin.cn/v1").ifBlank {"https://nl.easyclin.cn/v1"},runCatching {secrets.get("apiKey")}.getOrDefault(""),"deepseek-flash")
+    private fun aiConfig()=CompletionClient.Config(prefs.text("apiBase"),runCatching {secrets.get("apiKey")}.getOrDefault(""),prefs.text("model",AiPreferences.DEFAULT_MODEL))
     private fun aiSettings(feature:String="panel"){cancelAsync();startActivity(Intent(this,MainActivity::class.java).putExtra("aiFeature",feature).putExtra("page","ai").putExtra("editorPackage",pkg()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))}
     private fun withAiConsent(next:()->Unit){
         val ui=root?:return
@@ -375,7 +381,8 @@ open class ModularImeService:InputMethodService() {
                 if(active&&gate.accepts(stamp)&&pkg()==app&&!privacy().sensitive){prefs.put("aiApps",(prefs.text("aiApps").lines()+app).filter {it.isNotBlank()}.distinct().joinToString("\n"));prefs.put("aiConsent",true);withAiConsent(next)}
             },settings={aiSettings()});return
         }
-        if(aiConfig().key.isBlank()){AiConsentPanel(ui,pkg(),aiConfig().baseUrl,keyMissing=true,settings={aiSettings()});return}
+        val config=aiConfig()
+        if(config.key.isBlank()||config.baseUrl.isBlank()||config.model.isBlank()){AiConsentPanel(ui,pkg(),config.baseUrl,keyMissing=true,settings={aiSettings()});return}
         next()
     }
     private fun cancelCapture(){
@@ -850,19 +857,29 @@ open class ModularImeService:InputMethodService() {
         if(code !in setOf(KeyEvent.KEYCODE_TAB,KeyEvent.KEYCODE_ENTER,KeyEvent.KEYCODE_DEL,KeyEvent.KEYCODE_ESCAPE,
             KeyEvent.KEYCODE_PAGE_UP,KeyEvent.KEYCODE_PAGE_DOWN,KeyEvent.KEYCODE_MOVE_HOME,KeyEvent.KEYCODE_MOVE_END,
             KeyEvent.KEYCODE_DPAD_LEFT,KeyEvent.KEYCODE_DPAD_RIGHT,KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_DOWN)&&unicode<=0)return false
+        val entering=!hardwareActive
         hardwareActive=true;root?.hardwareMode=true
         if(!viewVisible)showWindow(true)
         root?.apply {hardwareMode=true;setFloatingViewportHeight(resources.displayMetrics.heightPixels)}
-        clearAssociations();cancelInline();requestGhostCursor()
+        clearAssociations();cancelInline();if(entering)requestGhostCursor()
+        if(entering&&frame.raw.isNotEmpty()){
+            updateHardwareCandidates()
+            // Keep the currently visible native page clickable while the absolute iterator loads.
+            if(hardwareLoading&&nativePending==0){
+                hardwareFrame=frame;hardwareSnapshot=CandidateSnapshot(frame.candidateVersion,gate.stamp(),mode,frame.raw,frame.candidates,false)
+                root?.hardwareCandidates(frame)
+            }
+            syncPreeditLocation()
+        }
         when(code){
-            KeyEvent.KEYCODE_TAB->{if(aiGhostShown&&writer.hasGhost){act("accept_ai");return true};if(frame.raw.isNotEmpty()){moveHardwareCandidate(if(event.isShiftPressed)-1 else 1);return true};return false}
+            KeyEvent.KEYCODE_TAB->{if(aiGhostShown&&writer.hasGhost){act("accept_ai");return true};if(frame.raw.isNotEmpty()||nativePending>0){moveHardwareCandidate(if(event.isShiftPressed)-1 else 1);return true};return false}
             KeyEvent.KEYCODE_DEL->{act("backspace");return true}
             KeyEvent.KEYCODE_ESCAPE->{if(frame.raw.isNotEmpty())act("clear")else cancelAi();return true}
             KeyEvent.KEYCODE_ENTER->{act("enter");return true}
-            KeyEvent.KEYCODE_PAGE_UP,KeyEvent.KEYCODE_PAGE_DOWN->{if(frame.raw.isEmpty())return false;moveHardwareCandidate(if(code==KeyEvent.KEYCODE_PAGE_UP)-1 else 1,true);return true}
+            KeyEvent.KEYCODE_PAGE_UP,KeyEvent.KEYCODE_PAGE_DOWN->{if(frame.raw.isEmpty()&&nativePending==0)return false;moveHardwareCandidate(if(code==KeyEvent.KEYCODE_PAGE_UP)-1 else 1,true);return true}
             KeyEvent.KEYCODE_MOVE_HOME,KeyEvent.KEYCODE_MOVE_END->{if(!chinese()||frame.raw.isEmpty())return false;command(8,if(code==KeyEvent.KEYCODE_MOVE_HOME)0 else frame.raw.length);return true}
             KeyEvent.KEYCODE_DPAD_LEFT,KeyEvent.KEYCODE_DPAD_RIGHT,KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_DOWN->{
-                if(frame.raw.isNotEmpty()){
+                if(frame.raw.isNotEmpty()||nativePending>0){
                     moveHardwareCandidate(if(code==KeyEvent.KEYCODE_DPAD_LEFT||code==KeyEvent.KEYCODE_DPAD_UP)-1 else 1);return true
                 };return false
             }

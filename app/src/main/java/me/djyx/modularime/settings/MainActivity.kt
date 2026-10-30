@@ -72,7 +72,9 @@ class MainActivity:ComponentActivity() {
         if(intent.getIntExtra("generation",-1)!=prefs.number("settingsTourGeneration",0))return
         tourFeature=intent.getStringExtra("feature").orEmpty();tourStatus=intent.getStringExtra("status").orEmpty()
         tourActive=intent.getBooleanExtra("active",false);tourStep=intent.getIntExtra("stepIndex",0);tourCount=intent.getIntExtra("stepCount",0);tourCompleted=intent.getBooleanExtra("completed",false)
-        if(!tourActive){prefs.put("settingsPreviewTour",false);previewEditor?.privateImeOptions="lanxin.settings.preview";if(previewRequested&&publicationResumed)previewEditor?.let {getSystemService(InputMethodManager::class.java).restartInput(it)}}
+        // Keep the finished preset editor private until it closes, avoiding real AI requests
+        // against demo content when the user's normal completion mode is enabled.
+        if(!tourActive)prefs.put("settingsPreviewTour",false)
         publish()
     }}
     private fun stopNativeTour(){
@@ -139,7 +141,7 @@ class MainActivity:ComponentActivity() {
     private val flags=mapOf("animations" to true,"clipboardHistory" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"private" to false,"learning" to true,"backgroundEnabled" to true,"backgroundPaletteEnabled" to false,"downloadWifi" to true,"swipeDeletePreedit" to true,"doubleSwipeDeleteAll" to false,"spaceTouchpad" to true,"spaceDoubleSwipeSelect" to true,"spaceHoldVoice" to true,"globalHandwriting" to true,"editTouchpad" to false,"touchpadEdgeRepeat" to false)
     private val ranges=mapOf("rowHeight" to Triple(40,76,62),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"bottomMargin" to Triple(0,64,16),"bottomIconSize" to Triple(18,38,28),"bottomHeight" to Triple(42,96,54),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiInlineDelay" to Triple(200,2000,500),"aiSpellDelay" to Triple(200,3000,1000),"aiWriteVariants" to Triple(1,3,1),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3),"splitGap" to Triple(0,40,18),"oneHandWidth" to Triple(55,90,75),"keyWidthPercent" to Triple(80,110,100),"keyHeightPercent" to Triple(80,110,100),"fontScale" to Triple(75,125,100),"imageScale" to Triple(100,200,100),"imageOffsetX" to Triple(0,100,50),"imageOffsetY" to Triple(0,100,50),"floatWidth" to Triple(45,90,70),"floatHeight" to Triple(65,125,100),"floatX" to Triple(0,100,50),"floatY" to Triple(0,100,0)) + HardwareCandidates.ranges
     private val choices=mapOf("touchpadLocation" to listOf("space","bottom"),"aiPreviewMode" to listOf("visual","composing"),"appTheme" to listOf("system","light","dark"),"colorMode" to listOf("custom","system","light","dark"),"keyStyle" to listOf("bare","outline","filled"),"bottomMode" to listOf("accessory","system"),"vibrationPolicy" to listOf("follow_dnd","always"),"mode" to InputMode.values().map {it.name},"aiThinking" to listOf("disabled","low","medium","high"),"texture" to listOf("jelly","material","glass","lan"),"layout" to listOf("full","split","one-handed","floating"),"oneHandSide" to listOf("left","right"),"soundPreset" to Feedback.presets.keys.toList()) + HardwareCandidates.choices
-    private val texts=mapOf("touchpadLocation" to "space","aiPreviewMode" to "composing","appTheme" to "system","colorMode" to "custom","theme" to "porcelain","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","apiBase" to "https://nl.easyclin.cn/v1","model" to "deepseek-flash","aiApps" to "","aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "","themeLight" to "porcelain","themeDark" to "ink","texture" to "jelly","customThemes" to "[]","layout" to "full","oneHandSide" to "right","soundPreset" to "system","backgroundTextColor" to "auto","backgroundBarColor" to "auto","backgroundAverage" to "#EFF1F5","backgroundBottomAverage" to "#EFF1F5") + HardwareCandidates.strings
+    private val texts=mapOf("touchpadLocation" to "space","aiPreviewMode" to "composing","appTheme" to "system","colorMode" to "custom","theme" to "porcelain","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","apiBase" to "","model" to "","aiApps" to "","aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "","themeLight" to "porcelain","themeDark" to "ink","texture" to "jelly","customThemes" to "[]","layout" to "full","oneHandSide" to "right","soundPreset" to "system","backgroundTextColor" to "auto","backgroundBarColor" to "auto","backgroundAverage" to "#EFF1F5","backgroundBottomAverage" to "#EFF1F5") + HardwareCandidates.strings
 
     override fun onCreate(state:Bundle?) {
         setTheme(R.style.SettingsTheme)
@@ -182,7 +184,7 @@ class MainActivity:ComponentActivity() {
         container.appearance(dark)
     }
     private fun snapshot():JSONObject {
-        val p=JSONObject();flags.forEach {(k,v)->p.put(k,prefs.flag(k,v))};ranges.forEach {(k,v)->p.put(k,prefs.number(k,v.third))};texts.forEach {(k,v)->p.put(k,prefs.text(k,v))};p.put("model","deepseek-flash");p.put("toolbar",prefs.toolbarItems().joinToString(","))
+        val p=JSONObject();flags.forEach {(k,v)->p.put(k,prefs.flag(k,v))};ranges.forEach {(k,v)->p.put(k,prefs.number(k,v.third))};texts.forEach {(k,v)->p.put(k,prefs.text(k,v))};p.put("toolbar",prefs.toolbarItems().joinToString(","))
         ThemeTokens.presets.forEach {theme->for(key in listOf("canvas","candidate","label","muted","accent","accent2","fill","border"))p.put("color.${theme.id}.$key",prefs.text("color.${theme.id}.$key"))}
         val imm=getSystemService(InputMethodManager::class.java)
         val enabled=imm.enabledInputMethodList.any {it.packageName==packageName}
@@ -254,11 +256,19 @@ class MainActivity:ComponentActivity() {
                 stopNativeTour();tourFeature=feature;tourStep=0;tourCount=0;tourCompleted=false
                 if(step!="play"){tourStatus="演示已停止";activateAppearancePreview(false)}
                 else {
+                    val selected=Settings.Secure.getString(contentResolver,Settings.Secure.DEFAULT_INPUT_METHOD)?.startsWith("$packageName/")==true
+                    if(!selected){tourStatus="请先把蓝心设为当前输入法，再播放演示";publish();return}
                     tourStatus="正在打开自动演示 · 预设文案 · 不联网";tourActive=true
                     prefs.put("settingsTourFeature",feature);prefs.put("settingsPreviewTour",true)
                     previewEditor?.privateImeOptions=NativeDemoScope.EDITOR_OPTIONS
                     activateAppearancePreview(true)
                     previewEditor?.let {getSystemService(InputMethodManager::class.java).restartInput(it)}
+                    val generation=prefs.number("settingsTourGeneration",0)
+                    publicationHandler.postDelayed({
+                        if(!destroyed&&tourActive&&tourCount==0&&prefs.number("settingsTourGeneration",0)==generation){
+                            stopNativeTour();tourStatus="键盘尚未连接到演示输入框，请重新播放";activateAppearancePreview(false);publish()
+                        }
+                    },5000)
                 }
             }
             "appearancePreview"->{if(!data.getBoolean("enabled"))stopNativeTour();activateAppearancePreview(data.getBoolean("enabled"))}
@@ -288,6 +298,7 @@ class MainActivity:ComponentActivity() {
             "set"->{
                 val k=data.getString("key")
                 when {
+                    k=="model"->prefs.put(k,AiPreferences.validateModel(data.getString("value"),allowEmpty=true))
                     k in setOf("spaceTouchpad","touchpadLocation","bottomActions","bottomMode")->{
                         val value:Any=if(k=="spaceTouchpad")data.getBoolean("value")else data.getString("value")
                         check(prefs.setGesturePreference(k,value,data.optBoolean("confirmed",false)))
@@ -330,7 +341,7 @@ class MainActivity:ComponentActivity() {
                     notifyUser("请先开启云端授权、允许本应用并关闭私密输入，再发起连接测试");return
                 }
                 notifyUser("正在测试固定句子的流式连接…")
-                testClient.request(CompletionClient.Config(prefs.text("apiBase",texts.getValue("apiBase")),secrets.get("apiKey"),"deepseek-flash"),CompletionClient.Query(SessionStamp(0,0),"你好，今天","","zh")){event->
+                testClient.request(CompletionClient.Config(prefs.text("apiBase",texts.getValue("apiBase")),secrets.get("apiKey"),prefs.text("model",texts.getValue("model"))),CompletionClient.Query(SessionStamp(0,0),"你好，今天","","zh")){event->
                     when(event){is CompletionClient.Event.Text->if(event.done)notifyUser("流式连接成功");is CompletionClient.Event.Error->notifyUser(event.message)}
                 }
             }
@@ -381,12 +392,14 @@ class MainActivity:ComponentActivity() {
     private fun saveAndTestApi(data:JSONObject){
         if(prefs.flag("private")||prefs.excluded(packageName)){notifyUser("当前处于隐私保护，请退出后再测试连接");return}
         val key=data.getString("key").trim();val base=data.getString("base").trim().trimEnd('/')
+        val model=AiPreferences.validateModel(data.optString("model",prefs.text("model",texts.getValue("model"))))
         val uri=java.net.URI(base)
         require(uri.scheme=="https"&&!uri.host.isNullOrBlank()&&uri.userInfo==null&&uri.query==null&&uri.fragment==null&&base.length<=2048)
         require(key.length<=8192)
         // Persist before taking the request generation: the preference listener cancels
         // all earlier checks, including changes coming from native settings or import.
         prefs.put("apiBase",base)
+        prefs.put("model",model)
         testClient.cancel();val revision=++apiTestRevision
         apiTestBusy=true;apiTestSuccess=false;apiTestStatus="正在保存并测试连接…";publish()
         io.execute {
@@ -396,7 +409,7 @@ class MainActivity:ComponentActivity() {
                 saved.onFailure {apiTestBusy=false;apiTestStatus="密钥保存失败，请重新输入";publish()}
                 saved.onSuccess {secret->
                     if(prefs.flag("private")||prefs.excluded(packageName)){cancelApiTest();publish();return@onSuccess}
-                    testClient.request(CompletionClient.Config(base,secret,"deepseek-flash"),CompletionClient.Query(SessionStamp(0,0),"你好，今天","","zh")){event->
+                    testClient.request(CompletionClient.Config(base,secret,model),CompletionClient.Query(SessionStamp(0,0),"你好，今天","","zh")){event->
                         if(destroyed||revision!=apiTestRevision)return@request
                         when(event){
                             is CompletionClient.Event.Text->if(event.done){apiTestBusy=false;apiTestSuccess=event.text.isNotBlank();apiTestStatus=if(apiTestSuccess)"连接成功"else"服务返回为空，请重试";publish()}
@@ -484,14 +497,14 @@ class MainActivity:ComponentActivity() {
         if(!themeAllowed()){themeStatus="请先开启云端授权、允许蓝心应用，并关闭私密输入";publish();return}
         if(TextSafety.looksSecret(intention)){themeStatus="意象中疑似包含敏感内容，未发送";publish();return}
         check(!prefs.hasBackground()||fromBackground);cancelThemeGeneration();val generation=++themeGeneration
-        themeBusy=true;themeResult=null;themeStatus="正在由 DeepSeek Flash 生成八色配色…";publish()
+        themeBusy=true;themeResult=null;themeStatus="正在生成八色配色…";publish()
         io.execute {
             val key=runCatching {secrets.get("apiKey")}.getOrDefault("")
             runOnUiThread {
                 if(destroyed||generation!=themeGeneration||!themeAllowed())return@runOnUiThread
                 if(key.isBlank()){themeBusy=false;themeStatus="请先加密保存 API Key";publish();return@runOnUiThread}
                 val swatches=if(fromBackground)JSONObject().put("average",prefs.text("backgroundAverage","#EFF1F5")).put("bottomAverage",prefs.text("backgroundBottomAverage","#EFF1F5"))else null
-                themeClient.generate(prefs.text("apiBase",texts.getValue("apiBase")),key,intention,swatches){result->
+                themeClient.generate(prefs.text("apiBase",texts.getValue("apiBase")),key,intention,swatches,model=prefs.text("model",texts.getValue("model"))){result->
                     if(destroyed||generation!=themeGeneration||!themeAllowed())return@generate
                     themeBusy=false
                     result.onSuccess {item->themeResult=item;themeRevision++;themeStatus="生成完成，请在真实键盘预览后命名保存"}
@@ -586,7 +599,7 @@ class MainActivity:ComponentActivity() {
                 }
                 prefs.raw.edit().putLong("aiKeywordReviewAt",now).apply()
                 keywordReviewStatus="正在从已有词条整理关键词，完成后由你确认…";publish()
-                keywordClient.requestWork(CompletionClient.Config(prefs.text("apiBase",texts.getValue("apiBase")),key,"deepseek-flash"),
+                keywordClient.requestWork(CompletionClient.Config(prefs.text("apiBase",texts.getValue("apiBase")),key,prefs.text("model",texts.getValue("model"))),
                     CompletionClient.Work("",source,CompletionClient.Task.KEYWORDS,maxTokens=256,maxChars=512)){event->
                     if(generation!=keywordGeneration || !keywordReviewAllowed())return@requestWork
                     when(event){
@@ -610,12 +623,13 @@ class MainActivity:ComponentActivity() {
             val result=runCatching {
                 val launcher=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                 @Suppress("DEPRECATION")
-                val apps=packageManager.queryIntentActivities(launcher,0).distinctBy {it.activityInfo.packageName}
-                    .map {it.activityInfo.packageName to it.loadLabel(packageManager).toString().take(128)}
+                val resolved=packageManager.queryIntentActivities(launcher,0).distinctBy {it.activityInfo.packageName}
+                val icons=container.appIcons.replace(resolved.associate {it.activityInfo.packageName to it.activityInfo.applicationInfo})
+                val apps=resolved.map {it.activityInfo.packageName to it.loadLabel(packageManager).toString().take(128)}
                     .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER){it.second})
-                JSONArray(apps.map {(pkg,label)->JSONObject().put("packageName",pkg).put("label",label)})
+                JSONArray(apps.map {(pkg,label)->JSONObject().put("packageName",pkg).put("label",label).put("icon",icons[pkg].orEmpty())})
             }
-            runOnUiThread {installedApps=result.getOrDefault(JSONArray());appsLoading=false;appsError=if(result.isFailure)"无法读取可启动应用，请重试或使用包名授权。"else "";publish()}
+            runOnUiThread {if(!destroyed){installedApps=result.getOrDefault(JSONArray());appsLoading=false;appsError=if(result.isFailure)"暂时无法读取应用列表，请刷新重试。"else "";publish()}}
         }
     }
     private fun transferBundle(uri:Uri,export:Boolean){

@@ -81,8 +81,8 @@ test('confirmed touchpad changes retain explicit user confirmation in the native
 test('offline defaults and native preference contract are preserved', () => {
   assert.equal(defaults.aiConsent, false)
   for (const flag of ['aiInline', 'aiInputMode', 'aiProofread', 'aiWake', 'aiKeywordReview']) assert.equal(defaults[flag], false)
-  assert.equal(defaults.apiBase, 'https://nl.easyclin.cn/v1')
-  assert.equal(defaults.model, 'deepseek-flash')
+  assert.equal(defaults.apiBase, '')
+  assert.equal(defaults.model, '')
   assert.equal(defaults.aiWakeWord, '小蓝')
   assert.equal(defaults.aiPreviewMode, 'composing')
   assert.equal(defaults.aiDelay, 500)

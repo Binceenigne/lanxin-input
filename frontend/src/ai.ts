@@ -1,4 +1,17 @@
 export const scenarioOptions = [['reply', '回复'], ['write', '写作'], ['proofread', '润色'], ['translate', '翻译']] as const
+export function normalizedModelId(value:unknown):string {
+ const model=String(value??'').trim()
+ if(!model||model.length>160||/[\p{White_Space}\u0000-\u001f\u007f-\u009f]/u.test(model))throw Error('模型 ID 需为 1–160 个字符，不能包含空白或控制字符。')
+ return model
+}
+export function aiServiceConfigured(base:unknown,model:unknown,keyConfigured:boolean):boolean {
+ if(!keyConfigured)return false
+ try{
+  normalizedModelId(model)
+  const url=new URL(String(base??'').trim())
+  return url.protocol==='https:'&&!!url.hostname&&!url.username&&!url.password&&!url.search&&!url.hash
+ }catch{return false}
+}
 export type AiScenario = typeof scenarioOptions[number][0]
 export const scenarioIds = new Set<string>(scenarioOptions.map(([id]) => id))
 const packagePattern = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/

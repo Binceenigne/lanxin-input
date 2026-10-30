@@ -24,7 +24,7 @@ class ThemeProviderTest {
         val prefs=AppPrefs(context);val result=AtomicReference<Result<JSONObject>>();val finished=CountDownLatch(1)
         lateinit var client:ThemeGenerationClient
         val start=System.nanoTime()
-        inst.runOnMainSync {client=ThemeGenerationClient();client.generate(prefs.text("apiBase","https://nl.easyclin.cn/v1"),key,"深海"){value->result.set(value);finished.countDown()}}
+        inst.runOnMainSync {client=ThemeGenerationClient();client.generate(prefs.text("apiBase"),key,"深海",model=prefs.text("model")){value->result.set(value);finished.countDown()}}
         try {
             assertTrue("Theme provider timeout",finished.await(85,TimeUnit.SECONDS))
             assertTrue("Theme provider did not return a valid palette",result.get().isSuccess)

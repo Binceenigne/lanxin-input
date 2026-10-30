@@ -23,7 +23,7 @@ class AppPrefs(val context:Context) {
     fun text(key:String,default:String="")=raw.getString(key,default)?:default
     fun flag(key:String,default:Boolean=false)=raw.getBoolean(key,default)
     fun number(key:String,default:Int)=raw.getInt(key,default)
-    fun put(key:String,value:String){raw.edit().putString(key,if(key=="toolbar")ToolbarConfig.normalize(value).joinToString(",")else value).apply()}
+    fun put(key:String,value:String){raw.edit().putString(key,when(key){"toolbar"->ToolbarConfig.normalize(value).joinToString(",");"model"->AiPreferences.validateModel(value,allowEmpty=true);else->value}).apply()}
     fun put(key:String,value:Boolean){raw.edit().putBoolean(key,value).apply()}
     fun put(key:String,value:Int){raw.edit().putInt(key,value).apply()}
     var mode:InputMode

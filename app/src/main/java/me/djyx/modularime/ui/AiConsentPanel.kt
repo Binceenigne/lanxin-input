@@ -22,7 +22,7 @@ class AiConsentPanel(ui:KeyboardRoot,app:String,endpoint:String,keyMissing:Boole
         appCard.addView(ui.label("当前应用",11f).apply {setTextColor(ui.theme.muted.toInt());setPadding(0,0,0,0)},LinearLayout.LayoutParams(-1,ui.dp(20)))
         appCard.addView(ui.label(app.ifBlank {"未知应用"},14f).apply {setPadding(0,0,0,0);maxLines=2},LinearLayout.LayoutParams(-1,-2))
         content.addView(appCard,LinearLayout.LayoutParams(-1,-2))
-        content.addView(ui.label(if(keyMissing)"请先保存可用的 API Key，再继续使用。"else"你主动使用 AI 时，输入片段和本次截取的画面会发送到：\n$endpoint",12f).apply {setTextColor(ui.theme.muted.toInt());setPadding(0,ui.dp(10),0,ui.dp(4))},LinearLayout.LayoutParams(-1,-2))
+        content.addView(ui.label(if(keyMissing)"请先填写服务地址、模型 ID 和 API Key，再测试连接。"else"你主动使用 AI 时，输入片段和本次截取的画面会发送到：\n$endpoint",12f).apply {setTextColor(ui.theme.muted.toInt());setPadding(0,ui.dp(10),0,ui.dp(4))},LinearLayout.LayoutParams(-1,-2))
         box.addView(View(ui.context).apply {setBackgroundColor((ui.theme.label.toInt() and 0xffffff) or 0x16000000)},LinearLayout.LayoutParams(-1,ui.dp(1)))
         val actions=LinearLayout(ui.context).apply {setPadding(ui.dp(4),ui.dp(4),ui.dp(4),ui.dp(4))}
         fun control(title:String,icon:String,primary:Boolean,click:()->Unit){

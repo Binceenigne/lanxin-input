@@ -1,8 +1,8 @@
 import { reactive } from 'vue'
-import { state as nativeState, prefs, setPref, send, announce, allResourcesReady } from './state'
-import { routeDepth } from './onboarding'
-import { resourcePresentation } from './resources'
-export { themes } from './data/palettes'
+import { state as nativeState, prefs, setPref, send, announce, allResourcesReady } from './state.ts'
+import { routeDepth } from './onboarding.ts'
+import { resourcePresentation } from './resources.ts'
+export { themes } from './data/palettes.ts'
 
 /** The supplied workspace interaction model, backed exclusively by Android state. */
 export const state = reactive({
@@ -25,12 +25,15 @@ export const state = reactive({
   get cloudEnabled() { return !!prefs.aiConsent },
   get toast() { return '' },
 })
-const pages = new Set(['root','models','ai','completion','prediction','spelling','assistant','keywords','authorization','service','privacy','about','hardware','enhancement','vocabulary','backup','licenses'])
+const pages = new Set(['root','input-method','models','ai','completion','prediction','spelling','assistant','keywords','authorization','service','privacy','about','hardware','enhancement','vocabulary','backup','licenses','demos'])
 export function openNativeToolbar(){if(send('appearanceAction',{tool:'toolbar'}))state.nativeToolbarOpen=true}
 export function closeNativeToolbar(){if(state.nativeToolbarOpen){state.nativeToolbarOpen=false;send('appearancePreview',{enabled:false})}}
 export const routeScroll = new Map<string, number>()
 export function closeActiveModal(){const open=document.querySelectorAll<HTMLDialogElement>('dialog[open]');const dialog=open.item(open.length-1);if(!dialog)return false;dialog.dispatchEvent(new Event('cancel',{cancelable:true}));return true}
 export function navigate(page: string, section = 'root') {
+  // A completed user's explicit destination exits an optional guide replay.
+  // First-run setup stays mounted until Android verifies the complete model bundle.
+  if(nativeState.value?.onboarded)state.onboardingOpen=false
   if(page==='settings'&&section==='toolbar'){navigate('settings');openNativeToolbar();return}
   if (page === 'ai') { page = 'settings'; section = section === 'root' ? 'ai' : section }
   if (section === 'keyboard') { page = 'appearance'; section = 'root'; state.appearanceTab = 3 }

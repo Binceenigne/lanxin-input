@@ -1,7 +1,7 @@
 <script setup>
 import orchid from "../brand.svg";
 import { computed, ref } from "vue";
-import { state, navigate, openSettings, restartOnboarding } from "../workspace";
+import { state, navigate, openSettings } from "../workspace";
 import UiIcon from "../components/UiIcon.vue";
 import FeatureHelp from "../components/FeatureHelp.vue";
 import { useSnapPanels } from "../composables/useSnapPanels.js";
@@ -47,8 +47,7 @@ const features = [
   },
 ];
 function setupIme() {
-  restartOnboarding();
-  state.onboardingStep = 1;
+  openSettings('input-method');
 }
 </script>
 

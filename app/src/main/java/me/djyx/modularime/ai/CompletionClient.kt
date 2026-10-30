@@ -9,6 +9,7 @@ import me.djyx.modularime.core.BoundedLines
 import me.djyx.modularime.core.SessionStamp
 import me.djyx.modularime.core.SseDecoder
 import me.djyx.modularime.core.TextSafety
+import me.djyx.modularime.data.AiPreferences
 import okhttp3.*
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -29,9 +30,9 @@ class CompletionClient internal constructor(
     constructor() : this(newClient(), mainDispatcher(), { System.nanoTime() / 1_000_000 })
 
     data class Config(
-        val baseUrl: String = "https://nl.easyclin.cn/v1",
+        val baseUrl: String = "",
         val key: String,
-        val model: String = "deepseek-flash"
+        val model: String = AiPreferences.DEFAULT_MODEL
     )
     data class Query(val stamp: SessionStamp, val context: String, val base: String, val language: String)
     enum class Task { COMPLETE, REPLY, WRITE, PROOFREAD, TRANSLATE, SPELL, KEYWORDS, PHRASE }
@@ -105,10 +106,11 @@ class CompletionClient internal constructor(
         if (config.key.isBlank() || config.model.isBlank()) {
             out(Event.Error("先配置模型与 API Key")); return
         }
-        if (config.key.length > 8192 || config.key.any { it.code !in 33..126 } ||
-            config.model.length > 200 || config.model.any { it.code < 32 }
-        ) {
+        if (config.key.length > 8192 || config.key.any { it.code !in 33..126 }) {
             out(Event.Error("模型或 API Key 格式无效")); return
+        }
+        val model=runCatching {AiPreferences.validateModel(config.model)}.getOrElse {
+            out(Event.Error("模型或 API Key 格式无效"));return
         }
         val validation = validate(work)
         if (validation != null) { out(Event.Error(validation)); return }
@@ -134,7 +136,7 @@ class CompletionClient internal constructor(
                 .put(JSONObject().put("type", "image_url").put("image_url",
                     JSONObject().put("url", "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(jpeg))))
         } ?: payload
-        val body = JSONObject().put("model", config.model.trim()).put("stream", true)
+        val body = JSONObject().put("model", model).put("stream", true)
             .put("max_tokens", work.maxTokens)
             .put("thinking", JSONObject().put("type", if (work.thinking == "disabled") "disabled" else "enabled"))
             .put("messages", JSONArray()

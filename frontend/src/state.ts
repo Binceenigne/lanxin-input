@@ -37,7 +37,7 @@ export interface NativeState {
   accessibilityCaptureSupported?: boolean
   accessibilityCaptureReady?: boolean
   editorPackage: string
-  installedApps?: { packageName: string; label: string }[]
+  installedApps?: { packageName: string; label: string; icon?:string }[]
   appsLoading?: boolean
   appsError?: string
   bundleBusy?: boolean
@@ -70,7 +70,7 @@ export const defaults: Record<string, PrefValue> = {
   gapDp: 2, bottomMargin: 16, bottomIconSize: 28, bottomHeight: 54, clipboardHistory: true, imageOpacity: 60, haptic: true, vibrationPolicy: 'follow_dnd', vibrationMs: 0,
   amplitude: 80, sound: false, volume: 25, flick: true, longPressHints: true, flickDp: 16,
   animations: true, flickMap: '', aiConsent: false,
-  apiBase: 'https://nl.easyclin.cn/v1', model: 'deepseek-flash', aiApps: '', aiDelay: 500, excludedApps: '', private: false,
+  apiBase: '', model: '', aiApps: '', aiDelay: 500, excludedApps: '', private: false,
   aiPreviewMode: 'composing', aiInline: false, aiInputMode: false, aiProofread: false, aiWake: false, aiWakeWord: '小蓝',
   aiInlineDelay: 500, aiSpellDelay: 1000, aiWriteVariants: 1, aiKeywords: '', aiKeywordReview: false,
   aiWakeRules: '[{"word":"小蓝","action":"panel","enabled":true},{"word":"小兰","action":"panel","enabled":true},{"word":"写作","action":"write","enabled":true},{"word":"回复","action":"reply","enabled":true}]',

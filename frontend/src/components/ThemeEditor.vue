@@ -3,6 +3,8 @@ import { computed,onBeforeUnmount,ref,watch } from 'vue'
 import { native,prefs,send,state } from '../state'
 import { navigate } from '../workspace'
 import UiIcon from './UiIcon.vue'
+import FeatureHelp from './FeatureHelp.vue'
+import { aiServiceConfigured } from '../ai'
 import { keyboardColorSlots } from '../data/keyboardTheme.js'
 import { currentGeneratedTheme,normalizedThemeIntention,validThemeColors } from '../theme-flow'
 import '../theme-editor.css'
@@ -17,7 +19,7 @@ const name=ref('我的配色'),dark=ref(!!activeTheme.value?.dark),intention=ref
 const phase=ref<'idea'|'generating'|'refine'>(props.ai?'idea':'refine'),hasGenerated=ref(false),editing=ref(!props.ai)
 const requested=ref(false),seenBusy=ref(false),startRevision=ref(-1),startStatus=ref(''),generationError=ref('')
 const colorError=ref(''),saving=ref(false),saveRequest=ref('')
-const canGenerate=computed(()=>native.value&&prefs.aiConsent&&!prefs.private&&state.value?.apiKeyConfigured&&String(prefs.aiApps).split(/\s+/).includes('me.djyx.modularime')&&!String(prefs.excludedApps).split(/\s+/).includes('me.djyx.modularime'))
+const canGenerate=computed(()=>native.value&&prefs.aiConsent&&!prefs.private&&aiServiceConfigured(prefs.apiBase,prefs.model,!!state.value?.apiKeyConfigured)&&String(prefs.aiApps).split(/\s+/).includes('me.djyx.modularime')&&!String(prefs.excludedApps).split(/\s+/).includes('me.djyx.modularime'))
 const canApply=computed(()=>native.value&&!saving.value&&!requested.value&&!state.value?.themeGeneration?.busy&&(!props.ai||hasGenerated.value)&&validThemeColors(colors.value)&&!(state.value?.backgroundConfigured&&prefs.backgroundEnabled&&!props.fromBackground))
 const journey=computed(()=>phase.value==='idea'?0:phase.value==='generating'?1:2)
 function preview(){if(validThemeColors(colors.value))send('previewTheme',{name:name.value,dark:dark.value,colors:colors.value,fromBackground:!!props.fromBackground})}
@@ -53,14 +55,14 @@ onBeforeUnmount(()=>{send('cancelThemePreview');if(props.ai)send('cancelThemeGen
 </script>
 <template>
  <section class="studio-subpage theme-studio" :class="{'is-ai':ai}" aria-label="自定义配色编辑器">
-  <header class="studio-subpage-heading"><button class="settings-back" @click="emit('close')"><UiIcon name="arrow-left" :size="18"/>返回配色</button><h2>{{ ai?'万象主题':'自定义八色' }}</h2></header>
+  <header class="studio-subpage-heading"><button class="settings-back" @click="emit('close')"><UiIcon name="arrow-left" :size="18"/>返回配色</button><h2>{{ ai?'万象主题':'自定义八色' }}<FeatureHelp v-if="ai" kind="theme_generate"/></h2></header>
   <ol v-if="ai" class="theme-journey" aria-label="配色生成步骤"><li v-for="(step,index) in ['意象','生成','预览与应用']" :key="step" :class="{active:journey===index,done:journey>index}" :aria-current="journey===index?'step':undefined"><span>0{{ index+1 }}</span>{{ step }}</li></ol>
   <section v-if="ai&&phase==='idea'" class="theme-idea-stage">
    <div class="theme-idea-intro"><div><span class="eyebrow">A COLOR FROM A THOUGHT</span><h3>让一个意象，<br>有自己的颜色。</h3></div><div class="theme-idea-art" aria-hidden="true"><i v-for="(slot,index) in keyboardColorSlots.slice(0,4)" :key="slot.key" :style="{'--swatch':colors[slot.key],'--layer':index}"></i></div></div>
    <label class="setting-label" for="theme-intention">想把什么留在指尖？</label><textarea id="theme-intention" v-model="intention" maxlength="160" rows="2" placeholder="例如：雨后森林，清透的绿色与温暖光线" :disabled="!native"></textarea>
    <div class="theme-idea-seeds" aria-label="意象灵感"><button v-for="seed in ['深海','雨后森林','日落胶片','黑客终端']" :key="seed" :disabled="!native" @click="intention=seed">{{ seed }}<UiIcon name="plus" :size="12"/></button></div>
    <p class="theme-network-note"><UiIcon name="shield" :size="15"/>{{ fromBackground?'仅发送意象和背景平均色，照片不会上传。':'只发送你填写的意象，使用已配置的模型服务。' }}</p>
-   <div v-if="!canGenerate" class="theme-permission"><p>需要配置密钥、开启云端总授权，并允许蓝心应用；私密输入期间不联网。</p><button class="text-button" @click="navigate('settings','service')">配置 AI 服务<UiIcon name="arrow-right" :size="15"/></button></div>
+   <div v-if="!canGenerate" class="theme-permission"><p>需要配置服务地址、模型与密钥，开启云端总授权，并允许蓝心应用；私密输入期间不联网。</p><button class="text-button" @click="navigate('settings','service')">配置 AI 服务<UiIcon name="arrow-right" :size="15"/></button></div>
    <p v-if="generationError" class="theme-error" role="alert">{{ generationError }}</p>
   </section>
   <section v-else-if="ai&&phase==='generating'" class="theme-generating-stage" role="status"><div class="theme-generating-mark" aria-hidden="true"><UiIcon name="sparkles" :size="35"/></div><h3>{{ state?.themeGeneration?.busy?'正在生成你的配色':'等待本机服务响应' }}</h3><p>{{ state?.themeGeneration?.busy?state.themeGeneration.status:'请求已提交，结果返回后会自动进入预览。' }}</p><button class="button secondary" @click="stop"><UiIcon name="stop" :size="16"/>停止生成</button></section>

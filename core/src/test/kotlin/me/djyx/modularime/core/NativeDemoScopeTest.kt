@@ -15,4 +15,10 @@ class NativeDemoScopeTest {
             assertFalse(NativeDemoScope.allows("app.own","app.own",NativeDemoScope.EDITOR_OPTIONS,type,0))
         assertFalse(NativeDemoScope.allows("app.own","app.own",NativeDemoScope.EDITOR_OPTIONS,1,0x1000000))
     }
+    @Test fun catalogueContainsEveryScopedAiAndTouchWorkflowWithoutHardwareClaims(){
+        assertEquals(23,NativeDemoScope.features.size)
+        assertTrue(NativeDemoScope.features.containsAll(listOf("completion","spell","inline","panel","reply","write","proofread","translate","default_action","ai_stop","ai_input","text_keyword","voice_wake")))
+        assertTrue(NativeDemoScope.features.containsAll(listOf("gestures","space_voice","space_select","bottom_select","edge_repeat","flick","delete_preedit","delete_all","handwriting","all")))
+        assertFalse("hardware_shortcuts" in NativeDemoScope.features)
+    }
 }

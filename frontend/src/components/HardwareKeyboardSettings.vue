@@ -30,8 +30,8 @@ const dimensions=[
   <div class="section-heading"><h2>外设音节显示<HelpTip title="外设音节显示" detail="条形与卡片各自保存音节位置、字号和显示长度。显示长度只截短可见的音节，不丢弃已经输入的内容。输入框位置需要宿主支持组合文本；菜单位置由输入法显示。"/></h2></div>
   <section class="card settings-list">
    <Control :name="key('PreeditLocation')" label="音节位置" kind="choice" :options="[['host','输入框内'],['menu','候选菜单内']]"/>
-   <Control :name="key('PreeditSize')" label="音节字号" kind="range" :min="hardwareRanges.PreeditSize[0]" :max="hardwareRanges.PreeditSize[1]" unit="sp"/>
-   <Control :name="key('MaxLength')" label="音节显示长度" kind="range" :min="hardwareRanges.MaxLength[0]" :max="hardwareRanges.MaxLength[1]" unit="字符" detail="只影响显示，完整输入仍保留。"/>
+   <Control :name="key('PreeditSize')" label="菜单音节字号" kind="range" :min="hardwareRanges.PreeditSize[0]" :max="hardwareRanges.PreeditSize[1]" unit="sp" :disabled="prefs[key('PreeditLocation')]==='host'" detail="输入框内的字号沿用当前应用。"/>
+   <Control :name="key('MaxLength')" label="菜单音节显示长度" kind="range" :min="hardwareRanges.MaxLength[0]" :max="hardwareRanges.MaxLength[1]" unit="字符" :disabled="prefs[key('PreeditLocation')]==='host'" detail="只影响菜单显示，完整输入仍保留。"/>
   </section>
   <div class="section-heading"><h2>屏幕键盘</h2></div>
   <section class="card settings-list"><Control name="screenPreeditLocation" label="屏幕音节位置" kind="choice" :options="[['menu','键盘菜单内'],['host','输入框内']]" detail="与外设键盘分别保存。"/></section>

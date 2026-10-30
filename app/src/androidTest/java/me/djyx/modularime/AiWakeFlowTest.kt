@@ -93,7 +93,7 @@ class AiWakeFlowTest {
         init {
             ContextWrapper::class.java.getDeclaredMethod("attachBaseContext",Context::class.java).apply {isAccessible=true}.invoke(service,context)
             check(prefs.raw.edit().putBoolean("animations",false).putBoolean("haptic",false).putBoolean("sound",false).putBoolean("learning",false)
-                .putBoolean("aiConsent",true).putString("aiApps",base.packageName).putBoolean("aiWake",true).putString("apiBase","https://fixture.invalid/v1").commit())
+                .putBoolean("aiConsent",true).putString("aiApps",base.packageName).putBoolean("aiWake",true).putString("apiBase","https://fixture.invalid/v1").putString("model","vendor/fixture-model:fast").commit())
             secret.put("apiKey","test-fixture-only")
             put(service,"prefs",prefs);put(service,"feedback",feedback);put(service,"engine",engine);put(service,"local",local);put(service,"associationEngine",associations)
             put(service,"aiWords",AiWordMemory(context));put(service,"secrets",secret);put(service,"speech",OfflineSpeech(context));put(service,"writer",writer);put(service,"root",root)
@@ -134,7 +134,7 @@ class AiWakeFlowTest {
             f.route(router.update("小蓝，我要约朋友周三下午吃炸鸡，帮我写一段邀请。",true,true),true)
         }
         waitFor("First SSE chunk was not streamed to the host"){f.editor.text.toString()=="原文：周三下午"}
-        val request=f.request.get();assertEquals("deepseek-flash",request.getString("model"));assertEquals("high",request.getString("reasoning_effort"));assertEquals(8192,request.getInt("max_tokens"))
+        val request=f.request.get();assertEquals("vendor/fixture-model:fast",request.getString("model"));assertEquals("high",request.getString("reasoning_effort"));assertEquals(8192,request.getInt("max_tokens"))
         val payload=JSONObject(request.getJSONArray("messages").getJSONObject(1).getString("content"))
         assertEquals("我要约朋友周三下午吃炸鸡，帮我写一段邀请。",payload.getString("input"))
         main {
@@ -238,7 +238,7 @@ class AiWakeFlowTest {
             main {
                 field<List<CompletionClient>>(f.service,"workClients").forEach {it.close()}
                 put(f.service,"workClients",listOf(CompletionClient()))
-                f.secret.put("apiKey",key);f.prefs.put("apiBase",AppPrefs(base).text("apiBase","https://nl.easyclin.cn/v1").ifBlank {"https://nl.easyclin.cn/v1"})
+                f.secret.put("apiKey",key);f.prefs.put("apiBase",AppPrefs(base).text("apiBase"));f.prefs.put("model",AppPrefs(base).text("model"))
                 put(f.service,"mode",InputMode.ZH26)
                 f.route(router().update("小蓝，帮我写一句简短邀请朋友周三下午出来吃炸鸡的话，只写一句中文邀请。",true,true),true)
                 assertEquals("",f.root.panel);assertNull(field<Any?>(f.service,"aiPanel"));assertNull(field<Any?>(f.service,"assistantDraft"))

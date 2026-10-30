@@ -1,0 +1,27 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+globalThis.window={}
+const {state:nativeState}=await import('../src/state.ts')
+const {state:ui,navigate,restartOnboarding}=await import('../src/workspace.ts')
+
+test('completed users open actual settings while resource checks are still pending',()=>{
+ nativeState.value={onboarded:true,resources:{checking:true,allReady:false,phase:'checking'}}
+ for(const page of ['input-method','models','demos','hardware','service','authorization']){
+  restartOnboarding()
+  navigate('settings',page)
+  assert.equal(ui.nav,'settings')
+  assert.equal(ui.settingPage,page)
+  assert.equal(ui.onboardingOpen,false,page)
+ }
+})
+
+test('a destination does not release the mandatory first-run setup gate',()=>{
+ nativeState.value={onboarded:false,resources:{checking:true,allReady:false,phase:'checking'}}
+ restartOnboarding()
+ navigate('settings','service')
+ assert.equal(ui.onboardingOpen,true)
+ assert.equal(nativeState.value.onboarded,false)
+ nativeState.value={onboarded:true,resources:{checking:true,allReady:false,phase:'checking'}}
+ navigate('settings','service')
+ assert.equal(ui.onboardingOpen,false)
+})

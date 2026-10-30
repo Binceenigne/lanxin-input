@@ -164,6 +164,31 @@ class MeetingInteractionTest {
         main {assertEquals("",f.editor.text.toString());f.press(KeyEvent.KEYCODE_ENTER)}
         waitFor("Raw enter"){f.editor.text.toString()=="nihao"&&f.frame.raw.isEmpty()}
     }
+    @Test fun firstPhysicalArrowAfterScreenTypingBuildsAnActionableCandidatePage()=fixture(InputMode.ZH26){f->
+        startRime(f);main {f.action("n");f.action("i")}
+        waitFor("Screen spelling"){f.frame.raw=="ni"&&field<Int>(f.service,"nativePending")==0}
+        main {assertFalse(f.root.hardwareMode);f.press(KeyEvent.KEYCODE_DPAD_RIGHT)}
+        waitFor("Initial arrow survives asynchronous page loading"){field<Int>(f.service,"hardwareSelected")==1&&field<EngineFrame?>(f.service,"hardwareFrame")!=null&&!field<Boolean>(f.service,"hardwareLoading")}
+        val chosen=main {field<EngineFrame>(f.service,"hardwareFrame").candidates[1].text}
+        main {f.press(KeyEvent.KEYCODE_SPACE)}
+        waitFor("Arrow-selected candidate commits"){f.editor.text.toString()==chosen&&f.frame.raw.isEmpty()}
+    }
+    @Test fun physicalMenuAfterAnotherScreenPageUsesAbsoluteNativeIndices()=fixture(InputMode.ZH26){f->
+        startRime(f);main {f.action("n");f.action("i")}
+        waitFor("Screen first page"){f.frame.raw=="ni"&&field<Int>(f.service,"nativePending")==0}
+        main {f.action("page_next")}
+        waitFor("Screen later page"){f.frame.page>0&&field<Int>(f.service,"nativePending")==0}
+        main {f.press(KeyEvent.KEYCODE_DPAD_RIGHT)}
+        waitFor("Physical absolute page"){field<Int>(f.service,"hardwareSelected")==1&&!field<Boolean>(f.service,"hardwareLoading")}
+        val displayed=main {field<EngineFrame>(f.service,"hardwareFrame").candidates[1]}
+        main {f.press(KeyEvent.KEYCODE_2)}
+        waitFor("Correct absolute candidate reached editor"){f.editor.text.toString()==displayed.text&&f.frame.raw.isEmpty()}
+    }
+    @Test fun arrowImmediatelyAfterQueuedLettersIsNotLostOrSentToHost()=fixture(InputMode.ZH26){f->
+        startRime(f);main {f.press(KeyEvent.KEYCODE_N);f.press(KeyEvent.KEYCODE_I);f.press(KeyEvent.KEYCODE_DPAD_RIGHT)}
+        waitFor("Queued arrow after spelling"){f.frame.raw=="ni"&&field<Int>(f.service,"hardwareSelected")==1&&!field<Boolean>(f.service,"hardwareLoading")}
+        main {assertEquals(f.frame.preedit,f.editor.text.toString());assertEquals(f.editor.length(),f.editor.selectionEnd)}
+    }
     @Test fun hostCompositionAcknowledgementsDoNotClearTheNextSpelling()=fixture(InputMode.ZH26){f->
         startRime(f)
         main {f.press(KeyEvent.KEYCODE_N)}

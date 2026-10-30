@@ -93,7 +93,8 @@ class PreferenceBundleTest {
         val data=PreferenceBundle.read(encoded(PreferenceBundle.snapshot(context,PreferenceBundle.groups)).inputStream())
         val settings=data.sections.getValue("settings")
         assertEquals("low",settings.getString("aiThinking"))
-        for(key in listOf("apiKey","apiBase","model","aiConsent","aiApps","excludedApps","private","learning"))assertFalse(key,settings.has(key))
+        for(key in listOf("apiKey","apiBase","aiConsent","aiApps","excludedApps","private","learning"))assertFalse(key,settings.has(key))
+        assertEquals("private-model",settings.getString("model"))
         assertTrue(settings.getBoolean("clipboardHistory")) // Policy only, never the clipboard contents.
         assertEquals(12,data.sections.getValue("dictionaries").getJSONObject("englishCounts").getInt("hello"))
         PreferenceBundle.restore(context,data,PreferenceBundle.groups)
