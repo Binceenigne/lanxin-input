@@ -348,13 +348,12 @@ class DeviceUiFlowReplayTest {
                 click(active,".bottom-nav>button:nth-child(3)");dom(active,"[data-settings-page=root]")
                 row(active,"隐私与通用");dom(active,"[data-settings-page=privacy]");row(active,"重新查看引导");page(active,"welcome")
                 click(active,".setup-hero-cta");click(active,"dialog[open] .privacy-consent input");click(active,"dialog[open] .modal-footer .button.primary");page(active,"resources")
-                next(active,"activate")
-            }else next(active,"activate")
-            click(active,".setup-hero-cta");page(active,"enable");next(active,"select");next(active,"ai-intro")
-            click(active,".setup-hero-cta");page(active,"api-question")
-            click(active,".setup-api-question>.setup-choice:nth-child(2)");page(active,"appearance-intro")
+                next(active,"enable")
+            }else next(active,"enable")
+            next(active,"select");next(active,"api-question")
+            click(active,".setup-api-question>.setup-choice:nth-child(2)");page(active,"textures")
             assertFalse("Skipping API enabled cloud access",prefs.flag("aiConsent"))
-            click(active,".setup-hero-cta");page(active,"textures");nativePreview(active,prefs)
+            nativePreview(active,prefs)
             val textureBounds="(()=>[...document.querySelectorAll('.setup-flow .texture-choice')].every(card=>{const mini=card.querySelector('.texture-mini-viewport').getBoundingClientRect(),inside=card.getBoundingClientRect();return [...card.querySelectorAll('.texture-choice-title,.texture-choice-copy>small')].every(label=>{const r=label.getBoundingClientRect();return r.bottom<=mini.top||r.top>=mini.bottom||r.right<=mini.left||r.left>=mini.right})&&mini.right<=inside.right&&mini.top>=inside.top&&mini.bottom<=inside.bottom}))()"
             assertTrue("Texture labels and miniatures overlap",boolean(active,textureBounds))
             click(active,".texture-choice-material");waitFor("real Material selection"){prefs.text("texture")=="material"}
@@ -563,10 +562,14 @@ class DeviceUiFlowReplayTest {
             }
             click(active,".settings-back");dom(active,"[data-settings-page=root]");row(active,"个人词库与常用语");dom(active,".dictionary-manager")
             assertEquals("The personal dictionary action row lost import, export or add","3",evaluate(active,"document.querySelectorAll('.dictionary-tools>.button').length"))
+            assertTrue("Dictionary actions overlap or wrap into stacked rows",boolean(active,"(()=>{const box=document.querySelector('.dictionary-tools').getBoundingClientRect(),buttons=[...document.querySelectorAll('.dictionary-tools>.button')];return buttons.every((el,i)=>{const r=el.getBoundingClientRect();return Math.abs(r.top-buttons[0].getBoundingClientRect().top)<1&&r.left>=box.left&&r.right<=box.right+1&&el.scrollWidth<=el.clientWidth+1&&(!i||r.left>=buttons[i-1].getBoundingClientRect().right+4)})})()"))
             run(active,"document.querySelector('.settings-scroll').scrollTop=0")
             assertTrue("The compact dictionary first screen clips its tools or search",boolean(active,"(()=>{const limit=document.querySelector('.bottom-nav')?.getBoundingClientRect().top??innerHeight;return [...document.querySelectorAll('.dictionary-tools>.button,.dictionary-search')].every(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=limit+1})})()"))
             assertTrue("The dictionary restored browser validation bubbles",boolean(active,"document.getElementById('native-word-form').noValidate"))
             horizontalFit(active,"Personal dictionary management");screenshot(active,"12-personal-dictionary")
+            click(active,"[data-settings-page=vocabulary]>.inline-actions>.button");dom(active,".bundle-actions")
+            assertTrue("Local dictionary backup and restore actions should stay side by side",boolean(active,"(()=>{const buttons=[...document.querySelectorAll('.bundle-actions>.button')],a=buttons[0].getBoundingClientRect(),b=buttons[1].getBoundingClientRect();return Math.abs(a.top-b.top)<1&&a.right+4<=b.left&&buttons.every(el=>el.scrollWidth<=el.clientWidth+1)})()"))
+            horizontalFit(active,"Local dictionary backup actions");screenshot(active,"12a-local-dictionary-backup")
             click(active,".settings-back");dom(active,"[data-settings-page=root]");row(active,"大模型服务");dom(active,"#pref-model")
             assertTrue("Fresh model and service fields were prefilled",boolean(active,"document.getElementById('pref-model').value===''&&document.getElementById('pref-apiBase').value===''"))
             run(active,"const model=document.getElementById('pref-model');if(model.readOnly)throw Error('model remains read-only');model.value='vendor/demo-model:fast';model.dispatchEvent(new Event('input',{bubbles:true}));model.dispatchEvent(new Event('change',{bubbles:true}))")
@@ -581,15 +584,17 @@ class DeviceUiFlowReplayTest {
             click(active,".settings-back");dom(active,"[data-settings-page=root]");row(active,"功能演示");dom(active,".demo-catalog")
             assertEquals("The demo directory lost an agreed native or local preset entry","25",evaluate(active,"document.querySelectorAll('.demo-catalog [data-demo-entry]').length"))
             val keywordsBefore=prefs.text("aiKeywords");val customThemesBefore=prefs.text("customThemes","[]");val themeBefore=prefs.text("theme")
-            click(active,"[data-demo-entry=domain_keywords]");dom(active,"dialog[open] [data-app-demo=domain_keywords]")
+            click(active,"[data-demo-entry=domain_keywords]")
             click(active,"dialog[open] .modal-footer [data-demo-play]")
+            dom(active,"dialog[open] [data-app-demo=domain_keywords]")
             waitFor("the local preset actually adopts and edits its isolated keyword field"){
                 boolean(active,"document.querySelector('dialog[open] [data-app-demo-control=keywords]')?.value==='产品设计，Rime 输入方案，离线语音，专业术语'&&document.querySelector('dialog[open] [data-app-demo=domain_keywords]').getAttribute('aria-busy')==='false'")
             }
             assertEquals("The local keyword example changed the real saved keywords",keywordsBefore,prefs.text("aiKeywords"))
             horizontalFit(active,"Local keyword preset flow");screenshot(active,"14-keyword-local-preset")
-            click(active,"dialog[open] .modal-footer .button.primary");click(active,"[data-demo-entry=theme_generate]");dom(active,"dialog[open] [data-app-demo=theme_generate]")
+            click(active,"dialog[open] .modal-footer .button.primary");click(active,"[data-demo-entry=theme_generate]")
             click(active,"dialog[open] .modal-footer [data-demo-play]")
+            dom(active,"dialog[open] [data-app-demo=theme_generate]")
             waitFor("the local theme preset actually refines and applies only its own preview"){
                 boolean(active,"!!document.querySelector('dialog[open] .app-demo-palette.is-applied')&&getComputedStyle(document.querySelector('dialog[open] .app-demo-palette')).getPropertyValue('--demo-accent').trim().toLowerCase()==='#426b88'&&document.querySelector('dialog[open] [data-app-demo=theme_generate]').getAttribute('aria-busy')==='false'")
             }

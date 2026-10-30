@@ -11,7 +11,9 @@ test('phone setup retains every actual setup step and skips only the large-scree
   assert.equal(adjacentSetupPage('keys',1,true),'layout')
   assert.equal(adjacentSetupPage('feedback',-1,true),'layout')
   assert.equal(adjacentSetupPage('welcome',-1,false),'welcome')
-  assert.equal(adjacentSetupPage('appearance-intro',1,false),'textures')
+  assert.equal(adjacentSetupPage('accessibility',1,false),'textures')
+  assert.equal(adjacentSetupPage('resources',1,false),'enable')
+  assert.equal(adjacentSetupPage('select',1,false),'api-question')
   assert.equal(adjacentSetupPage('textures',1,false),'colors')
   assert.equal(adjacentSetupPage('colors',1,false),'size')
   assert.equal(adjacentSetupPage('size',-1,false),'colors')
@@ -19,8 +21,8 @@ test('phone setup retains every actual setup step and skips only the large-scree
   assert.equal(adjacentSetupPage('feedback',1,false),'complete')
 })
 
-test('chapters begin with a complete introduction before their compact setup',()=>{
-  for(const [page,chapter] of [['welcome',0],['resources',0],['activate',1],['select',1],['ai-intro',2],['api-question',2],['accessibility',2],['appearance-intro',3],['colors',3]])assert.equal(chapterFor(page),chapter)
+test('only the first chapter has a hero; later chapters open their actual controls',()=>{
+  for(const [page,chapter] of [['welcome',0],['resources',0],['enable',1],['select',1],['api-question',2],['accessibility',2],['textures',3],['colors',3]])assert.equal(chapterFor(page),chapter)
 })
 
 test('onboarding completion requires the full resource bundle and both Android activation states',()=>{

@@ -1200,3 +1200,9 @@
 .settings-view[data-settings-page=vocabulary] .dictionary-filter-row{gap:8px}
 .settings-view[data-settings-page=input-method] .setting-field.button-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .settings-view[data-settings-page=input-method] .setting-field.button-row>.button{min-width:0;min-height:44px;padding:10px 8px;white-space:normal;line-height:1.6;justify-content:center;font-size:11px}
+
+/* Keep local dictionary backup actions side by side, including narrow WebViews. */
+.settings-view[data-settings-page=backup] .bundle-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.settings-view[data-settings-page=backup] .bundle-actions>.button{min-width:0;white-space:normal;padding:10px 8px;font-size:12px;line-height:1.5}
+.settings-view[data-settings-page=backup] .bundle-actions>.button svg{width:17px;height:17px;flex:none}
+.settings-view[data-settings-page=vocabulary] .inline-actions>.button{min-width:0;max-width:100%;white-space:normal}

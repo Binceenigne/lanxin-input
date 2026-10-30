@@ -151,7 +151,7 @@ class NativeFeatureDemo(
     private fun next(){
         if(index>=steps.size){finish(true,"演示完成，可重新播放或继续设置");return}
         val step=steps[index++];emit(step.message)
-        step.run {post(1200,::next)}
+        step.run {post(1800,::next)}
     }
     private fun waitFor(message:String,condition:()->Boolean,done:()->Unit){
         val start=SystemClock.uptimeMillis()

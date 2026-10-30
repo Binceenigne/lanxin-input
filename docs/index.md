@@ -1,6 +1,10 @@
 # 组件与页面索引
 
-设置整理：`VocabularyManager/lexicon` 管理个人词库的对齐布局、校验和原生保存回执；`AppPicker/apps` 共用本机应用复选列表，`InstalledAppIcons` 只为 PackageManager 已枚举应用提供有界缓存的本地图标，`SettingsWebContainer` 限定图标路径。`workspace` 的 input-method 路由显示独立输入法状态，完成引导后的显式设置导航退出手动引导回放。
+最新修订：`ModularImeService.voiceOwnsEditor` 隔离普通语音与拼音/AI组合写入，`AiWakeFlowTest` 验证真实EditText回调与迟到结果。`EditorDirectionPad` 统一4dp间隔。`NativeFeatureDemo.DemoPreferences` 正确继承行高与动画；`MainActivity.tourReceiver` 在结束时释放预览强制展开，`FeatureTour` 可原地重播。`onboarding` 移除后续章节空过渡，原生与App步骤间隔1.8秒；词库与备份动作使用窄屏等宽列。
+
+本轮追加：`TouchpadJoystick.Mode` 区分默认跟随和位置控速摇杆；`KeyboardRoot` 顶层绘制活跃摇杆指示。`NativeFeatureDemo` 按键盘测量包装层，`demo_touch` 使用官方 Lucide pointer。`MainActivity` 普通外观采用透明原生焦点锚点、教学采用可见专用编辑器。`InlineSelect/ColorControl` 提供网页自己的选择弹窗；`FeatureHelp/FeatureTour` 对应简短步骤与固定播放底栏。见[开发与验收记录](verification/peripheral-settings.md)。
+
+设置整理：`VocabularyManager/lexicon` 管理个人词库的对齐布局、校验和原生保存回执；`AppPicker/apps` 共用组件内滚动的本机应用复选列表，`InstalledAppIcons` 只为 PackageManager 已枚举应用提供有界缓存的本地图标，`SettingsWebContainer` 限定图标路径。`InlineSelect/ColorControl` 与 `BaseModal/modal-stack` 管理内嵌选项、颜色确认和最上层返回焦点；`workspace` 的 input-method 路由显示独立输入法状态及并排动作，完成引导后的显式设置导航退出手动引导回放。`core/Layouts` 的数字模式左右四行侧栏统一1.1权重。
 
 `demos/DemoCatalog/FeatureTour` 对接原生脚本状态；`app-demos/AppFeatureDemo` 为领域词和万象提供标明不联网、不保存的完整预设操作教学。`AiPreferences.validateModel` 及备份白名单统一验证可编辑模型 ID；MainActivity、ModularImeService 和 ThemeGenerationClient 均读取配置，不固定覆盖用户选择。
 

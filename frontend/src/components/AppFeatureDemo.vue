@@ -33,7 +33,7 @@ async function play(){
   pointerHost.value=host;pointerAt.value={left:bounds.left-hostBounds.left+bounds.width/2-12,top:bounds.top-hostBounds.top+bounds.height/2-3}
   await nextTick()
   const frames=reduced.value?[{outline:'2px solid var(--accent)',outlineOffset:'3px'},{outline:'2px solid var(--accent)',outlineOffset:'3px'}]:[{outline:'2px solid transparent',outlineOffset:'3px'},{outline:'2px solid var(--accent)',outlineOffset:'3px'},{outline:'2px solid transparent',outlineOffset:'3px'}]
-  animation=target.animate(frames,{duration:1200,easing:reduced.value?'linear':'ease-in-out'});await animation.finished.catch(()=>{})
+  animation=target.animate(frames,{duration:1800,easing:reduced.value?'linear':'ease-in-out'});await animation.finished.catch(()=>{})
   if(current!==revision)return false
   if(step.action==='click')target.click()
   else {const field=target as HTMLInputElement|HTMLTextAreaElement;field.value=step.value??'';field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}))}

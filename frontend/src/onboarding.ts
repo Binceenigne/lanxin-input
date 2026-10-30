@@ -1,8 +1,8 @@
-export type SetupPage = 'welcome' | 'resources' | 'activate' | 'enable' | 'select' | 'ai-intro' | 'api-question' | 'api-config' | 'ai-enable' | 'completion' | 'spelling' | 'prediction' | 'assistant' | 'accessibility' | 'appearance-intro' | 'size' | 'bottom' | 'keys' | 'layout' | 'feedback' | 'textures' | 'colors' | 'complete'
-export const setupPages: SetupPage[] = ['welcome','resources','activate','enable','select','ai-intro','api-question','api-config','ai-enable','completion','spelling','prediction','assistant','accessibility','appearance-intro','textures','colors','size','bottom','keys','layout','feedback','complete']
+export type SetupPage = 'welcome' | 'resources' | 'enable' | 'select' | 'api-question' | 'api-config' | 'ai-enable' | 'completion' | 'spelling' | 'prediction' | 'assistant' | 'accessibility' | 'size' | 'bottom' | 'keys' | 'layout' | 'feedback' | 'textures' | 'colors' | 'complete'
+export const setupPages: SetupPage[] = ['welcome','resources','enable','select','api-question','api-config','ai-enable','completion','spelling','prediction','assistant','accessibility','textures','colors','size','bottom','keys','layout','feedback','complete']
 export function chapterFor(page: SetupPage) {
   const index = setupPages.indexOf(page)
-  return index < 2 ? 0 : index < 5 ? 1 : index < 14 ? 2 : 3
+  return index < setupPages.indexOf('enable') ? 0 : index < setupPages.indexOf('api-question') ? 1 : index < setupPages.indexOf('textures') ? 2 : 3
 }
 export function adjacentSetupPage(page: SetupPage, direction: 1 | -1, largeScreen: boolean): SetupPage {
   let index = setupPages.indexOf(page) + direction
