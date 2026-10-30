@@ -112,6 +112,22 @@ class HardwareCandidateFlowTest {
         assertEquals("",selected.raw)
     }
 
+    @Test fun selectingOnlyTheFirstSyllableCommitsItAndKeepsTheRealSuffix()=native {_,engine,stamp->
+        for(raw in listOf("woaini","wo'aini")){
+            spelling(engine,stamp,raw)
+            val first=command(engine,stamp,10)
+            val choice=first.candidates.firstOrNull {it.text=="我"}
+                ?:throw AssertionError("Real Rime supplied no first-syllable candidate in its first 64 items")
+            val selected=command(engine,stamp,11,choice.index)
+            assertEquals("我",selected.commit)
+            assertEquals("aini",selected.raw)
+            assertTrue(selected.candidates.isNotEmpty())
+            val next=command(engine,stamp,11,0)
+            assertEquals("爱你",next.commit)
+            assertEquals("",next.raw)
+        }
+    }
+
     @Test fun realRimeStripAndCardRenderWithTransientPointerHighlightAndIndependentPreedit()=native {context,engine,stamp->
         val frame=spelling(engine,stamp,"nihao").copy(candidateVersion=1)
         assertTrue(frame.candidates.size>=3)

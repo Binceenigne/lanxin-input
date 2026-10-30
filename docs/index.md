@@ -1,5 +1,9 @@
 # 组件与页面索引
 
+四项输入修复：`rime_jni.cpp/commit_selected_prefix`在真实Rime选择后，经原生提交通知完成已确认前缀并重建未处理后缀；原生写入仍走CommitController。`ModularImeService`区分原始按键目标、英文直输与中文组词，配对透传原按键，原生候选加载依据会话/音节而非AI严格revision；自身组合区清除ACK不再清掉下一段拼写。
+
+`HardwareKeyboardSettings`经`hardwarePreview`挂载专用原生输入框，自动用真实Rime准备预览，支持两套参数实时更新、重新显示与退出清理；预览禁止AI和学习。`AccessibilityCaptureService`和未导出的`AccessibilityCaptureRelayService`位于`:capture`，`AccessibilityCaptureClient`通过同UID Messenger接收连接状态和单次JPEG；`ScreenCaptureBroker`仍控制宿主、布局和取消门禁。
+
 外设候选定位补丁：KeyboardRoot.hardwareAnchor/positionHardwareCandidates保留屏幕锚点，布局/绘制前按真实窗口原点重算；安全区域交集与紧凑编辑框避让由原生层完成。HardwareCandidates.place保留横向裁切光标的纵向定位；HardwareAnchorWindowTest验证实际Activity—IME窗口、真实CursorAnchorInfo和Rime候选。见[对照与截图](verification/hardware-anchor.md)。
 
 键盘内常用语编辑：`PhraseDraftEditor`提供独立原生多行编辑器和本地InputConnection；`ModularImeService.editPhrase/savePhraseDraft/closePhraseDraft`负责目标隔离、引擎生命周期、验证和后台保存。`KeyboardRoot.phraseEditor`在候选栏上方挂载编辑区，触摸范围和悬浮定位包含该区域；宿主写入仍统一经过CommitController。见[专项验收](verification/phrase-editor.md)。

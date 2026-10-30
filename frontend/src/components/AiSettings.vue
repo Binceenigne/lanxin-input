@@ -110,7 +110,7 @@ function saveKey() { if (send('saveKey', { value: apiKey.value })) { apiKey.valu
     <p class="setting-label">开启一次，主动截图免重复确认</p>
     <p class="setting-detail">在系统无障碍中开启“蓝心 · 主动截图回复”。之后点击截屏回复才取一张当前画面，发送给已配置的 AI。只需截图能力，不读取界面文字节点或监听按键；当前应用仍须获得 AI 授权。</p>
     <p v-if="native && !state?.accessibilityCaptureSupported" class="setting-detail">无障碍截图需要 Android 11 或更高版本；本机继续使用系统截图确认。</p>
-    <p v-else class="setting-detail">{{ state?.accessibilityCaptureReady ? '服务已连接，可在这里进入系统设置随时关闭。' : '未连接时使用系统截图确认；开启服务后返回本页查看状态。' }}</p>
+    <p v-else class="setting-detail">{{ state?.accessibilityCaptureReady ? '服务已连接，可在这里进入系统设置随时关闭。' : state?.accessibilityCaptureStatus==='disconnected' ? '系统已开启，但服务尚未连接。若系统提示服务故障，请关闭后重新开启。' : '未连接时使用系统截图确认；开启服务后返回本页查看状态。' }}</p>
     <button class="button secondary" :disabled="!native || !state?.accessibilityCaptureSupported" @click="send('openAccessibilityCapture')">{{ state?.accessibilityCaptureReady ? '管理无障碍截图' : '开启无障碍截图' }}<ExternalLink/></button>
   </div></div>
   </div><div class="ai-authorization-section"><div class="section-heading"><h2>应用与场景</h2><span>{{ allowed.length }} 个已允许</span></div>

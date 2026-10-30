@@ -36,6 +36,7 @@ export interface NativeState {
   apiKeyConfigured: boolean
   accessibilityCaptureSupported?: boolean
   accessibilityCaptureReady?: boolean
+  accessibilityCaptureStatus?: 'unsupported'|'disabled'|'disconnected'|'ready'
   editorPackage: string
   installedApps?: { packageName: string; label: string; icon?:string }[]
   appsLoading?: boolean

@@ -2,6 +2,7 @@ package me.djyx.modularime.core
 
 /** Independent profiles; colors always come from the active screen-keyboard palette. */
 object HardwareCandidates {
+    const val PREVIEW_EDITOR_OPTIONS="lanxin.settings.hardware"
     val choices=mapOf("hardwareLayout" to listOf("strip","card"),"hardwareStripPreeditLocation" to listOf("host","menu"),"hardwareCardPreeditLocation" to listOf("host","menu"),"screenPreeditLocation" to listOf("host","menu"))
     val strings=mapOf("hardwareLayout" to "strip","hardwareStripPreeditLocation" to "host","hardwareCardPreeditLocation" to "menu","screenPreeditLocation" to "menu")
     val ranges=buildMap<String,Triple<Int,Int,Int>> {

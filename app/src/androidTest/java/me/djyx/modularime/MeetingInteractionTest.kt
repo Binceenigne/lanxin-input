@@ -65,9 +65,10 @@ class MeetingInteractionTest {
         val ordinary=editor.onCreateInputConnection(EditorInfo())!!
         var connection:InputConnection=ordinary
         var editorOptions=0
+        var editorType=InputType.TYPE_CLASS_TEXT
         val service=object:ModularImeService(){
             override fun getCurrentInputConnection()=connection
-            override fun getCurrentInputEditorInfo()=EditorInfo().apply {inputType=InputType.TYPE_CLASS_TEXT;imeOptions=editorOptions;packageName=context.packageName}
+            override fun getCurrentInputEditorInfo()=EditorInfo().apply {inputType=editorType;imeOptions=editorOptions;packageName=context.packageName}
         }
         val prefs=AppPrefs(context).apply {
             raw.edit().putBoolean("animations",false).putBoolean("haptic",false).putBoolean("sound",false).putBoolean("clipboardHistory",false)
@@ -96,8 +97,11 @@ class MeetingInteractionTest {
         fun press(code:Int,meta:Int=0){
             val now=SystemClock.uptimeMillis()
             fun event(action:Int)=KeyEvent(now,now,action,code,0,meta,0,0,0,InputDevice.SOURCE_KEYBOARD)
-            assertTrue("Physical down was not consumed",service.onKeyDown(code,event(KeyEvent.ACTION_DOWN)))
-            assertTrue("Consumed physical key leaked its up",service.onKeyUp(code,event(KeyEvent.ACTION_UP)))
+            val down=event(KeyEvent.ACTION_DOWN);val up=event(KeyEvent.ACTION_UP)
+            val handled=service.onKeyDown(code,down)
+            if(!handled)editor.dispatchKeyEvent(down)
+            assertEquals("Down/up routing diverged",handled,service.onKeyUp(code,up))
+            if(!handled)editor.dispatchKeyEvent(up)
         }
         fun seedEntry(id:String,word:String,code:String,language:String,frequency:Int){PersonalLexicon(prefs).upsert(JSONObject().put("id",id).put("word",word).put("code",code).put("language",language).put("frequency",frequency))}
         fun choose(word:String){val displayed=if(root.hardwareMode)field<EngineFrame>(service,"hardwareFrame")else frame;val candidate=displayed.candidates.single {it.text==word&&it.comment=="个人词库"};action("candidate:${displayed.candidateVersion}:${candidate.index}")}
@@ -146,6 +150,33 @@ class MeetingInteractionTest {
         assertTrue(f.writer.ghost(" complete",false));put(f.service,"aiGhostShown",true);f.root.setGhostAvailable(true)
         assertEquals("Ab",f.editor.text.toString());f.press(KeyEvent.KEYCODE_TAB)
         assertEquals("Ab complete",f.editor.text.toString());assertFalse(f.writer.hasGhost);assertFalse(field<Boolean>(f.service,"aiGhostShown"))
+    }}
+    @Test fun keyOnlyRemoteTargetReceivesOriginalKeysWithoutTextConversion()=fixture(InputMode.ZH26){f->main {
+        f.editorType=InputType.TYPE_NULL
+        var converted=0
+        f.connection=object:InputConnectionWrapper(f.ordinary,false){
+            override fun commitText(text:CharSequence?,position:Int):Boolean {converted++;return false}
+            override fun deleteSurroundingText(before:Int,after:Int):Boolean {converted++;return false}
+        }
+        f.press(KeyEvent.KEYCODE_A);f.press(KeyEvent.KEYCODE_B);f.press(KeyEvent.KEYCODE_DEL)
+        assertEquals("a",f.editor.text.toString());assertEquals(0,converted)
+        assertFalse(f.root.hardwareMode);assertEquals("",f.frame.raw);assertEquals(0,field<Int>(f.service,"nativePending"))
+    }}
+    @Test fun touchedPrefixCandidateReachesTheHostBeforeTheRemainingSyllables()=fixture(InputMode.ZH26){f->
+        startRime(f)
+        main {"woaini".forEach {f.action(it.toString())}}
+        waitFor("Real spelling did not settle"){f.frame.raw=="woaini"&&field<Int>(f.service,"nativePending")==0}
+        main {f.action("candidates")}
+        waitFor("Real expanded list has no prefix option") {field<EngineFrame?>(f.service,"expandedFrame")?.candidates?.any {it.text=="我"}==true}
+        main {val page=field<EngineFrame>(f.service,"expandedFrame");val choice=page.candidates.first {it.text=="我"};f.action("candidate:${page.candidateVersion}:${choice.index}")}
+        waitFor("Partial choice did not immediately commit only 我") {f.editor.text.toString()=="我"&&f.frame.raw=="aini"&&field<Int>(f.service,"nativePending")==0}
+    }
+    @Test fun emptyPhysicalDeletePassesToHostAndHidingRestoresScreenKeyboard()=fixture(InputMode.ZH26){f->main {
+        f.editor.setText("ab");f.editor.setSelection(2)
+        f.press(KeyEvent.KEYCODE_DEL);assertEquals("a",f.editor.text.toString())
+        put(f.service,"hardwareActive",true);f.root.hardwareMode=true
+        f.service.onFinishInputView(false);layout(f.root)
+        assertFalse(f.root.hardwareMode);assertEquals(View.VISIBLE,f.root.keyboardContentView.visibility)
     }}
     @Test fun physicalCandidateArrowsCrossPagesAndNumberingRestartsWithoutDroppingSpelling()=fixture(InputMode.ZH26){f->
         startRime(f)

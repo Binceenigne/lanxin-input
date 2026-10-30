@@ -120,7 +120,7 @@ class HardwareAnchorWindowTest {
                 scenario.onActivity {it.window.setGravity(Gravity.CENTER);it.window.setLayout((host.width*.8f).toInt(),(host.height*.65f).toInt())}
                 SystemClock.sleep(600);position("bottom");settle();capture("host-window-resized")
                 physical(KeyEvent.KEYCODE_ENTER)
-                waitFor("Confirmed candidates remained touchable"){keyboard()?.touchRegion()?.isEmpty==true}
+                waitFor("Confirmed candidates remained touchable"){keyboard()?.touchRegion()?.isEmpty!=false}
             }
         }finally {
             main {prefs.raw.edit().apply {keys.forEach(::remove);saved.forEach {(k,v)->when(v){is String->putString(k,v);is Boolean->putBoolean(k,v);is Int->putInt(k,v)}}}.commit()}

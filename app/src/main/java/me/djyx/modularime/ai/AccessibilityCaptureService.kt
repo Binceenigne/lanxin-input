@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.Messenger
+import android.os.Message
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import androidx.annotation.RequiresApi
@@ -23,20 +25,22 @@ class AccessibilityCaptureService : AccessibilityService() {
     override fun onServiceConnected() {
         // Screenshot-only services need no accessibility events or interaction flags.
         serviceInfo = serviceInfo.apply { eventTypes = 0; flags = 0 }
-        connected = this
+        CaptureProcessBridge.service=this;CaptureProcessBridge.publish()
     }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() { pending?.let { finish(it, Result.failure(ScreenCaptureException("截图已被系统中断，请重试"))) } }
-    override fun onUnbind(intent: android.content.Intent?): Boolean { disconnect(); return super.onUnbind(intent) }
+    override fun onUnbind(intent: android.content.Intent?): Boolean {
+        disconnect();return super.onUnbind(intent)
+    }
     override fun onDestroy() { disconnect(); super.onDestroy() }
 
     private fun disconnect() {
-        if (connected === this) connected = null
+        if(CaptureProcessBridge.service===this){CaptureProcessBridge.service=null;CaptureProcessBridge.publish()}
         pending?.let { finish(it, Result.failure(ScreenCaptureException("无障碍截图已断开，请在系统设置重新开启"))) }
     }
 
     @RequiresApi(30)
-    private fun capture(excludeBottomPx: Int, callback: (Result<ByteArray>) -> Unit): () -> Unit {
+    internal fun capture(excludeBottomPx: Int, callback: (Result<ByteArray>) -> Unit): () -> Unit {
         check(Looper.myLooper() == Looper.getMainLooper())
         check(Build.VERSION.SDK_INT >= 30)
         pending?.let { finish(it, Result.failure(ScreenCaptureException("上一次截图已取消"))) }
@@ -98,14 +102,15 @@ class AccessibilityCaptureService : AccessibilityService() {
     }
 
     companion object {
-        @Volatile private var connected: AccessibilityCaptureService? = null
         // One lazy encoder per process; late callbacks can still close buffers after unbinding.
         private val encoder = Executors.newSingleThreadExecutor()
-        fun ready() = Build.VERSION.SDK_INT >= 30 && connected != null
+        fun initialize(context:android.content.Context)=AccessibilityCaptureClient.initialize(context)
+        fun ready() = AccessibilityCaptureClient.ready()
+        fun status() = AccessibilityCaptureClient.status()
+        const val STATE_CHANGED="me.djyx.modularime.CAPTURE_CONNECTION_CHANGED"
         internal fun request(excludeBottomPx: Int, callback: (Result<ByteArray>) -> Unit): () -> Unit {
             if (Build.VERSION.SDK_INT < 30) throw ScreenCaptureException("无障碍截图需要 Android 11 或更高版本")
-            val service = connected ?: throw ScreenCaptureException("无障碍截图服务未连接")
-            return service.capture(excludeBottomPx.coerceAtLeast(0), callback)
+            return AccessibilityCaptureClient.request(excludeBottomPx,callback)
         }
     }
 }

@@ -28,6 +28,10 @@ class AccessibilityCaptureTest {
         @Suppress("DEPRECATION")
         val info = context.packageManager.getServiceInfo(component, PackageManager.GET_META_DATA)
         assertEquals("android.permission.BIND_ACCESSIBILITY_SERVICE", info.permission)
+        assertEquals(context.packageName+":capture",info.processName)
+        @Suppress("DEPRECATION")
+        val relay=context.packageManager.getServiceInfo(ComponentName(context,me.djyx.modularime.ai.AccessibilityCaptureRelayService::class.java),0)
+        assertFalse(relay.exported);assertEquals(info.processName,relay.processName)
         val capability = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
             .installedAccessibilityServiceList.single { it.resolveInfo.serviceInfo.name == component.className }
         assertEquals(AccessibilityServiceInfo.CAPABILITY_CAN_TAKE_SCREENSHOT, capability.capabilities)
@@ -40,8 +44,12 @@ class AccessibilityCaptureTest {
         // UiAutomation otherwise suppresses the real service that this test needs to exercise.
         checkNotNull(InstrumentationRegistry.getInstrumentation()
             .getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES))
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {AccessibilityCaptureService.initialize(InstrumentationRegistry.getInstrumentation().targetContext)}
         val until = SystemClock.uptimeMillis() + 8_000
-        while (!AccessibilityCaptureService.ready() && SystemClock.uptimeMillis() < until) SystemClock.sleep(100)
+        while (!AccessibilityCaptureService.ready() && SystemClock.uptimeMillis() < until) {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {AccessibilityCaptureService.initialize(InstrumentationRegistry.getInstrumentation().targetContext)}
+            SystemClock.sleep(100)
+        }
         assertTrue("Enable the screenshot service explicitly before running this test", AccessibilityCaptureService.ready())
     }
 

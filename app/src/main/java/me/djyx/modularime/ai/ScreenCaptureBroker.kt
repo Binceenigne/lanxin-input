@@ -55,6 +55,7 @@ object ScreenCaptureBroker {
     ): Long {
         requireMainThread()
         cancel()
+        AccessibilityCaptureService.initialize(context)
         val request = Pending(generation, context.applicationContext, excludeBottomPx.coerceAtLeast(0), onReady, onResult)
         pending = request
         if (allowAccessibility && AccessibilityCaptureService.ready()) {

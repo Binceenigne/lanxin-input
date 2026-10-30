@@ -1,0 +1,110 @@
+package me.djyx.modularime
+
+import android.content.Intent
+import android.graphics.Bitmap
+import android.os.SystemClock
+import android.text.InputType
+import android.view.*
+import android.view.inputmethod.*
+import android.view.inspector.WindowInspector
+import android.webkit.WebView
+import android.widget.FrameLayout
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import me.djyx.modularime.core.*
+import me.djyx.modularime.data.AppPrefs
+import me.djyx.modularime.ime.ModularImeService
+import me.djyx.modularime.settings.MainActivity
+import me.djyx.modularime.settings.PhraseEditorActivity
+import me.djyx.modularime.ui.KeyboardRoot
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+
+/** Real Android windows, real Rime preview and system key dispatch. No remote
+ * session/account or fabricated production candidates are used. */
+@RunWith(AndroidJUnit4::class)
+class PeripheralRepairWindowTest {
+    private val inst get()=InstrumentationRegistry.getInstrumentation()
+    private fun <T> main(block:()->T):T {val value=AtomicReference<T>();inst.runOnMainSync {value.set(block())};return value.get()}
+    private fun views(v:View):Sequence<View> = sequence {yield(v);if(v is ViewGroup)for(i in 0 until v.childCount)yieldAll(views(v.getChildAt(i)))}
+    private fun root()=WindowInspector.getGlobalWindowViews().asSequence().flatMap(::views).filterIsInstance<KeyboardRoot>().firstOrNull {it.context is ModularImeService}
+    private fun waitFor(label:String,block:()->Boolean){val until=SystemClock.uptimeMillis()+30000;while(SystemClock.uptimeMillis()<until){if(main(block))return;SystemClock.sleep(30)};fail(label+main {root()?.let {" hw=${it.hardwareMode} count=${it.prefs.number("hardwareCardCandidates",5)} cells=${views(it).count {v->v.tag?.toString()?.matches(Regex("hardware_candidate_[0-9]+"))==true}}"}.orEmpty()})}
+    private fun js(scenario:ActivityScenario<MainActivity>,script:String):String {
+        val latch=CountDownLatch(1);val value=AtomicReference<String>()
+        scenario.onActivity {views(it.window.decorView).filterIsInstance<WebView>().single().evaluateJavascript(script){value.set(it);latch.countDown()}}
+        assertTrue(latch.await(8,TimeUnit.SECONDS));return value.get()
+    }
+    private fun capture(name:String){
+        val d=File(inst.targetContext.cacheDir,"peripheral-repair").apply {mkdirs()}
+        inst.uiAutomation.takeScreenshot()?.let {b->try {File(d,name).outputStream().use {b.compress(Bitmap.CompressFormat.PNG,100,it)}}finally {b.recycle()}}
+    }
+    @Test fun settingsAutomaticallyOpenRealPeripheralPreviewAndApplyBothProfiles(){
+        val prefs=AppPrefs(inst.targetContext)
+        val keys=setOf("onboardingVersion","aiConsent","learning","private","hardwareLayout","hardwareStripCandidates","hardwareCardCandidates")
+        val saved=prefs.raw.all.filterKeys {it in keys}
+        try {
+            main {prefs.raw.edit().putInt("onboardingVersion",2).putBoolean("aiConsent",false).putBoolean("learning",false).putBoolean("private",false).putString("hardwareLayout","strip").commit()}
+            ActivityScenario.launch(MainActivity::class.java).use {scenario->
+                waitFor("WebView did not start"){WindowInspector.getGlobalWindowViews().asSequence().flatMap(::views).filterIsInstance<WebView>().any {it.progress==100}}
+                js(scenario,"location.hash='#/settings/hardware'")
+                waitFor("Automatic peripheral preview missing"){root()?.let {r->r.hardwareMode&&r.isShown&&r.findViewWithTag<View>("hardware_candidate_0")?.isShown==true}==true}
+                val ime=main {root()!!.context as ModularImeService}
+                main {
+                    assertEquals(HardwareCandidates.PREVIEW_EDITOR_OPTIONS,ime.currentInputEditorInfo?.privateImeOptions)
+                    val privacy=ModularImeService::class.java.getDeclaredMethod("privacy").apply {isAccessible=true}.invoke(ime) as PrivacyDecision
+                    assertFalse(privacy.network);assertFalse(privacy.learn)
+                }
+                capture("preview-strip.png")
+                js(scenario,"document.querySelectorAll('.hardware-layouts button')[1].click()")
+                waitFor("Card profile did not update") {root()?.let {r->r.hardwareMode&&r.prefs.text("hardwareLayout")=="card"&&r.findViewWithTag<View>("hardware_candidate_menu")?.height==r.dp(89)}==true}
+                capture("preview-card.png")
+                val until=SystemClock.uptimeMillis()+8000
+                while(js(scenario,"!!document.getElementById('pref-hardwareCardCandidates')")!="true"&&SystemClock.uptimeMillis()<until)SystemClock.sleep(30)
+                js(scenario,"(()=>{const e=document.getElementById('pref-hardwareCardCandidates');e.value=3;e.dispatchEvent(new Event('input',{bubbles:true}))})()")
+                waitFor("Range did not update the actual native menu") {root()?.let {r->r.prefs.number("hardwareCardCandidates",5)==3&&views(r).count {it.tag?.toString()?.matches(Regex("hardware_candidate_[0-9]+"))==true}==3}==true}
+                capture("preview-card-tuned.png")
+                js(scenario,"location.hash='#/settings'")
+                waitFor("Leaving the settings retained the peripheral preview"){!prefs.flag("settingsHardwarePreview")&&!prefs.flag("settingsAppearancePreview")}
+                // A later ordinary tool request must still get the normal screen keyboard.
+                js(scenario,"window.Jiayu.postMessage(JSON.stringify({action:'appearanceAction',tool:'toolbar'}))")
+                waitFor("Peripheral preview trapped the next normal tool"){root()?.let {!it.hardwareMode&&it.panel=="toolbar"}==true}
+            }
+        }finally {main {prefs.raw.edit().apply {keys.forEach(::remove);saved.forEach {(k,v)->when(v){is String->putString(k,v);is Boolean->putBoolean(k,v);is Int->putInt(k,v)}}}.commit()}}
+    }
+    @Test fun keyOnlyRemoteStyleViewGetsOriginalSystemDownUpPairs(){
+        class Terminal(context:android.content.Context):View(context){
+            var value="";var downs=0;var ups=0;var converted=0
+            init {isFocusableInTouchMode=true;setBackgroundColor(0xfff4f5fa.toInt())}
+            override fun onCheckIsTextEditor()=true
+            override fun onCreateInputConnection(info:EditorInfo):InputConnection {
+                info.inputType=InputType.TYPE_NULL;info.privateImeOptions="lanxin.remote.fixture"
+                return object:BaseInputConnection(this,false){
+                    override fun commitText(text:CharSequence?,position:Int):Boolean {converted++;return false}
+                    override fun deleteSurroundingText(before:Int,after:Int):Boolean {converted++;return false}
+                }
+            }
+            override fun onKeyDown(code:Int,e:KeyEvent):Boolean {downs++;if(code==KeyEvent.KEYCODE_DEL)value=value.dropLast(1)else if(e.unicodeChar>=32)value+=e.unicodeChar.toChar();return true}
+            override fun onKeyUp(code:Int,e:KeyEvent):Boolean {ups++;return true}
+        }
+        ActivityScenario.launch(PhraseEditorActivity::class.java).use {scenario->
+            lateinit var terminal:Terminal
+            scenario.onActivity {a->terminal=Terminal(a);a.setContentView(FrameLayout(a).apply {addView(terminal,FrameLayout.LayoutParams(-1,-1))});terminal.requestFocus()}
+            waitFor("Terminal window has no focus"){terminal.hasWindowFocus()}
+            scenario.onActivity {a->terminal.requestFocus();a.getSystemService(InputMethodManager::class.java).restartInput(terminal)}
+            waitFor("Actual framework did not attach the key-only target"){(root()?.context as? ModularImeService)?.currentInputEditorInfo?.privateImeOptions=="lanxin.remote.fixture"}
+            for(code in listOf(KeyEvent.KEYCODE_A,KeyEvent.KEYCODE_B,KeyEvent.KEYCODE_DEL)){
+                val t=SystemClock.uptimeMillis()
+                inst.sendKeySync(KeyEvent(t,t,KeyEvent.ACTION_DOWN,code,0,0,0,0,0,InputDevice.SOURCE_KEYBOARD))
+                inst.sendKeySync(KeyEvent(t,t+1,KeyEvent.ACTION_UP,code,0,0,0,0,0,InputDevice.SOURCE_KEYBOARD))
+            }
+            waitFor("System-dispatched remote keys were swallowed"){terminal.value=="a"&&terminal.downs==3&&terminal.ups==3}
+            main {assertEquals(0,terminal.converted);assertFalse(root()!!.hardwareMode)}
+        }
+    }
+}

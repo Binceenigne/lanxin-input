@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { native,prefs,setPref } from '../state'
+import { computed,watch,onBeforeUnmount } from 'vue'
+import { native,prefs,setPref,send } from '../state'
 import { hardwareKey,hardwareLayout,hardwareRanges } from '../hardware'
 import Control from './SettingControl.vue'
 import UiIcon from './UiIcon.vue'
 const active=computed(()=>hardwareLayout(prefs.hardwareLayout))
+watch(native,value=>{if(value)send('hardwarePreview',{enabled:true})},{immediate:true,flush:'post'})
+onBeforeUnmount(()=>{if(native.value)send('hardwarePreview',{enabled:false})})
 const key=(field:Parameters<typeof hardwareKey>[1])=>hardwareKey(active.value,field)
 const dimensions=[
  {field:'Candidates',label:'候选数量',unit:'个'},
@@ -16,6 +18,7 @@ const dimensions=[
 </script>
 <template>
  <section class="hardware-settings" aria-label="外设键盘设置">
+  <div class="section-heading"><h2>实时预览</h2><button class="text-button" :disabled="!native" @click="send('hardwarePreview',{enabled:true})"><UiIcon name="refresh" :size="14"/>重新显示</button></div>
   <div class="hardware-layouts" role="group" aria-label="外设候选布局">
    <button v-for="layout in ['strip','card'] as const" :key="layout" :class="{selected:active===layout}" :aria-pressed="active===layout" :disabled="!native" @click="setPref('hardwareLayout',layout)">
     <span class="hardware-layout-sketch" :class="layout" aria-hidden="true"><i v-for="n in 5" :key="n"></i></span>

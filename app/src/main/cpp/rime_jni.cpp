@@ -4,6 +4,8 @@
 #include <jni.h>
 #include <rime_api.h>
 #include <rime_levers_api.h>
+#include <rime/context.h>
+#include <rime/service.h>
 #include <filesystem>
 #include <map>
 #include <cstdint>
@@ -84,6 +86,26 @@ int utf16pos(const std::string& s,int bytes) {
     if(i+n>(size_t)std::max(0,bytes))break;units+=n==4?2:1;i+=n;
   }return units;
 }
+// Mobile selection commits a confirmed prefix immediately. Keep the real Rime
+// segment/candidate and commit notifier (learning/formatters), then compose only
+// the untouched suffix, on this same serialized queue.
+void commit_selected_prefix(RimeSessionId id) {
+  auto session=rime::Service::instance().GetSession(id);
+  auto* context=session?session->context():nullptr;
+  if(!context)return;
+  auto& composition=context->composition();
+  size_t count=0,end=0;
+  for(const auto& segment:composition) {
+    if(segment.status<rime::Segment::kSelected || segment.start!=end || segment.end<=end)break;
+    end=segment.end;++count;
+  }
+  if(!end || end>=context->input().size())return;
+  std::string remaining=context->input().substr(end);
+  while(!remaining.empty() && remaining.front()=='\'')remaining.erase(0,1);
+  composition.resize(count);
+  composition.Reset(context->input().substr(0,end));
+  if(context->Commit() && !remaining.empty())context->set_input(remaining);
+}
 jobjectArray snapshot(JNIEnv* env,RimeSessionId session,bool handled,const std::string& raw_commit={},int candidate_offset=-1) {
   std::vector<std::string> values(8);
   values[0]=safe(api->get_input(session));
@@ -163,7 +185,10 @@ Java_me_djyx_modularime_engine_RimeNative_command(JNIEnv* env,jobject,jlong hand
     bool handled=true;std::string raw_commit;
     switch(op) {
       case 0: break;
-      case 1: handled=api->process_key(s,value,0);break;
+      case 1:
+        handled=api->process_key(s,value,0);
+        if(handled&&(value==0x20||(value>='1'&&value<='9')))commit_selected_prefix(s);
+        break;
       case 2: {
         RIME_STRUCT(RimeContext,ctx);
         if(api->get_context(s,&ctx)) {
@@ -171,6 +196,7 @@ Java_me_djyx_modularime_engine_RimeNative_command(JNIEnv* env,jobject,jlong hand
           bool valid=value>=0 && value<ctx.menu.num_candidates;
           api->free_context(&ctx);
           handled=valid && api->select_candidate(s,(size_t)index);
+          if(handled)commit_selected_prefix(s);
         } else handled=false;
         break;
       }
@@ -183,11 +209,15 @@ Java_me_djyx_modularime_engine_RimeNative_command(JNIEnv* env,jobject,jlong hand
       case 7: raw_commit=safe(api->get_input(s));api->clear_composition(s);break;
       case 8: api->set_caret_pos(s,std::min((size_t)std::max(0,value),safe(api->get_input(s)).size()));break;
       case 10: break; // Incremental iterator request does not change the native menu page.
-      case 11: handled=value>=0 && api->select_candidate(s,(size_t)value);break;
+      case 11:
+        handled=value>=0 && api->select_candidate(s,(size_t)value);
+        if(handled)commit_selected_prefix(s);
+        break;
       // Physical confirmation must stay ordered even when the schema declines a digit.
       case 12:
         if(value<32||value>126)throw std::runtime_error("Invalid physical confirmation");
         handled=api->process_key(s,value,0);
+        if(handled)commit_selected_prefix(s);
         if(!handled){raw_commit=safe(api->get_input(s));api->clear_composition(s);raw_commit.push_back((char)value);handled=true;}
         break;
       default: handled=false;

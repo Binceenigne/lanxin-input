@@ -50,6 +50,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /** Settings only. The IME is a separate native InputMethodService, never a WebView. */
 class MainActivity:ComponentActivity() {
     private var previewPinned=false
+    private var hardwarePreview=false
     private var pendingBeta:BetaEnrollment?=null
     private companion object {
         // A document transfer can outlive an Activity recreation or a native dictionary callback.
@@ -129,6 +130,7 @@ class MainActivity:ComponentActivity() {
     private var bundlePickerPending=false
     private var bundleSelection=setOf<String>()
     private var inputMethodReceiverRegistered=false
+    private val captureReceiver=object:BroadcastReceiver(){override fun onReceive(context:Context?,intent:Intent?){publish()}}
     private val resourceListener:()->Unit={publish()}
     private val preferenceListener=SharedPreferences.OnSharedPreferenceChangeListener {_,key->
         if(key==null || key in setOf("aiConsent","private","aiApps","excludedApps","apiBase","model"))cancelApiTest(key==null || key in setOf("apiBase","model"))
@@ -155,15 +157,18 @@ class MainActivity:ComponentActivity() {
     override fun onCreate(state:Bundle?) {
         setTheme(R.style.SettingsTheme)
         super.onCreate(state);prefs=AppPrefs(this);secrets=SecretStore(this)
+        AccessibilityCaptureService.initialize(this)
+        ContextCompat.registerReceiver(this,captureReceiver,IntentFilter(AccessibilityCaptureService.STATE_CHANGED),ContextCompat.RECEIVER_NOT_EXPORTED)
         bundleSelection=state?.getStringArrayList("bundleSelection")?.filter {it in PreferenceBundle.groups}?.toSet().orEmpty()
         bundlePickerPending=state?.getBoolean("bundlePickerPending",false)?:false;bundleBusy=bundlePickerPending
         if(!prefs.raw.contains("rowHeight") && prefs.raw.contains("keyHeight"))prefs.put("rowHeight",prefs.number("keyHeight",54).coerceIn(40,76))
         container=SettingsWebContainer(this,::publish,{payload->runOnUiThread {if(!destroyed)handleCommand(payload)}},
             {Toast.makeText(this,"设置页面已停止，请重新打开应用",Toast.LENGTH_LONG).show();finish()},
-            {if(previewPinned&&previewRequested&&!previewSuspended)showPreviewKeyboard()})
+            {if((previewPinned||hardwarePreview)&&previewRequested&&!previewSuspended)showPreviewKeyboard()})
         container.start()
         attachPreviewEditor()
         prefs.put("settingsAppearancePreview",false)
+        prefs.put("settingsHardwarePreview",false)
         prefs.put("settingsAppearancePinned",false)
         prefs.put("settingsThemePreview","")
         prefs.raw.edit().remove("settingsPreviewWidthPx").remove("settingsPreviewHeightPx").apply()
@@ -183,10 +188,10 @@ class MainActivity:ComponentActivity() {
     }
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);navigationVersion++;publish()}
     override fun onSaveInstanceState(outState:Bundle){outState.putStringArrayList("bundleSelection",ArrayList(bundleSelection));outState.putBoolean("bundlePickerPending",bundlePickerPending);super.onSaveInstanceState(outState)}
-    override fun onResume(){super.onResume();publicationResumed=true;if(::container.isInitialized){container.resume();publish();ResourcePreparation.refresh(this);ResourcePreparation.checkInk();if(previewRequested&&previewPinned)activateAppearancePreview(true)}}
+    override fun onResume(){super.onResume();AccessibilityCaptureService.initialize(this);publicationResumed=true;if(::container.isInitialized){container.resume();publish();ResourcePreparation.refresh(this);ResourcePreparation.checkInk();if(previewRequested&&(previewPinned||hardwarePreview))activateAppearancePreview(true)}}
     override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus&&::prefs.isInitialized&&::container.isInitialized){publish();if(previewRequested&&previewPinned&&!previewSuspended)showPreviewKeyboard()}}
     override fun onPause(){stopNativeTour();publicationResumed=false;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;cancelApiTest();cancelKeywordReview();cancelThemeGeneration();activateAppearancePreview(false,false);if(::container.isInitialized)container.pause();super.onPause()}
-    override fun onDestroy(){stopNativeTour();runCatching {unregisterReceiver(tourReceiver)};destroyed=true;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;ResourcePreparation.remove(resourceListener);if(inputMethodReceiverRegistered)unregisterReceiver(inputMethodReceiver);if(::prefs.isInitialized){prefs.put("settingsAppearancePreview",false);prefs.put("settingsAppearancePinned",false);prefs.put("settingsThemePreview","");prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener)};if(::container.isInitialized)container.destroy();testClient.close();keywordClient.close();themeClient.close();feedback?.close();io.shutdown();super.onDestroy()}
+    override fun onDestroy(){runCatching {unregisterReceiver(captureReceiver)};stopNativeTour();runCatching {unregisterReceiver(tourReceiver)};destroyed=true;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;ResourcePreparation.remove(resourceListener);if(inputMethodReceiverRegistered)unregisterReceiver(inputMethodReceiver);if(::prefs.isInitialized){prefs.put("settingsAppearancePreview",false);prefs.put("settingsAppearancePinned",false);prefs.put("settingsHardwarePreview",false);prefs.put("settingsThemePreview","");prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener)};if(::container.isInitialized)container.destroy();testClient.close();keywordClient.close();themeClient.close();feedback?.close();io.shutdown();super.onDestroy()}
     private fun requiredInk()=prefs.text("settingsRequiredInk").split(',').filter {it in ResourcePreparation.languages}.distinct()
     private fun updateAppearance(){
         val dark=when(prefs.text("appTheme","system")){"dark"->true;"light"->false;else->(resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES}
@@ -223,7 +228,7 @@ class MainActivity:ComponentActivity() {
             .put("nativeTour",JSONObject().put("active",tourActive).put("feature",tourFeature).put("status",tourStatus).put("stepIndex",tourStep).put("stepCount",tourCount).put("completed",tourCompleted))
             .put("imeVisible",container.imeVisible)
             .put("accessibilityCaptureSupported",android.os.Build.VERSION.SDK_INT>=30)
-            .put("accessibilityCaptureReady",AccessibilityCaptureService.ready())
+            .put("accessibilityCaptureReady",AccessibilityCaptureService.ready()).put("accessibilityCaptureStatus",AccessibilityCaptureService.status())
             .put("darkSystem",(resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES)
             .put("microphoneGranted",checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)
             .put("reduceMotion",Settings.Global.getFloat(contentResolver,Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f)
@@ -289,7 +294,14 @@ class MainActivity:ComponentActivity() {
                     },5000)
                 }
             }
-            "appearancePreview"->{val enabled=data.getBoolean("enabled");previewPinned=enabled;if(!enabled)stopNativeTour();activateAppearancePreview(enabled)}
+            "hardwarePreview"->{
+                val enabled=data.getBoolean("enabled")
+                hardwarePreview=enabled;previewPinned=false;prefs.put("settingsHardwarePreview",enabled)
+                previewEditor?.privateImeOptions=if(enabled)HardwareCandidates.PREVIEW_EDITOR_OPTIONS else "lanxin.settings.preview"
+                activateAppearancePreview(enabled)
+                if(enabled)previewEditor?.let {getSystemService(InputMethodManager::class.java).restartInput(it)}
+            }
+            "appearancePreview"->{val enabled=data.getBoolean("enabled");hardwarePreview=false;prefs.put("settingsHardwarePreview",false);previewEditor?.privateImeOptions="lanxin.settings.preview";previewPinned=enabled;if(!enabled)stopNativeTour();activateAppearancePreview(enabled)}
             "appearanceAction"->{
                 val tool=data.getString("tool");require(tool in setOf("resize","bottom_adjust","toolbar"))
                 activateAppearancePreview(true)
@@ -482,12 +494,14 @@ class MainActivity:ComponentActivity() {
                 // Appearance needs a real IME connection, not a visible test field. The
                 // explicit teaching flow keeps its editor so adopted text remains visible.
                 val teaching=editor.privateImeOptions==NativeDemoScope.EDITOR_OPTIONS
-                val wantedHeight=if(teaching)dp(48)else 1
+                val visible=teaching||hardwarePreview
+                val wantedHeight=if(visible)dp(48)else 1
                 if(editor.layoutParams.height!=wantedHeight)editor.layoutParams=editor.layoutParams.apply {height=wantedHeight}
-                editor.alpha=if(teaching)1f else 0f
-                editor.importantForAccessibility=if(teaching)View.IMPORTANT_FOR_ACCESSIBILITY_YES else View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                editor.contentDescription=if(teaching)"自动演示专用输入框"else ""
-                editor.setBackgroundColor(if(teaching)Color.parseColor(if(dark)"#2F343E"else"#FFFFFF")else Color.TRANSPARENT)
+                editor.alpha=if(visible)1f else 0f
+                editor.importantForAccessibility=if(visible)View.IMPORTANT_FOR_ACCESSIBILITY_YES else View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                editor.contentDescription=if(hardwarePreview)"外设键盘预览输入框"else if(teaching)"自动演示专用输入框"else ""
+                editor.hint=if(hardwarePreview)"在此输入，预览候选菜单"else ""
+                editor.setBackgroundColor(if(visible)Color.parseColor(if(dark)"#2F343E"else"#FFFFFF")else Color.TRANSPARENT)
                 editor.setTextColor(Color.parseColor(if(dark)"#E2E5EC"else"#353B4B"))
             }
             // Reopening after a tall tool panel must establish the normal keyboard surface.

@@ -28,9 +28,11 @@
             android:windowSoftInputMode="stateAlwaysHidden" />
         <service android:name=".ai.ScreenCaptureService" android:exported="false"
             android:foregroundServiceType="mediaProjection" />
+        <service android:name=".ai.AccessibilityCaptureRelayService" android:exported="false" android:process=":capture" />
         <service android:name=".resources.ResourceDownloadService" android:exported="false"
             android:foregroundServiceType="dataSync" />
         <service android:name=".ai.AccessibilityCaptureService" android:exported="true"
+            android:process=":capture"
             android:enabled="@bool/accessibility_capture_supported"
             android:label="@string/accessibility_capture_name"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
