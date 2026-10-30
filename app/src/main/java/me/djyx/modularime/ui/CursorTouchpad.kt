@@ -35,6 +35,15 @@ class CursorTouchpad(private val ui:KeyboardRoot,private val compact:Boolean=fal
         if(joystick.displaced&&!repeating){repeating=true;handler.postDelayed(movement,joystick.repeatDelayMillis)}
         else if(!joystick.displaced){handler.removeCallbacks(movement);repeating=false}
     }
+    private fun movePointer(px:Float,py:Float){
+        x=px;y=py
+        if(!ui.prefs.flag("touchpadEdgeRepeat",false))joystick.repeatEnabled=false
+        val outer=joystick.displaced;val step=joystick.update((x-startX)/d,(y-startY)/d)
+        if(outer!=joystick.displaced)ui.feedback.lightHaptic()
+        rootIndicator=ui.showCursorJoystick(this,joystick.mode==TouchpadJoystick.Mode.JOYSTICK,startX,startY,x,y)
+        if(abs(x-startX)>4*d||abs(y-startY)>4*d||!inside()){moved=true;handler.removeCallbacks(hold)}
+        dispatch(step);scheduleMovement()
+    }
     init{contentDescription="触摸板，跟手或摇杆移动，按住400毫秒后滑动选择；双击后滑动也可选择";isClickable=true;isFocusable=true}
     private fun finishPointer(){
         handler.removeCallbacksAndMessages(null)
@@ -63,15 +72,12 @@ class CursorTouchpad(private val ui:KeyboardRoot,private val compact:Boolean=fal
                 selecting=ui.prefs.flag("spaceDoubleSwipeSelect",true)&&e.eventTime-lastTap in 1..320
                 action(if(selecting)"cursor_select_begin"else"cursor_begin");if(!selecting)handler.postDelayed(hold,400);parent?.requestDisallowInterceptTouchEvent(true)}
             MotionEvent.ACTION_MOVE->{val index=e.findPointerIndex(pointer);if(index<0)return true
-                x=e.getX(index);y=e.getY(index)
-                if(!ui.prefs.flag("touchpadEdgeRepeat",false))joystick.repeatEnabled=false
-                val outer=joystick.displaced;val step=joystick.update((x-startX)/d,(y-startY)/d)
-                if(outer!=joystick.displaced)ui.feedback.lightHaptic()
-                rootIndicator=ui.showCursorJoystick(this,joystick.mode==TouchpadJoystick.Mode.JOYSTICK,startX,startY,x,y)
-                if(abs(x-startX)>4*d||abs(y-startY)>4*d||!inside()){moved=true;handler.removeCallbacks(hold)}
-                dispatch(step);scheduleMovement()
+                movePointer(e.getX(index),e.getY(index))
             }
-            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{val owned=pointer>=0;if(owned&&e.actionMasked==MotionEvent.ACTION_UP&&!moved&&!selecting)lastTap=e.eventTime;finishPointer();if(owned&&e.actionMasked==MotionEvent.ACTION_UP)performClick()}
+            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{val owned=pointer>=0
+                val index=e.findPointerIndex(pointer)
+                if(owned&&e.actionMasked==MotionEvent.ACTION_UP&&index>=0)movePointer(e.getX(index),e.getY(index))
+                if(owned&&e.actionMasked==MotionEvent.ACTION_UP&&!moved&&!selecting)lastTap=e.eventTime;finishPointer();if(owned&&e.actionMasked==MotionEvent.ACTION_UP)performClick()}
             MotionEvent.ACTION_POINTER_UP->if(e.getPointerId(e.actionIndex)==pointer)finishPointer()
         };invalidate();return true
     }

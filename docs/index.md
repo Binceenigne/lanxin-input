@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+触摸板与工具栏补丁：`CommitController.beginCursorGesture/moveCursor`维护手势期间固定起点、延迟空格删除与宿主上下移动顺序；`ModularImeService`排队到终点完成后结束，`KeyGestureRouter/CursorTouchpad`补入抬手位移。`ToolbarEditor`独立编辑顶部/底部、按位置操作底部重复项，复用原生互斥确认和实时底栏预览。见[专项验收](verification/trackpad-toolbar.md)。
+
 Beta1：`OwnEditorReadbacks` 为App自己注册且当前聚焦的编辑器提供同线程只读连接；宿主写入仍走框架连接和`CommitController`，失效token不回退为阻塞读取。`OwnEditorEditText`及AgentWeb自有WebView登记弱引用，`VoiceReadinessLog`只保存64条可用状态变化。`BetaEnrollment`从本机构建资产解析临时配置，不向Vue回传密钥。
 
 `CommitController.consumeNativeCompositionAck`仅维护手写组合区的原生通知，不替代严格AI证明；`ActualHandwritingFlowTest`使用已下载真实模型验证自动上屏、候选触控和快捷手写结束。`AppEditorConnectionTest`走实际原生/WebView输入及TYPE_NULL焦点回交，工具预览延迟收起/恢复由`DeviceUiFlowReplayTest`验证。见[Beta稳定性记录](verification/beta1-stability.md)。

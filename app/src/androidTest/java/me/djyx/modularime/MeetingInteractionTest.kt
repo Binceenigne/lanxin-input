@@ -243,6 +243,62 @@ class MeetingInteractionTest {
         assertEquals("other",other.text.toString());assertEquals(5,other.selectionStart);assertEquals(5,other.selectionEnd)
         assertNull(field<Any?>(f.service,"cursorGesture"));assertEquals("abcd🙂ef",f.editor.text.toString())
     }}
+    @Test fun doubleSpaceSelectionKeepsPreSpaceOriginAcrossLateDuplicateAndLongDragAcks()=fixture {f->main {
+        val text="abcdefghij".repeat(12);f.editor.setText(text);f.editor.setSelection(60)
+        f.action("space_tap:900");assertEquals(61,f.editor.selectionEnd)
+        f.gesture("cursor_space_select_begin:900");assertEquals(text,f.editor.text.toString())
+        repeat(40){f.gesture("cursor_left")}
+        assertEquals(60 to 20,f.writer.cursorRange())
+        // A late first-tap ACK, duplicate/coalesced movement and deletion ACKs may
+        // arrive after dozens of newer moves. They must not replace the drag origin.
+        for(range in listOf(61 to 61,60 to 59,60 to 59,60 to 35,60 to 60)){
+            f.service.onUpdateSelection(0,0,range.first,range.second,-1,-1)
+            f.gesture("cursor_right")
+        }
+        assertEquals(60 to 25,f.writer.cursorRange())
+        repeat(40){f.gesture("cursor_right")};assertEquals(60 to 65,f.writer.cursorRange())
+        repeat(7){f.gesture("cursor_left")};f.gesture("cursor_end")
+        assertEquals(60 to 58,f.writer.cursorRange());assertEquals(text,f.editor.text.toString())
+        assertNull(field<Any?>(f.service,"cursorGesture"))
+    }}
+    @Test fun deferredSpaceRemovalEstablishesOriginBeforeQueuedMovesAndRelease()=fixture {f->
+        main {
+            f.editor.setText("abcdefghij");f.editor.setSelection(6)
+            f.connection=object:InputConnectionWrapper(f.ordinary,false){
+                override fun deleteSurroundingText(beforeLength:Int,afterLength:Int):Boolean {
+                    Handler(android.os.Looper.getMainLooper()).postDelayed({f.ordinary.deleteSurroundingText(beforeLength,afterLength)},48)
+                    return true
+                }
+            }
+            f.action("space_tap:901");f.gesture("cursor_space_select_begin:901")
+            f.gesture("cursor_left");f.gesture("cursor_left");f.gesture("cursor_end")
+            assertNotNull(field<Any?>(f.service,"cursorGesture"))
+        }
+        waitFor("Deferred space deletion and drag completed"){field<Any?>(f.service,"cursorGesture")==null}
+        main {assertEquals("abcdefghij",f.editor.text.toString());assertEquals(6 to 4,f.writer.cursorRange())}
+    }
+    @Test fun verticalDragWaitsForHostBeforeHorizontalReversalAndLift()=fixture {f->
+        var origin=0;var upper=0
+        main {
+            f.editor.setText("abcdefghij ".repeat(40));f.editor.textSize=20f
+            f.editor.layoutParams=android.widget.FrameLayout.LayoutParams(480,1000)
+            f.editor.measure(View.MeasureSpec.makeMeasureSpec(480,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(1000,View.MeasureSpec.EXACTLY));f.editor.layout(0,0,480,1000)
+            origin=f.editor.layout.getLineStart(3)+4;f.editor.setSelection(origin)
+            f.editor.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DPAD_UP));f.editor.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_DPAD_UP))
+            upper=f.editor.selectionEnd;assertTrue(upper<origin);f.editor.setSelection(origin)
+            f.connection=object:InputConnectionWrapper(f.ordinary,false){
+                override fun sendKeyEvent(event:KeyEvent):Boolean {
+                    Handler(android.os.Looper.getMainLooper()).postDelayed({f.editor.dispatchKeyEvent(event)},48)
+                    return true
+                }
+            }
+            f.gesture("cursor_select_begin");f.gesture("cursor_up")
+            f.gesture("cursor_right");f.gesture("cursor_right");f.gesture("cursor_left");f.gesture("cursor_end")
+            assertNotNull(field<Any?>(f.service,"cursorGesture"))
+        }
+        waitFor("Vertical endpoint reconciled before later moves"){field<Any?>(f.service,"cursorGesture")==null}
+        main {assertEquals(origin to upper+1,f.writer.cursorRange())}
+    }
     @Test fun clearEditorRefusesPartialExtractedTextButClearsACompleteRealEditor()=fixture {f->main {
         f.editor.setText("ABCDE");f.editor.setSelection(5);f.prefs.put("doubleSwipeDeleteAll",true)
         var selections=0;var commits=0

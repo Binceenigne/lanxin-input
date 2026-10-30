@@ -13,6 +13,9 @@ class CommitController(private val connection:()->InputConnection?) {
     private var selectionAnchor:Int?=null
     private var selectionHead:Int?=null
     private val ownSelections=mutableSetOf<Pair<Int,Int>>()
+    private var cursorOwner:InputConnection?=null
+    private var cursorGeneration=0L
+    private val cursorHandler=android.os.Handler(android.os.Looper.getMainLooper())
     // Ephemeral, bounded ownership proof: positions/length, 128-unit context windows and
     // an insertion digest. No persistent history or key events. A baseline is read once;
     // later verification only runs for a potentially matching native acknowledgement.
@@ -95,9 +98,31 @@ class CommitController(private val connection:()->InputConnection?) {
         clearCommitAcks();commitOwner=c;commitCursor=position;commitSnapshotUnavailable=unavailable
         return false
     }
-    fun selectionMode(enabled:Boolean){
+    fun selectionMode(enabled:Boolean,gesture:Boolean=false){
+        cursorGeneration++;cursorHandler.removeCallbacksAndMessages(null);cursorOwner=null
         selectionAnchor=null;selectionHead=null;ownSelections.clear()
-        if(enabled){connection()?.getExtractedText(ExtractedTextRequest(),0)?.let {selectionAnchor=it.startOffset+it.selectionStart;selectionHead=it.startOffset+it.selectionEnd}}
+        val c=connection()
+        if(enabled||gesture){c?.let {snapshot(it)}?.let {selectionAnchor=it.absoluteStart;selectionHead=it.absoluteEnd}}
+        if(gesture)cursorOwner=c
+    }
+    /** A double-space selection starts at the verified pre-space caret. Some hosts
+     * accept deletion before exposing it in readback; do not anchor on that old space. */
+    fun beginCursorGesture(select:Boolean,spaceToken:Long?,ready:(Boolean)->Unit){
+        selectionMode(false,gesture=true)
+        val c=cursorOwner?:run {ready(false);return}
+        val generation=cursorGeneration
+        val owned=tapSpace?.takeIf {spaceToken==it.token&&c===it.owner&&composing.isEmpty()&&!hasGhost&&snapshot(c,true)==it.after}
+        if(spaceToken!=null)consumeTapSpace(spaceToken)
+        if(owned==null){selectionMode(select,gesture=true);ready(connection()===c);return}
+        val start=android.os.SystemClock.uptimeMillis()
+        val poll=object:Runnable {override fun run(){
+            if(cursorGeneration!=generation||cursorOwner!==c||connection()!==c){ready(false);return}
+            val current=snapshot(c,true)
+            if(current==owned.before){selectionMode(select,gesture=true);ready(true);return}
+            if(current!=owned.after||android.os.SystemClock.uptimeMillis()-start>=240){ready(false);return}
+            cursorHandler.postDelayed(this,16)
+        }}
+        poll.run()
     }
     fun selectionChanged(start:Int,end:Int){
         val c=connection()
@@ -106,6 +131,10 @@ class CommitController(private val connection:()->InputConnection?) {
             if(commitAnchor?.let {it.start!=start||it.end!=end}==true)commitAnchor=null
             commitCursor=cursor(start,end)
         }
+        // A drag owns its origin until release. Notifications may be delayed, repeated,
+        // coalesced or describe the space we have just removed. None can re-anchor it.
+        // Vertical movement reconciles its endpoint from the current host, not this ACK.
+        if(cursorOwner!=null&&cursorOwner===c)return
         if(ownSelections.remove(start to end))return
         if(selectionAnchor!=null && (start!=selectionAnchor || end!=selectionHead)){selectionAnchor=start;selectionHead=end}
     }
@@ -121,17 +150,59 @@ class CommitController(private val connection:()->InputConnection?) {
         val text=value.text.toString();val offset=value.startOffset
         val start=value.selectionStart.coerceIn(0,text.length);val end=value.selectionEnd.coerceIn(0,text.length)
         if(select && selectionAnchor==null){selectionAnchor=offset+start;selectionHead=offset+end}
-        val position=if(select)((selectionHead?:offset+end)-offset).coerceIn(0,text.length)else end
+        val position=if(select||cursorOwner===c)((selectionHead?:offset+end)-offset).coerceIn(0,text.length)else end
+        val collapse=if(cursorOwner===c)selectionAnchor?.let {a->selectionHead?.let {b->if(a!=b)a to b else null}}else if(start!=end)(offset+start) to (offset+end)else null
         val breaks=BreakIterator.getCharacterInstance(Locale.ROOT).apply {setText(text)}
         val next=when(code){
-            KeyEvent.KEYCODE_DPAD_LEFT->if(!select&&start!=end)minOf(start,end)else breaks.preceding(position).let {if(it<0)0 else it}
-            KeyEvent.KEYCODE_DPAD_RIGHT->if(!select&&start!=end)maxOf(start,end)else breaks.following(position).let {if(it<0)text.length else it}
+            KeyEvent.KEYCODE_DPAD_LEFT->if(!select&&collapse!=null)minOf(collapse.first,collapse.second)-offset else breaks.preceding(position).let {if(it<0)0 else it}
+            KeyEvent.KEYCODE_DPAD_RIGHT->if(!select&&collapse!=null)maxOf(collapse.first,collapse.second)-offset else breaks.following(position).let {if(it<0)text.length else it}
             else->position
         }
         val head=offset+next;val anchor=if(select)selectionAnchor?:head else head
-        if(ownSelections.size>=32)ownSelections.clear()
-        ownSelections.add(anchor to head)
-        if(c.setSelection(anchor,head)){selectionHead=head}else key(code,select)
+        if(cursorOwner!==c){if(ownSelections.size>=32)ownSelections.clear();ownSelections.add(anchor to head)}
+        val priorHead=selectionHead;val priorAnchor=selectionAnchor;selectionHead=head;if(!select)selectionAnchor=head
+        if(!c.setSelection(anchor,head)){selectionHead=priorHead;selectionAnchor=priorAnchor;key(code,select)}
+    }
+    /** Serialize host-dependent vertical arrows with later drag steps. Horizontal moves
+     * keep an optimistic endpoint, so delayed selection notifications cannot rewind it.
+     * The host remains responsible for visual line wrapping and its remembered column. */
+    fun moveCursor(code:Int,select:Boolean,complete:(Boolean)->Unit){
+        val c=connection()
+        if(c==null||cursorOwner!==c){complete(false);return}
+        if(code!=KeyEvent.KEYCODE_DPAD_UP&&code!=KeyEvent.KEYCODE_DPAD_DOWN){move(code,select);complete(connection()===c);return}
+        val generation=cursorGeneration
+        val anchor=selectionAnchor;val head=selectionHead
+        val expected=if(head!=null)(if(select)anchor?:head else head) to head else null
+        var sent=false;var baseline:Pair<Int,Int>?=null
+        var started=android.os.SystemClock.uptimeMillis()
+        fun valid()=cursorGeneration==generation&&cursorOwner===c&&connection()===c
+        val poll=object:Runnable {override fun run(){
+            if(!valid()){complete(false);return}
+            val current=snapshot(c)?.let {it.absoluteStart to it.absoluteEnd}
+            if(!valid()){complete(false);return}
+            val elapsed=android.os.SystemClock.uptimeMillis()-started
+            if(!sent){
+                if(current==null){key(code,select);complete(true);return}
+                // Readback can still describe a preceding horizontal request.
+                if(expected!=null&&current!=expected&&current!=(expected.second to expected.first)){
+                    if(elapsed>=240){complete(false);return}
+                    cursorHandler.postDelayed(this,16);return
+                }
+                baseline=current;sent=true;started=android.os.SystemClock.uptimeMillis();key(code,select)
+                if(valid())run()else complete(false)
+                return
+            }
+            if(current!=null&&current!=baseline){
+                val endpoint=if(select&&anchor!=null&&current.second==anchor)current.first else current.second
+                selectionHead=endpoint;if(!select)selectionAnchor=endpoint
+                if(select&&anchor!=null&&current!=(anchor to endpoint))c.setSelection(anchor,endpoint)
+                complete(true);return
+            }
+            // An arrow at the first/last visual line can legitimately leave the caret unchanged.
+            if(elapsed>=160){complete(current!=null);return}
+            cursorHandler.postDelayed(this,16)
+        }}
+        poll.run()
     }
     private data class OwnedComposition(val owner:InputConnection,val anchor:Snapshot,val first:Int,val last:Int,val text:String)
     private var ownedComposition:OwnedComposition?=null

@@ -294,7 +294,8 @@ open class ModularImeService:InputMethodService() {
         resetHardwareCandidates();act("mode:"+if(mode==InputMode.EN26)"ZH26"else"EN26");requestGhostCursor()
     }
     private data class CursorGesture(val stamp:SessionStamp,val owner:InputConnection?,val selecting:Boolean,
-        val moves:MutableList<Int> = mutableListOf(),var ready:Boolean=false,var ended:Boolean=false)
+        val moves:MutableList<Int> = mutableListOf(),var ready:Boolean=false,var ended:Boolean=false,
+        var waiting:Boolean=false,var draining:Boolean=false)
     private var cursorGesture:CursorGesture?=null
     private var spaceTapToken:Long?=null
     private var globalInk:InkCanvas?=null
@@ -322,7 +323,7 @@ open class ModularImeService:InputMethodService() {
                         if(!active||!viewVisible)return@Runnable
                         val ui=root?:return@Runnable
                         feedback.reload();ui.refreshTheme()
-                        if(ui.panel=="bottom_adjust"){ui.renderAccessory();return@Runnable}
+                        if(ui.panel in setOf("bottom_adjust","toolbar")){ui.renderAccessory();return@Runnable}
                         if(ui.panel=="resize"){ui.refreshLayoutGeometry();return@Runnable}
                         if(holdVoice!=null)return@Runnable
                         ui.keyboard(mode,shift,enterLabel());ui.frame(frame);syncPreeditLocation();if(hardwareActive){resetHardwareCandidates();updateHardwareCandidates()};updateNavigationBar()
@@ -960,8 +961,10 @@ open class ModularImeService:InputMethodService() {
                 val state=CursorGesture(gate.stamp(),currentInputConnection,gesture!="cursor_begin");cursorGesture=state
                 flushThen {
                     if(cursorGesture===state&&active&&gate.sameEditor(state.stamp)&&currentInputConnection===state.owner){
-                        writer.finish();if(ownedSpace!=null)writer.consumeTapSpace(ownedSpace)
-                        writer.selectionMode(state.selecting);state.ready=true;drainCursor(state)
+                        writer.finish()
+                        writer.beginCursorGesture(state.selecting,ownedSpace){ready->
+                            if(cursorGesture===state){if(!ready)finishCursorGesture(state)else {state.ready=true;drainCursor(state)}}
+                        }
                     }
                 };return true
             }
@@ -993,10 +996,18 @@ open class ModularImeService:InputMethodService() {
         return false
     }
     private fun drainCursor(state:CursorGesture){
-        if(cursorGesture!==state||!state.ready)return
+        if(cursorGesture!==state||!state.ready||state.waiting||state.draining)return
         if(!active||!gate.sameEditor(state.stamp)||currentInputConnection!==state.owner){finishCursorGesture(state);return}
-        val moves=state.moves.toList();state.moves.clear();moves.forEach {writer.move(it,state.selecting)}
-        if(state.ended)finishCursorGesture(state)
+        state.draining=true
+        try {
+            while(cursorGesture===state&&!state.waiting&&state.moves.isNotEmpty()){
+                state.waiting=true
+                writer.moveCursor(state.moves.removeAt(0),state.selecting){accepted->
+                    if(cursorGesture===state){state.waiting=false;if(!accepted)finishCursorGesture(state)else if(!state.draining)drainCursor(state)}
+                }
+            }
+            if(state.ended&&state.moves.isEmpty()&&!state.waiting)finishCursorGesture(state)
+        }finally {state.draining=false}
     }
     private fun finishCursorGesture(state:CursorGesture){if(cursorGesture===state){cursorGesture=null;writer.selectionMode(false);selecting=false;root?.updateSelection(false)}}
     private fun holdValid(run:HoldVoice)=holdVoice===run&&active&&viewVisible&&gate.sameEditor(run.stamp)&&currentInputConnection===run.owner&&!privacy().sensitive&&writer.context(160)==run.anchor&&

@@ -106,6 +106,18 @@ class ShortcutGestureTest {
             assertTrue(f.actions.first().startsWith("space_tap:"));assertTrue(f.actions.any {it.startsWith("cursor_space_select_begin:")});assertEquals("cursor_end",f.actions.last())
         }
     }
+    @Test fun spaceAndBottomPadIncludeCoalescedReleaseDisplacement()=fixture {f->ui {
+        val key=f.key("space")
+        f.event(key,MotionEvent.ACTION_DOWN,100f,40f,0);f.event(key,MotionEvent.ACTION_UP,100f,40f,30)
+        f.event(key,MotionEvent.ACTION_DOWN,100f,40f,100);f.event(key,MotionEvent.ACTION_MOVE,80f,40f,150)
+        val before=f.actions.count {it=="cursor_left"};f.event(key,MotionEvent.ACTION_UP,40f,40f,200)
+        assertTrue(f.actions.count {it=="cursor_left"}>before);assertEquals("cursor_end",f.actions.last())
+        assertEquals(1,f.actions.count {it.startsWith("space_tap:")});f.actions.clear()
+        val pad=CursorTouchpad(f.root,true){f.actions.add(it)};pad.layout(0,0,f.dp(200),f.dp(60))
+        f.event(pad,MotionEvent.ACTION_DOWN,100f,30f,300);f.event(pad,MotionEvent.ACTION_MOVE,80f,30f,350)
+        val padBefore=f.actions.count {it=="cursor_left"};f.event(pad,MotionEvent.ACTION_UP,40f,30f,400)
+        assertTrue(f.actions.count {it=="cursor_left"}>padBefore);assertEquals("cursor_end",f.actions.last())
+    }}
     @Test fun disabledTouchpadStillCancelsARecordingHoldWhenTheFingerDrags()=fixture {f->
         lateinit var key:KeyView;ui {f.prefs.put("spaceTouchpad",false);key=f.key("space");f.event(key,MotionEvent.ACTION_DOWN,30f,40f,0);f.event(key,MotionEvent.ACTION_MOVE,130f,40f,100)}
         SystemClock.sleep(1050);ui {f.event(key,MotionEvent.ACTION_UP,130f,40f,1100);assertTrue(f.actions.isEmpty())}

@@ -19,6 +19,49 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ToolbarEditorTest {
     private fun views(v:View):List<View> = listOf(v)+(if(v is ViewGroup)(0 until v.childCount).flatMap {views(v.getChildAt(it))}else emptyList())
+    @Test fun bottomEditorSharesTopToolsKeepsDuplicateSlotsAndRestoresOnlyActiveBar(){
+        val i=InstrumentationRegistry.getInstrumentation();val base=i.targetContext;val name="toolbar-both-${java.util.UUID.randomUUID()}"
+        i.runOnMainSync {
+            val ctx=object:ContextWrapper(base){override fun getSharedPreferences(n:String,m:Int)=base.getSharedPreferences(name,m)}
+            val prefs=AppPrefs(ctx);prefs.put("animations",false);prefs.put("haptic",false)
+            val feedback=Feedback(ctx,prefs);val ui=KeyboardRoot(ctx,prefs,feedback){}
+            fun click(prefix:String)=views(ui).first {it.contentDescription?.startsWith(prefix)==true}.performClick()
+            fun tab(){click("底部工具栏")}
+            try {
+                ToolbarEditor(ui){};val top=prefs.toolbarItems();tab()
+                assertEquals("accessory",prefs.text("bottomMode"));assertEquals("toolbar",ui.panel)
+                click("剪贴板，长按");assertEquals("ime,hide,clipboard",prefs.text("bottomActions"))
+                tab();click("剪贴板，已添加");assertEquals("ime,hide,clipboard,clipboard",prefs.text("bottomActions"))
+                assertEquals(top,prefs.toolbarItems());tab()
+                assertEquals(1,views(ui).count {it.contentDescription?.startsWith("剪贴板，已添加")==true})
+                val header=ui.getChildAt(1) as ViewGroup
+                assertEquals(2,views(header).count {it.contentDescription?.startsWith("移除 剪贴板")==true})
+                click("移除 剪贴板");assertEquals("ime,hide,clipboard",prefs.text("bottomActions"));assertEquals(top,prefs.toolbarItems())
+                ui.keyboard(InputMode.ZH26);ToolbarEditor(ui){};tab()
+                assertEquals("ime,hide,clipboard",prefs.text("bottomActions"))
+                views(ui).filterIsInstance<android.widget.TextView>().first {it.text=="恢复默认"}.performClick()
+                assertEquals("ime,hide",prefs.text("bottomActions"));assertEquals(top,prefs.toolbarItems())
+                click("顶部工具栏");click("移除 剪贴板");assertEquals("ime,hide",prefs.text("bottomActions"))
+            }finally {ui.dispose();feedback.close();base.deleteSharedPreferences(name)}
+        }
+    }
+    @Test fun addingCenterToolsAsksBeforeDisablingBottomTouchpad(){
+        val i=InstrumentationRegistry.getInstrumentation();val base=i.targetContext;val name="toolbar-pad-${java.util.UUID.randomUUID()}"
+        i.runOnMainSync {
+            val ctx=object:ContextWrapper(base){override fun getSharedPreferences(n:String,m:Int)=base.getSharedPreferences(name,m)}
+            val prefs=AppPrefs(ctx);prefs.put("animations",false);prefs.put("haptic",false);prefs.setGesturePreference("touchpadLocation","bottom")
+            val feedback=Feedback(ctx,prefs);val ui=KeyboardRoot(ctx,prefs,feedback){}
+            fun click(prefix:String)=views(ui).first {it.contentDescription?.startsWith(prefix)==true}.performClick()
+            fun button(text:String)=views(ui).filterIsInstance<android.widget.TextView>().first {it.text==text}.performClick()
+            try {
+                ToolbarEditor(ui){};click("底部工具栏");click("剪贴板，长按")
+                assertNotNull(ui.findViewWithTag<View>("gesture_confirmation"));assertTrue(prefs.bottomTouchpad());assertEquals("ime,hide",prefs.text("bottomActions","ime,hide"))
+                button("取消");assertTrue(prefs.bottomTouchpad());assertEquals("ime,hide",prefs.text("bottomActions","ime,hide"))
+                click("剪贴板，长按");button("关闭触摸板并添加")
+                assertFalse(prefs.bottomTouchpad());assertEquals("ime,hide,clipboard",prefs.text("bottomActions"));assertEquals("toolbar",ui.panel)
+            }finally {ui.dispose();feedback.close();base.deleteSharedPreferences(name)}
+        }
+    }
     @Test fun duplicateBottomButtonsDoNotDuplicateToolGrid(){
         val i=InstrumentationRegistry.getInstrumentation();val base=i.targetContext;val name="bottom-tools-${java.util.UUID.randomUUID()}"
         i.runOnMainSync {

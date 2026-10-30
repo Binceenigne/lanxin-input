@@ -62,7 +62,7 @@ class KeyGestureRouter(private val key:KeyView,private val prefs:AppPrefs,privat
                     if(!moved&&(abs(px-startX)>thresholdX*d||abs(py-startY)>thresholdY*d)){
                         moved=true;cursorActive=true;handler.removeCallbacks(voiceHold);action(if(select)"cursor_space_select_begin:$lastTap"else"cursor_begin")
                     }
-                    if(moved){if(!prefs.flag("touchpadEdgeRepeat",false))joystick.repeatEnabled=false;val outer=joystick.displaced;val step=joystick.update((px-startX)/d,(py-startY)/d);if(outer!=joystick.displaced)feedback.lightHaptic();key.gestureJoystick(joystick.mode==TouchpadJoystick.Mode.JOYSTICK,startX,startY,px,py);dispatch(step);scheduleCursor()}
+                    if(moved)moveCursor(px,py)
                 }else if(space){
                     // Turning off the touchpad does not turn a drag into a stationary hold.
                     if(abs(px-startX)>12*d||abs(py-startY)>16*d){moved=true;handler.removeCallbacks(voiceHold)}
@@ -75,6 +75,10 @@ class KeyGestureRouter(private val key:KeyView,private val prefs:AppPrefs,privat
             }
             MotionEvent.ACTION_UP->{
                 if(pointer<0)return true
+                // Android can coalesce the last move into UP. Include that endpoint
+                // before ending the gesture, without starting a new gesture on release.
+                val index=e.findPointerIndex(pointer)
+                if(cursorActive&&index>=0)moveCursor(e.getX(index),e.getY(index))
                 handler.removeCallbacksAndMessages(null);pointer=-1;cursorScheduled=false;if(joystick.displaced)feedback.lightHaptic();joystick.reset();key.gestureJoystick(false);key.gesturePressed(false)
                 when {
                     voice->action(if(cancelVoice)"hold_voice_cancel"else"hold_voice_end")
@@ -87,6 +91,13 @@ class KeyGestureRouter(private val key:KeyView,private val prefs:AppPrefs,privat
             MotionEvent.ACTION_POINTER_UP->if(e.getPointerId(e.actionIndex)==pointer)dispose()
         }
         return true
+    }
+    private fun moveCursor(px:Float,py:Float){
+        if(!prefs.flag("touchpadEdgeRepeat",false))joystick.repeatEnabled=false
+        val outer=joystick.displaced;val step=joystick.update((px-startX)/d,(py-startY)/d)
+        if(outer!=joystick.displaced)feedback.lightHaptic()
+        key.gestureJoystick(joystick.mode==TouchpadJoystick.Mode.JOYSTICK,startX,startY,px,py)
+        dispatch(step);scheduleCursor()
     }
     private fun dispatch(step:Pair<Int,Int>){
         repeat(kotlin.math.abs(step.first)){action(if(step.first>0)"cursor_right"else"cursor_left")}

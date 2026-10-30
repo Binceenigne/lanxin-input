@@ -725,7 +725,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         }
     }
     /** A native modal inside the IME window retains its token and blocks the controls behind it. */
-    private fun confirmChange(title:String,message:String,confirm:String,accepted:()->Unit){
+    internal fun confirmChange(title:String,message:String,confirm:String,accepted:()->Unit){
         val modal=FrameLayout(context).apply {setBackgroundColor(0x66000000);isClickable=true;isFocusable=true;tag="gesture_confirmation";accessibilityPaneTitle=title}
         val card=LinearLayout(context).apply {orientation=VERTICAL;setPadding(dp(14),dp(12),dp(14),dp(12));background=GradientDrawable().apply {cornerRadius=dp(12).toFloat();setColor(theme.canvas.toInt())}}
         card.addView(label(title,17f).apply {setCompoundDrawables(LucideIcons.drawable(context,"edit",theme.accent.toInt(),dp(19)),null,null,null);compoundDrawablePadding=dp(8);isAccessibilityHeading=true},LayoutParams(-1,dp(40)))

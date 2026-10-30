@@ -147,6 +147,38 @@ class AppEditorConnectionTest {
         key("enter");settled();repeat(3){key("backspace")};settled()
     }
 
+    @Test fun toolbarCustomizationUpdatesActualBottomBarWithoutClosingEditor(){
+        assumeTrue("Run the own-app editor replay explicitly",InstrumentationRegistry.getArguments().getString("appEditorReplay")=="true")
+        val context=instrumentation.targetContext;val prefs=AppPrefs(context)
+        val keys=setOf("onboardingVersion","aiConsent","learning","mode","bottomMode","bottomActions","spaceTouchpad","toolbar")
+        val saved=prefs.raw.all.filterKeys {it in keys};val missing=keys-saved.keys
+        var scenario:ActivityScenario<MainActivity>?=null
+        try {
+            instrumentation.runOnMainSync {prefs.raw.edit().putInt("onboardingVersion",2).putBoolean("aiConsent",false).putBoolean("learning",false)
+                .putBoolean("spaceTouchpad",false).putString("mode","ZH26").putString("bottomMode","system").putString("bottomActions","ime,hide")
+                .putString("toolbar","menu,clipboard,emoji,edit,voice,hide").commit()}
+            scenario=ActivityScenario.launch(Intent(context,MainActivity::class.java).putExtra("page","appearance").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            waitFor("Appearance keyboard ready"){keyboard()!=null}
+            instrumentation.runOnMainSync {keyboard()!!.action("toolbar")}
+            waitFor("Toolbar editor ready"){keyboard()?.panel=="toolbar"}
+            fun click(prefix:String){instrumentation.runOnMainSync {descendants(keyboard()!!).first {it.contentDescription?.startsWith(prefix)==true}.performClick()}}
+            click("底部工具栏");SystemClock.sleep(250)
+            waitFor("Bottom tab survived preference publication"){keyboard()?.panel=="toolbar"&&prefs.text("bottomMode")=="accessory"}
+            click("剪贴板，长按");SystemClock.sleep(250)
+            waitFor("Added bottom tool survived preference publication"){keyboard()?.panel=="toolbar"&&prefs.text("bottomActions")=="ime,hide,clipboard"}
+            click("剪贴板，已添加");SystemClock.sleep(250)
+            instrumentation.runOnMainSync {
+                val root=keyboard()!!;assertEquals("toolbar",root.panel)
+                assertEquals(2,descendants(root.getChildAt(3)).filterIsInstance<KeyView>().count {it.spec.action=="clipboard"})
+                assertTrue("clipboard" in prefs.toolbarItems())
+            }
+            val bitmap=instrumentation.uiAutomation.takeScreenshot()
+            java.io.File(context.filesDir,"toolbar-bottom-proof.png").outputStream().use {bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()
+        }finally {
+            scenario?.close()
+            instrumentation.runOnMainSync {val edit=prefs.raw.edit();missing.forEach(edit::remove);saved.forEach{(key,value)->when(value){is String->edit.putString(key,value);is Boolean->edit.putBoolean(key,value);is Int->edit.putInt(key,value)}};edit.commit()}
+        }
+    }
     @Test fun appearancePreviewReadsNeverWaitForTheSameUiLooper(){
         assumeTrue("Run the real own-app editor replay explicitly",InstrumentationRegistry.getArguments().getString("appEditorReplay")=="true")
         val context=instrumentation.targetContext;val prefs=AppPrefs(context)
