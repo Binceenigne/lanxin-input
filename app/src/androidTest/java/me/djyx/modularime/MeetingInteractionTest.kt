@@ -29,6 +29,7 @@ import me.djyx.modularime.ime.AssistantDraft
 import me.djyx.modularime.ime.CommitController
 import me.djyx.modularime.ime.ModularImeService
 import me.djyx.modularime.speech.OfflineSpeech
+import me.djyx.modularime.speech.CloudSpeechProbe
 import me.djyx.modularime.ui.Feedback
 import me.djyx.modularime.ui.HoldVoiceOverlay
 import me.djyx.modularime.ui.KeyboardRoot
@@ -133,6 +134,27 @@ class MeetingInteractionTest {
             cleanupFailure?.let {if(originalFailure!=null)originalFailure.addSuppressed(it)else throw it}
         }
     }
+
+    private fun assertCloudCaptureBlocked(globalAllowed:Boolean,password:Boolean)=fixture {f->main {
+        val key="offline-cloud-fixture"
+        val config=CloudSpeechProbe.Config("https://dashscope.aliyuncs.com/compatible-mode/v1",key)
+        SecretStore(f.context).put("apiKey",key)
+        f.prefs.raw.edit().putString("apiBase",config.baseUrl).putString("cloudSpeechModel",config.model)
+            .putString("speechBackend","bailian").putString("cloudSpeechBinding",CloudSpeechProbe.binding(config))
+            .putBoolean("aiConsent",globalAllowed).putString("aiApps",f.context.packageName).commit()
+        if(password)f.editorType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        f.editor.setText("原文保留");f.editor.setSelection(f.editor.length())
+        var callbacks=0;var ended=0;var message=""
+        val result:(String,Boolean)->Unit={_,_->callbacks++}
+        val status:(String)->Unit={message=it};val level:(Float)->Unit={};val finish:()->Unit={ended++}
+        ModularImeService::class.java.declaredMethods.single {it.name=="startSpeech"}.apply {isAccessible=true}
+            .invoke(f.service,result,status,level,"auto",finish,false)
+        assertEquals(1,ended);assertEquals(0,callbacks);assertTrue(message.contains("授权"))
+        assertNull("A blocked field must not create a socket/recorder",field<Any?>(f.service,"cloudSpeech"))
+        assertEquals("原文保留",f.editor.text.toString())
+    }}
+    @Test fun cloudVoiceCannotCreateARecorderWhenGlobalNetworkConsentIsOff()=assertCloudCaptureBlocked(false,false)
+    @Test fun cloudVoiceCannotCreateARecorderInAPasswordFieldEvenWithConsent()=assertCloudCaptureBlocked(true,true)
     private fun resetRime(context:Context){
         val done=CountDownLatch(1);val outcome=AtomicReference<Result<Unit>>()
         RimeEngine.withIsolatedRuntimeForTest(context,{Unit}){outcome.set(it);done.countDown()}

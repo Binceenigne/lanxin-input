@@ -27,7 +27,10 @@ export interface NativeState {
     bytesDownloaded?: number; bytesTotal?: number; percent?: number; source?: string; current?: string; pauseNotice?: string; tasks?: ResourceTask[] }
   largeScreen?: boolean
   imeVisible?: boolean
-  apiTest?: {busy:boolean;status:string;success:boolean;revision:number;mode?:string;reason?:string;compatibility?:boolean}
+  apiTest?: {busy:boolean;status:string;success:boolean;revision:number;mode?:string;reason?:string;compatibility?:boolean;partialMode?:boolean;configSaved?:boolean}
+  cloudSpeechTest?: {busy:boolean;status:string;success:boolean;revision:number}
+  cloudSpeechSupported?: boolean
+  cloudSpeechConfigured?: boolean
   nativeTour?: {active:boolean;feature:string;status:string;stepIndex?:number;stepCount?:number;completed?:boolean}
   ink: Record<string, boolean>
   inkDownloading: string[]
@@ -72,7 +75,8 @@ export const defaults: Record<string, PrefValue> = {
   gapDp: 2, bottomMargin: 16, bottomIconSize: 28, bottomHeight: 54, clipboardHistory: true, imageOpacity: 60, haptic: true, vibrationPolicy: 'follow_dnd', vibrationMs: 0,
   amplitude: 80, sound: false, volume: 25, flick: true, longPressHints: true, flickDp: 16,
   animations: true, flickMap: '', aiConsent: false,
-  apiBase: '', fimBaseUrl: '', aiCompatibility: false, model: '', aiApps: '', aiDelay: 500, excludedApps: '', private: false,
+  apiBase: '', fimBaseUrl: '', aiCompletionMode:'chat', aiCompatibility: true, aiPartialMode: false, model: '', aiApps: '', aiDelay: 500, excludedApps: '', private: false,
+  speechBackend:'local', cloudSpeechModel:'qwen3-asr-flash-realtime', speechLively:false, speechExpressionStyle:'emoji',
   aiPreviewMode: 'composing', aiInline: false, aiInputMode: false, aiProofread: false, aiWake: false, aiWakeWord: '小蓝',
   aiInlineDelay: 500, aiSpellDelay: 1000, aiWriteVariants: 1, aiKeywords: '', aiKeywordReview: false,
   aiWakeRules: '[{"word":"小蓝","action":"panel","enabled":true},{"word":"小兰","action":"panel","enabled":true},{"word":"写作","action":"write","enabled":true},{"word":"回复","action":"reply","enabled":true}]',
@@ -116,7 +120,7 @@ export const allResourcesReady = computed(() => {
 })
 // A prepared dictionary can type while the complete mandatory resource bundle downloads.
 export const basicInputReady = computed(() => !!state.value?.resources.rime)
-export const speechReady = computed(() => !!state.value?.resources.speech)
+export const speechReady = computed(() => prefs.speechBackend==='bailian'?!!state.value?.cloudSpeechConfigured:!!state.value?.resources.speech)
 export const handwritingReady = computed(() => !!state.value?.ink['zh-Hans'])
 
 window.onNativeState = next => {

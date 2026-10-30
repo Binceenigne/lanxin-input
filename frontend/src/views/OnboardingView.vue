@@ -15,7 +15,9 @@ import FeatureTour from '../components/FeatureTour.vue'
 import TouchpadSettings from '../components/TouchpadSettings.vue'
 import Control from '../components/SettingControl.vue'
 import HelpTip from '../components/HelpTip.vue'
-import ToggleRow from '../components/ToggleRow.vue'
+import CompletionModePicker from '../components/CompletionModePicker.vue'
+import SpeechSettings from '../components/SpeechSettings.vue'
+import LivelySpeechSettings from '../components/LivelySpeechSettings.vue'
 import { acceptSettingsTextDraft,changeSettingsTextDraft,createSettingsTextDraft,focusSettingsTextDraft,syncSettingsTextDraft } from '../settings-draft'
 import '../onboarding.css'
 const page=ref<SetupPage>(ui.onboardingStep===1?'enable':'welcome'),direction=ref('forward'),privacyOpen=ref(false),consent=ref(false),apiKey=ref(''),showKey=ref(false),testRevision=ref(-1),tested=ref(false),testRequested=ref(false)
@@ -27,7 +29,8 @@ function connectionEditing(key:ConnectionKey,focused:boolean){focusSettingsTextD
 const apiBase=computed({get:()=>connectionDrafts.apiBase.value,set:value=>changeConnectionField('apiBase',value)})
 const apiModel=computed({get:()=>connectionDrafts.model.value,set:value=>changeConnectionField('model',value)})
 const fimBase=computed({get:()=>connectionDrafts.fimBaseUrl.value,set:value=>changeConnectionField('fimBaseUrl',value)})
-const apiCompatibility=ref(!!prefs.aiCompatibility),compatibilityDirty=ref(false)
+const apiConnected=ref(false)
+const setupConditions=computed(()=>({apiBound:apiConnected.value,bailian:!!state.value?.cloudSpeechSupported,cloudSpeech:prefs.speechBackend==='bailian'&&!!state.value?.cloudSpeechConfigured}))
 const betaPending=ref(false),betaBase=ref(''),betaModel=ref('')
 const largeScreen=computed(()=>state.value?.largeScreen??window.matchMedia('(min-width: 840px)').matches)
 const chapter=computed(()=>chapterFor(page.value)),hero=computed(()=>page.value==='welcome')
@@ -38,8 +41,11 @@ const copy:Record<SetupPage,[string,string,string,string,string,string]>={
  enable:['ANDROID / ENABLE','启用','蓝心输入法','将蓝心添加到 Android 可用输入法列表。','前往系统启用','keyboard'],
  select:['ANDROID / SELECT','把键盘','切换到蓝心','在系统输入法选择器中选择蓝心。返回后会自动继续。','选择蓝心输入法','hand'],
  'api-question':['AI / YOUR CHOICE','你有可用的','API Key 吗？','API Key 是模型服务商提供的密钥。现在没有，也可以先使用完整的本机输入。','我有，开始配置','key'],
- 'api-config':['AI / CONNECT','连接你的','模型服务','加密保存后优先检测 FIM，不支持时自动验证兼容连接。','连接成功，下一步','globe'],
+ 'api-config':['AI / CONNECT','连接你的','模型服务','加密保存后只测试默认 Chat；增强接口在下一步手动选择。','连接成功，下一步','globe'],
  'ai-enable':['AI / PERMISSION','接下来，','由你开启 AI','连接测试已完成。总授权和每个应用的许可仍由你掌握。','了解具体功能','shield'],
+ 'completion-interface':['AI / INTERFACE','补全接口，','自己选择。','默认 Chat。只测试你点选的接口，成功才保存；也可直接继续。','下一步','globe'],
+ 'speech-backend':['VOICE / YOUR CHOICE','语音方式，','按需选择。','默认本地。云语音需要主动检测，实际录音仍受联网与应用授权。','下一步','mic'],
+ 'speech-lively':['VOICE / EXPRESSION','给语气，','一点表情。','仅在已验证的千问云语音中使用。默认关闭，先看本地示例再决定。','下一步','sparkles'],
  completion:['AI / COMPLETION','顺着思路，','输入补全。','已有文字后的续写建议，可以采用、刷新或舍弃。','下一项：拼写建议','pen'],
  spelling:['AI / SPELLING','停顿一下，','看看拼写建议。','拼音与手写的云端建议，和本地候选各有自己的位置。','下一项：智能联想','sparkles'],
  prediction:['AI / PREDICTION','写完这句，','接住下一句。','文字真正上屏后，智能联想可以给出下一小段表达。','认识 AI 键','text'],
@@ -57,30 +63,31 @@ const copy:Record<SetupPage,[string,string,string,string,string,string]>={
 const info=computed(()=>copy[page.value]),appearance=computed(()=>chapter.value===3&&!hero.value&&page.value!=='complete'),tourKind=computed(()=>['completion','spelling','prediction','assistant'].includes(page.value)?page.value:'')
 const canFinish=computed(()=>onboardingCanFinish(allResourcesReady.value,!!state.value?.enabled,!!state.value?.selected))
 const canTestApi=computed(()=>native.value&&!state.value?.apiTest?.busy&&aiBindingConfigured(apiBase.value,apiModel.value,betaPending.value||!!apiKey.value.trim()||!!state.value?.apiKeyConfigured,fimBase.value))
-const nextDisabled=computed(()=>!native.value||(page.value==='api-config'&&!tested.value)||(page.value==='resources'&&!state.value?.onboarded&&!state.value?.resources.consented&&!allResourcesReady.value)||(page.value==='complete'&&!canFinish.value))
+const nextDisabled=computed(()=>!native.value||(page.value==='api-config'&&!tested.value)||(page.value==='completion-interface'&&!!state.value?.apiTest?.busy)||(page.value==='speech-backend'&&!!state.value?.cloudSpeechTest?.busy)||(page.value==='resources'&&!state.value?.onboarded&&!state.value?.resources.consented&&!allResourcesReady.value)||(page.value==='complete'&&!canFinish.value))
 const stage=ref<HTMLElement|null>(null)
 const resourceReturn=ref<SetupPage|null>(null)
 let apiAdvance:ReturnType<typeof setTimeout>|undefined
 let handledTestRevision=-1
 function cancelApiAdvance(){clearTimeout(apiAdvance);apiAdvance=undefined}
-function go(value:SetupPage){if(value===page.value)return;cancelApiAdvance();direction.value=setupPages.indexOf(value)<setupPages.indexOf(page.value)?'back':'forward';if(page.value==='resources')resourceReturn.value=null;page.value=value;ui.onboardingStep=chapterFor(value);furthest.value=Math.max(furthest.value,chapterFor(value));if(stage.value)stage.value.scrollTop=0}
+function go(value:SetupPage){if(value===page.value)return;cancelApiAdvance();direction.value=setupPages.indexOf(value)<setupPages.indexOf(page.value)?'back':'forward';if(page.value==='resources')resourceReturn.value=null;if(page.value==='api-config')testRequested.value=false;page.value=value;ui.onboardingStep=chapterFor(value);furthest.value=Math.max(furthest.value,chapterFor(value));if(stage.value)stage.value.scrollTop=0}
 function showResourceProgress(){resourceReturn.value=page.value;go('resources')}
+function skipApi(){apiConnected.value=false;go('textures')}
 function next(){
  if(page.value==='welcome'){privacyOpen.value=true;return}
  if(page.value==='resources'&&resourceReturn.value){go(resourceReturn.value);return}
  if(page.value==='enable'&&!state.value?.enabled){send('enable');return}
  if(page.value==='select'&&!state.value?.selected){send('select');return}
  if(page.value==='complete'){if(state.value?.onboarded){ui.onboardingOpen=false;navigate('home');ui.completionReveal++}else send('finishOnboarding');return}
- go(adjacentSetupPage(page.value,1,largeScreen.value))
+ go(adjacentSetupPage(page.value,1,largeScreen.value,setupConditions.value))
 }
-function back(){if(closeActiveModal())return;if(page.value==='resources'&&resourceReturn.value){go(resourceReturn.value);return}if(page.value==='welcome'){if(state.value?.onboarded)ui.onboardingOpen=false;else send('close');return}go(adjacentSetupPage(page.value,-1,largeScreen.value))}
+function back(){if(closeActiveModal())return;if(page.value==='resources'&&resourceReturn.value){go(resourceReturn.value);return}if(page.value==='welcome'){if(state.value?.onboarded)ui.onboardingOpen=false;else send('close');return}go(adjacentSetupPage(page.value,-1,largeScreen.value,setupConditions.value))}
 function agree(){privacyOpen.value=false;go('resources')}
 function testApi(){
  if(!canTestApi.value)return
  let model:string,base:string,fimBaseUrl:string
  try{model=normalizedModelId(apiModel.value);base=normalizedServiceBase(apiBase.value);fimBaseUrl=normalizedServiceBase(fimBase.value,true)}catch(error){announce(error instanceof Error?error.message:'服务配置无效');return}
  cancelApiAdvance();testRevision.value=state.value?.apiTest?.revision??-1;tested.value=false;testRequested.value=true
- if(send('saveAndTestApi',{key:apiKey.value,base,model,fimBaseUrl,compatibility:apiCompatibility.value,useBeta:betaPending.value})){apiKey.value='';showKey.value=false;betaPending.value=false}
+ if(send('saveAndTestApi',{key:apiKey.value,base,model,fimBaseUrl,useBeta:betaPending.value})){apiKey.value='';showKey.value=false;betaPending.value=false}
 }
 let touchY=0,touchX=0
 function swipeStart(event:TouchEvent){const touch=event.changedTouches[0];if(touch){touchY=touch.clientY;touchX=touch.clientX}}
@@ -91,7 +98,7 @@ watch(()=>state.value?.apiTest,test=>{
  if(apiAdvance&&(!test||test.revision!==handledTestRevision||test.busy||!test.success))cancelApiAdvance()
  if(!testRequested.value||!test||test.revision<=testRevision.value||test.busy)return
  tested.value=test.success
- if(test.success){apiCompatibility.value=!!test.compatibility;compatibilityDirty.value=false;connectionKeys.forEach(key=>acceptSettingsTextDraft(connectionDrafts[key],prefs[key]))}
+ if(test.success){apiConnected.value=true;connectionKeys.forEach(key=>acceptSettingsTextDraft(connectionDrafts[key],prefs[key]))}
  if(!test.success||test.revision===handledTestRevision)return
  handledTestRevision=test.revision
  if(page.value!=='api-config')return
@@ -99,11 +106,9 @@ watch(()=>state.value?.apiTest,test=>{
  apiAdvance=setTimeout(()=>{apiAdvance=undefined;const current=state.value?.apiTest;if(page.value==='api-config'&&testRequested.value&&current?.revision===revision&&current.success&&!current.busy)go('ai-enable')},650)
 },{deep:true})
 function clearConnectionTest(){cancelApiAdvance();tested.value=false;testRequested.value=false;if(state.value?.apiTest?.busy)send('cancelAi')}
-function changedConnection(){apiCompatibility.value=false;compatibilityDirty.value=true;if(betaPending.value&&(apiBase.value.trim().replace(/\/$/,'')!==betaBase.value||apiModel.value.trim()!==betaModel.value))betaPending.value=false;clearConnectionTest()}
-function chooseCompatibility(value:boolean){apiCompatibility.value=value;compatibilityDirty.value=true;clearConnectionTest()}
+function changedConnection(){apiConnected.value=false;if(betaPending.value&&(apiBase.value.trim().replace(/\/$/,'')!==betaBase.value||apiModel.value.trim()!==betaModel.value))betaPending.value=false;clearConnectionTest()}
 watch(()=>connectionKeys.map(key=>prefs[key]),values=>{connectionKeys.forEach((key,index)=>syncSettingsTextDraft(connectionDrafts[key],values[index]))},{immediate:true,flush:'sync'})
-watch(()=>prefs.aiCompatibility,value=>{if(!compatibilityDirty.value&&!testRequested.value)apiCompatibility.value=!!value})
-watch(apiKey,value=>{if(value.trim()){apiCompatibility.value=false;compatibilityDirty.value=true;betaPending.value=false;clearConnectionTest();if(page.value==='api-config'&&value.trim()==='ddjjyyxx')send('betaEnrollment',{code:value.trim()})}})
+watch(apiKey,value=>{if(value.trim()){apiConnected.value=false;betaPending.value=false;clearConnectionTest();if(page.value==='api-config'&&value.trim()==='ddjjyyxx')send('betaEnrollment',{code:value.trim()})}})
 function betaEnrollment(value:{accepted:boolean;base?:string;model?:string}){if(page.value!=='api-config')return;apiKey.value='';if(!value.accepted||!value.base||!value.model){announce('此安装包未提供内测配置');return}betaBase.value=value.base;betaModel.value=value.model;apiBase.value=value.base;apiModel.value=value.model;betaPending.value=true;announce('内测配置已填入，点击保存并测试连接')}
 const previousBeta=window.onBetaEnrollment
 watch(appearance,enabled=>{if(native.value)send('appearancePreview',{enabled})})
@@ -123,19 +128,21 @@ onBeforeUnmount(()=>{if(window.onBetaEnrollment===betaEnrollment)window.onBetaEn
     <div v-else class="setup-content">
      <ResourceOverview v-if="page==='resources'" onboarding/>
      <div v-else-if="page==='enable'||page==='select'" class="setup-system"><span class="setup-system-icon"><UiIcon :name="info[5]" :size="42"/></span><span class="tag">{{ page==='enable'?(state?.enabled?'已启用':'等待系统确认'):(state?.selected?'已选择':'等待系统确认') }}</span><p>设置状态直接读取 Android。完成后返回蓝心，这一步会自动向前。</p><button class="button primary" :disabled="!native" @click="next">{{ info[4] }}<UiIcon name="arrow-up-right" :size="17"/></button><p class="footnote">启用输入法不会自动开启云端 AI。</p></div>
-     <div v-else-if="page==='api-question'" class="setup-api-question"><button class="setup-choice" :disabled="!native" @click="go('api-config')"><UiIcon name="key" :size="26"/><span><strong>我有 API Key</strong><small>配置服务地址，保存并测试连接</small></span><UiIcon name="arrow-right" :size="18"/></button><button class="setup-choice" :disabled="!native" @click="go('textures')"><UiIcon name="keyboard" :size="26"/><span><strong>暂时没有，稍后设置</strong><small>先体验本机输入、语音与手写</small></span><UiIcon name="arrow-right" :size="18"/></button><p class="footnote">之后可在「设置 → 大模型服务」完成配置。</p></div>
+     <div v-else-if="page==='api-question'" class="setup-api-question"><button class="setup-choice" :disabled="!native" @click="go('api-config')"><UiIcon name="key" :size="26"/><span><strong>我有 API Key</strong><small>配置服务地址，保存并测试连接</small></span><UiIcon name="arrow-right" :size="18"/></button><button class="setup-choice" :disabled="!native" @click="skipApi"><UiIcon name="keyboard" :size="26"/><span><strong>暂时没有，稍后设置</strong><small>先体验本机输入、语音与手写</small></span><UiIcon name="arrow-right" :size="18"/></button><p class="footnote">之后可在「设置 → 大模型服务」完成配置。</p></div>
      <template v-else-if="page==='api-config'"><div class="card setup-api-form">
-      <div class="setup-form-heading"><h2>模型服务</h2><HelpTip title="配置模型服务" detail="输入补全与拼写建议默认 FIM 优先；写作、图像等请求仍走 Chat Completions。" :steps="['填写 HTTPS 主地址和模型 ID；独立 FIM 地址可选，留空共用主地址。','粘贴密钥，或使用已加密保存的密钥。','点击保存并测试才主动探测；FIM 不可用时验证 Chat 并显示兼容原因。']"/></div>
+      <div class="setup-form-heading"><h2>模型服务</h2><HelpTip title="配置模型服务" detail="绑定只测试默认 Chat，不会自动改选其他接口。成功后可独立手选 FIM 或百炼前缀续写。" :steps="['填写 HTTPS 主地址和模型 ID；独立 FIM 地址可选。','粘贴密钥，或使用已加密保存的密钥。','点击保存并测试默认 Chat；接口选项每次只测试所选项，成功才保存。']"/></div>
       <label for="setup-api-base">HTTPS 服务地址</label><input id="setup-api-base" v-model="apiBase" @focus="connectionEditing('apiBase',true)" @blur="connectionEditing('apiBase',false)" :disabled="!native||state?.apiTest?.busy" type="url" maxlength="2048" placeholder="https://你的服务地址/v1" autocomplete="off" spellcheck="false">
       <label for="setup-api-model">模型 ID</label><input id="setup-api-model" v-model="apiModel" @focus="connectionEditing('model',true)" @blur="connectionEditing('model',false)" :disabled="!native||state?.apiTest?.busy" maxlength="160" placeholder="按服务商提供的模型 ID 填写" autocomplete="off" autocapitalize="off" spellcheck="false">
       <label for="setup-fim-base">FIM 服务地址（可选）</label><input id="setup-fim-base" v-model="fimBase" @focus="connectionEditing('fimBaseUrl',true)" @blur="connectionEditing('fimBaseUrl',false)" :disabled="!native||state?.apiTest?.busy" type="url" maxlength="2048" placeholder="留空使用主服务地址" autocomplete="off" spellcheck="false">
       <p class="setting-detail">服务地址只接受 HTTPS，不含账号、查询参数或片段；主地址与 FIM 地址均不进入备份。</p>
-      <ToggleRow label="兼容模式（Chat Completions）" description="关闭时先检测 FIM，不可用再验证兼容连接；开启后直接验证 Chat。" :model-value="apiCompatibility" :disabled="!native||!!state?.apiTest?.busy" @update:model-value="chooseCompatibility"/>
       <label for="setup-api-key">API Key<span class="key-status">{{ betaPending?'内测密钥已填入':state?.apiKeyConfigured?'已加密保存，可直接重测':'等待配置' }}</span></label><div class="key-input"><input id="setup-api-key" v-model="apiKey" :type="showKey?'text':'password'" :disabled="!native||state?.apiTest?.busy" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8192" :placeholder="betaPending?'内测密钥已填入，保存后加密':state?.apiKeyConfigured?'留空使用已保存的密钥':'粘贴密钥，或输入内测码'"><button class="text-button" @click="showKey=!showKey">{{ showKey?'隐藏':'显示' }}</button></div>
       <p class="setting-detail">密钥由 Android Keystore 加密，不回传网页、不进入备份。此按钮只发出固定合成探测；蓝心默认获得自用许可，总授权在下一步决定。</p>
       <button class="button primary" :disabled="!canTestApi" @click="testApi"><UiIcon :name="tested?'check':'globe'" :size="17"/>{{ state?.apiTest?.busy?'正在真实测试…':tested?'连接成功，重新测试':'保存并测试连接' }}</button><p v-if="state?.apiTest?.status" class="setup-test-result" :class="{success:tested}" role="status">{{ state.apiTest.status }}</p>
-     </div><button class="text-button" @click="go('textures')">暂时跳过 AI 配置<UiIcon name="arrow-right" :size="16"/></button></template>
+     </div><button class="text-button" @click="skipApi">暂时跳过 AI 配置<UiIcon name="arrow-right" :size="16"/></button></template>
      <template v-else-if="page==='ai-enable'"><p v-if="state?.apiTest?.success" class="setup-test-result success" role="status">{{ state.apiTest.status }}</p><div class="card settings-list"><Control name="aiConsent" label="允许云端 AI" detail="蓝心配置后默认允许自用；其他应用仍须逐个授权，总授权由你开启。"/></div><div class="setup-boundary"><UiIcon name="shield" :size="21"/><p>密码、数字、验证码、私密与禁止学习字段始终拦截。没有输入、按键或音频日志。应用授权可在设置中逐个选择。</p></div></template>
+     <CompletionModePicker v-else-if="page==='completion-interface'"/>
+     <SpeechSettings v-else-if="page==='speech-backend'" :show-lively="false"/>
+     <LivelySpeechSettings v-else-if="page==='speech-lively'"/>
      <template v-else-if="tourKind"><FeatureTour :kind="tourKind" inline/><div class="card settings-list"><Control v-if="page==='completion'" name="aiInputMode" label="开启输入补全" detail="仍需云端总授权与当前应用许可。"/><Control v-else-if="page==='spelling'" name="aiProofread" label="开启拼写建议" detail="停顿后生成，点按才采用。"/><Control v-else-if="page==='prediction'" name="aiInline" label="开启智能联想" detail="文字上屏后生成，点按才采用。"/><Control v-else name="aiWake" label="允许关键词唤醒" detail="拼音与手写需点带星候选；主动语音以“小蓝/小兰”开头时进入写作。"/></div></template>
      <template v-else-if="page==='accessibility'"><div class="setup-accessibility card"><UiIcon name="scan" :size="34"/><h2>蓝心 · 主动截图回复</h2><p>在系统无障碍中开启后，点击截屏回复才截取一张画面。服务不读取界面文字节点、不监听按键，也不持续录屏。</p><span class="tag">{{ state?.accessibilityCaptureReady?'服务已连接':'当前使用系统逐次确认' }}</span><button class="button secondary" :disabled="!native||!state?.accessibilityCaptureSupported" @click="send('openAccessibilityCapture')">{{ state?.accessibilityCaptureReady?'管理无障碍截图':'前往系统开启（可选）' }}<UiIcon name="arrow-up-right" :size="17"/></button><p class="footnote">{{ state?.accessibilityCaptureSupported?'不开启也能使用系统截图确认。':'此能力需要 Android 11 或更高版本。' }}</p></div></template>
      <template v-else-if="page==='size'"><button class="setup-choice" :disabled="!native" @click="send('appearanceAction',{tool:'resize'})"><UiIcon name="resize" :size="26"/><span><strong>调整真实键盘大小</strong><small>打开拖动调节层；上下左右都可调整</small></span><UiIcon name="arrow-right" :size="18"/></button><Control name="fontScale" label="按键字号" kind="range" :min="75" :max="125" unit="%"/></template>

@@ -359,6 +359,7 @@ class AppEditorConnectionTest {
         val enrollment=if(liveProvider)BetaEnrollment.load(context)else null
         if(liveProvider)assumeTrue("This build has no locally supplied beta configuration",enrollment!=null)
         val apiBase=enrollment?.base?:"https://fixture.invalid/v1";val model=enrollment?.model?:"fixture-model"
+        val partialReplay=liveProvider&&InstrumentationRegistry.getArguments().getString("betaPartialReplay")=="true"
         val keys=setOf("onboardingVersion","aiConsent","learning","mode","englishWordMode")
         val saved=prefs.raw.all.filterKeys {it in keys};val missing=keys-saved.keys
         val fixturePrefix="completion-web-${UUID.randomUUID()}-";val fixtureNames=mutableSetOf<String>()
@@ -400,7 +401,8 @@ class AppEditorConnectionTest {
                 val fixturePrefs=AppPrefs(isolated)
                 check(fixturePrefs.raw.edit().putBoolean("aiConsent",true).putString("aiApps",context.packageName)
                     .putBoolean("aiInputMode",true).putInt("aiDelay",200).putString("apiBase",apiBase)
-                    .putString("model",model).commit())
+                    .putString("model",model).putBoolean("aiCompatibility",!partialReplay)
+                    .putBoolean("aiPartialMode",partialReplay).putString("aiCompletionMode",if(partialReplay)"partial"else"chat").commit())
                 val fixtureSecrets=SecretStore(isolated).apply {put("apiKey",enrollment?.credential(apiBase,model)?:"local-test-fixture")}
                 putField(service,"prefs",fixturePrefs);putField(service,"secrets",fixtureSecrets);putField(service,"completion",client)
                 requestConnection=service.currentInputConnection

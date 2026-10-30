@@ -4,6 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiModelPreferencesTest {
+    @Test fun onlyThreeExplicitCompletionModesCanBeSaved(){
+        assertEquals("chat",AiPreferences.DEFAULT_COMPLETION_MODE)
+        for(mode in listOf("chat","fim","partial"))assertEquals(mode,AiPreferences.validateCompletionMode(mode))
+        for(mode in listOf("","automatic","compatibility","CHAT"))assertThrows(IllegalArgumentException::class.java){AiPreferences.validateCompletionMode(mode)}
+    }
     @Test fun serviceAddressesShareTheHttpsOnlyCredentialFreeBoundary(){
         assertEquals("https://provider.example/fim/v1",AiPreferences.validateBaseUrl("  https://provider.example/fim/v1///  "))
         assertEquals("",AiPreferences.validateBaseUrl("  ",allowEmpty=true))

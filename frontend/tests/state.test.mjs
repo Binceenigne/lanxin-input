@@ -45,6 +45,18 @@ test('dictionary readiness releases basic input while the mandatory bundle is un
   state.value.resources.rime = false
   assert.equal(basicInputReady.value, false)
 })
+test('cloud speech readiness requires a verified selected backend without completing local model setup',()=>{
+ prefs.speechBackend='bailian'
+ state.value={...base(),resources:{...base().resources,speech:false},cloudSpeechConfigured:false}
+ assert.equal(speechReady.value,false)
+ state.value.cloudSpeechConfigured=true
+ assert.equal(speechReady.value,true)
+ assert.equal(allResourcesReady.value,false)
+ prefs.speechBackend='local'
+ assert.equal(speechReady.value,false)
+ state.value.resources.speech=true
+ assert.equal(speechReady.value,true)
+})
 
 test('mandatory English handwriting cannot be omitted by an empty requested-language list',()=>{
   state.value={...base(),requiredInk:[],ink:{'zh-Hans':true},resources:{...base().resources,allReady:true}}
@@ -83,7 +95,13 @@ test('offline defaults and native preference contract are preserved', () => {
   for (const flag of ['aiInline', 'aiInputMode', 'aiProofread', 'aiWake', 'aiKeywordReview']) assert.equal(defaults[flag], false)
   assert.equal(defaults.apiBase, '')
   assert.equal(defaults.fimBaseUrl, '')
-  assert.equal(defaults.aiCompatibility, false)
+  assert.equal(defaults.aiCompletionMode, 'chat')
+  assert.equal(defaults.aiCompatibility, true)
+  assert.equal(defaults.aiPartialMode, false)
+  assert.equal(defaults.speechBackend,'local')
+  assert.equal(defaults.cloudSpeechModel,'qwen3-asr-flash-realtime')
+  assert.equal(defaults.speechLively,false)
+  assert.equal(defaults.speechExpressionStyle,'emoji')
   assert.equal(defaults.model, '')
   assert.equal(defaults.aiWakeWord, '小蓝')
   assert.equal(defaults.aiPreviewMode, 'composing')

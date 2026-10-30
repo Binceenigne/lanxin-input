@@ -25,8 +25,10 @@ class FimTransportTest {
     private val transports=mutableListOf<OkHttpClient>()
     private val calls=Collections.synchronizedList(mutableListOf<Call>())
     private val origins=Collections.synchronizedList(mutableListOf<String>())
-    private val config=CompletionClient.Config("https://chat.fixture.example/v1","local-fim-fixture","fixture-model")
+    private val config=CompletionClient.Config("https://chat.fixture.example/v1","local-fim-fixture","fixture-model",compatibility=false)
     private val complete=CompletionClient.Work("hello","",CompletionClient.Task.COMPLETE,"en",maxChars=100)
+    private val partialConfig get()=config.copy(baseUrl="https://workspace.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
+        model="qwen3.7-flash",partialMode=true)
     @Before fun start(){server=MockWebServer();server.start()}
     @After fun close(){clients.forEach {it.close()};server.shutdown()}
     private fun client(dispatch:(()->Unit)->Unit={it()}):CompletionClient {
@@ -55,13 +57,14 @@ class FimTransportTest {
         fun emit(event:CompletionClient.Event){events.add(event);if(event is CompletionClient.Event.Error||event is CompletionClient.Event.Text&&event.done)ended.countDown()}
         fun terminal():CompletionClient.Event {assertTrue("No terminal HTTP event",ended.await(5,TimeUnit.SECONDS));return events.last()}
     }
-    private fun probe(engine:CompletionClient=client(),value:CompletionClient.Config=config):CompletionClient.BindingProbe {
+    private fun probe(engine:CompletionClient=client(),value:CompletionClient.Config=config,mode:String?=null):CompletionClient.BindingProbe {
         val result=AtomicReference<CompletionClient.BindingProbe>();val done=CountDownLatch(1)
-        engine.probeBinding(value){result.set(it);done.countDown()}
+        val receive:(CompletionClient.BindingProbe)->Unit={result.set(it);done.countDown()}
+        if(mode==null)engine.probeBinding(value,receive)else engine.probeMode(value,mode,receive)
         assertTrue("No binding result",done.await(5,TimeUnit.SECONDS));return result.get()
     }
 
-    @Test fun defaultCompletionUsesRealPromptSuffixWireAndTextChunks(){
+    @Test fun explicitlySelectedFimUsesRealPromptSuffixWireAndTextChunks(){
         assertFalse(config.compatibility)
         server.enqueue(stream(frame(" ")+frame("there")+frame(finish="stop")+"data: [DONE]\n\n"))
         val result=Recorder();client().request(config,CompletionClient.Query(SessionStamp(1,1),"hello","","en"),result::emit)
@@ -72,6 +75,45 @@ class FimTransportTest {
         assertEquals("fixture-model",body.getString("model"));assertTrue(body.getBoolean("stream"))
         assertFalse(body.has("messages"));assertFalse(body.has("prefix"));assertFalse(body.has("thinking"))
         assertTrue(result.events.filterIsInstance<CompletionClient.Event.Text>().none {"reasoning" in it.text})
+    }
+    @Test fun defaultConfigurationAndLegacyBindingEntryPointUseOnlyChat(){
+        val value=CompletionClient.Config(config.baseUrl,config.key,config.model)
+        assertTrue(value.compatibility);assertFalse(value.partialMode)
+        val engine=client();server.enqueue(success(" there",chat=true));val completion=Recorder()
+        engine.requestWork(value,complete,completion::emit)
+        assertEquals(CompletionClient.Event.Text(" there",true),completion.terminal())
+        val first=server.takeRequest(1,TimeUnit.SECONDS)!!;assertEquals("/v1/chat/completions",first.path)
+        assertFalse(JSONObject(first.body.readUtf8()).has("prompt"))
+        server.enqueue(success("OK",chat=true));val binding=probe(engine,value)
+        assertTrue(binding.success);assertTrue(binding.compatibility);assertEquals("chat",binding.mode)
+        assertEquals("/v1/chat/completions",server.takeRequest(1,TimeUnit.SECONDS)!!.path);assertEquals(2,server.requestCount)
+    }
+    @Test fun probeModeValidatesOnlyTheChosenWireRegardlessOfPreviouslySavedFlags(){
+        val engine=client();val previous=partialConfig.copy(compatibility=true,partialMode=true,fimBaseUrl="https://fim.fixture.example/edge")
+        for((index,mode) in listOf("chat","fim","partial").withIndex()){
+            server.enqueue(when(mode){"chat"->success("OK",chat=true);"fim"->success("1");else->success("2",chat=true)})
+            val result=probe(engine,previous,mode)
+            assertTrue(result.success);assertEquals(mode,result.mode);assertEquals(mode=="chat",result.compatibility)
+            val request=server.takeRequest(1,TimeUnit.SECONDS)!!;val body=JSONObject(request.body.readUtf8())
+            if(mode=="fim"){
+                assertEquals("/edge/completions",request.path);assertTrue(body.has("prompt"));assertTrue(body.has("suffix"))
+            }else {
+                assertEquals("/compatible-mode/v1/chat/completions",request.path)
+                val messages=body.getJSONArray("messages");val last=messages.getJSONObject(messages.length()-1)
+                assertEquals(mode=="partial",last.optBoolean("partial",false))
+                assertEquals(if(mode=="partial")"assistant"else"user",last.getString("role"))
+            }
+            assertEquals(index+1,server.requestCount)
+        }
+        assertTrue(previous.compatibility);assertTrue(previous.partialMode)
+    }
+    @Test fun invalidProbeChoicesAreRejectedLocallyWithoutChangingThePreviousMode(){
+        val engine=client();val previous=partialConfig.copy(compatibility=true,partialMode=false)
+        for(mode in listOf("","auto","unknown")){
+            val result=probe(engine,previous,mode)
+            assertFalse(result.success);assertEquals("",result.mode);assertTrue(result.compatibility)
+        }
+        assertEquals(0,server.requestCount);assertTrue(previous.compatibility);assertFalse(previous.partialMode)
     }
     @Test fun spellingAndPhraseUseCompactFimPromptsAndFinalOnlySuggestions(){
         val engine=client()
@@ -158,29 +200,31 @@ class FimTransportTest {
         assertEquals(AiBindingProbe.FIM_SUFFIX,body.getString("suffix"));assertEquals(1,server.requestCount)
         assertFalse(result.reason.contains(config.key))
     }
-    @Test fun bindingFallsBackOnlyAfterFimFailureAndRequiresARealChatSuccess(){
+    @Test fun selectedFimFailureNeverSelectsAnotherProtocolOrExposesProviderBodies(){
         server.enqueue(MockResponse().setResponseCode(404).setBody("private provider response"))
-        server.enqueue(success("OK",chat=true))
-        val result=probe(value=config.copy(fimBaseUrl="https://fim.fixture.example/edge"))
-        assertTrue(result.success);assertTrue(result.compatibility);assertEquals("chat",result.mode)
+        val result=probe(value=config.copy(fimBaseUrl="https://fim.fixture.example/edge"),mode="fim")
+        assertFalse(result.success);assertFalse(result.compatibility);assertEquals("",result.mode)
         assertTrue(result.reason.contains("404"));assertFalse(result.reason.contains("private provider"))
         assertFalse(result.reason.contains(config.key));assertEquals("/edge/completions",server.takeRequest(1,TimeUnit.SECONDS)!!.path)
-        assertEquals("/v1/chat/completions",server.takeRequest(1,TimeUnit.SECONDS)!!.path)
-        assertEquals(listOf("fim.fixture.example","chat.fixture.example"),origins)
+        assertEquals(listOf("fim.fixture.example"),origins);assertEquals(1,server.requestCount)
     }
     @Test fun wrongEmptyAndIncompleteFimAnswersNeverClaimFimSupport(){
         val engine=client()
         for(response in listOf(success("wrong"),success(""),stream(frame("1")+"data: [DONE]\n\n"))){
-            server.enqueue(response);server.enqueue(success("OK",chat=true))
-            val result=probe(engine);assertTrue(result.success);assertEquals("chat",result.mode);assertTrue(result.compatibility)
+            server.enqueue(response)
+            val result=probe(engine,mode="fim");assertFalse(result.success);assertEquals("",result.mode);assertFalse(result.compatibility)
         }
-        assertEquals(6,server.requestCount)
+        assertEquals(3,server.requestCount)
     }
-    @Test fun bothFailedBindingAttemptsCannotReportSuccessOrExposeResponseBodies(){
-        server.enqueue(MockResponse().setResponseCode(400).setBody("private fim detail"))
-        server.enqueue(MockResponse().setResponseCode(401).setBody("private chat detail"))
-        val result=probe();assertFalse(result.success);assertEquals("",result.mode);assertFalse(result.compatibility)
-        assertTrue(result.reason.contains("400"));assertTrue(result.reason.contains("401"));assertFalse(result.reason.contains("private"))
+    @Test fun eachSelectedProtocolFailureCannotReportSuccessOrTryAnotherInterface(){
+        val engine=client()
+        for((index,mode) in listOf("chat","fim","partial").withIndex()){
+            val code=400+index;server.enqueue(MockResponse().setResponseCode(code).setBody("private provider detail"))
+            val result=probe(engine,partialConfig,mode)
+            assertFalse(result.success);assertEquals("",result.mode);assertFalse(result.compatibility)
+            assertTrue(result.reason.contains(code.toString()));assertFalse(result.reason.contains("private"))
+            assertEquals(index+1,server.requestCount)
+        }
     }
     @Test fun explicitCompatibilityProbesOnlyChatAndAlsoValidatesItsFixedAnswer(){
         server.enqueue(success("not OK",chat=true));val result=probe(value=config.copy(compatibility=true,fimBaseUrl="http://invalid.example"))
@@ -218,32 +262,30 @@ class FimTransportTest {
         }
     }
     @Test fun dashscopeProbeDisablesChatThinkingAndNeverAddsThatFieldToFim(){
-        server.enqueue(success("wrong"));server.enqueue(success("OK",chat=true))
-        val result=probe(value=config.copy(baseUrl="https://workspace.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"))
+        val engine=client();val value=config.copy(baseUrl="https://workspace.cn-beijing.maas.aliyuncs.com/compatible-mode/v1")
+        server.enqueue(success("wrong"));assertFalse(probe(engine,value,"fim").success)
+        server.enqueue(success("OK",chat=true));val result=probe(engine,value,"chat")
         assertTrue(result.success);assertEquals("chat",result.mode)
         val fim=JSONObject(server.takeRequest(1,TimeUnit.SECONDS)!!.body.readUtf8())
         assertFalse(fim.has("enable_thinking"));assertFalse(fim.has("thinking"))
         val chat=JSONObject(server.takeRequest(1,TimeUnit.SECONDS)!!.body.readUtf8())
         assertFalse(chat.getBoolean("enable_thinking"));assertEquals("disabled",chat.getJSONObject("thinking").getString("type"))
     }
-    @Test fun cancellingFallbackActivelyCancelsChatAfterTheOldFimCallHasExited(){
+    @Test fun selectingAnotherProbeCancelsTheOldCallAndCancelStillStopsTheNewChatCall(){
         val engine=client()
-        server.enqueue(success("wrong"))
+        server.enqueue(success("1").setBodyDelay(2,TimeUnit.SECONDS))
         server.enqueue(success("OK",chat=true).setBodyDelay(2,TimeUnit.SECONDS))
+        val oldResults=Collections.synchronizedList(mutableListOf<CompletionClient.BindingProbe>())
         val results=Collections.synchronizedList(mutableListOf<CompletionClient.BindingProbe>())
-        engine.probeBinding(config,results::add)
-        assertNotNull(server.takeRequest(1,TimeUnit.SECONDS));assertNotNull(server.takeRequest(1,TimeUnit.SECONDS))
-        val old=calls.first();val chat=calls.last();assertNotSame(old,chat)
-        // A callback is removed from runningCalls only after its response finally
-        // returns. That older finally must not clear the replacement network call.
-        val dispatcher=transports.last().dispatcher;val deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(1)
-        while(dispatcher.runningCalls().contains(old)&&System.nanoTime()<deadline)Thread.sleep(5)
-        assertFalse("The old FIM callback did not exit",dispatcher.runningCalls().contains(old))
+        engine.probeMode(config,"fim",oldResults::add);assertNotNull(server.takeRequest(1,TimeUnit.SECONDS))
+        val old=calls.first();engine.probeMode(config,"chat",results::add)
+        assertTrue("A new user selection retained the old network request",old.isCanceled())
+        assertNotNull(server.takeRequest(1,TimeUnit.SECONDS));val chat=calls.last();assertNotSame(old,chat)
         assertFalse(chat.isCanceled());engine.cancel()
         assertTrue("Cancel forgot the real pending Chat transport",chat.isCanceled())
-        assertTrue(results.isEmpty())
+        assertTrue(results.isEmpty());assertTrue(oldResults.isEmpty())
     }
-    @Test fun cancellingProbePreventsItsPendingFallbackAndQueuedResult(){
+    @Test fun cancellingSelectedProbeSuppressesItsNetworkAndQueuedResult(){
         val engine=client();server.enqueue(MockResponse().setResponseCode(404).setHeadersDelay(300,TimeUnit.MILLISECONDS))
         val results=Collections.synchronizedList(mutableListOf<CompletionClient.BindingProbe>())
         engine.probeBinding(config,results::add);assertNotNull(server.takeRequest(1,TimeUnit.SECONDS));engine.cancel()
@@ -262,5 +304,134 @@ class FimTransportTest {
         val broken=Recorder();engine.requestWork(config,complete,broken::emit)
         assertTrue(broken.terminal() is CompletionClient.Event.Error);assertEquals(2,server.requestCount)
         assertTrue(origins.all {it=="chat.fixture.example"})
+    }
+    @Test fun partialCompletionUsesTheRealPrefixOnTheMainOriginAndAlwaysDisablesThinking(){
+        server.enqueue(success("ld",chat=true));val result=Recorder()
+        client().requestWork(partialConfig.copy(fimBaseUrl="https://fim.fixture.example/edge"),
+            complete.copy(context="hello ",input="wor",thinking="high",domainKeywords="固定术语"),result::emit)
+        assertEquals(CompletionClient.Event.Text("ld",true),result.terminal())
+        val request=server.takeRequest(1,TimeUnit.SECONDS)!!;assertEquals("/compatible-mode/v1/chat/completions",request.path)
+        val body=JSONObject(request.body.readUtf8());val messages=body.getJSONArray("messages")
+        assertEquals(3,messages.length());val last=messages.getJSONObject(2)
+        assertEquals("assistant",last.getString("role"));assertEquals("hello wor",last.getString("content"));assertTrue(last.getBoolean("partial"))
+        assertEquals("system",messages.getJSONObject(0).getString("role"));assertEquals("user",messages.getJSONObject(1).getString("role"))
+        assertTrue(messages.getJSONObject(0).getString("content").length<300)
+        assertEquals("固定术语",JSONObject(messages.getJSONObject(1).getString("content")).getString("domainKeywords"))
+        assertFalse(body.getBoolean("enable_thinking"));assertEquals("disabled",body.getJSONObject("thinking").getString("type"))
+        assertFalse(body.has("reasoning_effort"));assertFalse(body.has("prompt"));assertFalse(body.has("suffix"))
+        assertEquals(listOf("workspace.cn-beijing.maas.aliyuncs.com"),origins)
+    }
+    @Test fun partialSpellingAndPhraseUseCompactInstructionsDataAndFinalOnlyResultPrefixes(){
+        val engine=client();server.enqueue(success("生气",chat=true));val spelling=Recorder()
+        engine.requestWork(partialConfig,complete.copy(task=CompletionClient.Task.SPELL,language="zh",rawSpelling="shebgqi",
+            context="固定背景",input="本地首词",domainKeywords="固定术语"),spelling::emit)
+        assertEquals(listOf(CompletionClient.Event.Text("生气",true)),spelling.run {terminal();events})
+        val spell=JSONObject(server.takeRequest(1,TimeUnit.SECONDS)!!.body.readUtf8()).getJSONArray("messages")
+        assertEquals("词：",spell.getJSONObject(2).getString("content"));assertTrue(spell.getJSONObject(2).getBoolean("partial"))
+        val data=JSONObject(spell.getJSONObject(1).getString("content"))
+        assertEquals("shebgqi",data.getString("rawSpelling"));assertFalse(data.has("input"))
+        assertEquals("固定背景",data.getString("context"));assertEquals("固定术语",data.getString("domainKeywords"))
+        val system=spell.getJSONObject(0).getString("content")
+        assertTrue(system.contains("完整音节优先"));assertTrue(system.contains("相邻字母颠倒"));assertTrue(system.length<400)
+        server.enqueue(success("公园散步",chat=true));val phrase=Recorder()
+        engine.requestWork(partialConfig,complete.copy(task=CompletionClient.Task.PHRASE,context="今天想去",language="zh"),phrase::emit)
+        assertEquals(listOf(CompletionClient.Event.Text("公园散步",true)),phrase.run {terminal();events})
+        val predicted=JSONObject(server.takeRequest(1,TimeUnit.SECONDS)!!.body.readUtf8()).getJSONArray("messages")
+        assertEquals("短语：",predicted.getJSONObject(2).getString("content"));assertTrue(predicted.getJSONObject(2).getBoolean("partial"))
+        assertTrue(predicted.getJSONObject(0).getString("content").contains("不写整句、不对话"))
+    }
+    @Test fun compatibilityOtherTasksAndImagesDoNotUsePartialEvenWhenItsFlagIsSaved(){
+        val engine=client();val image=byteArrayOf(0xff.toByte(),0xd8.toByte(),0xff.toByte(),0xd9.toByte())
+        val requests=listOf(partialConfig.copy(compatibility=true) to complete,
+            partialConfig to complete.copy(task=CompletionClient.Task.WRITE,input="固定写作主题"),
+            partialConfig to complete.copy(imageJpeg=image))
+        for((value,work) in requests){
+            server.enqueue(success(" there",chat=true));val result=Recorder();engine.requestWork(value,work,result::emit)
+            assertTrue(result.terminal() is CompletionClient.Event.Text)
+            val body=JSONObject(server.takeRequest(1,TimeUnit.SECONDS)!!.body.readUtf8());val messages=body.getJSONArray("messages")
+            assertEquals("user",messages.getJSONObject(messages.length()-1).getString("role"))
+            for(index in 0 until messages.length())assertFalse(messages.getJSONObject(index).has("partial"))
+            assertFalse(body.has("suffix"))
+        }
+    }
+    @Test fun unverifiedPartialTargetsEmptyPrefixesAndSecretsFailBeforeTransport(){
+        val engine=client()
+        for(value in listOf(partialConfig.copy(baseUrl="https://unrelated.example/v1"),partialConfig.copy(model="deepseek-v4.1-flash"))){
+            val result=Recorder();engine.requestWork(value,complete,result::emit)
+            assertTrue(result.terminal() is CompletionClient.Event.Error)
+        }
+        val empty=Recorder();engine.requestWork(partialConfig,complete.copy(context="",rawSpelling="a"),empty::emit)
+        assertTrue(empty.terminal() is CompletionClient.Event.Error)
+        val secret=Recorder();engine.requestWork(partialConfig,complete.copy(context="密码：fixture"+"界".repeat(200)),secret::emit)
+        assertTrue(secret.terminal() is CompletionClient.Event.Error);assertEquals(0,server.requestCount)
+    }
+    @Test fun partialEchoesAndMalformedStreamsNeverBecomeResultsOrTriggerFallbackDuringTyping(){
+        val engine=client()
+        val cases=listOf(
+            complete to stream(frame("he",chat=true)+frame("llo",chat=true)+frame(finish="stop",chat=true)+"data: [DONE]\n\n"),
+            complete.copy(task=CompletionClient.Task.SPELL,rawSpelling="shengqi") to success("词：生气",chat=true),
+            complete.copy(task=CompletionClient.Task.PHRASE,language="zh") to success("短语：公园",chat=true),
+            complete to stream(frame("suffix",chat=true)+frame(finish="length",chat=true)+"data: [DONE]\n\n"),
+            complete to success("\nnew line",chat=true)
+        )
+        for((index,pair) in cases.withIndex()){
+            val (work,response)=pair
+            server.enqueue(response);val result=Recorder();engine.requestWork(partialConfig,work,result::emit)
+            assertTrue(result.terminal() is CompletionClient.Event.Error)
+            assertFalse(result.events.any {it is CompletionClient.Event.Text&&it.done})
+            if(index!=3)assertTrue("Partial echoed text escaped before rejection",result.events.none {it is CompletionClient.Event.Text})
+        }
+        assertEquals(cases.size,server.requestCount)
+    }
+    @Test fun manuallySelectedPartialUsesOnlyTheMainOriginEvenWithAFimAddressSaved(){
+        server.enqueue(success("2",chat=true))
+        val result=probe(value=partialConfig.copy(fimBaseUrl="https://fim.fixture.example/edge"),mode="partial")
+        assertTrue(result.success);assertFalse(result.compatibility);assertEquals("partial",result.mode)
+        val next=server.takeRequest(1,TimeUnit.SECONDS)!!;assertEquals("/compatible-mode/v1/chat/completions",next.path)
+        val body=JSONObject(next.body.readUtf8());val messages=body.getJSONArray("messages")
+        assertEquals(AiBindingProbe.PARTIAL_PREFIX,messages.getJSONObject(2).getString("content"))
+        assertTrue(messages.getJSONObject(2).getBoolean("partial"));assertFalse(body.getBoolean("enable_thinking"))
+        assertEquals(listOf("workspace.cn-beijing.maas.aliyuncs.com"),origins);assertEquals(1,server.requestCount)
+    }
+    @Test fun wrongEchoedAndIncompletePartialProbesFailWithoutTryingChat(){
+        val engine=client()
+        for(partial in listOf(success("wrong",chat=true),success("1 + 1 = 2",chat=true),stream(frame("2",chat=true)+"data: [DONE]\n\n"))){
+            server.enqueue(partial)
+            val result=probe(engine,partialConfig,"partial")
+            assertFalse(result.success);assertEquals("",result.mode);assertFalse(result.compatibility);assertTrue(result.reason.contains("Partial"))
+        }
+        assertEquals(3,server.requestCount)
+    }
+    @Test fun manuallySelectedUnsupportedPartialFailsLocallyBeforeSendingAnyKey(){
+        val engine=client()
+        for(value in listOf(partialConfig.copy(model="deepseek-v4.1-flash"),partialConfig.copy(baseUrl="https://unrelated.example/v1"))){
+            val result=probe(engine,value,"partial");assertFalse(result.success);assertEquals("",result.mode)
+            assertTrue(result.reason.contains("Partial"))
+        }
+        assertEquals(0,server.requestCount)
+    }
+    @Test fun failedSelectedFimCannotAdoptAnUnchosenSuccessfulPartialOrChatResponse(){
+        server.enqueue(MockResponse().setResponseCode(404).setBody("private fim detail"))
+        server.enqueue(success("2",chat=true));server.enqueue(success("OK",chat=true))
+        val previous=partialConfig.copy(compatibility=true,partialMode=false)
+        val result=probe(value=previous,mode="fim")
+        assertFalse(result.success);assertEquals("",result.mode);assertTrue(result.compatibility)
+        assertTrue(previous.compatibility);assertFalse(previous.partialMode);assertEquals(1,server.requestCount)
+        assertFalse(result.reason.contains("private"));assertFalse(result.reason.contains(config.key))
+    }
+    @Test fun cancellingSelectedPartialActivelyCancelsItsSingleNetworkCall(){
+        val engine=client();server.enqueue(success("2",chat=true).setBodyDelay(2,TimeUnit.SECONDS))
+        val results=Collections.synchronizedList(mutableListOf<CompletionClient.BindingProbe>())
+        engine.probeMode(partialConfig,"partial",results::add)
+        assertNotNull(server.takeRequest(1,TimeUnit.SECONDS));val partial=calls.last()
+        engine.cancel();assertTrue(partial.isCanceled())
+        assertNull(server.takeRequest(300,TimeUnit.MILLISECONDS));assertTrue(results.isEmpty())
+    }
+    @Test fun partialModelEligibilityFollowsDocumentedQwenFamilies(){
+        for(model in listOf("qwen3.8-max","qwen3.8-max-2026-10-01","qwen3.8-flash","qwen3.8-flash-latest","qwen3.8-flash-2026-10-01","qwen3.7-flash","qwen3.7-plus","qwen3.6-35b-a3b","qwen3-30b-a3b","qwen2.5-coder-32b-instruct"))
+            assertTrue(model,AiTransport.supportsPartial(partialConfig.copy(model=model)))
+        for(model in listOf("deepseek-v4.1-flash","qwen3.8-flashy","qwen3-embedding-8b","qwen3-omni","qwen3-235b-a22b-thinking-2507"))
+            assertFalse(model,AiTransport.supportsPartial(partialConfig.copy(model=model)))
+        assertFalse(AiTransport.supportsPartial(partialConfig.copy(baseUrl="https://workspace.maas.aliyuncs.com.evil.example/v1")))
     }
 }

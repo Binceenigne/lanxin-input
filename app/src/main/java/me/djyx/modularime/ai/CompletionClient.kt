@@ -33,8 +33,9 @@ class CompletionClient internal constructor(
         val baseUrl: String = "",
         val key: String,
         val model: String = AiPreferences.DEFAULT_MODEL,
-        val compatibility: Boolean = false,
-        val fimBaseUrl: String = ""
+        val compatibility: Boolean = true,
+        val fimBaseUrl: String = "",
+        val partialMode: Boolean = false
     )
     data class BindingProbe(val success:Boolean,val compatibility:Boolean,val mode:String,val reason:String)
     data class Query(val stamp: SessionStamp, val context: String, val base: String, val language: String)
@@ -105,9 +106,16 @@ class CompletionClient internal constructor(
         }
     }
 
-    /** Explicit user-triggered binding only. Regular typing never probes or falls back.
-     * Both attempts share one generation, so cancel/replacement also blocks fallback. */
-    fun probeBinding(config:Config,emit:(BindingProbe)->Unit) {
+    /** Source-compatible binding entry point: validate exactly the saved mode. */
+    fun probeBinding(config:Config,emit:(BindingProbe)->Unit)=probeMode(config,when {
+        config.compatibility->"chat"
+        config.partialMode->"partial"
+        else->"fim"
+    },emit)
+
+    /** Explicit user choice only. One selected protocol, one synthetic request,
+     * and no automatic fallback or mutation of the caller's saved configuration. */
+    fun probeMode(config:Config,mode:String,emit:(BindingProbe)->Unit) {
         val job=beginJob()?:return
         fun finish(result:BindingProbe) {
             synchronized(lock) {
@@ -116,27 +124,20 @@ class CompletionClient internal constructor(
                 dispatch {synchronized(lock){if(current(job))emit(result)}}
             }
         }
-        fun chat(fimFailure:String?=null) {
-            if(!current(job))return
-            executeWork(config.copy(compatibility=true),AiBindingProbe.chatWork,job,probe=true) {event->
-                when(event){
-                    is Event.Text->if(event.done){
-                        if(event.text==AiBindingProbe.CHAT_EXPECTED)finish(BindingProbe(true,true,"chat",
-                            if(fimFailure==null)"Chat 兼容接口验证成功"else "$fimFailure；已验证 Chat 兼容模式"))
-                        else finish(BindingProbe(false,config.compatibility,"",listOfNotNull(fimFailure,"Chat 固定连接测试未通过").joinToString("；")))
-                    }
-                    is Event.Error->finish(BindingProbe(false,config.compatibility,"",listOfNotNull(fimFailure,"Chat 验证失败：${event.message}").joinToString("；")))
-                }
-            }
+        val (work,expected,label)=when(mode){
+            "chat"->Triple(AiBindingProbe.chatWork,AiBindingProbe.CHAT_EXPECTED,"Chat")
+            "fim"->Triple(AiBindingProbe.fimWork,AiBindingProbe.FIM_EXPECTED,"FIM")
+            "partial"->Triple(AiBindingProbe.partialWork,AiBindingProbe.PARTIAL_EXPECTED,"Partial")
+            else->{finish(BindingProbe(false,config.compatibility,"","请选择 Chat、FIM 或百炼 Partial 接口"));return}
         }
-        if(config.compatibility){chat();return}
-        executeWork(config,AiBindingProbe.fimWork,job,probe=true) {event->
+        val selected=config.copy(compatibility=mode=="chat",partialMode=mode=="partial")
+        executeWork(selected,work,job,probe=true) {event->
             when(event){
                 is Event.Text->if(event.done){
-                    if(event.text==AiBindingProbe.FIM_EXPECTED)finish(BindingProbe(true,false,"fim","FIM 填空接口验证成功"))
-                    else chat("FIM 固定填空测试未通过")
+                    if(event.text==expected)finish(BindingProbe(true,mode=="chat",mode,"$label 接口验证成功"))
+                    else finish(BindingProbe(false,config.compatibility,"","$label 固定语义测试未通过；已保留原接口选择"))
                 }
-                is Event.Error->chat("FIM 验证失败：${event.message}")
+                is Event.Error->finish(BindingProbe(false,config.compatibility,"","$label 验证失败：${event.message}；已保留原接口选择"))
             }
         }
     }
@@ -160,6 +161,9 @@ class CompletionClient internal constructor(
         val model=runCatching {AiPreferences.validateModel(config.model)}.getOrElse {
             out(Event.Error("模型或 API Key 格式无效"));return
         }
+        if(wireMode==AiTransport.Mode.PARTIAL&&!AiTransport.supportsPartial(config)){
+            out(Event.Error("Partial 模式仅用于已验证的百炼千问配置，请重新绑定"));return
+        }
         val validation = validate(work)
         if (validation != null) { out(Event.Error(validation)); return }
         // Scan the complete provided text before limiting the network context.
@@ -169,7 +173,12 @@ class CompletionClient internal constructor(
         }
         val endpoint = AiTransport.endpoint(base,wireMode)
         val context = AiTransport.context(work)
-        val body = if(wireMode==AiTransport.Mode.FIM)AiTransport.fimBody(model,work,context,probe)else {
+        val partialPrefix=if(wireMode==AiTransport.Mode.PARTIAL)AiTransport.partialPrefix(work,context,probe).trim()else ""
+        if(wireMode==AiTransport.Mode.PARTIAL&&partialPrefix.isEmpty()){
+            out(Event.Error("Partial 续写需要非空前缀"));return
+        }
+        val body = if(wireMode==AiTransport.Mode.FIM)AiTransport.fimBody(model,work,context,probe)
+        else if(wireMode==AiTransport.Mode.PARTIAL)AiTransport.partialBody(model,work,context,probe)else {
             val payload = JSONObject().put("context", context).put("input", work.input).apply {
                 if (work.domainKeywords.isNotBlank() && work.task != Task.KEYWORDS) put("domainKeywords", work.domainKeywords)
                 if (work.rawSpelling.isNotBlank()) put("rawSpelling", work.rawSpelling)
@@ -273,6 +282,8 @@ class CompletionClient internal constructor(
                                     // PHRASE is validated as received: sanitizing a control character
                                     // could turn malformed multiline output into an accepted phrase.
                                     full.append(if (work.task == Task.PHRASE) content else TextSafety.safeDelta(content))
+                                        if(partialPrefix.isNotEmpty()&&full.toString().trimStart().startsWith(partialPrefix))
+                                            throw StreamFailure("Partial 接口回显了前缀；本次结果不可采用")
                                     if (work.task == Task.COMPLETE && !AiSuggestionRules.completionShape(full)) {
                                         throw StreamFailure("补全必须是单行短语，且不能包含过量连续空白")
                                     }
@@ -282,6 +293,7 @@ class CompletionClient internal constructor(
                                     }
                                     val time = now()
                                     if (work.task != Task.PHRASE && work.task != Task.SPELL &&
+                                            (partialPrefix.isEmpty()||!partialPrefix.startsWith(full.toString().trimStart()))&&
                                         (lastEmit == Long.MIN_VALUE || time - lastEmit >= 16)) {
                                         val prefix = TextSafety.stablePrefix(full.toString(), false)
                                         val stable = if (work.task == Task.COMPLETE) prefix else prefix.trimStart()

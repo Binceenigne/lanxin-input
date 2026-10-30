@@ -52,7 +52,7 @@ test('domain keywords allow bounded user-authored lines without control characte
   assert.equal(validKeywords('a\u0000b'), false)
   assert.equal(validKeywords('a\tb'), false)
 })
-import {aiBindingConfigured,aiServiceConfigured,normalizedModelId,normalizedServiceBase} from '../src/ai.ts'
+import {aiBindingConfigured,aiCompletionModeLabel,aiServiceConfigured,completionModeCommand,normalizedCompletionMode,normalizedModelId,normalizedServiceBase} from '../src/ai.ts'
 
 test('provider model IDs preserve visible routing characters and reject blanks or controls',()=>{
  for(const value of ['deepseek-flash','provider/model:version','模型-v2.1_id'])assert.equal(normalizedModelId(` ${value} `),value)
@@ -71,4 +71,17 @@ test('optional FIM addresses share the primary HTTPS boundary without inventing 
  for(const fim of ['', 'https://fim.provider.invalid/v1'])assert.equal(aiBindingConfigured('https://provider.invalid/v1','vendor/model',true,fim),true)
  for(const fim of ['http://fim.provider.invalid/v1','https://provider.invalid/v1?token=value'])assert.equal(aiBindingConfigured('https://provider.invalid/v1','vendor/model',true,fim),false)
  assert.equal(aiBindingConfigured('https://provider.invalid/v1','vendor/model',false,''),false)
+})
+test('completion interfaces are independent explicit choices with Chat as the default',()=>{
+ assert.equal(normalizedCompletionMode(undefined),'chat')
+ assert.equal(normalizedCompletionMode('automatic'),'chat')
+ assert.equal(aiCompletionModeLabel('chat'),'Chat（默认）')
+ assert.equal(aiCompletionModeLabel('fim'),'FIM')
+ assert.equal(aiCompletionModeLabel('partial'),'百炼前缀续写')
+ for(const mode of ['chat','fim','partial']){
+  assert.deepEqual(completionModeCommand(mode,false),{action:'selectCompletionMode',mode})
+  assert.deepEqual(completionModeCommand(mode,false),completionModeCommand(mode,false))
+ }
+ assert.throws(()=>completionModeCommand('chat',true),/保存/)
+ assert.throws(()=>completionModeCommand('automatic',false))
 })

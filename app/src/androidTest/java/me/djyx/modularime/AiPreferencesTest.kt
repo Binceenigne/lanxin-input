@@ -25,28 +25,29 @@ class AiPreferencesTest {
         try{block(context)}finally{base.deleteSharedPreferences(name)}
     }
     private fun reject(action:()->Unit){assertTrue(runCatching(action).isFailure)}
-    @Test fun completeLegacyBindingsMigrateToChatOnceWhileNewBindingsKeepTheFimDefault()=isolated {context->
+    @Test fun completionModeDefaultsToChatWithoutPersistingAnUntestedChoice()=isolated {context->
         val raw=context.getSharedPreferences("preferences",0)
-        assertFalse(AppPrefs(context).flag("aiCompatibility"));assertFalse(raw.contains("aiCompatibility"))
+        assertEquals("chat",AppPrefs(context).completionMode());assertFalse(raw.contains("aiCompletionMode"))
         raw.edit().putString("apiBase","https://fixture.invalid/v1").putString("model","fixture-model")
-            .putString("apiKey","synthetic-presence-metadata").commit()
-        assertTrue(AppPrefs(context).flag("aiCompatibility"))
-        raw.edit().putBoolean("aiCompatibility",false).commit()
-        assertFalse(AppPrefs(context).flag("aiCompatibility"))
-        raw.edit().remove("aiCompatibility").remove("apiKey").commit()
-        assertFalse(AppPrefs(context).flag("aiCompatibility"));assertFalse(raw.contains("aiCompatibility"))
+            .putString("apiKey","synthetic-presence-metadata").putBoolean("aiCompatibility",false).putBoolean("aiPartialMode",true).commit()
+        val prefs=AppPrefs(context);assertEquals("chat",prefs.completionMode());assertFalse(raw.contains("aiCompletionMode"))
+        prefs.put("aiCompletionMode","fim");assertEquals("fim",AppPrefs(context).completionMode())
+        reject {prefs.put("aiCompletionMode","automatic")};assertEquals("fim",prefs.completionMode())
     }
     @Test fun compatibilityRoundTripsButServiceEndpointsCannotBeImported()=isolated {context->
-        val prefs=AppPrefs(context);prefs.put("aiCompatibility",true);prefs.put("fimBaseUrl","https://fim.fixture.invalid/v1")
+        val prefs=AppPrefs(context);prefs.put("aiCompatibility",true);prefs.put("fimBaseUrl","https://fim.fixture.invalid/v1");prefs.put("aiPartialMode",true)
         val snapshot=PreferenceBundle.snapshot(context,setOf("settings"))
         val settings=snapshot.sections.getValue("settings")
         assertTrue(settings.getBoolean("aiCompatibility"));assertFalse(settings.has("fimBaseUrl"));assertFalse(settings.has("apiBase"))
+        assertFalse(settings.has("aiPartialMode"))
+        for(key in listOf("aiCompletionMode","speechBackend","cloudSpeechModel","cloudSpeechBinding"))assertFalse(settings.has(key))
         val encoded=ByteArrayOutputStream().also {PreferenceBundle.write(snapshot,it)}.toByteArray()
         prefs.put("aiCompatibility",false);prefs.put("aiConsent",true)
         PreferenceBundle.restore(context,PreferenceBundle.read(encoded.inputStream()),setOf("settings"))
         assertTrue(prefs.flag("aiCompatibility"));assertFalse(prefs.flag("aiConsent"))
+        assertFalse(prefs.flag("aiPartialMode"))
         assertEquals("https://fim.fixture.invalid/v1",prefs.text("fimBaseUrl"))
-        for(value in listOf(JSONObject().put("fimBaseUrl","https://imported.invalid/v1"),JSONObject().put("aiCompatibility","true")))
+        for(value in listOf(JSONObject().put("fimBaseUrl","https://imported.invalid/v1"),JSONObject().put("aiCompatibility","true"),JSONObject().put("aiPartialMode",true),JSONObject().put("aiCompletionMode","partial"),JSONObject().put("speechBackend","bailian")))
             reject {PreferenceBundle.restore(context,PreferenceBundle.Contents(mapOf("settings" to value)),setOf("settings"))}
         reject {prefs.put("fimBaseUrl","http://fim.fixture.invalid/v1")}
         assertEquals("https://fim.fixture.invalid/v1",prefs.text("fimBaseUrl"))

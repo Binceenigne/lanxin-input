@@ -6,6 +6,9 @@ import org.json.JSONObject
 /** Bounded user-authored AI configuration. It contains no captured input history. */
 object AiPreferences {
     const val DEFAULT_MODEL = ""
+    const val DEFAULT_COMPLETION_MODE="chat"
+    val completionModes=setOf("chat","fim","partial")
+    fun validateCompletionMode(value:String)=value.also {require(it in completionModes){"请选择 Chat、FIM 或百炼前缀续写"}}
     const val MAX_MODEL_CHARS = 160
     fun validateBaseUrl(value:String,allowEmpty:Boolean=false):String {
         val base=value.trim().trimEnd('/')

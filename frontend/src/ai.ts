@@ -25,6 +25,15 @@ export function aiBindingConfigured(base:unknown,model:unknown,keyConfigured:boo
  if(!aiServiceConfigured(base,model,keyConfigured))return false
  try{normalizedServiceBase(fimBase,true);return true}catch{return false}
 }
+export type CompletionMode='chat'|'fim'|'partial'
+export const completionModeOptions=[{id:'chat',label:'Chat（默认）',hint:'普通 Chat Completions'},{id:'fim',label:'FIM',hint:'只检测填空补全接口'},{id:'partial',label:'百炼前缀续写',hint:'需百炼及受支持的千问模型'}] as const
+export function normalizedCompletionMode(value:unknown):CompletionMode{return value==='fim'||value==='partial'?value:'chat'}
+export function aiCompletionModeLabel(mode:unknown):string{return completionModeOptions.find(item=>item.id===normalizedCompletionMode(mode))!.label}
+export function completionModeCommand(mode:string,unsaved:boolean){
+ if(!completionModeOptions.some(item=>item.id===mode))throw Error('请选择有效补全接口。')
+ if(unsaved)throw Error('请先保存并测试服务配置，再选择补全接口。')
+ return {action:'selectCompletionMode',mode:mode as CompletionMode}
+}
 export type AiScenario = typeof scenarioOptions[number][0]
 export const scenarioIds = new Set<string>(scenarioOptions.map(([id]) => id))
 const packagePattern = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/

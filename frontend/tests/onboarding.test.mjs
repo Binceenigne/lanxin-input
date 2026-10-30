@@ -1,12 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { adjacentSetupPage, chapterFor, onboardingCanFinish, setupPages } from '../src/onboarding.ts'
+import { adjacentSetupPage, chapterFor, onboardingCanFinish, setupPageAvailable, setupPages } from '../src/onboarding.ts'
 import { bottomEdges, bottomTouchpadConflict } from '../src/touchpad.ts'
 
 test('phone setup retains every actual setup step and skips only the large-screen layout',()=>{
   const visited=['welcome']
   while(visited.at(-1)!=='complete')visited.push(adjacentSetupPage(visited.at(-1),1,false))
-  assert.deepEqual(visited,setupPages.filter(page=>page!=='layout'))
+  assert.deepEqual(visited,setupPages.filter(page=>setupPageAvailable(page,false)))
   assert.equal(adjacentSetupPage('feedback',-1,false),'keys')
   assert.equal(adjacentSetupPage('keys',1,true),'layout')
   assert.equal(adjacentSetupPage('feedback',-1,true),'layout')
@@ -19,6 +19,19 @@ test('phone setup retains every actual setup step and skips only the large-scree
   assert.equal(adjacentSetupPage('size',-1,false),'colors')
   assert.equal(adjacentSetupPage('colors',-1,false),'textures')
   assert.equal(adjacentSetupPage('feedback',1,false),'complete')
+})
+test('optional interface and speech chapters require a real saved binding and verified backend',()=>{
+ const bound={apiBound:true},bailian={apiBound:true,bailian:true},cloud={...bailian,cloudSpeech:true}
+ assert.equal(adjacentSetupPage('ai-enable',1,false),'completion')
+ assert.equal(adjacentSetupPage('ai-enable',1,false,bound),'completion-interface')
+ assert.equal(adjacentSetupPage('completion-interface',1,false,bound),'completion')
+ assert.equal(adjacentSetupPage('completion-interface',1,false,bailian),'speech-backend')
+ assert.equal(adjacentSetupPage('speech-backend',1,false,bailian),'completion')
+ assert.equal(adjacentSetupPage('speech-backend',1,false,cloud),'speech-lively')
+ assert.equal(adjacentSetupPage('completion',-1,false,cloud),'speech-lively')
+ assert.equal(adjacentSetupPage('completion',-1,false,bailian),'speech-backend')
+ assert.equal(setupPageAvailable('speech-lively',false,{apiBound:false,bailian:true,cloudSpeech:true}),false)
+ assert.equal(setupPageAvailable('speech-backend',false,{apiBound:true,bailian:false}),false)
 })
 
 test('only the first chapter has a hero; later chapters open their actual controls',()=>{

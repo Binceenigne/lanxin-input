@@ -6,7 +6,7 @@
 
 外设与外观追加：`Candidate.nativeAbsolute` 保留 Rime 迭代器候选的索引性质，`RimeEngine.command(op10)` 标记，屏幕横向/外设点选统一使用绝对选择命令；`HardwareCandidateMenu`/`KeyboardRoot` 按实际内容测量、显示空英文工具行。`MainActivity`/`SettingsWebContainer` 与 `settings-editor-focus` 只交换编辑焦点状态，避免预览锚点抢焦点；`usePhysicalPresentation` 在同包外观预览保留屏幕表面。`app-theme` 映射自定义八色，`ThemePicker`/`ThemeEditor` 支持长按管理、原地更新与安全删除回退；`ensureSelfAiDefault` 仅默认自身授权，总联网和其他隐私门禁独立。
 
-`AiSuggestionRules.completion` 共享单行/原文回显边界，`CompletionClient` 在Chat兼容 COMPLETE 中保留固定续写例子，显示前复核。`AiTransport` 分离真正FIM prompt/suffix/choices.text和Chat消息协议；`AiBindingProbe` 仅在主动绑定时固定填空探测，失败后验证兼容接口。`fimBaseUrl`仅本机保存，`aiCompatibility`可备份；旧完整配置保留Chat。`PinyinReadingValidator.matchesWithSingleKeyRepair`只为AI结果允许有界单处邻键/颠倒，原严格匹配不变。
+`AiSuggestionRules.completion` 共享单行/原文回显边界，`CompletionClient` 在Chat兼容 COMPLETE 中保留固定续写例子，显示前复核。`AiTransport`分离真正FIM prompt/suffix/choices.text、百炼Partial Mode与普通Chat；`AiBindingProbe/probeMode`仅在主动选择时固定内容验证所选单接口。默认Chat、成功才存aiCompletionMode、失败保持旧选项，无自动fallback；非默认选择不能用通用set/导入绕过验证。`fimBaseUrl`仅本机保存。`PinyinReadingValidator.matchesWithSingleKeyRepair`只为AI结果允许有界单处邻键/颠倒，原严格匹配不变。
 
 `OwnEditorReadbacks` 为AI准备/写后校验提供原输入线程异步快照，未知绝对位置不猜测。`CommitController`按同owner与精确内容转换确认、采用或撤销待定补全，`ModularImeService`保留等待期间普通输入顺序，未采纳建议/同锚点阻止自动重发。`KeyView`隔离建议变化期间的接受键按压，避免建议取消后变成回车。`FimTransportTest`、`GhostCommitTest`、`SelfAiConfigurationTest`、`AiInteractionTest`、`AppEditorConnectionTest`覆盖传输探测、严格所有权、自用配置、触控竞态和真实外观网页编辑。性能、各方案对照和交付记录见[本轮验收](verification/burst-input.md)。
 

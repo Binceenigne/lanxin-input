@@ -6,7 +6,7 @@ const {state:ui,navigate,restartOnboarding}=await import('../src/workspace.ts')
 
 test('completed users open actual settings while resource checks are still pending',()=>{
  nativeState.value={onboarded:true,resources:{checking:true,allReady:false,phase:'checking'}}
- for(const page of ['input-method','models','demos','hardware','service','authorization']){
+ for(const page of ['input-method','models','speech','demos','hardware','service','authorization']){
   restartOnboarding()
   navigate('settings',page)
   assert.equal(ui.nav,'settings')

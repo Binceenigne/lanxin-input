@@ -6,8 +6,9 @@ import FeatureHelp from './FeatureHelp.vue'
 import AppPicker from './AppPicker.vue'
 import InlineSelect from './InlineSelect.vue'
 import { native, prefs, send, setPref, state } from '../state'
-import { aiBindingConfigured, aiFeatureOptions, aiServiceConfigured, allowedApps, defaultWakeRules, serializeWakeRules, wakeActionOptions, wakeRules, type WakeRule } from '../ai'
+import { aiBindingConfigured, aiCompletionModeLabel, aiFeatureOptions, aiServiceConfigured, allowedApps, defaultWakeRules, serializeWakeRules, wakeActionOptions, wakeRules, type WakeRule } from '../ai'
 import { changeSettingsTextDraft,createSettingsTextDraft,focusSettingsTextDraft,syncSettingsTextDraft } from '../settings-draft'
+import CompletionModePicker from './CompletionModePicker.vue'
 
 const props = defineProps<{ feature?: string; navigationId?: number; pageScoped?: boolean }>()
 const emit=defineEmits<{feature:[feature:string]}>()
@@ -37,6 +38,8 @@ const serviceKeys=['apiBase','model','fimBaseUrl'] as const
 type ServiceKey=typeof serviceKeys[number]
 const serviceDrafts=reactive({apiBase:createSettingsTextDraft(prefs.apiBase),model:createSettingsTextDraft(prefs.model),fimBaseUrl:createSettingsTextDraft(prefs.fimBaseUrl)})
 const baseDraft=computed(()=>serviceDrafts.apiBase.value),modelDraft=computed(()=>serviceDrafts.model.value),fimDraft=computed(()=>serviceDrafts.fimBaseUrl.value)
+const completionModeLabel=computed(()=>aiCompletionModeLabel(prefs.aiCompletionMode))
+const needsBindingSave=ref(false),bindingRequested=ref(false),bindingStarted=ref(-1)
 watch(()=>serviceKeys.map(key=>prefs[key]),values=>{serviceKeys.forEach((key,index)=>syncSettingsTextDraft(serviceDrafts[key],values[index]))},{immediate:true,flush:'sync'})
 const allowed = computed(() => allowedApps(prefs.aiApps))
 const excluded = computed(() => allowedApps(prefs.excludedApps))
@@ -45,13 +48,19 @@ const canTest = computed(() => native.value && prefs.aiConsent && !prefs.private
 const canReviewKeywords = computed(() => canTest.value && !!prefs.learning && !state.value?.keywordReview?.busy)
 const canBind=computed(()=>native.value&&!state.value?.apiTest?.busy&&!prefs.private&&!excluded.value.includes('me.djyx.modularime')&&
  aiBindingConfigured(baseDraft.value,modelDraft.value,!!apiKey.value.trim()||!!state.value?.apiKeyConfigured,fimDraft.value))
-function resetBindingMode(){if(!state.value?.apiTest?.busy&&prefs.aiCompatibility)setPref('aiCompatibility',false)}
-function serviceDraftChanged(key:ServiceKey,value:unknown){changeSettingsTextDraft(serviceDrafts[key],value);if(serviceDrafts[key].dirty)resetBindingMode()}
+function changedBinding(){needsBindingSave.value=true;if(state.value?.apiTest?.busy)send('cancelAi')}
+function serviceDraftChanged(key:ServiceKey,value:unknown){changeSettingsTextDraft(serviceDrafts[key],value);if(serviceDrafts[key].dirty)changedBinding()}
 function serviceEditingChanged(key:ServiceKey,focused:boolean){focusSettingsTextDraft(serviceDrafts[key],focused)}
-watch(apiKey,value=>{if(value.trim())resetBindingMode()})
+watch(apiKey,value=>{if(value.trim())changedBinding()})
+watch(()=>state.value?.apiTest,test=>{
+ if(!bindingRequested.value||!test||test.revision<=bindingStarted.value||test.busy)return
+ bindingRequested.value=false
+ if(test.configSaved||test.success)needsBindingSave.value=false
+})
 function saveKey() {
  if(!canBind.value)return
- if(send('saveAndTestApi',{key:apiKey.value,base:baseDraft.value,model:modelDraft.value,fimBaseUrl:fimDraft.value,compatibility:!!prefs.aiCompatibility})){
+ bindingStarted.value=state.value?.apiTest?.revision??-1;bindingRequested.value=true
+ if(send('saveAndTestApi',{key:apiKey.value,base:baseDraft.value,model:modelDraft.value,fimBaseUrl:fimDraft.value})){
   apiKey.value='';showKey.value=false
  }
 }
@@ -129,14 +138,13 @@ function saveKey() {
   </div></div>
   </div><div class="ai-authorization-section"><div class="section-heading"><h2>应用与场景</h2><span>{{ allowed.length }} 个已允许</span></div>
   <AppPicker preference="aiApps"/>
-  </div><div class="ai-service-section"><div class="section-heading"><h2>模型服务</h2><span>{{ prefs.aiCompatibility?'Chat Completions 兼容':'FIM 优先' }}</span></div>
+  </div><div class="ai-service-section"><div class="section-heading"><h2>模型服务</h2><span>{{ completionModeLabel }}</span></div>
   <div class="surface">
     <Control name="apiBase" label="HTTPS Base URL" kind="text" :max-length="2048" placeholder="https://你的服务地址/v1" detail="主服务地址用于 Chat Completions，FIM 默认共用此地址。不含账号、查询参数或片段。" @draft-change="serviceDraftChanged('apiBase',$event)" @editing-change="serviceEditingChanged('apiBase',$event)"/>
-    <Control name="model" label="模型 ID" kind="text" :max-length="160" placeholder="按服务商提供的模型 ID 填写" detail="输入补全与拼写建议默认优先使用 FIM。写作、图像等请求仍走 Chat Completions，模型需支持对应能力。" @draft-change="serviceDraftChanged('model',$event)" @editing-change="serviceEditingChanged('model',$event)"/>
+    <Control name="model" label="模型 ID" kind="text" :max-length="160" placeholder="按服务商提供的模型 ID 填写" detail="补全接口默认 Chat，可在下方独立选择 FIM 或百炼前缀续写。每次只检测你点选的接口；写作、图像等功能仍用普通 Chat。" @draft-change="serviceDraftChanged('model',$event)" @editing-change="serviceEditingChanged('model',$event)"/>
     <Control name="fimBaseUrl" label="FIM 服务地址（可选）" kind="text" :max-length="2048" placeholder="留空使用主服务地址" detail="服务商提供独立 FIM 地址时填写。只接受不含账号、查询参数或片段的 HTTPS 地址；服务地址不进入备份。" @draft-change="serviceDraftChanged('fimBaseUrl',$event)" @editing-change="serviceEditingChanged('fimBaseUrl',$event)"/>
-    <Control name="aiCompatibility" label="兼容模式（Chat Completions）" detail="开启后输入补全与拼写建议也使用 Chat Completions。更换服务、模型或密钥后默认重新优先检测 FIM；你也可以手动开启兼容。"/>
-    <div class="setting-field"><div class="field-heading"><label for="api-key">API Key</label><span class="key-status">{{ state?.apiKeyConfigured ? '已加密保存' : '尚未配置' }}</span></div><div class="key-input"><input id="api-key" v-model="apiKey" :type="showKey ? 'text' : 'password'" :disabled="!native||state?.apiTest?.busy" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8192" placeholder="输入新密钥，留空复用已保存密钥"><button class="text-button" :disabled="!native" @click="showKey = !showKey">{{ showKey ? '隐藏' : '显示' }}</button></div><p class="setting-detail">通过 Android Keystore 加密保存；密钥不回传页面、不进入备份。保存会主动检测连接方式，FIM 不可用时检测并启用兼容模式；总授权保持独立。</p><div class="button-row"><button class="button secondary" :disabled="!canBind" @click="saveKey"><LockKeyhole/>{{ state?.apiTest?.busy?'正在检测连接…':'保存并测试连接' }}</button><button v-if="state?.apiKeyConfigured" class="text-button" :disabled="!native||state?.apiTest?.busy" @click="send('saveKey',{value:''})">清除密钥</button></div></div>
+    <div class="setting-field"><div class="field-heading"><label for="api-key">API Key</label><span class="key-status">{{ state?.apiKeyConfigured ? '已加密保存' : '尚未配置' }}</span></div><div class="key-input"><input id="api-key" v-model="apiKey" :type="showKey ? 'text' : 'password'" :disabled="!native||state?.apiTest?.busy" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8192" placeholder="输入新密钥，留空复用已保存密钥"><button class="text-button" :disabled="!native" @click="showKey = !showKey">{{ showKey ? '隐藏' : '显示' }}</button></div><p class="setting-detail">通过 Android Keystore 加密保存；密钥不回传页面、不进入备份。绑定仅检测默认 Chat，不会自动改选其他接口；失败保留原接口。总授权保持独立。</p><div class="button-row"><button class="button secondary" :disabled="!canBind" @click="saveKey"><LockKeyhole/>{{ state?.apiTest?.busy?'正在检测连接…':'保存并测试连接' }}</button><button v-if="state?.apiKeyConfigured" class="text-button" :disabled="!native||state?.apiTest?.busy" @click="send('saveKey',{value:''})">清除密钥</button></div></div>
   </div>
-  <div class="section-heading"><h2>连接测试</h2></div><div class="surface"><div class="setting-field"><p class="setting-detail">只有点击保存或测试才发出固定合成探测，不读取输入框或宿主内容。关闭兼容模式时先验证 FIM，失败再验证 Chat；普通输入请求不会自动切换服务。私密输入与停用应用仍会拦截。</p><div class="button-row"><button class="button secondary" :disabled="!canBind" @click="saveKey">重新检测连接<ExternalLink/></button><button class="text-button" :disabled="!native||!state?.apiTest?.busy" @click="send('cancelAi')">取消请求</button></div><p v-if="state?.apiTest?.status" class="setting-detail" role="status">{{ state.apiTest.status }}</p></div></div>
+  <CompletionModePicker :blocked="needsBindingSave||!!apiKey.trim()||serviceKeys.some(key=>serviceDrafts[key].dirty)"/>
 </div></div>
 </template>
