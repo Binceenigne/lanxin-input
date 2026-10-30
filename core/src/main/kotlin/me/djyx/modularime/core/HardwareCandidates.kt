@@ -20,11 +20,12 @@ object HardwareCandidates {
         return Profile(card,n("Candidates"),n("FontSize"),n("PreeditSize"),n("RowHeight"),n("MaxWidth"),n("Radius"),n("MaxLength"),text(p+"PreeditLocation",if(card)"menu"else"host")=="host")
     }
     data class Placement(val x:Int,val y:Int)
-    /** Caret is already transformed into window coordinates. Invalid/off-screen anchors use fallback. */
+    /** Caret is in the usable viewport's coordinates, excluding bars/cutouts. A
+     * horizontally clipped caret still anchors vertically, with the menu clamped. */
     fun place(width:Int,height:Int,menuWidth:Int,menuHeight:Int,x:Float,top:Float,bottom:Float,margin:Int,gap:Int):Placement {
         val minX=margin.coerceAtMost((width-menuWidth).coerceAtLeast(0));val minY=margin.coerceAtMost((height-menuHeight).coerceAtLeast(0))
         val maxX=(width-menuWidth-margin).coerceAtLeast(minX);val maxY=(height-menuHeight-margin).coerceAtLeast(minY)
-        val valid=x.isFinite()&&top.isFinite()&&bottom.isFinite()&&bottom>=top&&bottom>=0&&top<=height&&x in 0f..width.toFloat()
+        val valid=x.isFinite()&&top.isFinite()&&bottom.isFinite()&&bottom>=top&&bottom>=0&&top<=height
         if(!valid)return Placement(minX,maxY)
         val below=bottom.toInt()+gap;val above=top.toInt()-menuHeight-gap
         val y=if(below+menuHeight<=height-margin)below else if(above>=margin)above else if(top>height-bottom)above else below

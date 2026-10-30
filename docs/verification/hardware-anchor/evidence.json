@@ -1,0 +1,229 @@
+{
+  "format": 1,
+  "baseline": "ea43da4",
+  "device": "Android 15 x86_64 emulator-5554, density 420",
+  "capture": "actual emulator windows, synthetic fixture only",
+  "physicalKeyboard": false,
+  "phoneTested": false,
+  "nativeCursorAnchorInfo": true,
+  "realRime": true,
+  "injectedPhysicalServiceEvents": true,
+  "staticAssertions": 273,
+  "coreJvm": 115,
+  "appJvm": 71,
+  "lint": {
+    "errors": 0,
+    "warnings": 142
+  },
+  "portrait": {
+    "log": "anchor-acceptance.log",
+    "passed": 58,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 142.047
+  },
+  "landscape": {
+    "log": "anchor-landscape-accepted2.log",
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 36.039
+  },
+  "geometrySnapshots": [
+    "1080x2400-strip.json",
+    "1600x1000-strip.json",
+    "1080x2400-card.json",
+    "1600x1000-card.json"
+  ],
+  "control": {
+    "implementation": "ea43da4 KeyboardRoot restored for comparison",
+    "stripOriginShiftPx": 48,
+    "expected": [
+      49,
+      1310,
+      679,
+      1415
+    ],
+    "actual": [
+      49,
+      1358,
+      679,
+      1463
+    ],
+    "failed": 1,
+    "passed": 1
+  },
+  "earlierRuns": [
+    "AppCompat fixture initially had no InputType; corrected before geometry checks.",
+    "Replaced-editor handshake race: wait for unique editor options after framework restartInput.",
+    "Landscape compact-box avoidance correctly chose above at mid-screen; expectation corrected.",
+    "Two lint API guard errors fixed without suppression."
+  ],
+  "apk": {
+    "apkSha256": "1f50b7d147b4265b1151f71ad2c7535c438deaad1d3c077784eaea82d67bb26e",
+    "sizeBytes": 102401630,
+    "native": {
+      "arm64-v8a": {
+        "compiledSha256": "f432802ebee8d756e23d6fcac44662905a217cc8ee613cf23668726f82afffb1",
+        "apkSha256": "1697586b880a6a5d2810f785a359881a02e4184c3cd39660aa71de836c35138c",
+        "compiledMergedIdentical": true,
+        "reproducedStripApkIdentical": true,
+        "speechAarIdentical": true,
+        "speechLibraries": 1
+      },
+      "x86_64": {
+        "compiledSha256": "a182226db43ccbd5e20768b20a325fe3de32e2a6f9f66a155cb481d58a4aae8e",
+        "apkSha256": "39fbbba5ee6fa68d65a8d03d56bafcdd8ffdbe3da046139754be0fba0940d66e",
+        "compiledMergedIdentical": true,
+        "reproducedStripApkIdentical": true,
+        "speechAarIdentical": true,
+        "speechLibraries": 1
+      }
+    }
+  },
+  "installedEmulatorSha256": "1f50b7d147b4265b1151f71ad2c7535c438deaad1d3c077784eaea82d67bb26e",
+  "v2Signature": true,
+  "zipAlignment16KB": true,
+  "screenshots": [
+    {
+      "path": "1080x2400-card-bottom-left.png",
+      "bytes": 46636,
+      "sha256": "b7e8fab4481ff7cf6ac3e0ca5697ca2c5d9c1e3a33b8c43b5097a5fc4edb1b97"
+    },
+    {
+      "path": "1080x2400-card-bottom-right.png",
+      "bytes": 45841,
+      "sha256": "a74efc3c32e7448d9c22a76727848f56e41e41c05e0eca77b632496e0bd5e1af"
+    },
+    {
+      "path": "1080x2400-card-host-window-resized.png",
+      "bytes": 43822,
+      "sha256": "0fbf933c44b8c387107b38effbd6475edbb57e63cfdd12d305562c6e989a5553"
+    },
+    {
+      "path": "1080x2400-card-ime-origin-moved.png",
+      "bytes": 47775,
+      "sha256": "41cb7828fa1a4a7796e7a0dfae51d1b4affb28912b8817f064317f00254d2d2a"
+    },
+    {
+      "path": "1080x2400-card-middle-left.png",
+      "bytes": 47757,
+      "sha256": "b550fb20f48ebf03d8f447cb11c55123ae5cbb38221a01596a6c6455b6f3d4cc"
+    },
+    {
+      "path": "1080x2400-card-middle-right.png",
+      "bytes": 46924,
+      "sha256": "a3a1b2c20c04a73c4c1306726a878c2e84f813f2038476d9aa453d05f561ce44"
+    },
+    {
+      "path": "1080x2400-card-top-left.png",
+      "bytes": 46204,
+      "sha256": "fd0bd7c044086b66c2500c965a6d5d92baefebe1eb3553866bb0dfe0b06316d4"
+    },
+    {
+      "path": "1080x2400-strip-bottom-left.png",
+      "bytes": 33049,
+      "sha256": "a7e76b1030e737cc4581b9c277b942b85138c44811084278a260f53a7bed0045"
+    },
+    {
+      "path": "1080x2400-strip-bottom-right.png",
+      "bytes": 38625,
+      "sha256": "4c0d7f45b56fbf383880756c82266e86fe348df26b8776f792465b3ddedb678c"
+    },
+    {
+      "path": "1080x2400-strip-host-window-resized.png",
+      "bytes": 36955,
+      "sha256": "dd557f3c72f4ed16f17ba4671e72c7a01d130043deef3fc576ba67b17fa73234"
+    },
+    {
+      "path": "1080x2400-strip-ime-origin-moved.png",
+      "bytes": 33444,
+      "sha256": "4eb68dbebb6a83484abec03a708d723365260cae5c8c5d5a4e9f417604bbc0f6"
+    },
+    {
+      "path": "1080x2400-strip-middle-left.png",
+      "bytes": 33390,
+      "sha256": "83bb9619ff2c8c4f20d7fab4761ff9d8cf06119988e3a9c8480af825d0df1f48"
+    },
+    {
+      "path": "1080x2400-strip-middle-right.png",
+      "bytes": 39707,
+      "sha256": "37fa546a30b90e99828761cb2c9f7daa2380d156d1b860b9b0f56b46ab717acd"
+    },
+    {
+      "path": "1080x2400-strip-top-left.png",
+      "bytes": 32798,
+      "sha256": "12c0170f9241f113b408c500f27fda4456e5a0f6cf9f41b63dfbf1eb7a65376e"
+    },
+    {
+      "path": "1600x1000-card-bottom-left.png",
+      "bytes": 41253,
+      "sha256": "bd9063cf2312b1613d1c9c9c89a68793746cdbe64c71208c5d9c0ab13228234d"
+    },
+    {
+      "path": "1600x1000-card-bottom-right.png",
+      "bytes": 40727,
+      "sha256": "7eff129d4fa6692d1b295e4cf4a2f64943cd0966ab560d5b9183aea14dd63418"
+    },
+    {
+      "path": "1600x1000-card-host-window-resized.png",
+      "bytes": 39578,
+      "sha256": "93c28d8bd629608c84aa49dbb641f63c1f3be585d47cecd0bc81e37c2327d1ae"
+    },
+    {
+      "path": "1600x1000-card-ime-origin-moved.png",
+      "bytes": 41317,
+      "sha256": "9cdc56d06832708cc119b43cffe64e38b607c9733cee65bd48546a53baa58a8b"
+    },
+    {
+      "path": "1600x1000-card-middle-left.png",
+      "bytes": 41317,
+      "sha256": "9cdc56d06832708cc119b43cffe64e38b607c9733cee65bd48546a53baa58a8b"
+    },
+    {
+      "path": "1600x1000-card-middle-right.png",
+      "bytes": 40819,
+      "sha256": "09dede14e5e9a81312de6264c5160a9023cf09b32adce571305e15056cb1d78d"
+    },
+    {
+      "path": "1600x1000-card-top-left.png",
+      "bytes": 40789,
+      "sha256": "593b0ab3cce7bbc8e724cd9b49f4c6d2b776b6f01244253215e4a661d3717922"
+    },
+    {
+      "path": "1600x1000-strip-bottom-left.png",
+      "bytes": 27791,
+      "sha256": "c9321fbceedd0f2d069323739a489ad2f0c9819412fea3f1ce1d90b509c76d02"
+    },
+    {
+      "path": "1600x1000-strip-bottom-right.png",
+      "bytes": 33917,
+      "sha256": "6c28be6dc3acb445958d5b73d3b162b420d1bf67c8b3b7021cee86d5aee7c78c"
+    },
+    {
+      "path": "1600x1000-strip-host-window-resized.png",
+      "bytes": 32491,
+      "sha256": "4967b713d1041f008c6856217690858885088acbc7ea726f5cbdbb4f3197ae9e"
+    },
+    {
+      "path": "1600x1000-strip-ime-origin-moved.png",
+      "bytes": 27530,
+      "sha256": "87e251c1076b1a8c42bbcedcd62d66eb31b2595b5f986f5b518e8589e0e3a6cd"
+    },
+    {
+      "path": "1600x1000-strip-middle-left.png",
+      "bytes": 27470,
+      "sha256": "b9587954f9addece25c7085bb9d2723a5f92f7908f24c552615cb772213bcdff"
+    },
+    {
+      "path": "1600x1000-strip-middle-right.png",
+      "bytes": 33803,
+      "sha256": "4c6374d618143739a37317270c1c33868f54b3f584fc1039302cb775b8585bb5"
+    },
+    {
+      "path": "1600x1000-strip-top-left.png",
+      "bytes": 27268,
+      "sha256": "599b7cba9594c570dd80e8a6d72e84898030b4fb22892cdf5bb93c6a668557e6"
+    }
+  ]
+}

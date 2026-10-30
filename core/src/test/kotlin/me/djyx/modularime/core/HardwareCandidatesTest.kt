@@ -27,4 +27,16 @@ class HardwareCandidatesTest {
         val raw="abcd😊xyz";assertEquals("…😊xyz",HardwareCandidates.displayPreedit(raw,4));assertEquals("abcd😊xyz",raw)
         assertEquals("ni'hao",HardwareCandidates.displayPreedit("ni'hao",20))
     }
+    @Test fun horizontalClippingNeverTurnsAVisibleCaretIntoABottomFallback(){
+        assertEquals(HardwareCandidates.Placement(8,46),HardwareCandidates.place(1000,700,400,100,-2f,20f,40f,8,6))
+        assertEquals(HardwareCandidates.Placement(592,534),HardwareCandidates.place(1000,700,400,100,1002f,640f,660f,8,6))
+    }
+    @Test fun bothProfilesAvoidTheCaretWhenEitherSideHasRoom(){
+        for(w in listOf(320,600,1000))for(h in listOf(400,700))for(mh in listOf(40,89))for(top in 8..h-24 step 9){
+            val p=HardwareCandidates.place(w,h,minOf(w-16,480),mh,(w-3).toFloat(),top.toFloat(),(top+24).toFloat(),8,6)
+            assertTrue(p.x>=8&&p.x+minOf(w-16,480)<=w-8)
+            assertTrue(p.y>=8&&p.y+mh<=h-8)
+            if(top-mh-6>=8||top+24+6+mh<=h-8)assertTrue(p.y+mh<=top-6||p.y>=top+30)
+        }
+    }
 }

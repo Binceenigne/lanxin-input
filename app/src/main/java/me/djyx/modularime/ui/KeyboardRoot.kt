@@ -20,7 +20,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     private var completionText=""
     fun completionPreview(text:String){completionText=text;completion.clear();ghosts.completionText(text)}
     fun completionCursor(info:android.view.inputmethod.CursorAnchorInfo?){ghosts.completionText(if(completion.show(completionText,info))""else completionText)}
-    override fun onDetachedFromWindow(){completionPreview("");heightMotion.cancel();joystickOwner?.let {showCursorJoystick(it,false)};super.onDetachedFromWindow()}
+    override fun onDetachedFromWindow(){viewTreeObserver.removeOnPreDrawListener(hardwarePreDraw);completionPreview("");heightMotion.cancel();joystickOwner?.let {showCursorJoystick(it,false)};super.onDetachedFromWindow()}
     val preedit get()=ghosts.preedit
     val ai get()=ghosts.ai
     private val slot=FrameLayout(context)
@@ -85,16 +85,64 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     private var hardwareCaretX=Float.NaN
     private var hardwareCaretTop=Float.NaN
     private var hardwareCaretBottom=Float.NaN
+    private var hardwareEditorBounds:android.graphics.RectF?=null
+    private val hardwareOrigin=IntArray(2)
+    private val hardwareViewport=android.graphics.Rect()
+    private val hardwarePreDraw=android.view.ViewTreeObserver.OnPreDrawListener {
+        // Ancestor/window movement can happen without another cursor notification or a
+        // child layout. Reproject the screen anchor just before this frame is drawn.
+        if(hardwareMode)positionHardwareCandidates(notify=true)
+        true
+    }
     fun hardwareAnchor(info:android.view.inputmethod.CursorAnchorInfo?){
         val visible=info!=null&&info.insertionMarkerFlags and android.view.inputmethod.CursorAnchorInfo.FLAG_HAS_VISIBLE_REGION!=0&&info.insertionMarkerHorizontal.isFinite()&&info.insertionMarkerTop.isFinite()&&info.insertionMarkerBottom.isFinite()
-        val editor=if(!visible&&android.os.Build.VERSION.SDK_INT>=33)info?.editorBoundsInfo?.editorBounds else null
+        val editor=if(android.os.Build.VERSION.SDK_INT>=33)info?.editorBoundsInfo?.editorBounds else null
+        hardwareEditorBounds=editor?.takeUnless {it.isEmpty}?.let {android.graphics.RectF(it).apply {info!!.matrix.mapRect(this)}}
         if(info==null||!visible&&(editor==null||editor.isEmpty)){hardwareCaretX=Float.NaN;hardwareCaretTop=Float.NaN;hardwareCaretBottom=Float.NaN;requestLayout();return}
         val points=if(visible)floatArrayOf(info.insertionMarkerHorizontal,info.insertionMarkerTop,info.insertionMarkerHorizontal,info.insertionMarkerBottom)
             else floatArrayOf(editor!!.left,editor.top,editor.left,editor.bottom)
         info.matrix.mapPoints(points)
-        val ours=IntArray(2);getLocationOnScreen(ours)
-        hardwareCaretX=points[0]-ours[0];hardwareCaretTop=points[1]-ours[1];hardwareCaretBottom=points[3]-ours[1]
+        // Keep screen coordinates: the IME may still be expanding from its docked size.
+        hardwareCaretX=points[0];hardwareCaretTop=minOf(points[1],points[3]);hardwareCaretBottom=maxOf(points[1],points[3])
         requestLayout();onFloatingGeometryChanged()
+    }
+    private fun positionHardwareCandidates(notify:Boolean=false){
+        if(width<=0||height<=0)return
+        getLocationOnScreen(hardwareOrigin)
+        hardwareViewport.set(0,0,width,height)
+        if(isAttachedToWindow){
+            val visible=android.graphics.Rect();getWindowVisibleDisplayFrame(visible)
+            visible.offset(-hardwareOrigin[0],-hardwareOrigin[1])
+            if(!visible.isEmpty)hardwareViewport.intersect(visible)
+            // VisibleDisplayFrame is not sufficient on edge-to-edge IME windows.
+            if(android.os.Build.VERSION.SDK_INT>=30){
+                val bars=rootWindowInsets?.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                if(bars!=null){
+                    val windowOrigin=IntArray(2);rootView.getLocationOnScreen(windowOrigin)
+                    val safe=android.graphics.Rect(windowOrigin[0]+bars.left-hardwareOrigin[0],windowOrigin[1]+bars.top-hardwareOrigin[1],
+                        windowOrigin[0]+rootView.width-bars.right-hardwareOrigin[0],windowOrigin[1]+rootView.height-bars.bottom-hardwareOrigin[1])
+                    if(!safe.isEmpty)hardwareViewport.intersect(safe)
+                }
+            }
+        }
+        val bounds=hardwareViewport
+        var anchorTop=hardwareCaretTop-hardwareOrigin[1]-bounds.top
+        var anchorBottom=hardwareCaretBottom-hardwareOrigin[1]-bounds.top
+        // Prefer clearing the whole compact input box (including padding). A large
+        // document/textarea instead follows the active line; never anchor to its far edge.
+        hardwareEditorBounds?.let {editor->
+            val top=editor.top-hardwareOrigin[1]-bounds.top;val bottom=editor.bottom-hardwareOrigin[1]-bounds.top
+            val fitsAbove=top-slot.measuredHeight-dp(6)>=dp(8)
+            val fitsBelow=bottom+slot.measuredHeight+dp(6)<=bounds.height()-dp(8)
+            if(editor.height()<=maxOf(slot.measuredHeight,dp(120))&&top<=anchorTop&&bottom>=anchorBottom&&(fitsAbove||fitsBelow)){
+                anchorTop=top;anchorBottom=bottom
+            }
+        }
+        val placement=HardwareCandidates.place(bounds.width(),bounds.height(),slot.measuredWidth,slot.measuredHeight,
+            hardwareCaretX-hardwareOrigin[0]-bounds.left,anchorTop,anchorBottom,dp(8),dp(6))
+        val x=placement.x+bounds.left;val y=placement.y+bounds.top
+        val moved=slot.left!=x||slot.top!=y||slot.width!=slot.measuredWidth||slot.height!=slot.measuredHeight
+        if(moved){slot.layout(x,y,x+slot.measuredWidth,y+slot.measuredHeight);if(notify)onFloatingGeometryChanged()}
     }
     private fun hardwareCandidatesVisible()=lastFrame.raw.isNotEmpty()||aiCandidateText.isNotEmpty()
     private fun applySurfaceVisibility(){
@@ -265,7 +313,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         }
     }
     override fun onAttachedToWindow(){
-        super.onAttachedToWindow();requestApplyInsets()
+        super.onAttachedToWindow();viewTreeObserver.addOnPreDrawListener(hardwarePreDraw);requestApplyInsets()
         post {syncNavigationInsets()}
     }
     fun syncNavigationInsets(){rootWindowInsets?.let {applyNavigationInsets(it,true)}}
@@ -403,7 +451,12 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         applyWidth(MeasureSpec.getSize(widthSpec))
         val params=slot.layoutParams as LayoutParams
         val profile=HardwareCandidates.profile(prefs::text,prefs::number)
-        val desiredWidth=if(hardwareMode)minOf(dp(profile.maxWidth),(MeasureSpec.getSize(widthSpec)-dp(16)).coerceAtLeast(dp(80)))else -1
+        val sideInsets=if(hardwareMode&&android.os.Build.VERSION.SDK_INT>=30){
+            val bars=rootWindowInsets?.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            (bars?.left?:0)+(bars?.right?:0)
+        }else 0
+        val availableWidth=(MeasureSpec.getSize(widthSpec)-sideInsets-dp(16)).coerceAtLeast(0)
+        val desiredWidth=if(hardwareMode)minOf(dp(profile.maxWidth),availableWidth)else -1
         if(params.width!=desiredWidth){params.width=desiredWidth;slot.layoutParams=params}
         val desiredHeight=if(hardwareMode)dp(profile.rowHeight*(if(profile.card||!profile.hostPreedit)2 else 1)+if(profile.card||!profile.hostPreedit)1 else 0)else dp(42)
         if(params.height!=desiredHeight){params.height=desiredHeight;slot.layoutParams=params}
@@ -417,9 +470,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     override fun onLayout(changed:Boolean,left:Int,top:Int,right:Int,bottom:Int){
         super.onLayout(changed,left,top,right,bottom)
         if(hardwareMode){
-            val placement=HardwareCandidates.place(width,height,slot.measuredWidth,slot.measuredHeight,hardwareCaretX,hardwareCaretTop,hardwareCaretBottom,dp(8),dp(6))
-            val x=placement.x;val y=placement.y
-            slot.layout(x,y,x+slot.measuredWidth,y+slot.measuredHeight)
+            positionHardwareCandidates()
             if(changed)onFloatingGeometryChanged()
         }else if(floatingMode){
             val children=listOfNotNull(ghosts,floatingHandle,phraseEditor,slot,body,accessory)
