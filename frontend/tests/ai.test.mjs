@@ -52,7 +52,7 @@ test('domain keywords allow bounded user-authored lines without control characte
   assert.equal(validKeywords('a\u0000b'), false)
   assert.equal(validKeywords('a\tb'), false)
 })
-import {aiServiceConfigured,normalizedModelId} from '../src/ai.ts'
+import {aiBindingConfigured,aiServiceConfigured,normalizedModelId,normalizedServiceBase} from '../src/ai.ts'
 
 test('provider model IDs preserve visible routing characters and reject blanks or controls',()=>{
  for(const value of ['deepseek-flash','provider/model:version','模型-v2.1_id'])assert.equal(normalizedModelId(` ${value} `),value)
@@ -63,4 +63,12 @@ test('an empty provider configuration never enables a connection request',()=>{
  assert.equal(aiServiceConfigured('','',true),false)
  for(const [base,model,key] of [['','vendor/model',true],['https://provider.invalid/v1','',true],['https://provider.invalid/v1','vendor/model',false],['http://provider.invalid/v1','vendor/model',true],['https://user:secret@provider.invalid/v1','vendor/model',true]])assert.equal(aiServiceConfigured(base,model,key),false)
  assert.equal(aiServiceConfigured(' https://provider.invalid/v1 ',' vendor/model:fast ',true),true)
+})
+test('optional FIM addresses share the primary HTTPS boundary without inventing a default endpoint',()=>{
+ assert.equal(normalizedServiceBase('  https://provider.invalid/fim/v1///  '),'https://provider.invalid/fim/v1')
+ assert.equal(normalizedServiceBase(' ',true),'')
+ for(const value of ['', 'http://provider.invalid/v1','https://user:key@provider.invalid/v1','https://@provider.invalid/v1','https://provider.invalid/v1?key=hidden','https://provider.invalid/v1?','https://provider.invalid/v1#part','https://provider.invalid/v1#','https://provider.invalid/a\nb','https://provider.invalid/a b','https://provider.invalid/'+ 'a'.repeat(2048)])assert.throws(()=>normalizedServiceBase(value))
+ for(const fim of ['', 'https://fim.provider.invalid/v1'])assert.equal(aiBindingConfigured('https://provider.invalid/v1','vendor/model',true,fim),true)
+ for(const fim of ['http://fim.provider.invalid/v1','https://provider.invalid/v1?token=value'])assert.equal(aiBindingConfigured('https://provider.invalid/v1','vendor/model',true,fim),false)
+ assert.equal(aiBindingConfigured('https://provider.invalid/v1','vendor/model',false,''),false)
 })

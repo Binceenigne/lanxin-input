@@ -237,13 +237,13 @@ class SettingsWorkspaceReplayTest {
             // Fill the real native library to its actual limit, then use the real Vue Save button.
             val fullLibrary=JSONArray((0 until 24).map {index->JSONObject(draft).put("id","custom_replay_$index").put("name","回放预设$index")})
             set(active,"customThemes",fullLibrary.toString());waitFor("real 24-palette limit"){JSONArray(prefs.text("customThemes")).length()==24}
-            click(active,".studio-subpage>button.button.primary")
-            waitFor("native save rejection displayed without closing editor"){boolean(active,"!!document.querySelector('.studio-subpage [role=alert]')&&document.querySelector('.theme-editor-meta input')?.value==='回放八色草稿'&&!document.querySelector('.studio-subpage>button.button.primary')?.disabled")}
+            click(active,".studio-subpage .theme-apply")
+            waitFor("native save rejection displayed without closing editor"){boolean(active,"!!document.querySelector('.studio-subpage [role=alert]')&&document.querySelector('.theme-editor-meta input')?.value==='回放八色草稿'&&!document.querySelector('.studio-subpage .theme-apply')?.disabled")}
             assertEquals(24,JSONArray(prefs.text("customThemes")).length());assertEquals("porcelain",prefs.text("theme"));assertEquals(draft,prefs.text("settingsThemePreview"))
             assertDraft(active,syntheticColors);run(active,"document.querySelector('.studio-subpage [role=alert]').scrollIntoView({block:'center'})")
             screenshot(active,"10-custom8color-rejected")
             set(active,"customThemes","[]");waitFor("cleared synthetic palette library"){JSONArray(prefs.text("customThemes")).length()==0}
-            click(active,".studio-subpage>button.button.primary")
+            click(active,".studio-subpage .theme-apply")
             waitFor("native save acknowledgement closes editor"){!boolean(active,"document.querySelector('.studio-subpage')!==null")&&prefs.text("theme").startsWith("custom_")&&prefs.text("settingsThemePreview").isEmpty()}
             assertEquals(1,JSONArray(prefs.text("customThemes")).length());assertEquals(8,JSONArray(prefs.text("customThemes")).getJSONObject(0).getJSONObject("colors").length())
             assertTrue("Saved custom palette is not selected in the real picker",boolean(active,"document.querySelector('.theme-choice.selected .theme-name')?.textContent==='回放八色草稿'"))
@@ -253,7 +253,7 @@ class SettingsWorkspaceReplayTest {
             click(active,".create-theme-actions button:first-child");waitDom(active,".studio-subpage .eight-colors")
             run(active,"const name=document.querySelector('.theme-editor-meta input');name.value='回放全黑';name.dispatchEvent(new Event('input',{bubbles:true}));document.querySelectorAll('.color-slot input:not([type=color])').forEach(input=>{input.value='#000000';input.dispatchEvent(new Event('input',{bubbles:true}))})")
             waitFor("all-black raw native preview"){runCatching {val colors=JSONObject(prefs.text("settingsThemePreview")).getJSONObject("colors");colors.length()==8&&colors.keys().asSequence().all {colors.getString(it)=="#000000"}}.getOrDefault(false)}
-            click(active,".studio-subpage>button.button.primary")
+            click(active,".studio-subpage .theme-apply")
             waitFor("all-black real save acknowledgement"){!boolean(active,"document.querySelector('.studio-subpage')!==null")&&JSONArray(prefs.text("customThemes")).length()==2}
             val rawBlack=JSONArray(prefs.text("customThemes")).getJSONObject(1).getJSONObject("colors")
             assertTrue("Raw saved colors were silently rewritten",rawBlack.keys().asSequence().all {rawBlack.getString(it)=="#000000"})
@@ -297,7 +297,7 @@ class SettingsWorkspaceReplayTest {
             longPress(active,".theme-choice.selected");waitDom(active,"dialog[open] .modal-footer")
             click(active,"dialog[open] .modal-footer button:first-child");waitDom(active,".theme-editor-meta input")
             run(active,"const e=document.querySelector('.theme-editor-meta input');e.value='回放海风';e.dispatchEvent(new Event('input',{bubbles:true}))")
-            click(active,".studio-subpage>button.button.primary")
+            click(active,".studio-subpage .theme-apply")
             waitFor("long-press edit updates the original palette"){JSONArray(prefs.text("customThemes")).let {it.length()==1&&it.getJSONObject(0).getString("id")=="custom_window_fixture"&&it.getJSONObject(0).getString("name")=="回放海风"}&&!boolean(active,"!!document.querySelector('.studio-subpage')")}
             screenshot(active,"custom-palette-edited")
             longPress(active,".theme-choice.selected");waitDom(active,"dialog[open] .modal-footer")

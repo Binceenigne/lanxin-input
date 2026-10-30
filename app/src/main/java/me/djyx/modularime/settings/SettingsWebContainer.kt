@@ -62,6 +62,7 @@ class SettingsWebContainer(
     private val root = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
     private var destroyed = false
     private var editorFocusRevision = 0
+    private var editorQueryRevision = 0
     private var documentEditorFocused = false
     val appIcons=InstalledAppIcons(activity.applicationContext)
     var loaded = false; private set
@@ -191,16 +192,23 @@ class SettingsWebContainer(
     }
     /** Only focus ownership crosses this bridge; no field value or keystroke is read. */
     fun editorFocusChanged(editing:Boolean) { editorFocusRevision++; documentEditorFocused=editing }
+    fun invalidateDocumentEditorFocus() { editorFocusRevision++; editorQueryRevision++; documentEditorFocused=false }
     val editingDocument get()=documentEditorFocused
-    fun withDocumentEditorFocus(action:(Boolean)->Unit) {
+    fun withDocumentEditorFocus(appearanceOnly:Boolean=false,action:(Boolean)->Unit) {
         if(destroyed || !loaded || !::web.isInitialized || !isPage(web.url.orEmpty()))return
-        val revision=editorFocusRevision
-        web.evaluateJavascript("(()=>{const e=document.activeElement;if(!e||e.disabled||e.readOnly)return false;return e.isContentEditable||e.tagName==='TEXTAREA'||(e.tagName==='INPUT'&&['text','search','email','url','tel','password','number'].includes(e.type))})()") {value->
-            if(destroyed || !loaded)return@evaluateJavascript
-            // A pointer/focus event newer than the query wins over the queued result.
-            if(revision==editorFocusRevision)documentEditorFocused=value=="true"
-            action(documentEditorFocused)
+        val query=++editorQueryRevision
+        fun readFocus(){
+            val revision=editorFocusRevision
+            web.evaluateJavascript("(()=>{const e=document.activeElement;if(!e||!e.isConnected||e.disabled||e.readOnly)return false;const a=document.querySelector('.native-appearance');if($appearanceOnly&&(!a||!(a.contains(e)||e.closest('[data-color-dialog]'))))return false;return e.isContentEditable||e.tagName==='TEXTAREA'||(e.tagName==='INPUT'&&['text','search','email','url','tel','password','number'].includes(e.type))})()") {value->
+                if(destroyed || !loaded || query!=editorQueryRevision)return@evaluateJavascript
+                // Re-read the actual DOM after newer focus events. A cached true from
+                // a removed field cannot stand in for the new route's editor.
+                if(revision!=editorFocusRevision){readFocus();return@evaluateJavascript}
+                documentEditorFocused=value=="true"
+                action(documentEditorFocused)
+            }
         }
+        readFocus()
     }
     fun showDocumentKeyboard() {
         if(!destroyed && documentEditorFocused && ::web.isInitialized && web.hasFocus())

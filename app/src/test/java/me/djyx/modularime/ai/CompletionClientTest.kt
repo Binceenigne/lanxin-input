@@ -45,7 +45,7 @@ class CompletionClientTest {
     private lateinit var server: MockWebServer
     private val clients = mutableListOf<CompletionClient>()
     // A local MockWebServer-only fixture, never a usable service credential.
-    private val config = CompletionClient.Config(baseUrl="https://fixture.example/v1",key="local-test-fixture",model="fixture-model")
+    private val config = CompletionClient.Config(baseUrl="https://fixture.example/v1",key="local-test-fixture",model="fixture-model",compatibility=true)
     private val work = CompletionClient.Work("请问会议几点开始？", "礼貌回复稍后确认", CompletionClient.Task.REPLY)
 
     @Before fun setUp() { server = MockWebServer(); server.start() }

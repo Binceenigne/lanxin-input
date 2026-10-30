@@ -4,6 +4,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PinyinReadingValidatorTest {
+    @Test fun aiRepairAllowsOneNeighborOrSwapWithoutWeakeningTheExactMatcher() {
+        val typing = PinyinReadingValidator.fromChars(mapOf(
+            '生' to listOf("sheng"), '气' to listOf("qi"),
+            '怎' to listOf("zen"), '么' to listOf("me"), '了' to listOf("le"),
+            '路' to listOf("lu"), '色' to listOf("se"), '绿' to listOf("lv")
+        ))
+        assertTrue(typing.matchesWithSingleKeyRepair("shebgqi", "生气"))
+        assertTrue(typing.matchesWithSingleKeyRepair("zne'me'le", "怎么了"))
+        assertFalse(typing.matches("shebgqi", "生气"))
+        assertFalse(typing.matches("znemele", "怎么了"))
+        assertFalse(typing.matchesWithSingleKeyRepair("shabgqi", "生气")) // Two mistakes.
+        assertFalse(typing.matchesWithSingleKeyRepair("shegqi", "生气")) // Missing letter.
+        assertFalse(typing.matchesWithSingleKeyRepair("z'ne'me'le", "怎么了")) // Hard boundaries.
+        assertFalse(typing.matchesWithSingleKeyRepair("luse", "绿色")) // No broad u/v conversion.
+        assertFalse(typing.matchesWithSingleKeyRepair("lvse", "路色"))
+        assertTrue(typing.matchesWithSingleKeyRepair("sq", "生气")) // Exact initials stay valid.
+        assertFalse(typing.matchesWithSingleKeyRepair("bq", "生气"))
+    }
     private val validator = PinyinReadingValidator(mapOf(
         "金" to listOf("jin1"), "渐" to listOf("jiàn", "jiān"), "层" to listOf("ceng2"),
         "近" to listOf("jin4"), "邻" to listOf("lin2"), "坚" to listOf("jian1"),
@@ -23,6 +41,7 @@ class PinyinReadingValidatorTest {
     @Test fun incompatibleInitialsAndFullSoundsNeverBecomeNearNeighborCorrections() {
         for (raw in listOf("jinjianceng", "jjianceng", "jjc")) {
             assertFalse(raw, validator.matches(raw, "近邻层"))
+            assertFalse(raw, validator.matchesWithSingleKeyRepair(raw, "近邻层"))
         }
         assertTrue(validator.matches("jinlinceng", "近邻层"))
         for (raw in listOf("jinlianceng", "jijianceng", "jingjianceng", "jinjiancengg", "jianceng")) {

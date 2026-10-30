@@ -7,6 +7,11 @@ import me.djyx.modularime.core.*
 class AppPrefs(val context:Context) {
     val raw=context.getSharedPreferences("preferences",Context.MODE_PRIVATE)
     init {
+        // Complete pre-FIM installations keep their working Chat configuration.
+        // New/unconfigured installs leave the UI's false default until an explicit binding probe.
+        if(!raw.contains("aiCompatibility")&&AiPreferences.serviceConfigured(raw.getString("apiBase","").orEmpty(),raw.getString("model","").orEmpty(),
+                context.getSharedPreferences("encrypted",Context.MODE_PRIVATE).contains("apiKey")))
+            raw.edit().putBoolean("aiCompatibility",true).apply()
         if(!raw.contains("rowHeight"))raw.edit().putInt("rowHeight",Layouts.referenceRowHeight(context.resources.displayMetrics.widthPixels/context.resources.displayMetrics.density)).apply()
         if(raw.contains("toolbar")){
             val saved=raw.getString("toolbar",null);val normalized=ToolbarConfig.normalize(saved).joinToString(",")
@@ -23,7 +28,7 @@ class AppPrefs(val context:Context) {
     fun text(key:String,default:String="")=raw.getString(key,default)?:default
     fun flag(key:String,default:Boolean=false)=raw.getBoolean(key,default)
     fun number(key:String,default:Int)=raw.getInt(key,default)
-    fun put(key:String,value:String){raw.edit().putString(key,when(key){"toolbar"->ToolbarConfig.normalize(value).joinToString(",");"model"->AiPreferences.validateModel(value,allowEmpty=true);"touchpadMode"->value.also {require(it in setOf("follow","joystick"))};else->value}).apply()}
+    fun put(key:String,value:String){raw.edit().putString(key,when(key){"toolbar"->ToolbarConfig.normalize(value).joinToString(",");"model"->AiPreferences.validateModel(value,allowEmpty=true);"fimBaseUrl"->AiPreferences.validateBaseUrl(value,allowEmpty=true);"touchpadMode"->value.also {require(it in setOf("follow","joystick"))};else->value}).apply()}
     fun put(key:String,value:Boolean){raw.edit().putBoolean(key,value).apply()}
     fun put(key:String,value:Int){raw.edit().putInt(key,value).apply()}
     var mode:InputMode

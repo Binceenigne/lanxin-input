@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.InputConnectionWrapper
+import android.view.inputmethod.InputConnection
 import android.widget.EditText
 import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -75,18 +76,26 @@ class AiWakeFlowTest {
             override fun finishComposingText():Boolean {finishWrites++;return super.finishComposingText()}
             override fun commitText(text:CharSequence?,newCursorPosition:Int):Boolean {commitWrites++;return super.commitText(text,newCursorPosition)}
         }
+        var asynchronousConnection:InputConnection?=null
         var inputType=InputType.TYPE_CLASS_TEXT
         val service=object:ModularImeService(){
-            override fun getCurrentInputConnection()=connection
+            override fun getCurrentInputConnection()=asynchronousConnection?:connection
             override fun getCurrentInputEditorInfo()=EditorInfo().apply {inputType=this@Fixture.inputType;packageName=base.packageName}
         }
         val prefs=AppPrefs(context);val feedback=Feedback(context,prefs);val engine=RimeEngine(context)
         val local=LocalStore(context);val associations=AssociationEngine(base);val secret=SecretStore(context)
-        val writer=CommitController {field<me.djyx.modularime.ime.AssistantDraft?>(service,"assistantDraft")?.connection?:connection}
+        val writer=CommitController {field<me.djyx.modularime.ime.AssistantDraft?>(service,"assistantDraft")?.connection?:asynchronousConnection?:connection}
         val root=KeyboardRoot(context,prefs,feedback){invoke(service,"act",arrayOf(String::class.java),it)}
         val request=AtomicReference<JSONObject>();val requests=AtomicInteger();val deliveries=AtomicInteger();val release=CountDownLatch(1);val pipe=Pipe(16384)
+        @Volatile var immediateCompletion:String?=null
         private val http=OkHttpClient.Builder().addInterceptor {chain->
             requests.incrementAndGet();val buffer=Buffer();chain.request().body!!.writeTo(buffer);request.set(JSONObject(buffer.readUtf8()))
+            immediateCompletion?.let { text->
+                val body="data: "+JSONObject().put("choices",org.json.JSONArray().put(JSONObject().put("delta",JSONObject().put("content",text)))).toString()+
+                    "\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+                return@addInterceptor Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                    .body(object:ResponseBody(){val source=Buffer().writeUtf8(body);override fun contentType()="text/event-stream".toMediaType();override fun contentLength()=source.size;override fun source()=source}).build()
+            }
             Thread {
                 runCatching {pipe.sink.buffer().use {sink->
                     fun emit(text:String){sink.writeUtf8("data: "+JSONObject().put("choices",org.json.JSONArray().put(JSONObject().put("delta",JSONObject().put("content",text)))).toString()+"\n\n");sink.flush()}
@@ -418,6 +427,95 @@ class AiWakeFlowTest {
         f.release.countDown()
         waitFor("Default AI input did not use the host composition"){field<Boolean>(f.service,"aiReady")&&f.editor.text.toString()=="原文：周三下午一起吃炸鸡吧！"&&f.writer.hasHostGhost}
         main {assertEquals("原文：周三下午一起吃炸鸡吧！",f.editor.text.toString());assertTrue(f.writer.hasHostGhost)}
+    }
+    @Test fun automaticCompletionRunsOnceForTheSameAnchorAndKeepsMetadataFreeHostAcks()=fixture {f->
+        main {
+            f.immediateCompletion="，一起散步吧。";f.prefs.put("aiInputMode",true);f.prefs.put("aiDelay",200)
+            put(f.service,"completion",f.client);f.root.keyboard(InputMode.EN26)
+            invoke(f.service,"scheduleAi",arrayOf(Boolean::class.javaPrimitiveType!!),false)
+        }
+        waitFor("Automatic host completion did not finish"){field<Boolean>(f.service,"aiGhostShown")&&f.writer.hasHostGhost}
+        val original=main {f.editor.text.toString()}
+        main {
+            val query=field<CompletionClient.Query>(f.service,"aiQuery");val end=f.editor.selectionEnd
+            repeat(12){
+                f.service.onUpdateSelection(0,0,end,end,-1,-1)
+                invoke(f.service,"scheduleAi",arrayOf(Boolean::class.javaPrimitiveType!!),false)
+            }
+            assertTrue(field<SessionGate>(f.service,"gate").accepts(query.stamp))
+            assertTrue(f.writer.hasHostGhost);assertEquals(original,f.editor.text.toString())
+        }
+        SystemClock.sleep(700)
+        main {assertEquals(1,f.requests.get());assertEquals(1,f.composingWrites);assertEquals(original,f.editor.text.toString())}
+    }
+    @Test fun repeatedSchedulesCannotRestartAnAutomaticCompletionAlreadyInFlight()=fixture {f->
+        main {
+            f.prefs.put("aiInputMode",true);f.prefs.put("aiDelay",200);put(f.service,"completion",f.client)
+            f.root.keyboard(InputMode.EN26)
+            invoke(f.service,"scheduleAi",arrayOf(Boolean::class.javaPrimitiveType!!),false)
+        }
+        waitFor("Initial automatic request was not dispatched"){f.requests.get()==1}
+        main {repeat(12){invoke(f.service,"scheduleAi",arrayOf(Boolean::class.javaPrimitiveType!!),false)}}
+        SystemClock.sleep(700)
+        main {assertEquals(1,f.requests.get());assertFalse(f.writer.hasGhost)}
+        f.release.countDown()
+        waitFor("The original automatic request was lost"){field<Boolean>(f.service,"aiGhostShown")}
+    }
+    @Test fun aForeignChangeOutsideTheNetworkContextStillInvalidatesHostCompletion()=fixture {f->
+        main {
+            f.editor.setText("前".repeat(180)+"原文：");f.editor.setSelection(f.editor.length())
+            f.immediateCompletion="，一起散步吧。";f.prefs.put("aiInputMode",true);f.prefs.put("aiDelay",200)
+            put(f.service,"completion",f.client);f.root.keyboard(InputMode.EN26);invoke(f.service,"scheduleAi",arrayOf(Boolean::class.javaPrimitiveType!!),false)
+        }
+        waitFor("Automatic completion did not finish"){field<Boolean>(f.service,"aiGhostShown")&&f.writer.hasHostGhost}
+        main {
+            val query=field<CompletionClient.Query>(f.service,"aiQuery");val end=f.editor.selectionEnd
+            f.editor.text.replace(0,1,"改");f.editor.setSelection(end)
+            f.service.onUpdateSelection(0,0,end,end,-1,-1)
+            assertFalse(field<SessionGate>(f.service,"gate").accepts(query.stamp))
+            assertFalse(f.writer.hasGhost);assertEquals("改"+"前".repeat(179)+"原文：",f.editor.text.toString())
+        }
+    }
+    @Test fun explicitRefreshRealInputAndCursorMovementCanRequestANewCompletion()=fixture {f->
+        main {
+            f.immediateCompletion="，一起散步吧。";f.prefs.put("aiInputMode",true);f.prefs.put("aiDelay",200)
+            put(f.service,"completion",f.client);f.root.keyboard(InputMode.EN26)
+            invoke(f.service,"scheduleAi",arrayOf(Boolean::class.javaPrimitiveType!!),false)
+        }
+        waitFor("Initial completion did not finish"){f.requests.get()==1&&field<Boolean>(f.service,"aiGhostShown")}
+        main {f.root.action("ai_refresh")}
+        waitFor("Explicit refresh was incorrectly deduplicated"){f.requests.get()==2&&field<Boolean>(f.service,"aiGhostShown")}
+        main {f.root.action("literal:新")}
+        waitFor("Real input did not request the new anchor"){f.requests.get()==3&&field<Boolean>(f.service,"aiGhostShown")}
+        main {
+            val previous=f.editor.selectionEnd;f.editor.setSelection(1)
+            f.service.onUpdateSelection(previous,previous,1,1,-1,-1)
+        }
+        waitFor("A real cursor move did not request its different prefix"){f.requests.get()==4&&field<Boolean>(f.service,"aiGhostShown")}
+    }
+    @Test fun ordinaryInputDuringPendingHostInsertionIsReplayedOnceAfterSafeCancellation()=fixture {f->
+        main {
+            val connection=AsyncCompletionConnection(f.connection);f.asynchronousConnection=connection
+            connection.selectionChanged={a,b,c,d,e,g->f.service.onUpdateSelection(a,b,c,d,e,g)}
+            connection.afterComposition={connection.afterComposition=null;f.root.action("x")}
+            f.immediateCompletion="，一起散步吧。";f.prefs.put("aiInputMode",true);f.prefs.put("aiDelay",200);f.prefs.put("englishWordMode",false)
+            f.root.keyboard(InputMode.EN26);put(f.service,"completion",f.client)
+            invoke(f.service,"scheduleAi",arrayOf(Boolean::class.javaPrimitiveType!!),false)
+        }
+        waitFor("Pending input was lost or recursively regenerated"){f.requests.get()==2&&f.writer.hasHostGhost&&!f.writer.hasPendingCompletion}
+        main {assertEquals("原文：x，一起散步吧。",f.editor.text.toString());assertTrue(field<Boolean>(f.service,"aiGhostShown"))}
+    }
+    @Test fun explicitRefreshDuringPendingHostInsertionWaitsForTheOwnedRangeToBeRemoved()=fixture {f->
+        main {
+            val connection=AsyncCompletionConnection(f.connection);f.asynchronousConnection=connection
+            connection.selectionChanged={a,b,c,d,e,g->f.service.onUpdateSelection(a,b,c,d,e,g)}
+            connection.afterComposition={connection.afterComposition=null;f.root.action("ai_refresh")}
+            f.immediateCompletion="，一起散步吧。";f.prefs.put("aiInputMode",true);f.prefs.put("aiDelay",200)
+            f.root.keyboard(InputMode.EN26);put(f.service,"completion",f.client)
+            invoke(f.service,"scheduleAi",arrayOf(Boolean::class.javaPrimitiveType!!),false)
+        }
+        waitFor("Explicit pending refresh was lost or appended twice"){f.requests.get()==2&&f.writer.hasHostGhost&&!f.writer.hasPendingCompletion}
+        main {assertEquals("原文：，一起散步吧。",f.editor.text.toString())}
     }
     @Test fun explicitIndependentGhostRemainsAnOptionAndDoesNotWriteTheHost()=fixture {f->
         main {

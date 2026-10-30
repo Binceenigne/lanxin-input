@@ -4,6 +4,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiModelPreferencesTest {
+    @Test fun serviceAddressesShareTheHttpsOnlyCredentialFreeBoundary(){
+        assertEquals("https://provider.example/fim/v1",AiPreferences.validateBaseUrl("  https://provider.example/fim/v1///  "))
+        assertEquals("",AiPreferences.validateBaseUrl("  ",allowEmpty=true))
+        for(base in listOf("","http://provider.example/v1","https://user:key@provider.example/v1","https://@provider.example/v1","https://provider.example/v1?token=fixture","https://provider.example/v1?","https://provider.example/v1#fragment","https://provider.example/v1#","https://provider.example/a\nb","https://provider.example/a b","https://provider.example/"+"a".repeat(2048)))
+            assertThrows("Invalid service address accepted",IllegalArgumentException::class.java){AiPreferences.validateBaseUrl(base)}
+        assertTrue(AiPreferences.serviceConfigured("https://provider.example/v1","vendor/model",true))
+        assertFalse(AiPreferences.serviceConfigured("https://provider.example/v1","vendor/model",false))
+        assertFalse(AiPreferences.serviceConfigured("http://provider.example/v1","vendor/model",true))
+        assertFalse(AiPreferences.serviceConfigured("https://provider.example/v1","",true))
+    }
     @Test fun providerIdsAreCustomAndKeepTheirCaseAndPunctuation(){
         assertEquals("",AiPreferences.DEFAULT_MODEL)
         for(model in listOf("openai/gpt-4.1","Provider/Model-v2:free","org_name/model.name@2026","a".repeat(160)))

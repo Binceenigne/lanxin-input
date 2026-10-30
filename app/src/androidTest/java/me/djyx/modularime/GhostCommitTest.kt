@@ -14,6 +14,8 @@ import me.djyx.modularime.ime.CommitController
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class GhostCommitTest {
@@ -129,6 +131,68 @@ class GhostCommitTest {
         assertTrue(writer.acceptGhost());assertFalse(writer.hasGhost);assertEquals("前文修订",editor.value())
         assertTrue(writer.ghost("新建议"));assertFalse(writer.hasHostGhost)
         assertEquals("前文修订",editor.value());assertTrue(writer.discardGhost())
+    }
+    @Test fun hostGhostAcknowledgementChecksObservedOwnerCaretAndTheWholeAnchor()=onMain {
+        val editor=Editor("前文");val writer=CommitController {editor}
+        assertTrue(writer.ghost("建议",true));assertTrue(writer.ownsHostGhostAck(4,4))
+        val writes=Triple(editor.commits,editor.compositions,editor.finishes)
+        repeat(3){assertTrue(writer.ownsHostGhostAck(4,4))}
+        assertEquals(writes,Triple(editor.commits,editor.compositions,editor.finishes))
+        editor.selection(1);assertFalse(writer.ownsHostGhostAck(4,4))
+        editor.selection(4);assertFalse(writer.ownsHostGhostAck(3,3))
+        editor.content.replace(0,1,"改");assertFalse(writer.ownsHostGhostAck(4,4))
+    }
+    @Test fun hostGhostAcknowledgementRejectsEqualLengthForeignReplacementAndAnotherConnection()=onMain {
+        val editor=Editor("前文");var owner:InputConnection=editor;val writer=CommitController {owner}
+        assertTrue(writer.ghost("建议",true));assertTrue(writer.ownsHostGhostAck(4,4))
+        editor.content.replace(2,4,"改字");editor.selection(4)
+        assertFalse(writer.ownsHostGhostAck(4,4))
+        editor.content.replace(2,4,"建议");editor.selection(4)
+        owner=Editor("前文建议");assertFalse(writer.ownsHostGhostAck(4,4))
+    }
+    @Test fun asyncCompletionRequiresKnownNativeOffsetsBeforeDispatchAndObservedTextBeforeReady(){
+        val ready=CountDownLatch(1);lateinit var editor:Editor;lateinit var writer:CommitController;var shown=false
+        onMain {
+            editor=Editor("前文");val connection=AsyncCompletionConnection(editor);writer=CommitController {connection}
+            assertFalse(writer.ghost("建议",true));assertEquals(0,editor.compositions)
+            writer.previewCompletion("建议",true,{true}){shown=it;ready.countDown()}
+            assertTrue(writer.hasPendingCompletion);assertFalse(writer.hasHostGhost);assertEquals("前文",editor.value())
+        }
+        assertTrue(ready.await(3,TimeUnit.SECONDS))
+        onMain {assertTrue(shown);assertTrue(writer.hasHostGhost);assertFalse(writer.hasPendingCompletion);assertEquals("前文建议",editor.value())}
+    }
+    @Test fun anUnknownNativeOffsetCannotBeGuessedFromTextOrSelection(){
+        val ready=CountDownLatch(1);lateinit var editor:Editor;lateinit var writer:CommitController;var shown=true
+        onMain {
+            editor=Editor("前文");val connection=AsyncCompletionConnection(editor).apply {nativeOffsetUnknown=true};writer=CommitController {connection}
+            writer.previewCompletion("建议",true,{true}){shown=it;ready.countDown()}
+        }
+        assertTrue(ready.await(3,TimeUnit.SECONDS))
+        onMain {assertFalse(shown);assertFalse(writer.hasGhost);assertEquals("前文",editor.value());assertEquals(0,editor.compositions)}
+    }
+    @Test fun asyncCancellationNeverDeletesAForeignEqualLengthReplacement(){
+        val ready=CountDownLatch(1);val cancelled=CountDownLatch(1);lateinit var editor:Editor;lateinit var writer:CommitController;var cleared=true
+        onMain {
+            editor=Editor("前文");val connection=AsyncCompletionConnection(editor);writer=CommitController {connection}
+            writer.previewCompletion("建议",true,{true}){ready.countDown()}
+        }
+        assertTrue(ready.await(3,TimeUnit.SECONDS))
+        onMain {
+            assertTrue(writer.hasHostGhost);editor.content.replace(2,4,"改字");editor.selection(4)
+            writer.cancelCompletionPreview {cleared=it;cancelled.countDown()}
+        }
+        assertTrue(cancelled.await(3,TimeUnit.SECONDS))
+        onMain {assertFalse(cleared);assertFalse(writer.hasGhost);assertEquals("前文改字",editor.value());assertEquals(0,editor.commits)}
+    }
+    @Test fun changingTheOwnerDuringAsyncPreparationWritesNeitherEditor(){
+        val ready=CountDownLatch(1);lateinit var first:Editor;lateinit var second:Editor;var shown=true
+        onMain {
+            first=Editor("甲");second=Editor("乙");var owner:InputConnection=AsyncCompletionConnection(first)
+            val writer=CommitController {owner};writer.previewCompletion("建议",true,{true}){shown=it;ready.countDown()}
+            owner=AsyncCompletionConnection(second)
+        }
+        assertTrue(ready.await(3,TimeUnit.SECONDS))
+        onMain {assertFalse(shown);assertEquals("甲",first.value());assertEquals("乙",second.value());assertEquals(0,first.compositions+second.compositions)}
     }
     @Test fun legacyDiscardStillVerifiesOwnedRangeAndNeverDeletesAnotherSelection()=onMain {
         val editor=Editor("甲乙");val writer=CommitController {editor}

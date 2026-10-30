@@ -337,7 +337,7 @@ open class ModularImeService:InputMethodService() {
         "keyWidthPercent","keyHeightPercent","fontScale","keyFontSize","rowHeight","layout","splitGap","oneHandWidth","oneHandSide","editTouchpad","spaceTouchpad","touchpadLocation","touchpadMode","bottomMode","bottomActions","bottomHeight","bottomIconSize","bottomMargin","toolbar","imageScale","imageOffsetX","imageOffsetY")
     private val preferenceListener=android.content.SharedPreferences.OnSharedPreferenceChangeListener {_,key->
         if(!serviceDestroyed&&(key==null||key in setOf("private","clipboardHistory","excludedApps")))refreshClipboardPolicy()
-        if(!serviceDestroyed&&key in setOf("apiBase","model")){cancelAi();cancelWork();if(captureEditor!=null)cancelCapture()}
+        if(!serviceDestroyed&&key in setOf("apiBase","model","aiCompatibility","fimBaseUrl")){cancelAi();cancelWork();if(captureEditor!=null)cancelCapture()}
         if(key!=null&&!serviceDestroyed){
             when {
                 key in setOf("floatX","floatY","floatWidth","floatHeight")->root?.refreshLayoutGeometry()
@@ -417,6 +417,9 @@ open class ModularImeService:InputMethodService() {
     private var aiProofreading=false
     private var aiConfirmedPrefix=""
     private var aiGhostShown=false
+    private data class DeferredCompletionAction(val request:String,val owner:InputConnection?,val epoch:Long)
+    private val deferredCompletionActions=ArrayDeque<DeferredCompletionAction>()
+    private var completionReplayPosted=false
     private var aiDismissedAnchor:String?=null
     private data class CaptureEditor(val pkg:String,val field:Int,val inputType:Int,val anchor:String,val selected:String)
     private var captureEditor:CaptureEditor?=null
@@ -431,7 +434,10 @@ open class ModularImeService:InputMethodService() {
         val task=Runnable {captureRetry=null;resumeCapture()}
         captureRetry=task;main.postDelayed(task,delay)
     }
-    private fun aiConfig()=CompletionClient.Config(prefs.text("apiBase"),runCatching {secrets.get("apiKey")}.getOrDefault(""),prefs.text("model",AiPreferences.DEFAULT_MODEL))
+    private fun aiConfig()=CompletionClient.Config(prefs.text("apiBase"),runCatching {secrets.get("apiKey")}.getOrDefault(""),prefs.text("model",AiPreferences.DEFAULT_MODEL),
+        // Configurations saved before transport probing keep their working Chat path.
+        // A fresh explicit binding probes FIM and writes the selected mode atomically.
+        compatibility=prefs.flag("aiCompatibility",true),fimBaseUrl=prefs.text("fimBaseUrl"))
     private fun aiSettings(feature:String="panel"){cancelAsync();startActivity(Intent(this,MainActivity::class.java).putExtra("aiFeature",feature).putExtra("page","ai").putExtra("editorPackage",pkg()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))}
     private fun withAiConsent(next:()->Unit){
         val ui=root?:return
@@ -835,7 +841,12 @@ open class ModularImeService:InputMethodService() {
         if(ownNativePreedit)nativePreeditClearPending=false
         writer.selectionChanged(newStart,newEnd)
         if(workLive&&workStreaming&&writer.consumeStreamAck(newStart,newEnd))return
-        if(writer.hasHostGhost&&aiGhostShown&&newStart==newEnd&&newEnd==candidatesEnd&&aiContext()==aiQuery?.context)return
+        if(aiGhostShown&&writer.defersCompletionAck(newStart,newEnd))return
+        val previewQuery=aiQuery
+        if(aiGhostShown&&writer.verifyHostGhostAck(newStart,newEnd){valid->
+            if(!valid&&aiQuery===previewQuery){cancelAi();gate.edit()}
+        })return
+        if(aiGhostShown&&writer.ownsHostGhostAck(newStart,newEnd)&&aiContext()==aiQuery?.context)return
         if(assistantDraft!=null){
             if(readDraftHost()==draftHost)return // Delayed acknowledgement of the flush that opened this draft.
             closeDraft();root?.keyboard(mode,shift,enterLabel());root?.notice("光标已变化，指令已取消")
@@ -1384,9 +1395,31 @@ open class ModularImeService:InputMethodService() {
         inlineGeneration++;inlineTask?.let(main::removeCallbacks);inlineTask=null;inlineCompletion.cancel();inlineText="";inlineQuery=null;inlineExposure=null;refreshRightAi()
     }
     private fun cancelAi(clearInline:Boolean=true){
-        if(aiGhostShown){val cleared=writer.discardGhost();aiGhostShown=writer.hasGhost;if(!cleared)root?.notice("编辑器已变更或拒绝撤销，请检查预览文字")}
-        root?.completionPreview("");root?.setGhostAvailable(aiGhostShown);aiProofreading=false;aiConfirmedPrefix="";aiTask?.let(main::removeCallbacks);aiTask=null;completion.cancel();aiText="";aiReady=false;aiQuery=null;aiExposure=null;root?.clearAi()
+        val clearGhost=aiGhostShown||writer.hasPendingCompletion
+        root?.completionPreview("");root?.setGhostAvailable(false);aiProofreading=false;aiConfirmedPrefix="";aiTask?.let(main::removeCallbacks);aiTask=null;completion.cancel();aiText="";aiReady=false;aiQuery=null;aiExposure=null;root?.clearAi()
         if(clearInline)cancelInline()
+        if(clearGhost)writer.cancelCompletionPreview {cleared->
+            aiGhostShown=writer.hasGhost
+            root?.setGhostAvailable(aiGhostShown&&!writer.hasPendingCompletion)
+            if(!cleared&&active&&viewVisible)root?.notice("编辑器已变更或拒绝撤销，请检查预览文字")
+            replayCompletionActions()
+        }
+    }
+    private fun deferCompletionAction(request:String){
+        deferredCompletionActions.addLast(DeferredCompletionAction(request,currentInputConnection,gate.epoch))
+        cancelAi()
+    }
+    private fun replayCompletionActions(){
+        if(writer.hasPendingCompletion||completionReplayPosted||deferredCompletionActions.isEmpty())return
+        completionReplayPosted=true
+        main.post {
+            completionReplayPosted=false
+            val replayEpoch=gate.epoch
+            while(!writer.hasPendingCompletion&&deferredCompletionActions.isNotEmpty()){
+                val action=deferredCompletionActions.removeFirst()
+                if(active&&viewVisible&&replayEpoch==action.epoch&&currentInputConnection===action.owner)act(action.request)
+            }
+        }
     }
     private fun cancelAsync(keepDraft:Boolean=false){pendingPreedit.clear();horizontalRequest++;horizontalLoading=false;resetHardwareCandidates();nativeCommitAcknowledged=false;cancelGestureState();auxiliary.cancel();correctionIntents.clear();correctionSession.clear();candidateSnapshot=null;expandedSnapshot=null;expandedFrame=null;clipboardRequest++;clipboardSelecting=false;clipboardSelected.clear();clearAssociations();predictionEligibility.clear();inlineAnchor=null;root?.clearAiCandidate();inkSpelling=emptyList();cancelAi();cancelWork();if(captureResumed||(captureEditor!=null&&captureToken==null))cancelCapture();if(assistantDraft!=null&&!keepDraft)closeDraft(false);if(phraseDraft!=null&&!keepDraft)closePhraseDraft(false);speechRevision++;speech.close();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null}
     private fun aiContext()=TextSafety.tailCodePoints(writer.context(160),80)
@@ -1452,6 +1485,9 @@ open class ModularImeService:InputMethodService() {
     }
     private fun scheduleAi(force:Boolean=false) {
         aiTask?.let(main::removeCallbacks);aiTask=null
+        // An unaccepted visible/pending ghost owns this anchor, including phrase prediction.
+        // Only an explicit refresh after its safe cancellation can request another result.
+        if(writer.hasPendingCompletion||aiGhostShown&&!force)return
         val inkBase=if(root?.panel=="ink")inkSpelling.firstOrNull().orEmpty()else""
         val spelling=frame.raw.isNotEmpty()&&chinese()||inkBase.isNotEmpty()
         val inlineEnabled=!hardwareActive&&prefs.flag("aiInline")&&frame.raw.isEmpty()&&en.isEmpty()&&inkSpelling.isEmpty()
@@ -1461,6 +1497,7 @@ open class ModularImeService:InputMethodService() {
         if((!inlineEnabled&&!inputEnabled)||!aiCanRun())return
         if(inlineEnabled)scheduleInline()
         if(!inputEnabled)return
+        if(writer.hasPendingCompletion)return
         if(aiGhostShown&&!force)return
         val s=gate.stamp();val context=aiContext();val raw=frame.raw
         val evidence=if(spelling&&inkBase.isEmpty())AiSpelling.evidence(frame)?:return else null
@@ -1473,6 +1510,9 @@ open class ModularImeService:InputMethodService() {
             if(!aiCanRun()||!gate.accepts(s)||aiContext()!=context||nativePending>0)return@Runnable
             if(aiConfig().key.isBlank())return@Runnable
             val query=CompletionClient.Query(s,context,base,if(mode==InputMode.EN26)"en"else"zh");aiQuery=query;aiProofreading=spelling;aiConfirmedPrefix=evidence?.confirmedPrefix.orEmpty()
+            // One automatic completion attempt per user anchor. Host insertion/removal
+            // callbacks must never recursively regenerate it; real keys/refresh clear this.
+            if(!spelling)aiDismissedAnchor=context
             // Raw spelling is primary evidence. Do not turn the local first choice into a claimed sentence.
             val input=if(inkBase.isNotEmpty())inkSpelling.take(6).joinToString("、")else""
             completion.requestWork(aiConfig(),CompletionClient.Work(context+aiConfirmedPrefix,input,if(spelling)CompletionClient.Task.SPELL else CompletionClient.Task.COMPLETE,query.language,maxTokens=512,thinking="disabled",maxChars=if(spelling)160 else prefs.number("aiLength",60).coerceIn(20,300),domainKeywords=prefs.text("aiKeywords"),rawSpelling=if(inkBase.isNotEmpty())inkBase else evidence?.raw.orEmpty())){event->
@@ -1480,12 +1520,24 @@ open class ModularImeService:InputMethodService() {
                 when(event){
                     is CompletionClient.Event.Text->{
                         if(event.done){
-                            val valid=!spelling||evidence==null||mode==InputMode.ZH9||readings?.matches(evidence.raw,event.text)==true
+                            val valid=!spelling||evidence==null||mode==InputMode.ZH9||readings?.matchesWithSingleKeyRepair(evidence.raw,event.text)==true
                             aiText=if(!valid)""else if(spelling)event.text else
                                 AiSuggestionRules.completion(event.text,prefs.number("aiLength",60).coerceIn(20,300),context).orEmpty()
                             aiReady=valid&&aiText.isNotEmpty()
                             aiExposure=if(spelling&&aiReady)aiWords.exposure(AiWordHistory.Kind.SPELL)else null
-                            if(!spelling&&aiReady){aiGhostShown=writer.ghost(aiText,prefs.text("aiPreviewMode","composing")=="composing");root?.setGhostAvailable(aiGhostShown);if(aiGhostShown&&!writer.hasHostGhost){root?.completionPreview(aiText);requestGhostCursor()}}
+                            if(!spelling&&aiReady){
+                                val previewText=aiText
+                                writer.previewCompletion(previewText,prefs.text("aiPreviewMode","composing")=="composing",
+                                    {aiQuery===query&&gate.accepts(s)&&aiCanRun()}){shown->
+                                    if(aiQuery!==query)return@previewCompletion
+                                    aiGhostShown=shown
+                                    root?.setGhostAvailable(shown)
+                                    if(shown&&!writer.hasHostGhost){root?.completionPreview(previewText);requestGhostCursor()}
+                                    if(!shown)gate.edit()
+                                    refreshRightAi()
+                                }
+                                if(writer.hasPendingCompletion){aiGhostShown=true;root?.setGhostAvailable(false)}
+                            }
                             refreshRightAi()
                         }
                     }
@@ -1496,8 +1548,12 @@ open class ModularImeService:InputMethodService() {
     }
     private fun acceptAi(){
         if(aiGhostShown&&writer.hasGhost){
-            if(!writer.acceptGhost()){cancelAi();root?.notice("光标或原文已变化，未采用");return}
-            aiGhostShown=false;cancelAi();gate.edit();aiDismissedAnchor=aiContext();markCommitted(CommitOrigin.AI_GHOST);return
+            writer.acceptCompletionPreview {accepted->
+                if(!accepted){cancelAi();root?.notice("光标或原文已变化，未采用");return@acceptCompletionPreview}
+                aiGhostShown=false;cancelAi();gate.edit();aiDismissedAnchor=aiContext();markCommitted(CommitOrigin.AI_GHOST);replayCompletionActions()
+            }
+            if(writer.hasPendingCompletion)root?.setGhostAvailable(false)
+            return
         }
         val q=aiQuery?:return
         if(!aiProofreading||!aiReady||!gate.accepts(q.stamp)||!aiCanRun()||nativePending>0||aiContext()!=q.context)return
@@ -1534,6 +1590,8 @@ open class ModularImeService:InputMethodService() {
         val tap=if(request.startsWith("space_tap:"))request.substringAfter(':').toLongOrNull()else null
         val id=if(tap!=null)"space"else request
         if(!active||!viewVisible)return
+        if(writer.hasPendingCompletion || (aiGhostShown&&writer.hasHostGhost&&currentInputConnection is AsyncEditorSnapshot&&
+            id !in setOf("enter","accept_ai","backspace","dismiss_ai"))){deferCompletionAction(request);return}
         if(phraseDraft!=null){
             if(phraseDraft?.busy==true)return
             if(id=="phrase_save"){savePhraseDraft();return}

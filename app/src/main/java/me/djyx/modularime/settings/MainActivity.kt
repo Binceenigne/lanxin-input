@@ -63,6 +63,9 @@ class MainActivity:ComponentActivity() {
     private var apiTestBusy=false
     private var apiTestSuccess=false
     private var apiTestStatus=""
+    private var apiTestMode=""
+    private var apiTestReason=""
+    private var applyingProbeMode=false
     private var apiTestRevision=0
     private var tourFeature=""
     private var tourStatus=""
@@ -103,6 +106,9 @@ class MainActivity:ComponentActivity() {
     private var previewRequested=false
     private var previewSuspended=false
     private var previewShowPending=false
+    private var previewAppearanceOnly=false
+    private var previewFocusGeneration=0
+    private var appearanceNavigationPending:Int?=null
     private var feedback:Feedback?=null
     private var backgroundPreview=""
     private var dictionaryBusy=false
@@ -134,7 +140,7 @@ class MainActivity:ComponentActivity() {
     private val resourceListener:()->Unit={publish()}
     private val preferenceListener=SharedPreferences.OnSharedPreferenceChangeListener {_,key->
         if(key==null || key in setOf("apiBase","model"))ensureSelfAiDefault()
-        if(key==null || key in setOf("aiConsent","private","aiApps","excludedApps","apiBase","model"))cancelApiTest(key==null || key in setOf("apiBase","model"))
+        if((key==null || key in setOf("aiConsent","private","aiApps","excludedApps","apiBase","model","aiCompatibility","fimBaseUrl"))&&!(key=="aiCompatibility"&&applyingProbeMode))cancelApiTest(key==null || key in setOf("apiBase","model","aiCompatibility","fimBaseUrl"))
         if(key==null || key in setOf("aiConsent","aiKeywordReview","private","learning","aiApps","excludedApps","apiBase","model","phrasesRevision","resetLearning","aiKeywords"))cancelKeywordReview()
         if(key==null || key in setOf("aiConsent","private","aiApps","excludedApps","apiBase","model"))cancelThemeGeneration()
         // IME geometry, clipboard suppression and aggregate runtime counters are not settings state.
@@ -150,14 +156,15 @@ class MainActivity:ComponentActivity() {
     private val bundleImport=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->bundlePickerPending=false;if(uri!=null)transferBundle(uri,false)else {bundleBusy=false;publish()}}
     private val wordsExport=registerForActivityResult(ActivityResultContracts.CreateDocument("text/tab-separated-values")){uri->if(uri!=null)transferWords(uri,true)else {dictionaryBusy=false;publish()}}
     private val wordsImport=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)transferWords(uri,false)else {dictionaryBusy=false;publish()}}
-    private val flags=mapOf("animations" to true,"clipboardHistory" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"private" to false,"learning" to true,"backgroundEnabled" to true,"backgroundPaletteEnabled" to false,"downloadWifi" to true,"swipeDeletePreedit" to true,"doubleSwipeDeleteAll" to false,"spaceTouchpad" to true,"spaceDoubleSwipeSelect" to true,"spaceHoldVoice" to true,"globalHandwriting" to true,"editTouchpad" to false,"touchpadEdgeRepeat" to false)
+    private val flags=mapOf("animations" to true,"clipboardHistory" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiCompatibility" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"private" to false,"learning" to true,"backgroundEnabled" to true,"backgroundPaletteEnabled" to false,"downloadWifi" to true,"swipeDeletePreedit" to true,"doubleSwipeDeleteAll" to false,"spaceTouchpad" to true,"spaceDoubleSwipeSelect" to true,"spaceHoldVoice" to true,"globalHandwriting" to true,"editTouchpad" to false,"touchpadEdgeRepeat" to false)
     private val ranges=mapOf("rowHeight" to Triple(40,76,62),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"bottomMargin" to Triple(0,64,16),"bottomIconSize" to Triple(18,38,28),"bottomHeight" to Triple(42,96,54),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiInlineDelay" to Triple(200,2000,500),"aiSpellDelay" to Triple(200,3000,1000),"aiWriteVariants" to Triple(1,3,1),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3),"splitGap" to Triple(0,40,18),"oneHandWidth" to Triple(55,90,75),"keyWidthPercent" to Triple(80,110,100),"keyHeightPercent" to Triple(80,110,100),"fontScale" to Triple(75,125,100),"imageScale" to Triple(100,200,100),"imageOffsetX" to Triple(0,100,50),"imageOffsetY" to Triple(0,100,50),"floatWidth" to Triple(45,90,70),"floatHeight" to Triple(65,125,100),"floatX" to Triple(0,100,50),"floatY" to Triple(0,100,0)) + HardwareCandidates.ranges
     private val choices=mapOf("touchpadMode" to listOf("follow","joystick"),"touchpadLocation" to listOf("space","bottom"),"aiPreviewMode" to listOf("visual","composing"),"appTheme" to listOf("system","light","dark"),"colorMode" to listOf("custom","system","light","dark"),"keyStyle" to listOf("bare","outline","filled"),"bottomMode" to listOf("accessory","system"),"vibrationPolicy" to listOf("follow_dnd","always"),"mode" to InputMode.values().map {it.name},"aiThinking" to listOf("disabled","low","medium","high"),"texture" to listOf("jelly","material","glass","lan"),"layout" to listOf("full","split","one-handed","floating"),"oneHandSide" to listOf("left","right"),"soundPreset" to Feedback.presets.keys.toList()) + HardwareCandidates.choices
-    private val texts=mapOf("touchpadMode" to "follow","touchpadLocation" to "space","aiPreviewMode" to "composing","appTheme" to "system","colorMode" to "custom","theme" to "porcelain","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","apiBase" to "","model" to "","aiApps" to "","aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "","themeLight" to "porcelain","themeDark" to "ink","texture" to "jelly","customThemes" to "[]","layout" to "full","oneHandSide" to "right","soundPreset" to "system","backgroundTextColor" to "auto","backgroundBarColor" to "auto","backgroundAverage" to "#EFF1F5","backgroundBottomAverage" to "#EFF1F5") + HardwareCandidates.strings
+    private val texts=mapOf("touchpadMode" to "follow","touchpadLocation" to "space","aiPreviewMode" to "composing","appTheme" to "system","colorMode" to "custom","theme" to "porcelain","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","apiBase" to "","fimBaseUrl" to "","model" to "","aiApps" to "","aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "","themeLight" to "porcelain","themeDark" to "ink","texture" to "jelly","customThemes" to "[]","layout" to "full","oneHandSide" to "right","soundPreset" to "system","backgroundTextColor" to "auto","backgroundBarColor" to "auto","backgroundAverage" to "#EFF1F5","backgroundBottomAverage" to "#EFF1F5") + HardwareCandidates.strings
 
     override fun onCreate(state:Bundle?) {
         setTheme(R.style.SettingsTheme)
         super.onCreate(state);prefs=AppPrefs(this);secrets=SecretStore(this)
+        if(intent.getStringExtra("page")=="appearance")appearanceNavigationPending=navigationVersion
         ensureSelfAiDefault()
         AccessibilityCaptureService.initialize(this)
         ContextCompat.registerReceiver(this,captureReceiver,IntentFilter(AccessibilityCaptureService.STATE_CHANGED),ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -188,7 +195,13 @@ class MainActivity:ComponentActivity() {
         updateAppearance()
         loadBackgroundPreview()
     }
-    override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);navigationVersion++;publish()}
+    override fun onNewIntent(intent:Intent){
+        super.onNewIntent(intent);setIntent(intent);navigationVersion++
+        appearanceNavigationPending=if(intent.getStringExtra("page")=="appearance")navigationVersion else null
+        previewFocusGeneration++
+        container.invalidateDocumentEditorFocus()
+        publish()
+    }
     override fun onSaveInstanceState(outState:Bundle){outState.putStringArrayList("bundleSelection",ArrayList(bundleSelection));outState.putBoolean("bundlePickerPending",bundlePickerPending);super.onSaveInstanceState(outState)}
     override fun onResume(){super.onResume();AccessibilityCaptureService.initialize(this);publicationResumed=true;if(::container.isInitialized){container.resume();publish();ResourcePreparation.refresh(this);ResourcePreparation.checkInk();if(previewRequested&&(previewPinned||hardwarePreview))activateAppearancePreview(true)}}
     override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus&&::prefs.isInitialized&&::container.isInitialized){publish();if(previewRequested&&(previewPinned||hardwarePreview)&&!previewSuspended&&(previewShowPending||container.imeVisible))showPreviewKeyboard(force=previewShowPending,resetPreview=previewShowPending)}}
@@ -237,7 +250,8 @@ class MainActivity:ComponentActivity() {
             .put("ink",ResourcePreparation.inkJson()).put("inkDownloading",ResourcePreparation.downloadsJson())
             .put("inkErrors",ResourcePreparation.inkErrorsJson()).put("requiredInk",JSONArray(requiredInk()))
             .put("apiKeyConfigured",getSharedPreferences("encrypted",MODE_PRIVATE).contains("apiKey"))
-            .put("apiTest",JSONObject().put("busy",apiTestBusy).put("success",apiTestSuccess).put("status",apiTestStatus).put("revision",apiTestRevision))
+            .put("apiTest",JSONObject().put("busy",apiTestBusy).put("success",apiTestSuccess).put("status",apiTestStatus).put("revision",apiTestRevision)
+                .put("mode",apiTestMode).put("reason",apiTestReason).put("compatibility",prefs.flag("aiCompatibility")))
             .put("largeScreen",resources.configuration.smallestScreenWidthDp>=600)
             .put("nativeTour",JSONObject().put("active",tourActive).put("feature",tourFeature).put("status",tourStatus).put("stepIndex",tourStep).put("stepCount",tourCount).put("completed",tourCompleted))
             .put("imeVisible",container.imeVisible)
@@ -247,7 +261,8 @@ class MainActivity:ComponentActivity() {
             .put("microphoneGranted",checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)
             .put("reduceMotion",Settings.Global.getFloat(contentResolver,Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f)
             .put("backgroundConfigured",File(filesDir,"keyboard-background").isFile).put("backgroundPreview",backgroundPreview).put("soundConfigured",File(filesDir,"key-sound").isFile)
-            .put("appearancePreview",JSONObject().put("active",prefs.flag("settingsAppearancePreview")).put("editorVisible",previewEditor?.visibility==View.VISIBLE))
+            .put("appearancePreview",JSONObject().put("active",prefs.flag("settingsAppearancePreview")).put("editorVisible",previewEditor?.visibility==View.VISIBLE)
+                .put("requested",previewRequested).put("pinned",previewPinned).put("showPending",previewShowPending).put("navigationPending",appearanceNavigationPending?:0).put("focusGeneration",previewFocusGeneration))
             .put("themeGeneration",JSONObject().put("busy",themeBusy).put("status",themeStatus).put("result",themeResult).put("revision",themeRevision))
             .put("personalWords",personalLexicon.itemsJson()).put("dictionaryBusy",dictionaryBusy)
             .put("lastOperation",lastOperation)
@@ -288,6 +303,15 @@ class MainActivity:ComponentActivity() {
             }
             "saveAndTestApi"->saveAndTestApi(data)
             "settingsEditorFocus"->container.editorFocusChanged(data.getBoolean("editing"))
+            "appearanceRouteReady"->{
+                val navigation=data.getInt("navigationId")
+                if(navigation!=navigationVersion||appearanceNavigationPending!=navigation||intent.getStringExtra("page")!="appearance")return
+                appearanceNavigationPending=null
+                hardwarePreview=false;prefs.put("settingsHardwarePreview",false)
+                previewEditor?.privateImeOptions="lanxin.settings.preview";previewPinned=true
+                container.invalidateDocumentEditorFocus()
+                activateAppearancePreview(true,explicitAppearance=true)
+            }
             "nativeTour"->{
                 val feature=data.getString("feature");val step=data.getString("step")
                 require(feature in NativeDemoScope.features);require(step in setOf("play","stop","end"))
@@ -344,7 +368,12 @@ class MainActivity:ComponentActivity() {
             "set"->{
                 val k=data.getString("key")
                 when {
-                    k=="model"->prefs.put(k,AiPreferences.validateModel(data.getString("value"),allowEmpty=true))
+                    k in setOf("model","apiBase","fimBaseUrl")->{
+                        val value=if(k=="model")AiPreferences.validateModel(data.getString("value"),allowEmpty=true)else AiPreferences.validateBaseUrl(data.getString("value"),allowEmpty=true)
+                        val edit=prefs.raw.edit().putString(k,value)
+                        if(value!=prefs.text(k))edit.putBoolean("aiCompatibility",false)
+                        edit.apply()
+                    }
                     k in setOf("spaceTouchpad","touchpadLocation","bottomActions","bottomMode")->{
                         val value:Any=if(k=="spaceTouchpad")data.getBoolean("value")else data.getString("value")
                         check(prefs.setGesturePreference(k,value,data.optBoolean("confirmed",false)))
@@ -386,10 +415,7 @@ class MainActivity:ComponentActivity() {
                 if(!prefs.flag("aiConsent") || !prefs.allowed(packageName) || prefs.flag("private") || prefs.excluded(packageName)){
                     notifyUser("请先开启云端授权、允许本应用并关闭私密输入，再发起连接测试");return
                 }
-                notifyUser("正在测试固定句子的流式连接…")
-                testClient.request(CompletionClient.Config(prefs.text("apiBase",texts.getValue("apiBase")),secrets.get("apiKey"),prefs.text("model",texts.getValue("model"))),CompletionClient.Query(SessionStamp(0,0),"你好，今天","","zh")){event->
-                    when(event){is CompletionClient.Event.Text->if(event.done)notifyUser("流式连接成功");is CompletionClient.Event.Error->notifyUser(event.message)}
-                }
+                probeApiBinding(CompletionClient.Config(prefs.text("apiBase"),secrets.get("apiKey"),prefs.text("model"),compatibility=prefs.flag("aiCompatibility"),fimBaseUrl=prefs.text("fimBaseUrl")))
             }
             "cancelAi"->{cancelApiTest();publish()}
             "aiSettingsOpened"->{if(prefs.flag("aiKeywordReview"))reviewKeywords(false)}
@@ -433,37 +459,58 @@ class MainActivity:ComponentActivity() {
         testClient.cancel();apiTestRevision++
         if(apiTestBusy){apiTestBusy=false;apiTestSuccess=false;apiTestStatus="连接测试已取消，请重试"}
         else if(invalidateSuccess){apiTestSuccess=false;apiTestStatus="连接配置已更改，请重新测试"}
+        if(invalidateSuccess){apiTestMode="";apiTestReason=""}
     }
     /** Configuring this app defaults its own consent only; global/private/other-app gates stay independent. */
     private fun ensureSelfAiDefault(force:Boolean=false){
         if(!force&&prefs.flag("selfAiDefaultInitialized"))return
         if(!getSharedPreferences("encrypted",MODE_PRIVATE).contains("apiKey"))return
-        val configured=runCatching {
-            AiPreferences.validateModel(prefs.text("model"))
-            val uri=java.net.URI(prefs.text("apiBase").trim())
-            uri.scheme=="https"&&!uri.host.isNullOrBlank()&&uri.userInfo==null&&uri.query==null&&uri.fragment==null
-        }.getOrDefault(false)
+        val configured=AiPreferences.serviceConfigured(prefs.text("apiBase"),prefs.text("model"),true)
         if(!configured)return
         val apps=prefs.text("aiApps").lineSequence().map {it.trim()}.filter {it.isNotEmpty()}.toMutableList()
         if(packageName !in apps)apps+=packageName
         prefs.raw.edit().putBoolean("selfAiDefaultInitialized",true).putString("aiApps",apps.distinct().joinToString("\n")).apply()
     }
-    /** Explicit fixed-text connection check. Configured self-use never enables the global network switch. */
+    /** Explicit binding probes use fixed synthetic text, never field contents or host context. */
+    private fun probeApiBinding(config:CompletionClient.Config){
+        testClient.cancel();val revision=++apiTestRevision
+        apiTestBusy=true;apiTestSuccess=false;apiTestMode="";apiTestReason=""
+        apiTestStatus=if(config.compatibility)"正在验证 Chat Completions 兼容连接…"else"正在优先验证 FIM，不支持时自动验证 Chat Completions…"
+        publish()
+        testClient.probeBinding(config){result->
+            if(destroyed||revision!=apiTestRevision)return@probeBinding
+            apiTestBusy=false
+            // Only this confirmed result bypasses this Activity's own cancellation.
+            // Other preference listeners still invalidate ordinary active AI requests.
+            if(result.success){applyingProbeMode=true;try{prefs.put("aiCompatibility",result.compatibility)}finally{applyingProbeMode=false}}
+            apiTestSuccess=result.success;apiTestMode=result.mode;apiTestReason=result.reason
+            apiTestStatus=when {
+                !result.success->result.reason.ifBlank {"FIM 与兼容连接均未通过，请检查地址、模型与密钥"}
+                result.mode=="fim"->"FIM 连接成功，输入补全与拼写建议优先使用 FIM"
+                !config.compatibility->"已自动开启 Chat Completions 兼容模式。${result.reason}"
+                else->"Chat Completions 连接成功，兼容模式已开启"
+            }
+            publish()
+        }
+    }
+    /** Configured self-use never enables the global network switch. */
     private fun saveAndTestApi(data:JSONObject){
         if(prefs.flag("private")||prefs.excluded(packageName)){notifyUser("当前处于隐私保护，请退出后再测试连接");return}
-        val supplied=data.getString("key").trim();val base=data.getString("base").trim().trimEnd('/')
+        val supplied=data.getString("key").trim();val base=AiPreferences.validateBaseUrl(data.getString("base"))
         val model=AiPreferences.validateModel(data.optString("model",prefs.text("model",texts.getValue("model"))))
+        val fimBase=AiPreferences.validateBaseUrl(data.optString("fimBaseUrl",prefs.text("fimBaseUrl")),allowEmpty=true)
+        val newBinding=supplied.isNotEmpty()||data.optBoolean("useBeta")||base!=prefs.text("apiBase")||model!=prefs.text("model")||fimBase!=prefs.text("fimBaseUrl")
+        val compatibility=if(data.has("compatibility"))data.getBoolean("compatibility")else !newBinding&&prefs.flag("aiCompatibility")
         val key=if(data.optBoolean("useBeta")){require(supplied.isEmpty());checkNotNull(pendingBeta).credential(base,model)}else supplied
         pendingBeta=null
-        val uri=java.net.URI(base)
-        require(uri.scheme=="https"&&!uri.host.isNullOrBlank()&&uri.userInfo==null&&uri.query==null&&uri.fragment==null&&base.length<=2048)
         require(key.length<=8192)
         // Persist before taking the request generation: the preference listener cancels
         // all earlier checks, including changes coming from native settings or import.
         prefs.put("apiBase",base)
         prefs.put("model",model)
+        prefs.put("fimBaseUrl",fimBase)
         testClient.cancel();val revision=++apiTestRevision
-        apiTestBusy=true;apiTestSuccess=false;apiTestStatus="正在保存并测试连接…";publish()
+        apiTestBusy=true;apiTestSuccess=false;apiTestMode="";apiTestReason="";apiTestStatus="正在加密保存并检测连接方式…";publish()
         io.execute {
             val saved=runCatching {if(key.isNotEmpty())secrets.put("apiKey",key);secrets.get("apiKey").also {require(it.isNotBlank())}}
             runOnUiThread {
@@ -472,15 +519,7 @@ class MainActivity:ComponentActivity() {
                 saved.onSuccess {secret->
                     if(prefs.flag("private")||prefs.excluded(packageName)){cancelApiTest();publish();return@onSuccess}
                     ensureSelfAiDefault(force=true)
-                    val requestRevision=++apiTestRevision
-                    apiTestBusy=true;apiTestStatus="正在测试连接…";publish()
-                    testClient.request(CompletionClient.Config(base,secret,model),CompletionClient.Query(SessionStamp(0,0),"你好，今天","","zh")){event->
-                        if(destroyed||requestRevision!=apiTestRevision)return@request
-                        when(event){
-                            is CompletionClient.Event.Text->if(event.done){apiTestBusy=false;apiTestSuccess=event.text.isNotBlank();apiTestStatus=if(apiTestSuccess)"连接成功"else"服务返回为空，请重试";publish()}
-                            is CompletionClient.Event.Error->{apiTestBusy=false;apiTestSuccess=false;apiTestStatus=event.message;publish()}
-                        }
-                    }
+                    probeApiBinding(CompletionClient.Config(base,secret,model,compatibility=compatibility,fimBaseUrl=fimBase))
                 }
             }
         }
@@ -501,14 +540,16 @@ class MainActivity:ComponentActivity() {
         previewEditor=editor;root.addView(editor,LinearLayout.LayoutParams(-1,1))
     }
     private fun dp(value:Int)=(value*resources.displayMetrics.density+.5f).toInt()
-    private fun activateAppearancePreview(enabled:Boolean,updateRequest:Boolean=true){
+    private fun activateAppearancePreview(enabled:Boolean,updateRequest:Boolean=true,explicitAppearance:Boolean=false){
+        previewFocusGeneration++
         val wasEnabled=prefs.flag("settingsAppearancePreview")
         if(updateRequest){previewRequested=enabled;if(!enabled)previewPinned=false}
         prefs.put("settingsAppearancePreview",enabled&&!previewSuspended)
         prefs.put("settingsAppearancePinned",enabled&&previewPinned&&!previewSuspended)
         previewEditor?.visibility=if(enabled&&!previewSuspended)View.VISIBLE else View.GONE
         if(enabled&&!previewSuspended){
-            if(!wasEnabled)previewShowPending=true
+            if(!wasEnabled||explicitAppearance)previewShowPending=true
+            if(explicitAppearance)previewAppearanceOnly=true
             val dark=prefs.theme().dark
             previewEditor?.let {editor->
                 // Appearance needs a real IME connection, not a visible test field. The
@@ -526,9 +567,10 @@ class MainActivity:ComponentActivity() {
             }
             // Reopening after a tall tool panel must establish the normal keyboard surface.
             // Repeated state publications do not restart the active preview composition.
-            showPreviewKeyboard(force=!wasEnabled,resetPreview=!wasEnabled)
+            showPreviewKeyboard(force=previewShowPending,resetPreview=!wasEnabled||explicitAppearance)
         }else{
             previewShowPending=false
+            if(updateRequest)previewAppearanceOnly=false
             prefs.put("settingsThemePreview","")
             if(updateRequest)prefs.raw.edit().remove("settingsPreviewWidthPx").remove("settingsPreviewHeightPx").apply()
             previewEditor?.let {getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(it.windowToken,0);it.clearFocus();if(updateRequest)it.text.clear()}
@@ -539,15 +581,16 @@ class MainActivity:ComponentActivity() {
         if(destroyed||!previewRequested||previewSuspended||!hasWindowFocus()||(!force&&!container.imeVisible))return
         val selected=Settings.Secure.getString(contentResolver,Settings.Secure.DEFAULT_INPUT_METHOD)?.startsWith("$packageName/")==true
         if(!selected){notifyUser("请先将蓝心选为当前输入法，才能预览真实键盘");return}
-        container.withDocumentEditorFocus {editing->
-            if(destroyed||!previewRequested||previewSuspended||!hasWindowFocus()||(!force&&!container.imeVisible))return@withDocumentEditorFocus
-            if(editing){previewShowPending=false;container.showDocumentKeyboard();return@withDocumentEditorFocus}
+        val generation=previewFocusGeneration
+        container.withDocumentEditorFocus(appearanceOnly=previewAppearanceOnly) {editing->
+            if(destroyed||generation!=previewFocusGeneration||!previewRequested||previewSuspended||!hasWindowFocus()||(!force&&!container.imeVisible))return@withDocumentEditorFocus
+            if(editing){previewShowPending=false;previewAppearanceOnly=false;container.showDocumentKeyboard();return@withDocumentEditorFocus}
             previewEditor?.takeIf {it.visibility==View.VISIBLE}?.let {editor->
                 editor.requestFocus()
                 if(resetPreview&&editor.privateImeOptions!=NativeDemoScope.EDITOR_OPTIONS)getSystemService(InputMethodManager::class.java).restartInput(editor)
                 editor.post {
-                    if(!destroyed&&previewRequested&&!previewSuspended&&editor.hasFocus()&&!container.editingDocument&&hasWindowFocus()&&(force||container.imeVisible)){
-                        previewShowPending=false
+                    if(!destroyed&&generation==previewFocusGeneration&&previewRequested&&!previewSuspended&&editor.hasFocus()&&!container.editingDocument&&hasWindowFocus()&&(force||container.imeVisible)){
+                        previewShowPending=false;previewAppearanceOnly=false
                         getSystemService(InputMethodManager::class.java).showSoftInput(editor,InputMethodManager.SHOW_IMPLICIT)
                     }
                 }

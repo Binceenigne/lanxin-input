@@ -40,10 +40,16 @@ watch(()=>state.value?.onboarded,value=>{
  if(!initialized){initialized=true;ui.onboardingOpen=!value}
  else if(value){ui.onboardingOpen=false;navigate('home');ui.completionReveal++}
 },{immediate:true})
-watch(()=>state.value?.navigation?.id,()=>{
+watch(()=>state.value?.navigation?.id,async()=>{
  const n=state.value?.navigation;if(!n?.page)return
  const map:Record<string,string>={resources:'models',tools:'toolbar',backup:'backup',ai:'ai',privacy:'privacy',feedback:'keyboard'}
- if(n.page==='appearance')navigate('appearance')
+ if(n.page==='appearance'){
+  navigate('appearance')
+  await nextTick()
+  // The native IME entry is explicit. Acknowledge only after the requested
+  // appearance surface exists, so an outgoing settings field cannot own it.
+  if(state.value?.navigation?.id===n.id&&ui.nav==='appearance'&&document.querySelector('.native-appearance'))send('appearanceRouteReady',{navigationId:n.id})
+ }
  else if(n.page==='ai'&&n.feature){const featureMap:Record<string,string>={ghost:'completion',inline:'prediction',spell:'spelling',write:'assistant',reply:'assistant',proofread:'assistant',translate:'assistant',wake:'keywords',keywords:'keywords'};navigate('settings',featureMap[n.feature]??'ai')}
  else navigate('settings',map[n.page]??'root')
 })

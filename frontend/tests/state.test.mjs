@@ -82,6 +82,8 @@ test('offline defaults and native preference contract are preserved', () => {
   assert.equal(defaults.aiConsent, false)
   for (const flag of ['aiInline', 'aiInputMode', 'aiProofread', 'aiWake', 'aiKeywordReview']) assert.equal(defaults[flag], false)
   assert.equal(defaults.apiBase, '')
+  assert.equal(defaults.fimBaseUrl, '')
+  assert.equal(defaults.aiCompatibility, false)
   assert.equal(defaults.model, '')
   assert.equal(defaults.aiWakeWord, '小蓝')
   assert.equal(defaults.aiPreviewMode, 'composing')

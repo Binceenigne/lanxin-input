@@ -40,7 +40,41 @@ class PinyinReadingValidator(readings: Map<String, List<String>>) {
         return raw.length in positions
     }
 
+    /** AI may repair one physical typing error, never invent a different phonetic phrase.
+     * The exact matcher remains unchanged for local-candidate/correction evidence. Bounds
+     * also keep this infrequent validation off the per-key decoding hot path. */
+    fun matchesWithSingleKeyRepair(rawSpelling: String, candidate: String): Boolean {
+        if (rawSpelling.length > 2048 || candidate.length > 512) return false
+        if (matches(rawSpelling, candidate)) return true
+        val raw = normalizeRaw(rawSpelling) ?: return false
+        if (raw.length !in 4..48 || candidate.codePointCount(0, candidate.length) !in 2..16 ||
+            raw.none { it in "aeiouv" }) return false
+        for (index in raw.indices) {
+            val typed = raw[index]
+            if (typed == '\'') continue
+            for (nearby in typingNeighbors[typed].orEmpty()) {
+                val repaired = raw.substring(0, index) + nearby + raw.substring(index + 1)
+                if (matches(repaired, candidate)) return true
+            }
+            if (index + 1 < raw.length && raw[index + 1] != '\'' && raw[index + 1] != typed) {
+                val repaired = raw.substring(0, index) + raw[index + 1] + typed + raw.substring(index + 2)
+                if (matches(repaired, candidate)) return true
+            }
+        }
+        return false
+    }
+
     companion object {
+        private val typingNeighbors: Map<Char, List<Char>> = run {
+            val positions = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm").flatMapIndexed { row, keys ->
+                val inset = listOf(0.0, .5, 1.5)[row]
+                keys.mapIndexed { col, key -> key to (inset + col to row.toDouble()) }
+            }.toMap()
+            positions.mapValues { (key, point) -> positions.filter { (other, target) ->
+                other != key && kotlin.math.abs(point.first - target.first) <= 1.0 &&
+                    kotlin.math.abs(point.second - target.second) <= 1.0
+            }.keys.toList() }
+        }
         fun fromChars(readings: Map<Char, List<String>>): PinyinReadingValidator =
             PinyinReadingValidator(readings.mapKeys { it.key.toString() })
 

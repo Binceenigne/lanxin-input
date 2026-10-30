@@ -25,6 +25,32 @@ class AiPreferencesTest {
         try{block(context)}finally{base.deleteSharedPreferences(name)}
     }
     private fun reject(action:()->Unit){assertTrue(runCatching(action).isFailure)}
+    @Test fun completeLegacyBindingsMigrateToChatOnceWhileNewBindingsKeepTheFimDefault()=isolated {context->
+        val raw=context.getSharedPreferences("preferences",0)
+        assertFalse(AppPrefs(context).flag("aiCompatibility"));assertFalse(raw.contains("aiCompatibility"))
+        raw.edit().putString("apiBase","https://fixture.invalid/v1").putString("model","fixture-model")
+            .putString("apiKey","synthetic-presence-metadata").commit()
+        assertTrue(AppPrefs(context).flag("aiCompatibility"))
+        raw.edit().putBoolean("aiCompatibility",false).commit()
+        assertFalse(AppPrefs(context).flag("aiCompatibility"))
+        raw.edit().remove("aiCompatibility").remove("apiKey").commit()
+        assertFalse(AppPrefs(context).flag("aiCompatibility"));assertFalse(raw.contains("aiCompatibility"))
+    }
+    @Test fun compatibilityRoundTripsButServiceEndpointsCannotBeImported()=isolated {context->
+        val prefs=AppPrefs(context);prefs.put("aiCompatibility",true);prefs.put("fimBaseUrl","https://fim.fixture.invalid/v1")
+        val snapshot=PreferenceBundle.snapshot(context,setOf("settings"))
+        val settings=snapshot.sections.getValue("settings")
+        assertTrue(settings.getBoolean("aiCompatibility"));assertFalse(settings.has("fimBaseUrl"));assertFalse(settings.has("apiBase"))
+        val encoded=ByteArrayOutputStream().also {PreferenceBundle.write(snapshot,it)}.toByteArray()
+        prefs.put("aiCompatibility",false);prefs.put("aiConsent",true)
+        PreferenceBundle.restore(context,PreferenceBundle.read(encoded.inputStream()),setOf("settings"))
+        assertTrue(prefs.flag("aiCompatibility"));assertFalse(prefs.flag("aiConsent"))
+        assertEquals("https://fim.fixture.invalid/v1",prefs.text("fimBaseUrl"))
+        for(value in listOf(JSONObject().put("fimBaseUrl","https://imported.invalid/v1"),JSONObject().put("aiCompatibility","true")))
+            reject {PreferenceBundle.restore(context,PreferenceBundle.Contents(mapOf("settings" to value)),setOf("settings"))}
+        reject {prefs.put("fimBaseUrl","http://fim.fixture.invalid/v1")}
+        assertEquals("https://fim.fixture.invalid/v1",prefs.text("fimBaseUrl"))
+    }
     @Test fun wakeRulesPreservePanelAliasesAndIndependentActions(){
         val defaults=AiPreferences.wakeRules(AiPreferences.DEFAULT_WAKE_RULES)
         assertEquals(listOf("小蓝","小兰","写作","回复"),defaults.map {it.word})

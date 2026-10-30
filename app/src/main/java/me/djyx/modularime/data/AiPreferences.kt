@@ -7,6 +7,17 @@ import org.json.JSONObject
 object AiPreferences {
     const val DEFAULT_MODEL = ""
     const val MAX_MODEL_CHARS = 160
+    fun validateBaseUrl(value:String,allowEmpty:Boolean=false):String {
+        val base=value.trim().trimEnd('/')
+        if(allowEmpty&&base.isEmpty())return ""
+        require(base.length in 1..2048&&base.none {it.isWhitespace()||it.isISOControl()||it=='\uFEFF'}) {"服务地址需为不含账号、查询参数或片段的 HTTPS 地址"}
+        val uri=runCatching {java.net.URI(base)}.getOrElse {throw IllegalArgumentException("服务地址需为有效 HTTPS 地址")}
+        require(uri.scheme=="https"&&!uri.host.isNullOrBlank()&&uri.userInfo==null&&uri.query==null&&uri.fragment==null) {"服务地址需为不含账号、查询参数或片段的 HTTPS 地址"}
+        return base
+    }
+    fun serviceConfigured(base:String,model:String,keyConfigured:Boolean)=keyConfigured&&runCatching {
+        validateBaseUrl(base);validateModel(model);true
+    }.getOrDefault(false)
     fun validateModel(value:String,allowEmpty:Boolean=false):String {
         val model=value.trim()
         if(allowEmpty&&model.isEmpty())return ""

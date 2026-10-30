@@ -4,6 +4,7 @@ import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.ExtractedTextRequest
+import android.view.inputmethod.ExtractedText
 import java.security.MessageDigest
 import java.util.ArrayDeque
 import java.util.Locale
@@ -345,7 +346,7 @@ class CommitController(private val connection:()->InputConnection?) {
         return ObservedCommit(submitted,verified)
     }
     fun finish(){if(hasGhost){discardGhost();return};val c=connection();if(c?.finishComposingText()==true)nativeSpan?.takeIf {it.owner===c}?.let {nativeAck(c,it.last)};nativeSpan=null;composing="";ownedComposition=null}
-    fun forget(){clearCommitAcks();compositionAcks.clear();nativeAcks.clear();nativeSpan=null;composing="";ownedComposition=null;tapSpace=null;ghostState=null;hostGhostState=null;streamAcks.clear();selectionMode(false)}
+    fun forget(){pendingCompletion?.let {completePending(it,false)};clearCommitAcks();compositionAcks.clear();nativeAcks.clear();nativeSpan=null;composing="";ownedComposition=null;tapSpace=null;ghostState=null;hostGhostState=null;streamAcks.clear();selectionMode(false)}
     fun delete(){val c=connection()?:return
         clearCommitAcks()
         tapSpace=null
@@ -405,14 +406,26 @@ class CommitController(private val connection:()->InputConnection?) {
                 text.substring(relative,last-offset)==expected
         }
     }
-    private data class HostGhost(val owner:InputConnection,val start:Int,val text:String,val live:Boolean=false)
+    private data class HostGhost(val owner:InputConnection,val start:Int,val text:String,val live:Boolean,val anchor:Snapshot)
     private val streamAcks=linkedSetOf<Pair<Int,Int>>()
     private var hostGhostState:HostGhost?=null
+    enum class HostGhostCheck { NONE, EMPTY_OR_COMPOSING, NO_CONNECTION, OWNER_CHANGED, NO_SNAPSHOT, SELECTED,
+        STALE_RANGE, TOO_LONG, DISPATCH_REFUSED, AFTER_UNAVAILABLE, AFTER_UNCHANGED, AFTER_CHANGED, VERIFIED }
+    var hostGhostCheck=HostGhostCheck.NONE;private set
     val hasHostGhost get()=hostGhostState!=null
+    private class PendingCompletion(val owner:InputConnection,val reader:AsyncEditorSnapshot,val text:String,
+        val valid:()->Boolean,val ready:(Boolean)->Unit,var anchor:Snapshot?=null,var written:Boolean=false,var cancelled:Boolean=false,var accepting:Boolean=false){
+        val cancelledCallbacks=mutableListOf<(Boolean)->Unit>()
+    }
+    private var pendingCompletion:PendingCompletion?=null
+    val hasPendingCompletion get()=pendingCompletion!=null
     private var ghostState:Ghost?=null
-    val hasGhost get()=ghostState!=null||hasHostGhost
+    val hasGhost get()=ghostState!=null||hasHostGhost||hasPendingCompletion
     private fun snapshot(c:InputConnection,complete:Boolean=false):Snapshot? {
         val value=c.getExtractedText(ExtractedTextRequest(),0)?:return null
+        return snapshot(value,complete)
+    }
+    private fun snapshot(value:ExtractedText,complete:Boolean=false):Snapshot? {
         val full=value.startOffset==0&&value.partialStartOffset<0&&value.partialEndOffset<0
         if(complete&&!full)return null
         val text=value.text?.toString()?:return null
@@ -420,13 +433,162 @@ class CommitController(private val connection:()->InputConnection?) {
             value.selectionStart !in 0..text.length || value.selectionEnd !in 0..text.length)return null
         return Snapshot(text,value.startOffset,value.selectionStart,value.selectionEnd,full)
     }
+    private fun completionCurrent(state:PendingCompletion)=pendingCompletion===state&&connection()===state.owner
+    private fun completePending(state:PendingCompletion,shown:Boolean,safelyCancelled:Boolean=false){
+        if(pendingCompletion!==state)return
+        pendingCompletion=null
+        if(!shown)hostGhostState?.takeIf {!it.live&&it.owner===state.owner&&it.text==state.text}?.let(::clearHostGhost)
+        state.ready(shown)
+        state.cancelledCallbacks.forEach {it(safelyCancelled)}
+    }
+    private fun readCompletion(state:PendingCompletion,waiting:Snapshot?=null,done:(Snapshot?)->Unit){
+        val deadline=android.os.SystemClock.uptimeMillis()+1200
+        fun poll(){state.reader.readEditorSnapshot {value->
+            if(pendingCompletion!==state)return@readEditorSnapshot
+            if(!completionCurrent(state)){completePending(state,false);return@readEditorSnapshot}
+            val current=value?.let {snapshot(it)}
+            if(waiting!=null&&current==waiting&&android.os.SystemClock.uptimeMillis()<deadline){
+                cursorHandler.postDelayed({poll()},16)
+            }else done(current)
+        }}
+        poll()
+    }
+    /** Own-app WebViews expose an unknown cached offset on the main thread. Prepare and
+     * verify on their actual input thread; dispatch=true alone never becomes a shown ghost. */
+    fun previewCompletion(text:String,hostComposition:Boolean,valid:()->Boolean,done:(Boolean)->Unit){
+        val c=connection()
+        if(c !is AsyncEditorSnapshot){done(ghost(text,hostComposition));return}
+        if(text.isEmpty()||composing.isNotEmpty()||hasGhost){done(false);return}
+        val state=PendingCompletion(c,c,text,valid,done);pendingCompletion=state
+        readCompletion(state){before->
+            if(before==null){hostGhostCheck=HostGhostCheck.NO_SNAPSHOT;completePending(state,false,true);return@readCompletion}
+            if(before.start!=before.end||!valid()){completePending(state,false,true);return@readCompletion}
+            state.anchor=before
+            if(!hostComposition){ghostState=Ghost(c,before,text);completePending(state,true);return@readCompletion}
+            val start=before.absoluteEnd
+            if(start.toLong()+text.length>Int.MAX_VALUE){completePending(state,false,true);return@readCompletion}
+            val styled=android.text.SpannableString(text).apply {setSpan(android.text.style.ForegroundColorSpan(0xff8a8f98.toInt()),0,length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)}
+            state.written=true
+            if(!c.setComposingText(styled,1)){completePending(state,false,true);return@readCompletion}
+            readCompletion(state,before){after->
+                if(state.cancelled||!valid()){removePendingCompletion(state,after);return@readCompletion}
+                if(!replacementObserved(before,after,start,start,text)){
+                    hostGhostCheck=if(after==null)HostGhostCheck.AFTER_UNAVAILABLE else if(after==before)HostGhostCheck.AFTER_UNCHANGED else HostGhostCheck.AFTER_CHANGED
+                    completePending(state,false);return@readCompletion
+                }
+                hostGhostState=HostGhost(c,start,text,false,before);composing=text;hostGhostCheck=HostGhostCheck.VERIFIED
+                completePending(state,true)
+            }
+        }
+    }
+    /** An expected insertion ACK is deferred until the in-flight exact snapshot check.
+     * A failed check rejects the result and invalidates the service's strict AI revision. */
+    fun defersCompletionAck(start:Int,end:Int):Boolean {
+        val state=pendingCompletion?:return false
+        val anchor=state.anchor?:return false
+        return !state.cancelled&&state.written&&completionCurrent(state)&&start==end&&end==anchor.absoluteEnd+state.text.length
+    }
+    fun verifyHostGhostAck(start:Int,end:Int,done:(Boolean)->Unit):Boolean {
+        val ghost=hostGhostState?.takeIf {!it.live}?:return false
+        val c=connection()
+        if(c !is AsyncEditorSnapshot||c!==ghost.owner||start!=end||end!=ghost.start+ghost.text.length)return false
+        c.readEditorSnapshot {value->
+            if(hostGhostState!==ghost||pendingCompletion!=null||connection()!==c)return@readEditorSnapshot
+            done(value?.let {snapshot(it)}?.let {replacementObserved(ghost.anchor,it,ghost.start,ghost.start,ghost.text)}==true)
+        }
+        return true
+    }
+    fun cancelCompletionPreview(done:(Boolean)->Unit){
+        pendingCompletion?.let {state->
+            state.cancelledCallbacks+=done
+            if(state.accepting)return
+            state.cancelled=true
+            if(!state.written)completePending(state,false,true)
+            return
+        }
+        val ghost=hostGhostState
+        val c=connection()
+        if(ghost==null||ghost.live||c !is AsyncEditorSnapshot){done(discardGhost());return}
+        if(c!==ghost.owner){clearHostGhost(ghost);done(false);return}
+        val state=PendingCompletion(c,c,ghost.text,{false},{},ghost.anchor,true,true)
+        state.cancelledCallbacks+=done;pendingCompletion=state
+        readCompletion(state){removePendingCompletion(state,it)}
+    }
+    fun acceptCompletionPreview(done:(Boolean)->Unit){
+        val ghost=hostGhostState;val c=connection();val visual=ghostState
+        if(visual!=null&&c is AsyncEditorSnapshot&&c===visual.owner){
+            if(pendingCompletion!=null){done(false);return}
+            val state=PendingCompletion(c,c,visual.text,{true},done,visual.anchor,accepting=true);pendingCompletion=state
+            readCompletion(state){before->
+                if(before!=visual.anchor||!c.finishComposingText()||!c.commitText(visual.text,1)){
+                    ghostState=null;completePending(state,false);return@readCompletion
+                }
+                state.written=true
+                readCompletion(state){after->
+                    val accepted=replacementObserved(visual.anchor,after,visual.anchor.absoluteEnd,visual.anchor.absoluteEnd,visual.text)
+                    ghostState=null;completePending(state,accepted,accepted)
+                }
+            }
+            return
+        }
+        if(ghost==null||ghost.live||c !is AsyncEditorSnapshot){done(acceptGhost());return}
+        if(pendingCompletion!=null||c!==ghost.owner){done(false);return}
+        val state=PendingCompletion(c,c,ghost.text,{true},done,ghost.anchor,true,accepting=true)
+        pendingCompletion=state
+        readCompletion(state){before->
+            if(!replacementObserved(ghost.anchor,before,ghost.start,ghost.start,ghost.text)||!c.finishComposingText()){
+                completePending(state,false);return@readCompletion
+            }
+            readCompletion(state){after->
+                val accepted=replacementObserved(ghost.anchor,after,ghost.start,ghost.start,ghost.text)
+                if(accepted)clearHostGhost(ghost)
+                completePending(state,accepted,accepted)
+            }
+        }
+    }
+    private fun removePendingCompletion(state:PendingCompletion,current:Snapshot?){
+        val before=state.anchor
+        if(before==null||current==null){completePending(state,false);return}
+        val start=before.absoluteEnd;val last=start+state.text.length
+        val expected=before.text.replaceRange(start-before.offset,start-before.offset,state.text)
+        // A missing/foreign range is never deleted, including an equal-length replacement.
+        if(current.offset!=before.offset||current.text!=expected){completePending(state,false,current==before);return}
+        val c=state.owner
+        if(!c.finishComposingText()||!c.setSelection(start,last)){completePending(state,false);return}
+        readCompletion(state,current){selected->
+            if(selected==null||selected.offset!=current.offset||selected.text!=current.text||
+                selected.absoluteStart!=start||selected.absoluteEnd!=last){completePending(state,false);return@readCompletion}
+            if(!c.commitText("",1)){completePending(state,false);return@readCompletion}
+            readCompletion(state,selected){after->
+                val removed=replacementObserved(selected,after,start,last,"")
+                if(removed){
+                    fun adjusted(position:Int)=if(position<=start)position else if(position>=last)position-state.text.length else start
+                    val first=adjusted(current.absoluteStart);val end=adjusted(current.absoluteEnd)
+                    if(first!=start||end!=start)c.setSelection(first,end)
+                }
+                completePending(state,false,removed)
+            }
+        }
+    }
     private fun replacementObserved(before:Snapshot,after:Snapshot?,first:Int,last:Int,replacement:String):Boolean =
         after!=null && after.offset==before.offset &&
             after.text==before.text.replaceRange(first-before.offset,last-before.offset,replacement) &&
             after.absoluteStart==first+replacement.length && after.absoluteEnd==first+replacement.length
     val ghostStart:Int? get()=ghostState?.anchor?.absoluteEnd
+    /** Candidate-span metadata is optional in real editors. Only exact observed ownership
+     * may acknowledge an ordinary AI preview; foreign edits/caret movement never qualify. */
+    fun ownsHostGhostAck(start:Int,end:Int):Boolean {
+        val state=hostGhostState?.takeIf {!it.live}?:return false
+        if(start!=end || end!=state.start+state.text.length || composing!=state.text)return false
+        val c=connection()?:return false
+        if(c!==state.owner)return false
+        val current=snapshot(c)?:return false
+        return connection()===c && hostGhostState===state &&
+            replacementObserved(state.anchor,current,state.start,state.start,state.text)
+    }
     /** Pending suggestions are memory only: composing text is already host-owned text. */
     fun ghost(text:String,hostComposition:Boolean=false):Boolean {
+        if(hasPendingCompletion)return false
         if(hostComposition)return if(ghostState==null)hostGhost(text)else false
         if(hasHostGhost)return false
         if(text.isEmpty()||composing.isNotEmpty())return false
@@ -454,7 +616,7 @@ class CommitController(private val connection:()->InputConnection?) {
     }
     fun discardGhost():Boolean {ghostState=null;return if(hasHostGhost)discardHostGhost()else true}
     /** An explicitly requested assistant write is host text; ordinary AI completion stays visual. */
-    fun stream(text:String):Boolean=if(ghostState==null&&(hostGhostState==null||hostGhostState?.live==true))hostGhost(text,null)else false
+    fun stream(text:String):Boolean=if(!hasPendingCompletion&&ghostState==null&&(hostGhostState==null||hostGhostState?.live==true))hostGhost(text,null)else false
     fun finishStream():Boolean {
         val state=hostGhostState?.takeIf {it.live}?:return false
         val accepted=acceptHostGhost()
@@ -486,15 +648,16 @@ class CommitController(private val connection:()->InputConnection?) {
     }
     /** A reversible host preview; the model never owns any text outside this exact range. */
     private fun hostGhost(text:String,color:Int?=0xff8a8f98.toInt()):Boolean {
-        if(text.isEmpty() || (composing.isNotEmpty()&&!hasGhost))return false
-        val c=connection()?:return false
+        fun reject(reason:HostGhostCheck):Boolean {if(color!=null)hostGhostCheck=reason;return false}
+        if(text.isEmpty() || (composing.isNotEmpty()&&!hasGhost))return reject(HostGhostCheck.EMPTY_OR_COMPOSING)
+        val c=connection()?:return reject(HostGhostCheck.NO_CONNECTION)
         val previous=hostGhostState
-        if(previous!=null && previous.owner!==c)return false
-        val value=snapshot(c)?:return false
-        if(value.start!=value.end)return false
-        if(previous!=null && !matchesHostGhost(value,previous,true))return false
+        if(previous!=null && previous.owner!==c)return reject(HostGhostCheck.OWNER_CHANGED)
+        val value=snapshot(c)?:return reject(HostGhostCheck.NO_SNAPSHOT)
+        if(value.start!=value.end)return reject(HostGhostCheck.SELECTED)
+        if(previous!=null && !matchesHostGhost(value,previous,true))return reject(HostGhostCheck.STALE_RANGE)
         val start=previous?.start?:value.absoluteEnd
-        if(start.toLong()+text.length>Int.MAX_VALUE)return false
+        if(start.toLong()+text.length>Int.MAX_VALUE)return reject(HostGhostCheck.TOO_LONG)
         val live=color==null
         val styled:CharSequence=if(color==null)text else android.text.SpannableString(text).apply {setSpan(android.text.style.ForegroundColorSpan(color),0,length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)}
         val last=start+(previous?.text?.length?:0)
@@ -509,16 +672,17 @@ class CommitController(private val connection:()->InputConnection?) {
                 if(selected.absoluteStart!=start || selected.absoluteEnd!=last || !matchesHostGhost(selected,previous,false))return false
             }
             if(live)streamAck(start+text.length,start+text.length)
-            if(!c.setComposingText(styled,1))return false
-            val next=HostGhost(c,start,text,live)
+            if(!c.setComposingText(styled,1))return reject(HostGhostCheck.DISPATCH_REFUSED)
+            val next=HostGhost(c,start,text,live,previous?.anchor?:value)
             hostGhostState=next;composing=text
             val after=snapshot(c)
             if(!replacementObserved(value,after,start,last,text)){
                 if(after!=null && !matchesHostGhost(after,next,false)){
                     hostGhostState=previous;composing=previous?.text.orEmpty()
                 }
-                return false
+                return reject(when {after==null->HostGhostCheck.AFTER_UNAVAILABLE;after==value->HostGhostCheck.AFTER_UNCHANGED;else->HostGhostCheck.AFTER_CHANGED})
             }
+            if(color!=null)hostGhostCheck=HostGhostCheck.VERIFIED
             return true
         }finally{c.endBatchEdit()}
     }

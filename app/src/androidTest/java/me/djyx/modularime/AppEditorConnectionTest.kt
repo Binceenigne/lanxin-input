@@ -1,10 +1,14 @@
 package me.djyx.modularime
 
 import android.content.Intent
+import android.content.Context
+import android.content.ContextWrapper
 import android.text.InputType
 import android.view.inputmethod.InputMethodManager
 import android.os.Bundle
 import android.os.SystemClock
+import android.os.Handler
+import android.os.Looper
 import android.view.MotionEvent
 import android.view.KeyEvent
 import android.view.InputDevice
@@ -16,8 +20,12 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import me.djyx.modularime.data.AppPrefs
+import me.djyx.modularime.data.SecretStore
+import me.djyx.modularime.ai.CompletionClient
+import me.djyx.modularime.ime.CommitController
 import me.djyx.modularime.ime.ModularImeService
 import me.djyx.modularime.settings.MainActivity
+import me.djyx.modularime.settings.BetaEnrollment
 import me.djyx.modularime.settings.ResourcePreparation
 import me.djyx.modularime.speech.SpeechModel
 import me.djyx.modularime.ui.KeyboardRoot
@@ -32,6 +40,12 @@ import org.json.JSONObject
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicInteger
+import okhttp3.*
+import okhttp3.MediaType.Companion.toMediaType
+import okio.Buffer
+import java.util.UUID
+import java.io.IOException
 
 /** Real framework InputConnection, not the direct connection used by the tutorial fixture. */
 @RunWith(AndroidJUnit4::class)
@@ -52,6 +66,8 @@ class AppEditorConnectionTest {
         @Suppress("UNCHECKED_CAST")
         return ModularImeService::class.java.getDeclaredField(name).apply {isAccessible=true}.get(ime) as T
     }
+    private fun putField(ime:ModularImeService,name:String,value:Any){ModularImeService::class.java.getDeclaredField(name).apply {isAccessible=true}.set(ime,value)}
+    private fun scheduleCompletion(ime:ModularImeService){ModularImeService::class.java.getDeclaredMethod("scheduleAi",Boolean::class.javaPrimitiveType!!).apply {isAccessible=true}.invoke(ime,false)}
     private fun waitFor(label:String,test:()->Boolean){val end=SystemClock.uptimeMillis()+30000;while(SystemClock.uptimeMillis()<end){var ready=false;instrumentation.runOnMainSync {ready=test()};if(ready)return;SystemClock.sleep(20)};fail(label)}
     private val dispatchTimes=mutableListOf<Double>()
     private fun key(id:String){
@@ -314,8 +330,121 @@ class AppEditorConnectionTest {
             for(action in listOf(KeyEvent.ACTION_DOWN,KeyEvent.ACTION_UP))instrumentation.sendKeySync(KeyEvent(delete,delete,action,KeyEvent.KEYCODE_DEL,0,0,0,0,0,InputDevice.SOURCE_KEYBOARD))
             waitDocument(active,"Physical deletion lost the same editor","document.getElementById('theme-intention').value==='a'&&document.activeElement?.id==='theme-intention'")
             assertTrue("Appearance pin was released instead of preserving editing",prefs.flag("settingsAppearancePinned"))
+            val activity=AtomicReference<MainActivity>();active.onActivity(activity::set)
+            val versionField=MainActivity::class.java.getDeclaredField("navigationVersion").apply {isAccessible=true}
+            val pendingField=MainActivity::class.java.getDeclaredField("appearanceNavigationPending").apply {isAccessible=true}
+            var previousNavigation=0
+            instrumentation.runOnMainSync {previousNavigation=versionField.getInt(activity.get());keyboard()!!.action("theme")}
+            waitFor("Explicit appearance navigation was not acknowledged after rendering"){
+                versionField.getInt(activity.get())>previousNavigation&&pendingField.get(activity.get())==null&&keyboard()!=null
+            }
+            waitDocument(active,"Explicit appearance reopening stole the current theme textarea","document.getElementById('theme-intention')?.value==='a'&&document.activeElement?.id==='theme-intention'")
+            instrumentation.runOnMainSync {assertNotEquals("An explicit reopen replaced the active theme field with its anchor", "lanxin.settings.preview",(keyboard()!!.context as ModularImeService).currentInputEditorInfo?.privateImeOptions)}
         }finally {
             scenario?.close()
+            instrumentation.runOnMainSync {val edit=prefs.raw.edit();missing.forEach(edit::remove);saved.forEach{(key,value)->when(value){is String->edit.putString(key,value);is Boolean->edit.putBoolean(key,value);is Int->edit.putInt(key,value)}};edit.commit()}
+        }
+    }
+
+    @Test fun automaticCompletionStaysOwnedAndStableInTheActualThemeWebEditor()=checkThemeWebCompletion(false)
+
+    @Test fun realBetaCompletionStaysOwnedAndStableInTheActualThemeWebEditor(){
+        assumeTrue("Real provider replay requires explicit opt-in",InstrumentationRegistry.getArguments().getString("betaProviderReplay")=="true")
+        checkThemeWebCompletion(true)
+    }
+
+    private fun checkThemeWebCompletion(liveProvider:Boolean){
+        assumeTrue("Run the real own-app editor replay explicitly",InstrumentationRegistry.getArguments().getString("appEditorReplay")=="true")
+        val context=instrumentation.targetContext;val prefs=AppPrefs(context)
+        val enrollment=if(liveProvider)BetaEnrollment.load(context)else null
+        if(liveProvider)assumeTrue("This build has no locally supplied beta configuration",enrollment!=null)
+        val apiBase=enrollment?.base?:"https://fixture.invalid/v1";val model=enrollment?.model?:"fixture-model"
+        val keys=setOf("onboardingVersion","aiConsent","learning","mode","englishWordMode")
+        val saved=prefs.raw.all.filterKeys {it in keys};val missing=keys-saved.keys
+        val fixturePrefix="completion-web-${UUID.randomUUID()}-";val fixtureNames=mutableSetOf<String>()
+        val isolated=object:ContextWrapper(context){override fun getSharedPreferences(name:String,mode:Int)=super.getSharedPreferences(fixturePrefix+name,mode).also {fixtureNames+=fixturePrefix+name}}
+        val requests=AtomicInteger();val lastHttpStatus=AtomicInteger(-1);val suffix="，这是固定测试后缀。";val seed="今天傍晚天气凉爽"
+        val http=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
+            .connectTimeout(8,TimeUnit.SECONDS).readTimeout(35,TimeUnit.SECONDS).callTimeout(60,TimeUnit.SECONDS).addInterceptor {chain->
+            if(requests.incrementAndGet()>2)throw IOException("Synthetic completion replay request limit reached")
+            if(liveProvider)return@addInterceptor chain.proceed(chain.request()).also {lastHttpStatus.set(it.code)}
+            val payload=JSONObject().put("choices",org.json.JSONArray().put(JSONObject().put("delta",JSONObject().put("content",suffix)))).toString()
+            val body="data: $payload\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+            lastHttpStatus.set(200)
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(object:ResponseBody(){val source=Buffer().writeUtf8(body);override fun contentType()="text/event-stream".toMediaType();override fun contentLength()=source.size;override fun source()=source}).build()
+        }.build()
+        val client=CompletionClient(http,{task->Handler(Looper.getMainLooper()).post {task()}},{SystemClock.uptimeMillis()})
+        var scenario:ActivityScenario<MainActivity>?=null;var ime:ModularImeService?=null
+        var requestConnection:android.view.inputmethod.InputConnection?=null
+        var previousPrefs:AppPrefs?=null;var previousSecret:SecretStore?=null;var previousClient:CompletionClient?=null
+        try {
+            instrumentation.runOnMainSync {prefs.raw.edit().putInt("onboardingVersion",2).putBoolean("aiConsent",false).putBoolean("learning",false).putBoolean("englishWordMode",false).putString("mode","EN26").commit()}
+            val active=ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java).putExtra("page","appearance").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));scenario=active
+            waitFor("Appearance preview did not connect"){(keyboard()?.context as? ModularImeService)?.currentInputEditorInfo?.privateImeOptions=="lanxin.settings.preview"}
+            waitDocument(active,"Appearance tabs did not mount","!!document.querySelector('.studio-tabs button:nth-child(2)')")
+            evaluate(active,"document.querySelector('.studio-tabs button:nth-child(2)').click()")
+            waitDocument(active,"Theme creation choices did not mount","!!document.querySelector('.create-theme-actions button')")
+            evaluate(active,"[...document.querySelectorAll('.create-theme-actions button')].find(e=>e.textContent.includes('万象生成')).click()")
+            waitDocument(active,"The real theme intention textarea did not mount","!!document.querySelector('#theme-intention')")
+            touchDocument(active,"#theme-intention")
+            waitFor("The real WebView input connection did not attach"){
+                val info=(keyboard()?.context as? ModularImeService)?.currentInputEditorInfo
+                info!=null&&info.privateImeOptions!="lanxin.settings.preview"&&info.inputType and InputType.TYPE_MASK_CLASS==InputType.TYPE_CLASS_TEXT
+            }
+            instrumentation.runOnMainSync {keyboard()!!.action("literal:"+seed)}
+            waitDocument(active,"Synthetic input did not reach the actual textarea","document.getElementById('theme-intention').value==="+JSONObject.quote(seed))
+            instrumentation.runOnMainSync {
+                val service=keyboard()!!.context as ModularImeService;ime=service
+                previousPrefs=field(service,"prefs");previousSecret=field(service,"secrets");previousClient=field(service,"completion")
+                val fixturePrefs=AppPrefs(isolated)
+                check(fixturePrefs.raw.edit().putBoolean("aiConsent",true).putString("aiApps",context.packageName)
+                    .putBoolean("aiInputMode",true).putInt("aiDelay",200).putString("apiBase",apiBase)
+                    .putString("model",model).commit())
+                val fixtureSecrets=SecretStore(isolated).apply {put("apiKey",enrollment?.credential(apiBase,model)?:"local-test-fixture")}
+                putField(service,"prefs",fixturePrefs);putField(service,"secrets",fixtureSecrets);putField(service,"completion",client)
+                requestConnection=service.currentInputConnection
+                scheduleCompletion(service)
+            }
+            waitFor("The actual framework ghost write lost its pending ownership"){
+                field<Boolean>(ime!!,"aiGhostShown")&&field<CommitController>(ime!!,"writer").hasHostGhost
+            }
+            var expected=""
+            instrumentation.runOnMainSync {expected=seed+field<String>(ime!!,"aiText")}
+            waitDocument(active,"The actual textarea did not display exactly one suffix","document.getElementById('theme-intention').value==="+JSONObject.quote(expected))
+            instrumentation.runOnMainSync {repeat(6){scheduleCompletion(ime!!)}}
+            SystemClock.sleep(1200)
+            assertEquals("Stopped input recursively dispatched another completion",1,requests.get())
+            assertEquals("The completion changed without any new input","true",evaluate(active,"document.getElementById('theme-intention').value==="+JSONObject.quote(expected)))
+        }catch(error:Throwable){
+            // Failure evidence is metadata only; neither provider text, editor text nor
+            // credentials may enter instrumentation output, even when this test fails.
+            var aiState="aiChars=-1 aiReady=false aiGhostShown=false hasHostGhost=false hasGhost=false"
+            runCatching {instrumentation.runOnMainSync {ime?.let {service->
+                val writer=field<CommitController>(service,"writer")
+                val info=service.currentInputEditorInfo;val connection=service.currentInputConnection
+                val preview=info?.privateImeOptions=="lanxin.settings.preview"
+                val extracted=connection?.getExtractedText(android.view.inputmethod.ExtractedTextRequest(),0)
+                aiState="aiChars=${field<String>(service,"aiText").length} aiReady=${field<Boolean>(service,"aiReady")} "+
+                    "aiGhostShown=${field<Boolean>(service,"aiGhostShown")} hasHostGhost=${writer.hasHostGhost} hasGhost=${writer.hasGhost} "+
+                    "writerComposingChars=${writer.composing.length} hostGhostCheck=${writer.hostGhostCheck} "+
+                    "iePreview=$preview ieText=${info!=null&&info.inputType and InputType.TYPE_MASK_CLASS==InputType.TYPE_CLASS_TEXT} "+
+                    "connectionStable=${connection!=null&&connection===requestConnection&&connection===service.currentInputConnection} "+
+                    "extractedChars=${extracted?.text?.length?:-1} extractedStart=${extracted?.selectionStart?:-1} extractedEnd=${extracted?.selectionEnd?:-1} extractedOffset=${extracted?.startOffset?:-1}"
+            }}}
+            val domChars=runCatching {scenario?.let {evaluate(it,"document.getElementById('theme-intention')?.value.length ?? -1").toIntOrNull()}?:-1}.getOrDefault(-1)
+            val domFocused=runCatching {scenario?.let {evaluate(it,"document.activeElement?.id==='theme-intention'")}?:"false"}.getOrDefault("false")
+            instrumentation.sendStatus(2,Bundle().apply {putString("stream",
+                "COMPLETION_WEB_FAILURE live=$liveProvider requests=${requests.get()} http=${lastHttpStatus.get()} $aiState domChars=$domChars domThemeFocused=$domFocused\n")})
+            throw error
+        }finally {
+            instrumentation.runOnMainSync {
+                ime?.let {service->
+                    ModularImeService::class.java.getDeclaredMethod("cancelAi",Boolean::class.javaPrimitiveType!!).apply {isAccessible=true}.invoke(service,true)
+                    previousPrefs?.let {putField(service,"prefs",it)};previousSecret?.let {putField(service,"secrets",it)};previousClient?.let {putField(service,"completion",it)}
+                }
+            }
+            client.close();scenario?.close();fixtureNames.forEach {context.deleteSharedPreferences(it)}
             instrumentation.runOnMainSync {val edit=prefs.raw.edit();missing.forEach(edit::remove);saved.forEach{(key,value)->when(value){is String->edit.putString(key,value);is Boolean->edit.putBoolean(key,value);is Int->edit.putInt(key,value)}};edit.commit()}
         }
     }
@@ -382,8 +511,20 @@ class AppEditorConnectionTest {
             // Use the actual IME tool action, including startActivity/onNewIntent, rather
             // than substituting a hash change for the user's reported entry route.
             instrumentation.runOnMainSync {keyboard()!!.action("theme")}
-            waitFor("Opening appearance from the IME did not restore the native preview editor"){
-                (keyboard()?.context as? ModularImeService)?.currentInputEditorInfo?.privateImeOptions=="lanxin.settings.preview"
+            try {
+                waitFor("Opening appearance from the IME did not restore the native preview editor"){
+                    (keyboard()?.context as? ModularImeService)?.currentInputEditorInfo?.privateImeOptions=="lanxin.settings.preview"
+                }
+            }catch(error:AssertionError){
+                // State-only failure evidence: no input values, key events or host text.
+                val diagnostics=JSONObject(evaluate(active,"(()=>{const e=document.activeElement;return {appearanceMounted:!!document.querySelector('.native-appearance'),editing:!!e&&(e.isContentEditable||e.tagName==='TEXTAREA'||e.tagName==='INPUT'),connected:!!e?.isConnected,visible:document.visibilityState==='visible'}})()"))
+                active.onActivity {activity->
+                    for(name in listOf("previewRequested","previewPinned","previewShowPending","previewAppearanceOnly","previewFocusGeneration","appearanceNavigationPending"))
+                        diagnostics.put(name,MainActivity::class.java.getDeclaredField(name).apply {isAccessible=true}.get(activity)?:0)
+                    diagnostics.put("windowFocus",activity.hasWindowFocus())
+                }
+                instrumentation.sendStatus(2,Bundle().apply {putString("stream","APPEARANCE_REOPEN_STATE $diagnostics\n")})
+                throw error
             }
             appearanceControlsKeepTheTextEditor(active)
             typeChooseAndDelete()

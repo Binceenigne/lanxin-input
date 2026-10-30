@@ -1,25 +1,35 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { announce, native, prefs, setPref, type PrefValue } from '../state'
-import { normalizedModelId } from '../ai'
+import { normalizedModelId, normalizedServiceBase } from '../ai'
 import FeatureHelp from './FeatureHelp.vue'
 import InlineSelect from './InlineSelect.vue'
 import BaseModal from './BaseModal.vue'
 import { bottomTouchpadConflict } from '../touchpad'
+import { acceptSettingsTextDraft,changeSettingsTextDraft,createSettingsTextDraft,focusSettingsTextDraft,syncSettingsTextDraft } from '../settings-draft'
 
 const props = withDefaults(defineProps<{
   name: string; label: string; detail?: string; kind?: 'toggle' | 'range' | 'choice' | 'text' | 'area' | 'select'
   min?: number; max?: number; maxLength?: number; unit?: string; options?: [string, string][]; placeholder?: string; disabled?: boolean; help?: string
 }>(), { kind: 'toggle', detail: '', unit: '', maxLength: 8192, options: () => [] })
+const emit=defineEmits<{'draft-change':[value:PrefValue];'editing-change':[focused:boolean]}>()
 const id = computed(() => `pref-${props.name}`)
 const draft = ref<PrefValue>('')
+const editingDraft=reactive(createSettingsTextDraft(''))
 const pendingValue=ref<PrefValue|null>(null)
-const textDraft = computed({ get: () => String(draft.value), set: value => { draft.value = value } })
-watch(() => prefs[props.name], value => { draft.value = value ?? '' }, { immediate: true })
+const textDraft = computed({ get: () => String(draft.value), set: value => { changeSettingsTextDraft(editingDraft,value);draft.value = value } })
+watch(() => prefs[props.name], value => {
+ if(props.kind==='text'||props.kind==='area'){syncSettingsTextDraft(editingDraft,value);draft.value=editingDraft.value}
+ else draft.value=value??''
+}, { immediate: true })
+watch(draft,value=>emit('draft-change',value))
+function editing(focused:boolean){focusSettingsTextDraft(editingDraft,focused);emit('editing-change',focused)}
 function commit(value: PrefValue = draft.value) {
  if(props.name==='model'){try{value=String(value).trim()?normalizedModelId(value):''}catch(error){announce(error instanceof Error?error.message:'模型 ID 无效');return}}
+ if(props.name==='apiBase'||props.name==='fimBaseUrl'){try{value=normalizedServiceBase(value,true)}catch(error){announce(error instanceof Error?error.message:'服务地址无效');return}}
  if(props.name==='bottomMode'&&prefs.spaceTouchpad&&prefs.touchpadLocation==='bottom'&&bottomTouchpadConflict(prefs.bottomActions)){pendingValue.value=value;return}
  setPref(props.name,value)
+ if(props.kind==='text'||props.kind==='area'){acceptSettingsTextDraft(editingDraft,value);draft.value=value}
 }
 function confirmMode(){if(pendingValue.value===null)return;setPref(props.name,pendingValue.value,true);pendingValue.value=null}
 </script>
@@ -38,8 +48,8 @@ function confirmMode(){if(pendingValue.value===null)return;setPref(props.name,pe
       <button v-for="[value, text] of options" :key="value" :aria-pressed="draft === value" :class="{ chosen: draft === value }" :disabled="!native || disabled" @click="commit(value)">{{ text }}</button>
     </div>
     <InlineSelect v-else-if="kind === 'select'" :id="id" v-model="draft" :label="label" :options="options" :disabled="!native || disabled" @change="commit()"/>
-    <textarea v-else-if="kind === 'area'" :id="id" v-model="textDraft" :disabled="!native || disabled" :placeholder="placeholder" rows="3" :maxlength="maxLength" spellcheck="false" :aria-describedby="detail ? `${id}-detail` : undefined" @change="commit()"></textarea>
-    <input v-else :id="id" v-model="textDraft" :disabled="!native || disabled" :placeholder="placeholder" :maxlength="maxLength" spellcheck="false" autocomplete="off" :aria-describedby="detail ? `${id}-detail` : undefined" @change="commit()">
+    <textarea v-else-if="kind === 'area'" :id="id" v-model="textDraft" :disabled="!native || disabled" :placeholder="placeholder" rows="3" :maxlength="maxLength" spellcheck="false" :aria-describedby="detail ? `${id}-detail` : undefined" @focus="editing(true)" @blur="editing(false)" @change="commit()"></textarea>
+    <input v-else :id="id" v-model="textDraft" :disabled="!native || disabled" :placeholder="placeholder" :maxlength="maxLength" spellcheck="false" autocomplete="off" :aria-describedby="detail ? `${id}-detail` : undefined" @focus="editing(true)" @blur="editing(false)" @change="commit()">
   </div>
   <BaseModal :open="pendingValue!==null" title="保存底栏模式并关闭触摸板？" @close="pendingValue=null"><p>当前中间工具与底栏触摸板占用同一区域。继续会保存所选模式并关闭光标触摸板，完整保留工具排列。</p><template #footer><button class="button secondary" @click="pendingValue=null">取消</button><button class="button primary" :disabled="!native" @click="confirmMode">关闭触摸板并保存</button></template></BaseModal>
 </template>

@@ -32,8 +32,11 @@ class CompletionClient internal constructor(
     data class Config(
         val baseUrl: String = "",
         val key: String,
-        val model: String = AiPreferences.DEFAULT_MODEL
+        val model: String = AiPreferences.DEFAULT_MODEL,
+        val compatibility: Boolean = false,
+        val fimBaseUrl: String = ""
     )
+    data class BindingProbe(val success:Boolean,val compatibility:Boolean,val mode:String,val reason:String)
     data class Query(val stamp: SessionStamp, val context: String, val base: String, val language: String)
     enum class Task { COMPLETE, REPLY, WRITE, PROOFREAD, TRANSLATE, SPELL, KEYWORDS, PHRASE }
     enum class Profile { STANDARD, VOICE_WRITE }
@@ -69,7 +72,7 @@ class CompletionClient internal constructor(
         active = null
     }
 
-    /** Compatibility entry point for the existing inline completion and settings connection test. */
+    /** Existing inline-completion entry point; the saved configuration selects its transport. */
     fun request(config: Config, query: Query, emit: (Event) -> Unit) = requestWork(
         config,
         Work(query.context, query.base, Task.COMPLETE, query.language, maxTokens = 128, maxChars = 100),
@@ -77,27 +80,72 @@ class CompletionClient internal constructor(
     )
 
     fun requestWork(config: Config, work: Work, emit: (Event) -> Unit) {
-        val job = synchronized(lock) {
-            if (closed) return
-            serial.incrementAndGet()
-            active?.call?.cancel()
-            Job(serial.get()).also { active = it }
+        val job = beginJob()?:return
+        executeWork(config,work,job) {event->deliver(job,event,emit)}
+    }
+
+    private fun beginJob():Job? = synchronized(lock) {
+        if (closed) return@synchronized null
+        serial.incrementAndGet()
+        active?.call?.cancel()
+        Job(serial.get()).also { active = it }
+    }
+
+    private fun deliver(job:Job,event:Event,emit:(Event)->Unit) {
+        synchronized(lock) {
+            if (!current(job) || job.terminal) return
+            if (event is Event.Error || event is Event.Text && event.done) {
+                job.terminal = true
+                job.call = null
+            }
+            dispatch {
+                // Check at delivery, including callbacks queued before cancellation or replacement.
+                synchronized(lock) { if (current(job)) emit(event) }
+            }
         }
-        fun out(event: Event) {
+    }
+
+    /** Explicit user-triggered binding only. Regular typing never probes or falls back.
+     * Both attempts share one generation, so cancel/replacement also blocks fallback. */
+    fun probeBinding(config:Config,emit:(BindingProbe)->Unit) {
+        val job=beginJob()?:return
+        fun finish(result:BindingProbe) {
             synchronized(lock) {
-                if (!current(job) || job.terminal) return
-                if (event is Event.Error || event is Event.Text && event.done) {
-                    job.terminal = true
-                    job.call = null
-                }
-                dispatch {
-                    // Check at delivery, including callbacks queued before cancellation or replacement.
-                    synchronized(lock) { if (current(job)) emit(event) }
+                if(!current(job)||job.terminal)return
+                job.terminal=true;job.call=null
+                dispatch {synchronized(lock){if(current(job))emit(result)}}
+            }
+        }
+        fun chat(fimFailure:String?=null) {
+            if(!current(job))return
+            executeWork(config.copy(compatibility=true),AiBindingProbe.chatWork,job,probe=true) {event->
+                when(event){
+                    is Event.Text->if(event.done){
+                        if(event.text==AiBindingProbe.CHAT_EXPECTED)finish(BindingProbe(true,true,"chat",
+                            if(fimFailure==null)"Chat 兼容接口验证成功"else "$fimFailure；已验证 Chat 兼容模式"))
+                        else finish(BindingProbe(false,config.compatibility,"",listOfNotNull(fimFailure,"Chat 固定连接测试未通过").joinToString("；")))
+                    }
+                    is Event.Error->finish(BindingProbe(false,config.compatibility,"",listOfNotNull(fimFailure,"Chat 验证失败：${event.message}").joinToString("；")))
                 }
             }
         }
+        if(config.compatibility){chat();return}
+        executeWork(config,AiBindingProbe.fimWork,job,probe=true) {event->
+            when(event){
+                is Event.Text->if(event.done){
+                    if(event.text==AiBindingProbe.FIM_EXPECTED)finish(BindingProbe(true,false,"fim","FIM 填空接口验证成功"))
+                    else chat("FIM 固定填空测试未通过")
+                }
+                is Event.Error->chat("FIM 验证失败：${event.message}")
+            }
+        }
+    }
 
-        val base = config.baseUrl.trim().trimEnd('/').toHttpUrlOrNull()
+    private fun executeWork(config:Config,work:Work,job:Job,probe:Boolean=false,emit:(Event)->Unit) {
+        fun out(event:Event) {synchronized(lock){if(current(job)&&!job.terminal)emit(event)}}
+
+        val wireMode=AiTransport.mode(config,work)
+        val base = AiTransport.baseUrl(config,wireMode).trim().trimEnd('/').toHttpUrlOrNull()
         if (base == null || base.scheme != "https" || base.username.isNotEmpty() ||
             base.password.isNotEmpty() || base.query != null || base.fragment != null
         ) {
@@ -119,49 +167,47 @@ class CompletionClient internal constructor(
         if (suppliedText.any(TextSafety::looksSecret) || TextSafety.looksSecret(suppliedText.joinToString(""))) {
             out(Event.Error("敏感内容：已阻止联网请求")); return
         }
-        val endpoint = if (base.encodedPath.endsWith("/chat/completions")) base
-            else base.newBuilder().addPathSegments("chat/completions").build()
-        val context = TextSafety.tailCodePoints(work.context, when (work.task) {
-            Task.COMPLETE, Task.PHRASE -> 80
-            Task.SPELL -> 160
-            Task.KEYWORDS -> 0 // Vocabulary extraction uses only its explicitly supplied source.
-            else -> 2000
-        })
-        val payload = JSONObject().put("context", context).put("input", work.input).apply {
-            if (work.domainKeywords.isNotBlank() && work.task != Task.KEYWORDS) put("domainKeywords", work.domainKeywords)
-            if (work.rawSpelling.isNotBlank()) put("rawSpelling", work.rawSpelling)
-        }.toString()
-        val userContent: Any = work.imageJpeg?.let { jpeg ->
-            JSONArray().put(JSONObject().put("type", "text").put("text", payload))
-                .put(JSONObject().put("type", "image_url").put("image_url",
-                    JSONObject().put("url", "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(jpeg))))
-        } ?: payload
-        val messages = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt(work)))
-        if (work.task == Task.COMPLETE) {
-            // Fixed examples teach suffix continuation when the source resembles a question
-            // or request. No provider-specific assistant prefill is assumed.
-            for ((source, suffix) in listOf(
-                "这个说法是什么意思" to "，你能举个例子吗？",
-                "帮我" to "把周五的会议改到下午，好吗？"
-            )) {
-                messages.put(JSONObject().put("role", "user").put("content",
-                    JSONObject().put("context", source).put("input", "").toString()))
-                messages.put(JSONObject().put("role", "assistant").put("content", suffix))
+        val endpoint = AiTransport.endpoint(base,wireMode)
+        val context = AiTransport.context(work)
+        val body = if(wireMode==AiTransport.Mode.FIM)AiTransport.fimBody(model,work,context,probe)else {
+            val payload = JSONObject().put("context", context).put("input", work.input).apply {
+                if (work.domainKeywords.isNotBlank() && work.task != Task.KEYWORDS) put("domainKeywords", work.domainKeywords)
+                if (work.rawSpelling.isNotBlank()) put("rawSpelling", work.rawSpelling)
+            }.toString()
+            val userContent: Any = work.imageJpeg?.let { jpeg ->
+                JSONArray().put(JSONObject().put("type", "text").put("text", payload))
+                    .put(JSONObject().put("type", "image_url").put("image_url",
+                        JSONObject().put("url", "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(jpeg))))
+            } ?: payload
+            val messages = JSONArray().put(JSONObject().put("role", "system").put("content",if(probe)AiBindingProbe.CHAT_SYSTEM else systemPrompt(work)))
+            if (!probe&&work.task == Task.COMPLETE) {
+                // Fixed examples teach suffix continuation when the source resembles a question
+                // or request. No provider-specific assistant prefill is assumed.
+                for ((source, suffix) in listOf(
+                    "这个说法是什么意思" to "，你能举个例子吗？",
+                    "帮我" to "把周五的会议改到下午，好吗？"
+                )) {
+                    messages.put(JSONObject().put("role", "user").put("content",
+                        JSONObject().put("context", source).put("input", "").toString()))
+                    messages.put(JSONObject().put("role", "assistant").put("content", suffix))
+                }
             }
+            messages.put(JSONObject().put("role", "user").put("content",if(probe)AiBindingProbe.CHAT_INPUT else userContent))
+            JSONObject().put("model", model).put("stream", true).put("max_tokens", work.maxTokens)
+                .put("thinking", JSONObject().put("type", if (work.thinking == "disabled") "disabled" else "enabled"))
+                .put("messages", messages)
         }
-        messages.put(JSONObject().put("role", "user").put("content", userContent))
-        val body = JSONObject().put("model", model).put("stream", true)
-            .put("max_tokens", work.maxTokens)
-            .put("thinking", JSONObject().put("type", if (work.thinking == "disabled") "disabled" else "enabled"))
-            .put("messages", messages)
-        if (work.thinking in setOf("low", "medium", "high")) body.put("reasoning_effort", work.thinking)
+        if (wireMode==AiTransport.Mode.CHAT&&work.thinking in setOf("low", "medium", "high")) body.put("reasoning_effort", work.thinking)
+        if (wireMode==AiTransport.Mode.CHAT&&AiTransport.usesDashscopeThinking(base))
+            body.put("enable_thinking",!probe&&work.thinking!="disabled")
         val request = Request.Builder().url(endpoint).header("Authorization", "Bearer ${config.key}")
             .header("Accept", "text/event-stream")
             .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
         synchronized(lock) {
             if (!current(job)) return
-            val transport=if(work.profile==Profile.VOICE_WRITE)client.newBuilder()
-                .readTimeout(90,TimeUnit.SECONDS).callTimeout(180,TimeUnit.SECONDS).build()else client
+            val transport=client.newBuilder().followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).apply {
+                if(work.profile==Profile.VOICE_WRITE)readTimeout(90,TimeUnit.SECONDS).callTimeout(180,TimeUnit.SECONDS)
+            }.build()
             val call = transport.newCall(request)
             job.call = call
             call.enqueue(object : Callback {
@@ -198,42 +244,50 @@ class CompletionClient internal constructor(
                                     ?: throw StreamFailure("模型流式响应格式不兼容")
                                 if (choice.optInt("index", 0) != 0) throw StreamFailure("模型流式结果序号不兼容")
                                 val delta = choice.optJSONObject("delta")
-                                if (delta != null) {
+                                val content:Any?=if(wireMode==AiTransport.Mode.FIM){
+                                    if(!choice.isNull("delta")||!choice.isNull("tool_calls")||!choice.isNull("function_call"))
+                                        throw StreamFailure("FIM 接口未返回纯文本补全格式")
+                                    if(!choice.isNull("refusal")&&choice.optString("refusal").isNotBlank())
+                                        throw StreamFailure("模型未能生成本次请求的文本")
+                                    if(!choice.has("text")&&choice.isNull("finish_reason"))
+                                        throw StreamFailure("FIM 流式响应缺少补全文本")
+                                    choice.opt("text")
+                                }else if(delta!=null){
                                     if (!delta.isNull("tool_calls") || !delta.isNull("function_call")) {
                                         throw StreamFailure("模型返回了工具调用；本次结果不可采用")
                                     }
                                     if (!delta.isNull("refusal") && delta.optString("refusal").isNotBlank()) {
                                         throw StreamFailure("模型未能生成本次请求的文本")
                                     }
-                                    val content = delta.opt("content")
-                                    if (content != null && content != JSONObject.NULL && content !is String) {
-                                        throw StreamFailure("模型返回了非文本结果")
+                                    delta.opt("content")
+                                }else null
+                                if (content != null && content != JSONObject.NULL && content !is String) {
+                                    throw StreamFailure("模型返回了非文本结果")
+                                }
+                                // Deliberately ignore reasoning_content, reasoning_details and other hidden fields.
+                                if (content is String && content.isNotEmpty()) {
+                                    if (stopped) throw StreamFailure("模型在结束后继续输出；本次结果不可采用")
+                                    if (work.task == Task.COMPLETE && !AiSuggestionRules.completionShape(content)) {
+                                        throw StreamFailure("补全必须是单行短语，且不能包含过量连续空白")
                                     }
-                                    // Deliberately ignore reasoning_content, reasoning_details and other hidden fields.
-                                    if (content is String && content.isNotEmpty()) {
-                                        if (stopped) throw StreamFailure("模型在结束后继续输出；本次结果不可采用")
-                                        if (work.task == Task.COMPLETE && !AiSuggestionRules.completionShape(content)) {
-                                            throw StreamFailure("补全必须是单行短语，且不能包含过量连续空白")
-                                        }
-                                        // PHRASE is validated as received: sanitizing a control character
-                                        // could turn malformed multiline output into an accepted phrase.
-                                        full.append(if (work.task == Task.PHRASE) content else TextSafety.safeDelta(content))
-                                        if (work.task == Task.COMPLETE && !AiSuggestionRules.completionShape(full)) {
-                                            throw StreamFailure("补全必须是单行短语，且不能包含过量连续空白")
-                                        }
-                                        val trimmed = if (work.task == Task.COMPLETE) full.toString().trimEnd() else full.toString().trim()
-                                        if (full.length > work.maxChars * 2 + 256 || trimmed.codePointCount(0, trimmed.length) > work.maxChars) {
-                                            throw StreamFailure("模型结果超出字数限制；请缩短请求后重试")
-                                        }
-                                        val time = now()
-                                        if (work.task != Task.PHRASE && work.task != Task.SPELL &&
-                                            (lastEmit == Long.MIN_VALUE || time - lastEmit >= 16)) {
-                                            val prefix = TextSafety.stablePrefix(full.toString(), false)
-                                            val stable = if (work.task == Task.COMPLETE) prefix else prefix.trimStart()
-                                            if (stable.isNotBlank()) {
-                                                out(Event.Text(stable, false))
-                                                lastEmit = time
-                                            }
+                                    // PHRASE is validated as received: sanitizing a control character
+                                    // could turn malformed multiline output into an accepted phrase.
+                                    full.append(if (work.task == Task.PHRASE) content else TextSafety.safeDelta(content))
+                                    if (work.task == Task.COMPLETE && !AiSuggestionRules.completionShape(full)) {
+                                        throw StreamFailure("补全必须是单行短语，且不能包含过量连续空白")
+                                    }
+                                    val trimmed = if (work.task == Task.COMPLETE) full.toString().trimEnd() else full.toString().trim()
+                                    if (full.length > work.maxChars * 2 + 256 || trimmed.codePointCount(0, trimmed.length) > work.maxChars) {
+                                        throw StreamFailure("模型结果超出字数限制；请缩短请求后重试")
+                                    }
+                                    val time = now()
+                                    if (work.task != Task.PHRASE && work.task != Task.SPELL &&
+                                        (lastEmit == Long.MIN_VALUE || time - lastEmit >= 16)) {
+                                        val prefix = TextSafety.stablePrefix(full.toString(), false)
+                                        val stable = if (work.task == Task.COMPLETE) prefix else prefix.trimStart()
+                                        if (stable.isNotBlank()) {
+                                            out(Event.Text(stable, false))
+                                            lastEmit = time
                                         }
                                     }
                                 }
@@ -266,7 +320,7 @@ class CompletionClient internal constructor(
                             if (current(job)) out(Event.Error((error as? StreamFailure)?.userMessage
                                 ?: "流式协议不兼容或连接中断；本次结果不可采用"))
                         } finally {
-                            synchronized(lock) { if (active === job) job.call = null }
+                            synchronized(lock) { if (active === job&&job.call===call) job.call = null }
                         }
                     }
                 }
@@ -322,7 +376,7 @@ class CompletionClient internal constructor(
         }
         private fun newClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(8, TimeUnit.SECONDS).readTimeout(35, TimeUnit.SECONDS)
-            .callTimeout(60, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
+            .callTimeout(60, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build()
         private fun mainDispatcher(): (() -> Unit) -> Unit {
             val main = Handler(Looper.getMainLooper())
             return { action -> main.post { action() }; Unit }

@@ -3,6 +3,7 @@ package me.djyx.modularime.ime
 import android.os.Build
 import android.os.Bundle
 import android.os.Looper
+import android.os.Handler
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
@@ -12,6 +13,11 @@ import android.view.inputmethod.InputConnectionWrapper
 import androidx.annotation.RequiresApi
 import java.lang.ref.WeakReference
 import java.util.UUID
+
+/** Reads on an editor's own input thread; completion writes still use the framework. */
+internal interface AsyncEditorSnapshot {
+    fun readEditorSnapshot(done:(ExtractedText?)->Unit)
+}
 
 /** Only the App's own editors can register here; nothing is exported or copied to disk.
  *
@@ -48,7 +54,30 @@ internal object OwnEditorReadbacks {
     }
     /** The captured token stays fixed: a delayed action cannot read a newly focused field.
      * An unregistered/stale own-app field returns unavailable, never a blocking IPC fallback. */
-    fun wrap(framework:InputConnection,token:String?):InputConnection=object:InputConnectionWrapper(framework,false){
+    fun wrap(framework:InputConnection,token:String?):InputConnection=object:InputConnectionWrapper(framework,false),AsyncEditorSnapshot{
+        override fun readEditorSnapshot(done:(ExtractedText?)->Unit){
+            val source=reader(token)?:run {done(null);return}
+            val main=Handler(Looper.getMainLooper());var delivered=false
+            fun deliver(value:ExtractedText?){
+                if(delivered)return
+                delivered=true
+                done(value.takeIf {reader(token)===source})
+            }
+            // A stalled or closed renderer must not stall the IME's input queue.
+            main.postDelayed({deliver(null)},1200)
+            val read={
+                val value=runCatching {source.getExtractedText(ExtractedTextRequest(),0)?.let {original->
+                    ExtractedText().apply {
+                        text=original.text?.toString();startOffset=original.startOffset
+                        partialStartOffset=original.partialStartOffset;partialEndOffset=original.partialEndOffset
+                        selectionStart=original.selectionStart;selectionEnd=original.selectionEnd;flags=original.flags
+                    }
+                }}.getOrNull()
+                main.post {deliver(value)}
+            }
+            val handler=source.handler
+            if(handler!=null&&handler.looper!=Looper.getMainLooper())handler.post {read()}else read()
+        }
         override fun getTextBeforeCursor(n:Int,flags:Int)=reader(token)?.getTextBeforeCursor(n,flags)
         override fun getTextAfterCursor(n:Int,flags:Int)=reader(token)?.getTextAfterCursor(n,flags)
         override fun getSelectedText(flags:Int)=reader(token)?.getSelectedText(flags)

@@ -8,9 +8,22 @@ export function aiServiceConfigured(base:unknown,model:unknown,keyConfigured:boo
  if(!keyConfigured)return false
  try{
   normalizedModelId(model)
-  const url=new URL(String(base??'').trim())
-  return url.protocol==='https:'&&!!url.hostname&&!url.username&&!url.password&&!url.search&&!url.hash
+  normalizedServiceBase(base)
+  return true
  }catch{return false}
+}
+export function normalizedServiceBase(value:unknown,allowEmpty=false):string {
+ const base=String(value??'').trim().replace(/\/+$/,'')
+ if(allowEmpty&&!base)return ''
+ if(!base||base.length>2048||!base.startsWith('https://')||/[\p{White_Space}\u0000-\u001f\u007f-\u009f\uFEFF\\?#]/u.test(base)||/^https:\/\/[^/]*@/.test(base)||/%(?![0-9a-f]{2})/i.test(base))throw Error('服务地址需为不含账号、查询参数或片段的 HTTPS 地址。')
+ let url:URL
+ try{url=new URL(base)}catch{throw Error('服务地址需为有效 HTTPS 地址。')}
+ if(url.protocol!=='https:'||!url.hostname||url.username||url.password||url.search||url.hash)throw Error('服务地址需为不含账号、查询参数或片段的 HTTPS 地址。')
+ return base
+}
+export function aiBindingConfigured(base:unknown,model:unknown,keyConfigured:boolean,fimBase:unknown=''):boolean {
+ if(!aiServiceConfigured(base,model,keyConfigured))return false
+ try{normalizedServiceBase(fimBase,true);return true}catch{return false}
 }
 export type AiScenario = typeof scenarioOptions[number][0]
 export const scenarioIds = new Set<string>(scenarioOptions.map(([id]) => id))
