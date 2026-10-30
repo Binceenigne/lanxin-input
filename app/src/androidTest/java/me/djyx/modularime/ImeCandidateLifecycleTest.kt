@@ -115,7 +115,7 @@ class ImeCandidateLifecycleTest {
         val fixture=main {Fixture(mode,ordinaryEditor)}
         try{block(fixture)}finally{main {fixture.close()}}
     }
-    private fun startRime(fixture:Fixture){
+    private fun startRime(fixture:Fixture,raw:String="nihao"){
         val stamp=main {fixture.gate.stamp()};val latch=CountDownLatch(1);val result=AtomicReference<Result<EngineFrame>>()
         fixture.engine.start(stamp,InputMode.ZH26,false){result.set(it);latch.countDown()}
         assertTrue("Real Rime start timed out",latch.await(180,TimeUnit.SECONDS))
@@ -124,9 +124,9 @@ class ImeCandidateLifecycleTest {
             put(fixture.service,"engineAvailable",true)
             invoke(fixture.service,"applyFrame",arrayOf(EngineFrame::class.java,SessionStamp::class.java),initial,stamp)
             fixture.service.onStartInputView(null,false)
-            "nihao".forEach {fixture.action(it.toString())}
+            raw.forEach {fixture.action(it.toString())}
         }
-        waitFor("Real Rime did not retain the synthetic spelling"){fixture.frame.raw=="nihao"&&fixture.pending()==0}
+        waitFor("Real Rime did not retain the synthetic spelling"){fixture.frame.raw==raw&&fixture.pending()==0}
     }
     @Test fun hideShowRetainsRealRimeSessionAndAcceptsCandidateBeforeTheNextQueuedKey()=fixture(InputMode.ZH26){fixture->
         startRime(fixture)
@@ -274,6 +274,41 @@ class ImeCandidateLifecycleTest {
         waitFor("The following spelling could not be committed as its original letters"){
             fixture.editor.text.toString()=="你好n"&&fixture.frame.raw.isEmpty()&&fixture.pending()==0
         }
+    }
+    @Test fun provenLateHostPreeditAckPreservesRealPinyinButStillInvalidatesAiRevision()=fixture(InputMode.ZH26,true){fixture->
+        main {fixture.prefs.put("private",true);fixture.prefs.put("screenPreeditLocation","host")}
+        startRime(fixture,"")
+        main {fixture.prefs.put("private",false);fixture.action("n")}
+        waitFor("The first real host preedit did not arrive"){fixture.frame.raw=="n"&&fixture.editor.text.toString()=="n"&&fixture.pending()==0}
+        main {fixture.action("i")}
+        waitFor("The newer host preedit did not arrive"){fixture.frame.raw=="ni"&&fixture.editor.text.toString()=="ni"&&fixture.pending()==0}
+        main {
+            val before=fixture.gate.stamp()
+            fixture.service.onUpdateSelection(0,0,1,1,0,1)
+            assertEquals("The delayed n acknowledgement erased ni","ni",fixture.frame.raw)
+            assertEquals(before.epoch,fixture.gate.epoch)
+            assertFalse("A proven native ACK relaxed strict AI revision checks",fixture.gate.accepts(before))
+            assertEquals(fixture.gate.stamp(),field<CandidateSnapshot>(fixture.service,"candidateSnapshot").stamp)
+            fixture.action("enter")
+        }
+        waitFor("The preserved original spelling was duplicated or lost"){fixture.editor.text.toString()=="ni"&&fixture.frame.raw.isEmpty()&&fixture.pending()==0}
+    }
+    @Test fun sameLengthHostReplacementInvalidatesRealPinyinDespiteAnOldComposingRange()=fixture(InputMode.ZH26,true){fixture->
+        main {fixture.prefs.put("private",true);fixture.prefs.put("screenPreeditLocation","host")}
+        startRime(fixture,"")
+        main {fixture.prefs.put("private",false);fixture.action("n");fixture.action("i")}
+        waitFor("The real host composition did not arrive"){fixture.frame.raw=="ni"&&fixture.editor.text.toString()=="ni"&&fixture.pending()==0}
+        main {
+            val before=fixture.gate.stamp()
+            fixture.connection.setComposingText("xy",1)
+            fixture.service.onUpdateSelection(0,0,1,1,0,1)
+            assertTrue("An old range hid the host's replacement",fixture.gate.epoch>before.epoch)
+            assertFalse(fixture.gate.accepts(before))
+            assertEquals("",fixture.frame.raw)
+            assertEquals("A rejected proof changed foreign editor text","xy",fixture.editor.text.toString())
+        }
+        waitFor("The replaced editor's native session did not restart"){fixture.pending()==0}
+        main {assertEquals("xy",fixture.editor.text.toString())}
     }
     @Test fun ownCommitAcknowledgementRebindsARealKeyStillWaitingOnTheNativeQueue()=fixture(InputMode.ZH26,true){fixture->
         main {fixture.prefs.put("private",true)}

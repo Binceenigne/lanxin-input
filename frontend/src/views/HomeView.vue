@@ -12,9 +12,12 @@ const modelLabel = computed(
   () =>
     ({
       idle: "尚未准备",
+      checking: "正在检查本机资源",
+      preparing: "正在准备本机资源",
+      error: "准备遇到问题",
       paused: "已暂停",
       ready: "已就绪",
-      downloading: `准备中 ${Math.round(state.modelProgress)}%`,
+      downloading: state.modelProgress>=0?`下载中 ${Math.round(state.modelProgress)}%`:"正在下载",
     })[state.modelStatus],
 );
 const features = [

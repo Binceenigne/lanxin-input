@@ -64,6 +64,23 @@ class MainActivity:ComponentActivity() {
     private var apiTestRevision=0
     private var tourFeature=""
     private var tourStatus=""
+    private var tourActive=false
+    private var tourStep=0
+    private var tourCount=0
+    private var tourCompleted=false
+    private val tourReceiver=object:BroadcastReceiver(){override fun onReceive(context:Context,intent:Intent){
+        if(intent.getIntExtra("generation",-1)!=prefs.number("settingsTourGeneration",0))return
+        tourFeature=intent.getStringExtra("feature").orEmpty();tourStatus=intent.getStringExtra("status").orEmpty()
+        tourActive=intent.getBooleanExtra("active",false);tourStep=intent.getIntExtra("stepIndex",0);tourCount=intent.getIntExtra("stepCount",0);tourCompleted=intent.getBooleanExtra("completed",false)
+        if(!tourActive){prefs.put("settingsPreviewTour",false);previewEditor?.privateImeOptions="lanxin.settings.preview";if(previewRequested&&publicationResumed)previewEditor?.let {getSystemService(InputMethodManager::class.java).restartInput(it)}}
+        publish()
+    }}
+    private fun stopNativeTour(){
+        if(!::prefs.isInitialized)return
+        sendBroadcast(Intent("me.djyx.modularime.SETTINGS_PREVIEW_ACTION").setPackage(packageName).putExtra("tool","tour").putExtra("step","stop").putExtra("generation",prefs.number("settingsTourGeneration",0)))
+        prefs.put("settingsPreviewTour",false);prefs.put("settingsTourGeneration",prefs.number("settingsTourGeneration",0)+1)
+        tourActive=false;previewEditor?.privateImeOptions="lanxin.settings.preview"
+    }
     private val keywordClient=CompletionClient()
     private val themeClient=ThemeGenerationClient()
     private var themeBusy=false
@@ -119,10 +136,10 @@ class MainActivity:ComponentActivity() {
     private val bundleImport=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->bundlePickerPending=false;if(uri!=null)transferBundle(uri,false)else {bundleBusy=false;publish()}}
     private val wordsExport=registerForActivityResult(ActivityResultContracts.CreateDocument("text/tab-separated-values")){uri->if(uri!=null)transferWords(uri,true)else {dictionaryBusy=false;publish()}}
     private val wordsImport=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)transferWords(uri,false)else {dictionaryBusy=false;publish()}}
-    private val flags=mapOf("animations" to true,"clipboardHistory" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"private" to false,"learning" to true,"backgroundEnabled" to true,"backgroundPaletteEnabled" to false,"downloadWifi" to true,"swipeDeletePreedit" to true,"doubleSwipeDeleteAll" to false,"spaceTouchpad" to true,"spaceDoubleSwipeSelect" to true,"spaceHoldVoice" to true,"globalHandwriting" to true,"editTouchpad" to false)
-    private val ranges=mapOf("rowHeight" to Triple(40,76,62),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"bottomMargin" to Triple(0,64,16),"bottomIconSize" to Triple(18,38,28),"bottomHeight" to Triple(42,96,54),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiInlineDelay" to Triple(200,2000,500),"aiSpellDelay" to Triple(200,3000,1000),"aiWriteVariants" to Triple(1,3,1),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3),"splitGap" to Triple(0,40,18),"oneHandWidth" to Triple(55,90,75),"keyWidthPercent" to Triple(80,110,100),"keyHeightPercent" to Triple(80,110,100),"fontScale" to Triple(75,125,100),"imageScale" to Triple(100,200,100),"imageOffsetX" to Triple(0,100,50),"imageOffsetY" to Triple(0,100,50),"floatWidth" to Triple(45,90,70),"floatHeight" to Triple(65,125,100),"floatX" to Triple(0,100,50),"floatY" to Triple(0,100,0))
-    private val choices=mapOf("touchpadLocation" to listOf("space","bottom"),"aiPreviewMode" to listOf("visual","composing"),"appTheme" to listOf("system","light","dark"),"colorMode" to listOf("custom","system","light","dark"),"keyStyle" to listOf("bare","outline","filled"),"bottomMode" to listOf("accessory","system"),"vibrationPolicy" to listOf("follow_dnd","always"),"mode" to InputMode.values().map {it.name},"aiThinking" to listOf("disabled","low","medium","high"),"texture" to listOf("jelly","material","glass","lan"),"layout" to listOf("full","split","one-handed","floating"),"oneHandSide" to listOf("left","right"),"soundPreset" to Feedback.presets.keys.toList())
-    private val texts=mapOf("touchpadLocation" to "space","aiPreviewMode" to "composing","appTheme" to "system","colorMode" to "custom","theme" to "porcelain","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","apiBase" to "https://nl.easyclin.cn/v1","model" to "deepseek-flash","aiApps" to "","aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "","themeLight" to "porcelain","themeDark" to "ink","texture" to "jelly","customThemes" to "[]","layout" to "full","oneHandSide" to "right","soundPreset" to "system","backgroundTextColor" to "auto","backgroundBarColor" to "auto","backgroundAverage" to "#EFF1F5","backgroundBottomAverage" to "#EFF1F5")
+    private val flags=mapOf("animations" to true,"clipboardHistory" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"private" to false,"learning" to true,"backgroundEnabled" to true,"backgroundPaletteEnabled" to false,"downloadWifi" to true,"swipeDeletePreedit" to true,"doubleSwipeDeleteAll" to false,"spaceTouchpad" to true,"spaceDoubleSwipeSelect" to true,"spaceHoldVoice" to true,"globalHandwriting" to true,"editTouchpad" to false,"touchpadEdgeRepeat" to false)
+    private val ranges=mapOf("rowHeight" to Triple(40,76,62),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"bottomMargin" to Triple(0,64,16),"bottomIconSize" to Triple(18,38,28),"bottomHeight" to Triple(42,96,54),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiInlineDelay" to Triple(200,2000,500),"aiSpellDelay" to Triple(200,3000,1000),"aiWriteVariants" to Triple(1,3,1),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3),"splitGap" to Triple(0,40,18),"oneHandWidth" to Triple(55,90,75),"keyWidthPercent" to Triple(80,110,100),"keyHeightPercent" to Triple(80,110,100),"fontScale" to Triple(75,125,100),"imageScale" to Triple(100,200,100),"imageOffsetX" to Triple(0,100,50),"imageOffsetY" to Triple(0,100,50),"floatWidth" to Triple(45,90,70),"floatHeight" to Triple(65,125,100),"floatX" to Triple(0,100,50),"floatY" to Triple(0,100,0)) + HardwareCandidates.ranges
+    private val choices=mapOf("touchpadLocation" to listOf("space","bottom"),"aiPreviewMode" to listOf("visual","composing"),"appTheme" to listOf("system","light","dark"),"colorMode" to listOf("custom","system","light","dark"),"keyStyle" to listOf("bare","outline","filled"),"bottomMode" to listOf("accessory","system"),"vibrationPolicy" to listOf("follow_dnd","always"),"mode" to InputMode.values().map {it.name},"aiThinking" to listOf("disabled","low","medium","high"),"texture" to listOf("jelly","material","glass","lan"),"layout" to listOf("full","split","one-handed","floating"),"oneHandSide" to listOf("left","right"),"soundPreset" to Feedback.presets.keys.toList()) + HardwareCandidates.choices
+    private val texts=mapOf("touchpadLocation" to "space","aiPreviewMode" to "composing","appTheme" to "system","colorMode" to "custom","theme" to "porcelain","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","apiBase" to "https://nl.easyclin.cn/v1","model" to "deepseek-flash","aiApps" to "","aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "","themeLight" to "porcelain","themeDark" to "ink","texture" to "jelly","customThemes" to "[]","layout" to "full","oneHandSide" to "right","soundPreset" to "system","backgroundTextColor" to "auto","backgroundBarColor" to "auto","backgroundAverage" to "#EFF1F5","backgroundBottomAverage" to "#EFF1F5") + HardwareCandidates.strings
 
     override fun onCreate(state:Bundle?) {
         setTheme(R.style.SettingsTheme)
@@ -144,6 +161,7 @@ class MainActivity:ComponentActivity() {
         prefs.raw.registerOnSharedPreferenceChangeListener(preferenceListener)
         ContextCompat.registerReceiver(this,inputMethodReceiver,IntentFilter(Intent.ACTION_INPUT_METHOD_CHANGED),ContextCompat.RECEIVER_EXPORTED)
         inputMethodReceiverRegistered=true
+        ContextCompat.registerReceiver(this,tourReceiver,IntentFilter("me.djyx.modularime.SETTINGS_TOUR_STATE"),ContextCompat.RECEIVER_NOT_EXPORTED)
         ResourcePreparation.refresh(this)
         ResourcePreparation.checkInk()
         loadApps()
@@ -154,8 +172,8 @@ class MainActivity:ComponentActivity() {
     override fun onSaveInstanceState(outState:Bundle){outState.putStringArrayList("bundleSelection",ArrayList(bundleSelection));outState.putBoolean("bundlePickerPending",bundlePickerPending);super.onSaveInstanceState(outState)}
     override fun onResume(){super.onResume();publicationResumed=true;if(::container.isInitialized){container.resume();publish();ResourcePreparation.refresh(this);ResourcePreparation.checkInk();if(previewRequested)activateAppearancePreview(true)}}
     override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus&&::prefs.isInitialized&&::container.isInitialized){publish();if(previewRequested&&!previewSuspended)showPreviewKeyboard()}}
-    override fun onPause(){publicationResumed=false;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;cancelApiTest();cancelKeywordReview();cancelThemeGeneration();activateAppearancePreview(false,false);if(::container.isInitialized)container.pause();super.onPause()}
-    override fun onDestroy(){destroyed=true;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;ResourcePreparation.remove(resourceListener);if(inputMethodReceiverRegistered)unregisterReceiver(inputMethodReceiver);if(::prefs.isInitialized){prefs.put("settingsAppearancePreview",false);prefs.put("settingsThemePreview","");prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener)};if(::container.isInitialized)container.destroy();testClient.close();keywordClient.close();themeClient.close();feedback?.close();io.shutdown();super.onDestroy()}
+    override fun onPause(){stopNativeTour();publicationResumed=false;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;cancelApiTest();cancelKeywordReview();cancelThemeGeneration();activateAppearancePreview(false,false);if(::container.isInitialized)container.pause();super.onPause()}
+    override fun onDestroy(){stopNativeTour();runCatching {unregisterReceiver(tourReceiver)};destroyed=true;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;ResourcePreparation.remove(resourceListener);if(inputMethodReceiverRegistered)unregisterReceiver(inputMethodReceiver);if(::prefs.isInitialized){prefs.put("settingsAppearancePreview",false);prefs.put("settingsThemePreview","");prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener)};if(::container.isInitialized)container.destroy();testClient.close();keywordClient.close();themeClient.close();feedback?.close();io.shutdown();super.onDestroy()}
     private fun requiredInk()=prefs.text("settingsRequiredInk").split(',').filter {it in ResourcePreparation.languages}.distinct()
     private fun updateAppearance(){
         val dark=when(prefs.text("appTheme","system")){"dark"->true;"light"->false;else->(resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES}
@@ -189,7 +207,7 @@ class MainActivity:ComponentActivity() {
             .put("apiKeyConfigured",getSharedPreferences("encrypted",MODE_PRIVATE).contains("apiKey"))
             .put("apiTest",JSONObject().put("busy",apiTestBusy).put("success",apiTestSuccess).put("status",apiTestStatus).put("revision",apiTestRevision))
             .put("largeScreen",resources.configuration.smallestScreenWidthDp>=600)
-            .put("nativeTour",JSONObject().put("active",previewRequested&&prefs.flag("settingsPreviewTour")).put("feature",tourFeature).put("status",tourStatus))
+            .put("nativeTour",JSONObject().put("active",tourActive).put("feature",tourFeature).put("status",tourStatus).put("stepIndex",tourStep).put("stepCount",tourCount).put("completed",tourCompleted))
             .put("imeVisible",container.imeVisible)
             .put("accessibilityCaptureSupported",android.os.Build.VERSION.SDK_INT>=30)
             .put("accessibilityCaptureReady",AccessibilityCaptureService.ready())
@@ -232,21 +250,18 @@ class MainActivity:ComponentActivity() {
             "saveAndTestApi"->saveAndTestApi(data)
             "nativeTour"->{
                 val feature=data.getString("feature");val step=data.getString("step")
-                require(feature in setOf("completion","spell","inline","panel"))
-                require(step in setOf("begin","type","accept","end"))
-                val tourGeneration=prefs.number("settingsTourGeneration",0)+1
-                prefs.put("settingsTourGeneration",tourGeneration)
-                tourFeature=feature
-                tourStatus=if(step=="end")""else"仅在下方测试框演示，建议以实际生成结果为准"
-                if(step=="end"){prefs.put("settingsPreviewTour",false);activateAppearancePreview(false)}
+                require(feature in NativeDemoScope.features);require(step in setOf("play","stop","end"))
+                stopNativeTour();tourFeature=feature;tourStep=0;tourCount=0;tourCompleted=false
+                if(step!="play"){tourStatus="演示已停止";activateAppearancePreview(false)}
                 else {
-                    prefs.put("settingsPreviewTour",true);activateAppearancePreview(true)
-                    if(step!="begin")previewEditor?.postDelayed({
-                        if(!destroyed&&previewRequested&&previewEditor?.hasFocus()==true&&prefs.flag("settingsPreviewTour")&&prefs.number("settingsTourGeneration",0)==tourGeneration)sendBroadcast(Intent("me.djyx.modularime.SETTINGS_PREVIEW_ACTION").setPackage(packageName).putExtra("tool","tour").putExtra("feature",feature).putExtra("step",step).putExtra("generation",tourGeneration))
-                    },120)
+                    tourStatus="正在打开自动演示 · 预设文案 · 不联网";tourActive=true
+                    prefs.put("settingsTourFeature",feature);prefs.put("settingsPreviewTour",true)
+                    previewEditor?.privateImeOptions=NativeDemoScope.EDITOR_OPTIONS
+                    activateAppearancePreview(true)
+                    previewEditor?.let {getSystemService(InputMethodManager::class.java).restartInput(it)}
                 }
             }
-            "appearancePreview"->activateAppearancePreview(data.getBoolean("enabled"))
+            "appearancePreview"->{if(!data.getBoolean("enabled"))stopNativeTour();activateAppearancePreview(data.getBoolean("enabled"))}
             "appearanceAction"->{
                 val tool=data.getString("tool");require(tool in setOf("resize","bottom_adjust","toolbar"))
                 activateAppearancePreview(true)
@@ -405,7 +420,7 @@ class MainActivity:ComponentActivity() {
                 return super.onKeyPreIme(keyCode,event)
             }
         }.apply {
-            hint="在这里试输入 · 外观实时预览";setSingleLine(false);maxLines=2
+            hint="";contentDescription="外观预览输入框";setSingleLine(false);maxLines=2
             inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             imeOptions=android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
             privateImeOptions="lanxin.settings.preview"

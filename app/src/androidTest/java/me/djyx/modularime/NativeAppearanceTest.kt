@@ -65,7 +65,7 @@ class NativeAppearanceTest {
         root.hardwareAnchor(CursorAnchorInfo.Builder().setMatrix(Matrix()).setInsertionMarkerLocation(1180f,2290f,2300f,2320f,CursorAnchorInfo.FLAG_HAS_VISIBLE_REGION).build())
         root.frame(EngineFrame(raw="ni",preedit="ni",candidates=listOf(Candidate("你"))))
         layout(root);val slot=root.getChildAt(1)
-        assertTrue(slot.right<=root.width);assertTrue(slot.bottom<=root.height);assertEquals(root.dp(42),slot.height)
+        assertTrue(slot.right<=root.width);assertTrue(slot.bottom<=root.height);assertEquals(root.dp(40),slot.height)
         assertEquals(View.GONE,root.getChildAt(2).visibility);assertEquals(View.GONE,root.getChildAt(3).visibility)
         assertTrue(root.touchRegion().contains(slot.left+8,slot.top+8));assertFalse(root.touchRegion().contains(1,1))
         root.frame(EngineFrame());layout(root);assertTrue(root.touchRegion().isEmpty)
@@ -92,6 +92,22 @@ class NativeAppearanceTest {
             val row=keys(body).single {it.spec.action=="q"}.parent as ViewGroup
             assertEquals(rotatedWidth,row.width)
         }
+    }
+    @Test fun hardwareProfilesKeepIndependentGeometryAndFallbackToReportedEditorBounds()=isolated {prefs,root->
+        prefs.put("hardwareCardRowHeight",48);prefs.put("hardwareCardMaxWidth",320)
+        prefs.put("hardwareStripRowHeight",34);prefs.put("hardwareStripMaxWidth",460)
+        prefs.put("hardwareLayout","card");root.keyboard(InputMode.ZH26);root.hardwareMode=true;root.setFloatingViewportHeight(2400)
+        root.frame(EngineFrame(raw="ni",preedit="ni",candidates=listOf(Candidate("你")),candidateVersion=1))
+        layout(root);val slot=root.getChildAt(1);assertEquals(root.dp(97),slot.height);assertEquals(root.dp(320),slot.width)
+        if(android.os.Build.VERSION.SDK_INT>=33){
+            val bounds=android.view.inputmethod.EditorBoundsInfo.Builder().setEditorBounds(android.graphics.RectF(140f,500f,680f,640f)).build()
+            root.hardwareAnchor(CursorAnchorInfo.Builder().setMatrix(Matrix()).setEditorBoundsInfo(bounds).build());layout(root)
+            assertEquals(140,slot.left);assertEquals(640+root.dp(6),slot.top)
+        }
+        prefs.put("hardwareLayout","strip");root.frame(EngineFrame(raw="ni",preedit="ni",candidates=listOf(Candidate("你")),candidateVersion=2));layout(root)
+        assertEquals(root.dp(34),slot.height);assertEquals(minOf(root.dp(460),1200-root.dp(16)),slot.width)
+        prefs.put("screenPreeditLocation","host");root.hardwareMode=false;root.frame(EngineFrame(raw="ni",preedit="ni"));layout(root)
+        assertEquals(root.dp(42),slot.height);assertEquals("",root.preedit.text.toString())
     }
     @Test fun namedPalettesRoundTripWhileTemporaryPreviewAndConsentStayOutOfBackup()=isolated {prefs,root->
         val colors=JSONObject();ThemeTokens.colorSlots.forEach {colors.put(it,"#DDEEFF")};colors.put("label","#172235")

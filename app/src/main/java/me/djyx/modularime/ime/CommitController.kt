@@ -80,11 +80,13 @@ class CommitController(private val connection:()->InputConnection?) {
         if(matching>=0){
             // Later dispatched commits may already be visible while this older ACK is delivered.
             val actual=if(verify)snapshot(c!!,true)else null
-            val proven=!verify||(actual!=null&&connection()===c&&commitAcks.drop(matching).any {matchesCommit(actual,it)})
+            val owned=ownedComposition
+            val priorToPreedit=if(actual!=null&&owned!=null&&owned.owner===c&&owned.text==composing&&replacementObserved(owned.anchor,actual,owned.first,owned.last,owned.text))owned.anchor else actual
+            val proven=!verify||(priorToPreedit!=null&&connection()===c&&commitAcks.drop(matching).any {matchesCommit(priorToPreedit,it)})
             if(proven){
                 var consumed:CommitAck
                 do{consumed=commitAcks.removeFirst()}while(consumed.position!=position)
-                commitAnchor=commitAcks.peekLast()?.anchor?:actual?.let(::anchor)?:consumed.anchor
+                commitAnchor=commitAcks.peekLast()?.anchor?:priorToPreedit?.let(::anchor)?:consumed.anchor
                 commitCursor=commitAcks.peekLast()?.position?:position
                 return verify
             }
@@ -133,39 +135,70 @@ class CommitController(private val connection:()->InputConnection?) {
     }
     private data class OwnedComposition(val owner:InputConnection,val anchor:Snapshot,val first:Int,val last:Int,val text:String)
     private var ownedComposition:OwnedComposition?=null
+    private val compositionAcks=ArrayDeque<Triple<InputConnection,Int,Int>>()
+    /** Range metadata only identifies a possible delayed ACK. The current host must still
+     * contain exactly our latest composition, even when this ACK describes an older span. */
+    fun consumeCompositionAck(start:Int,end:Int,from:Int,to:Int):Boolean {
+        val c=connection()?:return false
+        if(start!=end||end!=to||from<0)return false
+        val match=compositionAcks.indexOfFirst {it.first===c&&it.second==from&&it.third==to}
+        if(match<0)return false
+        val owned=ownedComposition?.takeIf {it.owner===c&&it.text==composing}
+        val current=if(owned!=null)snapshot(c,true)else null
+        if(owned==null||connection()!==c||ownedComposition!==owned||
+            !replacementObserved(owned.anchor,current,owned.first,owned.last,owned.text)){
+            compositionAcks.clear();ownedComposition=null;return false
+        }
+        repeat(match+1){compositionAcks.removeFirst()};return true
+    }
     private data class TapSpace(val owner:InputConnection,val token:Long,val before:Snapshot,val after:Snapshot)
     private var tapSpace:TapSpace?=null
     var composing="";private set
     fun compose(text:String){val c=connection()?:return;if(text==composing)return
-        clearCommitAcks()
         tapSpace=null
         // One anchor per composition, never two whole-editor readbacks on every typed letter.
         val before=if(text.isNotEmpty() && composing.isEmpty())snapshot(c,true)else null
         val previous=ownedComposition
         val prior=composing
+        val commitBase=if(prior.isEmpty())before else previous?.takeIf {it.owner===c&&it.text==prior}?.anchor
+        val keepsCommits=commitOwner===c&&commitBase!=null&&commitAcks.any {matchesCommit(commitBase,it)}
+        if(!keepsCommits)clearCommitAcks()
         val accepted=if(text.isEmpty()){if(composing.isNotEmpty())c.setComposingText("",1);c.finishComposingText()}else c.setComposingText(text,1)
         composing=text;ownedComposition=null
         if(text.isNotEmpty() && accepted && connection()===c){
             ownedComposition=if(prior.isNotEmpty())previous?.takeIf {it.owner===c && it.text==prior}?.copy(text=text)
                 else before?.let {OwnedComposition(c,it,minOf(it.absoluteStart,it.absoluteEnd),maxOf(it.absoluteStart,it.absoluteEnd),text)}
+            ownedComposition?.let {if(compositionAcks.size>=64)compositionAcks.removeFirst();compositionAcks.addLast(Triple(c,it.first,it.first+text.length))}
         }
     }
     fun commit(text:String){commitChecked(text)}
+    private fun prepareComposingCommit(c:InputConnection,observed:Snapshot?=null):Boolean {
+        val owned=ownedComposition?:return false
+        if(!trackCommitAcks||owned.owner!==c||owned.text!=composing)return false
+        val current=observed?:snapshot(c,true)?:return false
+        if(!replacementObserved(owned.anchor,current,owned.first,owned.last,owned.text))return false
+        if(commitOwner!==c||commitAcks.none {matchesCommit(owned.anchor,it)})clearCommitAcks()
+        commitOwner=c;commitAnchor=anchor(owned.anchor);commitCursor=owned.anchor.absoluteStart to owned.anchor.absoluteEnd
+        return true
+    }
     /** Keep large clipboard entries intact without a single oversized Binder transaction. */
-    fun commitChecked(text:String):Boolean {
+    fun commitChecked(text:String):Boolean = commitChecked(text,null)
+    private fun commitChecked(text:String,observed:Snapshot?):Boolean {
         if(text.isEmpty())return true
         tapSpace=null
         val c=connection()?:return false
         c.beginBatchEdit()
         try {
             var from=0
-            prepareCommitAnchor(c)
+            val composingCommit=if(composing.isNotEmpty())prepareComposingCommit(c,observed)else false
+            if(!composingCommit)prepareCommitAnchor(c)
             while(from<text.length){
                 if(connection()!==c)return false
                 var end=minOf(from+8192,text.length)
                 if(end<text.length&&Character.isHighSurrogate(text[end-1]))end--
                 val chunk=text.substring(from,end)
                 if(!c.commitText(chunk,1)){clearCommitAcks();return false}
+                if(from==0&&composingCommit)composing=""
                 committed(c,chunk)
                 composing="";ownedComposition=null;from=end
             }
@@ -208,13 +241,13 @@ class CommitController(private val connection:()->InputConnection?) {
         else owned?.takeIf {it.owner===c && it.text==composing && replacementObserved(it.anchor,before,it.first,it.last,it.text)}
             ?.let {it.first to it.first+it.text.length}
         if(connection()!==c)return ObservedCommit(false,false)
-        val submitted=commitChecked(text)
+        val submitted=commitChecked(text,before)
         val verified=submitted && range!=null && before!=null && connection()===c &&
             replacementObserved(before,snapshot(c,true),range.first,range.second,text)
         return ObservedCommit(submitted,verified)
     }
     fun finish(){if(hasGhost){discardGhost();return};connection()?.finishComposingText();composing="";ownedComposition=null}
-    fun forget(){clearCommitAcks();composing="";ownedComposition=null;tapSpace=null;ghostState=null;hostGhostState=null;streamAcks.clear();selectionMode(false)}
+    fun forget(){clearCommitAcks();compositionAcks.clear();composing="";ownedComposition=null;tapSpace=null;ghostState=null;hostGhostState=null;streamAcks.clear();selectionMode(false)}
     fun delete(){val c=connection()?:return
         clearCommitAcks()
         tapSpace=null

@@ -21,7 +21,7 @@ import org.junit.runner.RunWith
 class ObservedCommitTest {
     private class Editor(initial:String):BaseInputConnection(View(InstrumentationRegistry.getInstrumentation().targetContext),true){
         val content=SpannableStringBuilder(initial).apply {Selection.setSelection(this,length)}
-        var reject=false;var ignore=false;var missing=false;var partial=false;var offset=0;var writes=0;var ignoreCompose=false;var snapshots=0
+        var reject=false;var ignore=false;var missing=false;var partial=false;var offset=0;var writes=0;var ignoreCompose=false;var rejectCompose=false;var snapshots=0
         var afterCommit:(()->Unit)?=null
         override fun getEditable():Editable=content
         override fun getExtractedText(request:ExtractedTextRequest?,flags:Int):ExtractedText=ExtractedText().apply {
@@ -33,7 +33,11 @@ class ObservedCommitTest {
             writes++;if(reject)return false;if(ignore)return true
             val result=super.commitText(text,newCursorPosition);afterCommit?.invoke();return result
         }
-        override fun setComposingText(text:CharSequence?,newCursorPosition:Int)=if(ignoreCompose)true else super.setComposingText(text,newCursorPosition)
+        override fun setComposingText(text:CharSequence?,newCursorPosition:Int)=when {
+            rejectCompose->false
+            ignoreCompose->true
+            else->super.setComposingText(text,newCursorPosition)
+        }
         fun selection(start:Int,end:Int=start)=Selection.setSelection(content,start,end)
         fun value()=content.toString()
     }
@@ -97,12 +101,74 @@ class ObservedCommitTest {
         current=editor;writer.forget();writer.selectionChanged(2,2);assertTrue(writer.commitChecked("字"))
         writer.forgetCommitAcknowledgements();assertFalse("A privacy restart retained its old commit",writer.consumeCommitAck(3,3))
     }
-    @Test fun rejectedWritesAndComposingReplacementsDoNotClaimOrdinaryCommitAcknowledgements()=onMain {
+    @Test fun rejectedWritesNeverClaimAcknowledgementsButAProvenComposingCommitDoes()=onMain {
         val editor=Editor("");val writer=CommitController {editor};writer.selectionChanged(0,0)
         editor.reject=true;assertFalse(writer.commitChecked("字"));assertFalse(writer.consumeCommitAck(1,1))
         editor.reject=false;writer.forget();writer.selectionChanged(0,0)
         writer.compose("a");assertTrue(writer.commitChecked("字"))
-        assertFalse("An English/handwriting composing replacement bypassed its separate checks",writer.consumeCommitAck(1,1))
+        assertTrue("The actual owned composing replacement lost its commit evidence",writer.consumeCommitAck(1,1))
+    }
+    @Test fun delayedCompositionAckProvesTheLatestSpanWithNoPerLetterReadback()=onMain {
+        val editor=Editor("原文");val writer=CommitController {editor}
+        writer.compose("n");writer.compose("ni")
+        assertEquals("Each preedit letter reread the whole editor",1,editor.snapshots)
+        assertFalse(writer.consumeCompositionAck(4,4,2,4+1))
+        assertFalse(writer.consumeCompositionAck(0,0,-1,-1))
+        assertEquals("A nonmatching callback queried host content",1,editor.snapshots)
+        assertTrue("A delayed n ACK erased the newer ni span",writer.consumeCompositionAck(3,3,2,3))
+        assertEquals("原文ni",editor.value());assertEquals("ni",writer.composing)
+        assertEquals(2,editor.snapshots)
+        assertTrue("The coalesced latest composing ACK was not consumable",writer.consumeCompositionAck(4,4,2,4))
+        assertFalse("A consumed composing ACK could be reused",writer.consumeCompositionAck(4,4,2,4))
+        assertEquals(3,editor.snapshots)
+    }
+    @Test fun sameLengthForeignCompositionCannotAcquireAnOldRangeAcknowledgement()=onMain {
+        val editor=Editor("原文");val writer=CommitController {editor}
+        writer.compose("n");writer.compose("ni")
+        // The host keeps exactly the claimed range and caret while replacing its contents.
+        editor.setComposingText("xy",1)
+        assertFalse("Range equality hid a same-length host replacement",writer.consumeCompositionAck(3,3,2,3))
+        assertEquals("原文xy",editor.value());assertEquals(2,editor.snapshots)
+        assertFalse("A failed proof retained another ACK for the foreign span",writer.consumeCompositionAck(4,4,2,4))
+        assertEquals(2,editor.snapshots)
+    }
+    @Test fun ignoredAndRejectedComposingDispatchesRemainUnprovenWithoutBlockingNormalWrites()=onMain {
+        for(ignored in listOf(false,true)){
+            val editor=Editor("").apply {ignoreCompose=ignored;rejectCompose=!ignored}
+            val writer=CommitController {editor};writer.compose("n");writer.compose("ni")
+            assertFalse("Dispatch acceptance was mistaken for a composing write",writer.consumeCompositionAck(1,1,0,1))
+            assertEquals("",editor.value())
+            assertTrue("An unverifiable composition blocked a normal write",writer.commitChecked("字"))
+            assertEquals("字",editor.value())
+        }
+    }
+    @Test fun incompleteReadbackAndChangedConnectionCannotProveAComposingRange()=onMain {
+        for(unavailable in listOf("missing","partial","offset")){
+            val editor=Editor("");val writer=CommitController {editor};writer.compose("n");writer.compose("ni")
+            when(unavailable){"missing"->editor.missing=true;"partial"->editor.partial=true;else->editor.offset=10}
+            assertFalse("Incomplete host content proved a composing span",writer.consumeCompositionAck(1,1,0,1))
+            assertEquals("ni",editor.value())
+        }
+        val first=Editor("");val second=Editor("ni");var current:InputConnection=first
+        val writer=CommitController {current};writer.compose("n");writer.compose("ni");current=second
+        assertFalse(writer.consumeCompositionAck(1,1,0,1));assertEquals(0,second.snapshots)
+    }
+    @Test fun menuOnlyPreeditDoesNotReadHostTextForUnrelatedSelectionCallbacks()=onMain {
+        val editor=Editor("正文");val writer=CommitController {editor}
+        repeat(32){writer.compose("");assertFalse(writer.consumeCompositionAck(2,2,-1,-1))}
+        assertEquals("Menu-only input added host IPC",0,editor.snapshots)
+        assertEquals("正文",editor.value())
+    }
+    @Test fun aPriorCommitAckNeedsAnIntactLatestOwnedComposition()=onMain {
+        val editor=Editor("");val writer=CommitController {editor}
+        writer.compose("nihao");assertTrue(writer.commitChecked("你好"));writer.compose("n");writer.compose("ni")
+        assertTrue("The next owned preedit hid an earlier real commit ACK",writer.consumeCommitAck(2,2))
+        assertEquals("你好ni",editor.value())
+        writer.finish();writer.forget();editor.content.clear();editor.selection(0)
+        writer.compose("nihao");assertTrue(writer.commitChecked("你好"));writer.compose("n");writer.compose("ni")
+        editor.setComposingText("xy",1)
+        assertFalse("A foreign composing replacement borrowed an earlier commit proof",writer.consumeCommitAck(2,2))
+        assertFalse(writer.consumeCompositionAck(3,3,2,3));assertEquals("你好xy",editor.value())
     }
     @Test fun hostRejectionAndTrueButIgnoredWriteCannotBecomeSuccessfulAdoption()=onMain {
         val editor=Editor("原文");val writer=CommitController {editor}

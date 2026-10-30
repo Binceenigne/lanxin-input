@@ -27,8 +27,8 @@ function nativeTool(tool:string){send('appearanceAction',{tool})}
 </script>
 <template>
   <div class="appearance-studio native-appearance">
-    <section class="studio-editor" aria-label="外观调节"><header class="studio-heading"><h1>调成，你的样子。</h1><span><i></i>{{ native?'实时预览':'连接后预览' }}</span></header>
-    <nav class="workspace-tabs studio-tabs" aria-label="外观调节分类"><button v-for="(item,i) in tabs" :key="item.label" :class="{active:active===i}" :aria-pressed="active===i" @click="select(i)"><UiIcon :name="item.icon" :size="17"/>{{ item.label }}</button></nav>
+    <section class="studio-editor" aria-label="外观调节"><header v-show="!editor" class="studio-heading"><h1>调成，你的样子。</h1><span><i></i>{{ native?'实时预览':'连接后预览' }}</span></header>
+    <nav v-show="!editor" class="workspace-tabs studio-tabs" aria-label="外观调节分类"><button v-for="(item,i) in tabs" :key="item.label" :class="{active:active===i}" :aria-pressed="active===i" @click="select(i)"><UiIcon :name="item.icon" :size="17"/>{{ item.label }}</button></nav>
     <ThemeEditor v-if="editor" :ai="editor!=='manual'" :from-background="editor==='background-ai'" @close="editor=null"/>
     <div v-show="!editor" ref="viewport" class="snap-viewport studio-snap" @scroll.passive="onScroll">
       <section class="snap-panel studio-panel" :inert="active!==0" aria-label="键盘质感"><div class="studio-control-content studio-textures"><TexturePicker @continue="select(1)"/></div></section>

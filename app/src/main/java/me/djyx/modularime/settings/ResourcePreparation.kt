@@ -27,12 +27,13 @@ object ResourcePreparation {
     var running = false; private set
     var consented = false; private set
     private var failedStage = ""
-    val languages = setOf("zh-Hans", "en-US")
+    val languages = ResourceReadiness.REQUIRED_INK
     private val ink = InkProvider()
     private val inkReady = languages.associateWith { false }.toMutableMap()
     private val inkDownloading = mutableSetOf<String>()
     private val inkErrors = mutableMapOf<String, String>()
     private val inkGeneration = languages.associateWith { 0L }.toMutableMap()
+    private val inkChecking = mutableSetOf<String>()
     private val tasks = linkedMapOf<String, Pair<DownloadSpec, TransferProgress>>()
     private val listeners = mutableSetOf<() -> Unit>()
     private val main = Handler(Looper.getMainLooper())
@@ -46,6 +47,7 @@ object ResourcePreparation {
     private var app: Context? = null
     private var catalog: ResourceCatalog? = null
     private var checking = false
+    private var localChecked = false
     private var preparedDictionaryRevision = ""
     private var current = ""
     private var lastProgressAt = 0L
@@ -59,6 +61,7 @@ object ResourcePreparation {
         val total = tasks.values.sumOf { it.first.bytes }
         val downloaded = tasks.values.sumOf { it.second.downloaded.coerceIn(0, it.first.bytes) }
         val active = tasks[current]?.second
+        val readiness = readiness(downloaded,total)
         val entries = JSONArray()
         tasks.values.forEach { (spec, progress) ->
             entries.put(JSONObject().put("id", spec.id).put("group", spec.group).put("title", spec.title)
@@ -78,10 +81,11 @@ object ResourcePreparation {
         }
         return JSONObject().put("phase", phase).put("rime", rime).put("grammar", grammar).put("speech", speech)
             .put("error", error).put("failedStage", failedStage).put("running", running).put("consented", consented)
-            .put("canFinish", allReady(languages)).put("allReady", allReady(languages)).put("current", current).put("bytesDownloaded", downloaded).put("bytesTotal", total)
-            .put("percent", if (allReady(languages)) 100 else if (total > 0) ((downloaded * 100) / total).toInt().coerceAtMost(99) else -1)
-            .put("indeterminate", phase == "ink" && !allReady(languages))
-            .put("source", if (phase == "waiting_wifi") "等待 Wi-Fi，已保留下载断点" else if (phase == "ink") "Google ML Kit 官方模型服务 · 无兼容镜像" else active?.source.orEmpty())
+            .put("canFinish", readiness.allRequired).put("allReady", readiness.allRequired).put("current", current).put("bytesDownloaded", downloaded).put("bytesTotal", total)
+            .put("percent", readiness.percent).put("downloadPercent",readiness.downloadPercent)
+            .put("checking", readiness.checking).put("progressStage",readiness.progressStage)
+            .put("indeterminate", readiness.indeterminate)
+            .put("source", if(readiness.checking)"正在检查本机资源" else if (phase == "waiting_wifi") "等待 Wi-Fi，已保留下载断点" else if (phase == "ink") "Google ML Kit 官方模型服务 · 无兼容镜像" else active?.source.orEmpty())
             .put("wifiOnly", app?.let { ResourceNetworkPolicy.wifiOnly(it) } ?: true)
             .put("tasks", entries)
             .put("pauseNotice", if (inkDownloading.isNotEmpty()) "暂停保留词库/语音断点；Google SDK 已开始的手写下载由系统管理，无法强制取消。" else "暂停保留已下载字节，继续时校验断点。")
@@ -91,7 +95,19 @@ object ResourcePreparation {
     fun inkErrorsJson(): JSONObject = JSONObject(inkErrors.toMap())
     /** Setup prepares the complete supported bundle; existing basic typing remains available. */
     fun allReady(@Suppress("UNUSED_PARAMETER") requiredInk: Collection<String>): Boolean =
-        rime && grammar && speech && languages.all { inkReady[it] == true }
+        readiness().allRequired
+    private fun readiness(downloaded:Long=0,total:Long=0)=ResourceReadiness(localChecked,checking||inkChecking.isNotEmpty(),running,rime,grammar,speech,inkReady.toMap(),downloaded,total)
+    private fun settleIdleState(){
+        if(running)return
+        phase=when {
+            checking||inkChecking.isNotEmpty()->"checking"
+            allReady(languages)->"ready"
+            error.isNotEmpty()->"error"
+            app?.let {preferences(it).getBoolean("paused",false)}==true->"paused"
+            else->"idle"
+        }
+        if(phase=="ready"){error="";failedStage=""}
+    }
     private fun changed() { listeners.toList().forEach { it() } }
     private fun post(action: () -> Unit) { main.post(action) }
     private fun initialize(context: Context): ResourceCatalog {
@@ -112,34 +128,43 @@ object ResourcePreparation {
             val outcome = runCatching { checkLocal(context.applicationContext, resources) }
             post {
                 checking = false
-                if (!running) phase = if (outcome.isFailure) "error" else if (allReady(languages)) "ready" else if (preferences(context).getBoolean("paused", false)) "paused" else "idle"
-                if (outcome.isFailure) { error = "本地资源校验未完成，请检查空间后重试。"; failedStage = "local" }
+                outcome.onSuccess { state->
+                    state.progress.forEach {(spec,progress)->tasks[spec.id]=spec to progress}
+                    rime=state.rime;grammar=state.grammar;speech=state.speech;localChecked=true
+                    if(state.error.isNotEmpty()){error=state.error;failedStage="local"}
+                    else if(failedStage=="local"){error="";failedStage=""}
+                }.onFailure {
+                    rime=false;grammar=false;speech=false;localChecked=false
+                    tasks.replaceAll {_,item->item.first to TransferProgress("pending",0,item.first.bytes)}
+                    error = "本地资源校验未完成，请检查空间后重试。"; failedStage = "local"
+                }
+                settleIdleState()
                 changed()
             }
         }
         checkInk()
     }
 
-    private fun checkLocal(context: Context, resources: ResourceCatalog) {
+    private data class LocalCheck(val progress:Map<DownloadSpec,TransferProgress>,val rime:Boolean,val grammar:Boolean,val speech:Boolean,val error:String)
+    private fun checkLocal(context: Context, resources: ResourceCatalog):LocalCheck {
         val installed = resources.specs.associateWith { resources.installed(it) != null }
-        installed.forEach { (spec, ready) ->
+        val progress=installed.mapValues { (spec, ready) ->
             val bytes = if (ready) spec.bytes else File(resources.destination(spec).path + ".part").length().coerceAtMost(spec.bytes)
-            publish(spec, TransferProgress(if (ready) "ready" else "pending", bytes, spec.bytes, if (ready) "复用已校验的本地资源" else ""), force = true)
+            TransferProgress(if (ready) "ready" else "pending", bytes, spec.bytes, if (ready) "复用已校验的本地资源" else "")
         }
-        if (installed.filterKeys { it.group == "dictionary" }.values.all { it }) prepareDictionary(context)
-        else post { rime = false; grammar = false; changed() }
-        if (installed.filterKeys { it.group == "speech" }.values.all { it }) prepareSpeech(context)
-        else post { speech = false; changed() }
+        val dictionary=if(installed.filterKeys {it.group=="dictionary"}.values.all {it})runCatching {prepareDictionary(context)}else null
+        val voice=if(installed.filterKeys {it.group=="speech"}.values.all {it})runCatching {prepareSpeech(context)}else null
+        val failures=listOfNotNull(dictionary?.exceptionOrNull()?.let {"中文词库已校验但初始化失败，请重试。"},voice?.exceptionOrNull()?.let {"离线语音已校验但初始化失败，请重试。"})
+        return LocalCheck(progress,dictionary?.isSuccess==true,dictionary?.getOrDefault(false)==true,voice?.getOrDefault(false)==true,failures.joinToString("；"))
     }
 
-    private fun prepareDictionary(context: Context) {
+    private fun prepareDictionary(context: Context):Boolean {
         // Validate installed files off the UI/decoding queues; do not create four probe
         // sessions every time settings resumes with the identical verified resource set.
         RimeResources.install(context)
         val revision = RimeResources.installedRevision
         if (revision.isNotEmpty() && revision == preparedDictionaryRevision && rime) {
-            post { grammar = RimeResources.grammarReady; changed() }
-            return
+            return RimeResources.grammarReady
         }
         val latch = CountDownLatch(1)
         var result: Result<Unit>? = null
@@ -148,12 +173,9 @@ object ResourcePreparation {
         check(latch.await(180, TimeUnit.SECONDS)) { "词库初始化超时，请重试" }
         checkNotNull(result).getOrThrow()
         preparedDictionaryRevision = revision
-        post { rime = true; grammar = RimeResources.grammarReady; changed() }
+        return RimeResources.grammarReady
     }
-    private fun prepareSpeech(context: Context) {
-        SpeechModel.worker.submit { SpeechModel.prepare(context) }.get()
-        post { speech = SpeechModel.ready; changed() }
-    }
+    private fun prepareSpeech(context: Context):Boolean = SpeechModel.worker.submit<Boolean> { SpeechModel.prepare(context);SpeechModel.ready }.get()
     private fun publish(spec: DownloadSpec, progress: TransferProgress, force: Boolean = false) {
         val now = System.nanoTime()
         if (!force && progress.state == "downloading" && now - lastProgressAt < 200_000_000) return
@@ -195,6 +217,7 @@ object ResourcePreparation {
         val resources = initialize(context)
         if (running || !consented || preferences(context).getBoolean("paused", false)) return
         running = true; cancellation = AtomicBoolean(false)
+        localChecked=false
         val cancelled = cancellation
         phase = "dictionary"; error = ""; failedStage = ""; changed()
         worker.execute {
@@ -245,19 +268,24 @@ object ResourcePreparation {
                 }
             }
             try {
-                group("dictionary"); stopped(); prepareDictionary(context)
+                group("dictionary"); stopped()
+                val dictionaryGrammar=prepareDictionary(context)
+                post {rime=true;grammar=dictionaryGrammar;changed()}
                 group("grammar"); stopped()
-                if (resources.specs.filter { it.group == "grammar" }.all { resources.installed(it) != null }) {
+                val grammarInstalled=resources.specs.filter { it.group == "grammar" }.all { resources.installed(it) != null }
+                if (grammarInstalled) {
                     RimeResources.install(context)
-                    post { grammar = true; changed() }
                 }
+                val grammarPrepared=grammarInstalled&&RimeResources.grammarReady
+                post {grammar=grammarPrepared;changed()}
                 group("speech"); stopped()
                 if (resources.specs.filter { it.group == "speech" }.all { resources.installed(it) != null }) {
-                    try { prepareSpeech(context) } catch (_: Exception) { failures.add("speech" to "模型已校验，但离线语音初始化失败，请重试。") }
-                }
+                    try {val prepared=prepareSpeech(context);post {speech=prepared;changed()}} catch (_: Exception) { failures.add("speech" to "模型已校验，但离线语音初始化失败，请重试。");post {speech=false;changed()} }
+                }else post {speech=false;changed()}
                 stopped()
                 post {
                     if (!cancelled.get()) {
+                        localChecked=true
                         phase = "ink"; changed()
                         waitingInk = true; queueFailures = failures.toList()
                         languages.forEach { downloadInk(it) }
@@ -272,24 +300,30 @@ object ResourcePreparation {
     }
 
     fun checkInk() {
-        languages.forEach { language ->
-            val ticket = inkGeneration.getValue(language)
-            ink.ready(language) { ready ->
+        val pending=languages.filter {it !in inkDownloading&&inkChecking.add(it)}
+        if(pending.isEmpty())return
+        settleIdleState();changed()
+        pending.forEach { language ->
+            val ticket = inkGeneration.getValue(language)+1
+            inkGeneration[language]=ticket
+            fun finish(ready:Boolean) {
                 if (ticket == inkGeneration[language] && language !in inkDownloading) {
+                    inkChecking.remove(language)
                     inkReady[language] = ready
                     if (ready) inkErrors.remove(language)
-                    if (!running && !checking && allReady(languages)) phase = "ready"
+                    settleIdleState()
                     changed()
                 }
             }
+            runCatching {ink.ready(language,::finish)}.onFailure {finish(false)}
         }
     }
     private fun finishInkQueue() {
         if (!waitingInk || inkDownloading.isNotEmpty()) return
         waitingInk = false; running = false
         val failures = queueFailures + inkErrors.values.map { "ink" to it }
-        phase = if (failures.isEmpty()) "ready" else "error"
         error = failures.joinToString("；") { it.second }; failedStage = failures.firstOrNull()?.first.orEmpty()
+        settleIdleState()
         changed()
     }
     /** ML Kit owns its network and verification. It exposes completion, not byte progress/mirrors. */
@@ -297,7 +331,8 @@ object ResourcePreparation {
         require(language in languages)
         val context = app ?: return
         if (!consented) { inkErrors[language] = "请先同意资源下载。手写模型由 Google 官方服务提供。"; changed(); return }
-        if (inkReady[language] == true || !inkDownloading.add(language)) return
+        if (inkReady[language] == true && language !in inkChecking || !inkDownloading.add(language)) return
+        inkChecking.remove(language)
         inkGeneration[language] = inkGeneration.getValue(language) + 1
         inkErrors.remove(language); changed()
         fun finish(ok: Boolean) {

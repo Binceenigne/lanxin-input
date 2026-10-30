@@ -22,6 +22,7 @@ class KeyGestureRouter(private val key:KeyView,private val prefs:AppPrefs,privat
     private val cursorRepeat=object:Runnable{override fun run(){
         cursorScheduled=false
         if(pointer<0||!cursorActive||!joystick.displaced)return
+        if(!prefs.flag("touchpadEdgeRepeat",false)){joystick.repeatEnabled=false;return}
         dispatch(joystick.tick());scheduleCursor()
     }}
     private fun scheduleCursor(){
@@ -45,7 +46,7 @@ class KeyGestureRouter(private val key:KeyView,private val prefs:AppPrefs,privat
                 dispose();pointer=e.getPointerId(0);startX=e.x;startY=e.y
                 moved=false;voice=false;cancelVoice=false;swiped=false;repeated=false
                 select=space&&prefs.flag("spaceDoubleSwipeSelect",true)&&e.eventTime-lastTap in 1..320
-                joystick.reset();joystick.geometry(key.width/d,key.height/d,startX/d,startY/d);key.gesturePressed(true);feedback.tap(key);key.parent?.requestDisallowInterceptTouchEvent(true)
+                joystick.reset();joystick.repeatEnabled=prefs.flag("touchpadEdgeRepeat",false);joystick.geometry(key.width/d,key.height/d,startX/d,startY/d);key.gesturePressed(true);feedback.tap(key);key.parent?.requestDisallowInterceptTouchEvent(true)
                 if(space&&prefs.flag("spaceHoldVoice",true))handler.postDelayed(voiceHold,400)
                 if(!space)handler.postDelayed(repeat,360)
             }
@@ -59,7 +60,7 @@ class KeyGestureRouter(private val key:KeyView,private val prefs:AppPrefs,privat
                     if(!moved&&(abs(px-startX)>12*d||abs(py-startY)>16*d)){
                         moved=true;cursorActive=true;handler.removeCallbacks(voiceHold);action(if(select)"cursor_space_select_begin:$lastTap"else"cursor_begin")
                     }
-                    if(moved){val outer=joystick.displaced;val step=joystick.update((px-startX)/d,(py-startY)/d);if(outer!=joystick.displaced)feedback.lightHaptic();dispatch(step);scheduleCursor()}
+                    if(moved){if(!prefs.flag("touchpadEdgeRepeat",false))joystick.repeatEnabled=false;val outer=joystick.displaced;val step=joystick.update((px-startX)/d,(py-startY)/d);if(outer!=joystick.displaced)feedback.lightHaptic();dispatch(step);scheduleCursor()}
                 }else if(space){
                     // Turning off the touchpad does not turn a drag into a stationary hold.
                     if(abs(px-startX)>12*d||abs(py-startY)>16*d){moved=true;handler.removeCallbacks(voiceHold)}

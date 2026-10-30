@@ -1,0 +1,66 @@
+package me.djyx.modularime.ui
+
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.widget.*
+import me.djyx.modularime.core.*
+
+/** Real engine candidates only. Each binding carries the service's immutable candidate revision. */
+class HardwareCandidateMenu(private val ui:KeyboardRoot):LinearLayout(ui.context) {
+    private var binding=0L
+    private val profile get()=HardwareCandidates.profile(ui.prefs::text,ui.prefs::number)
+    init {orientation=VERTICAL;tag="hardware_candidate_menu";clipToOutline=true;elevation=ui.dp(3).toFloat()}
+    fun bind(frame:EngineFrame,selected:Int,previous:Boolean,next:Boolean,mode:InputMode,aiText:String="",chooseAi:()->Unit={}){
+        val revision=++binding;val p=profile;val theme=ui.theme
+        removeAllViews();background=GradientDrawable().apply {setColor(theme.candidate.toInt());cornerRadius=ui.dp(p.radius).toFloat();setStroke(ui.dp(1), (theme.muted.toInt() and 0xffffff) or 0x22000000)}
+        val showPreedit=!p.hostPreedit&&frame.raw.isNotEmpty()
+        if(p.card||showPreedit){
+            val header=LinearLayout(context).apply {gravity=Gravity.CENTER_VERTICAL;setPadding(ui.dp(10),0,ui.dp(4),0)}
+            header.addView(TextView(context).apply {text=if(showPreedit)HardwareCandidates.displayPreedit(frame.preedit.ifEmpty {frame.raw},p.maxLength)else "";contentDescription=if(showPreedit)frame.preedit.ifEmpty {frame.raw}else "";setTextColor(theme.label.toInt());textSize=p.preeditFont.toFloat();setSingleLine();ellipsize=android.text.TextUtils.TruncateAt.START;typeface=Typeface.DEFAULT},LayoutParams(0,-1,1f))
+            header.addView(tools(mode,revision),LayoutParams(-2,-1));addView(header,LayoutParams(-1,ui.dp(p.rowHeight)))
+            addView(View(context).apply {setBackgroundColor((theme.muted.toInt() and 0xffffff) or 0x22000000)},LayoutParams(-1,ui.dp(1)))
+        }
+        val row=LinearLayout(context).apply {gravity=Gravity.CENTER_VERTICAL;setPadding(ui.dp(4),ui.dp(3),ui.dp(4),ui.dp(3))}
+        if(previous||next){row.addView(control("left","上一页","hardware_page:-1",revision,previous),LayoutParams(ui.dp(28),-1))}
+        val scroll=HorizontalScrollView(context).apply {isHorizontalScrollBarEnabled=false;isFillViewport=false}
+        val list=LinearLayout(context);var active:View?=null
+        frame.candidates.take(p.count).forEachIndexed {i,candidate->
+            val item=TextView(context).apply {
+                tag="hardware_candidate_$i";text="${i+1} ${candidate.text}";textSize=p.font.toFloat();typeface=Typeface.DEFAULT;gravity=Gravity.CENTER;setSingleLine();setPadding(ui.dp(10),0,ui.dp(10),0)
+                contentDescription="候选 ${i+1}，${candidate.text}";isClickable=true;isFocusable=true
+                fun paint(hover:Boolean){val chosen=hover||i==selected;isSelected=chosen;setTextColor(if(chosen)ThemeContrast.readable(0xffffffffL,listOf(theme.accent),4.5).toInt()else theme.label.toInt());background=GradientDrawable().apply {cornerRadius=ui.dp((p.radius-2).coerceAtLeast(0)).toFloat();setColor(if(chosen)theme.accent.toInt()else Color.TRANSPARENT)}}
+                paint(false)
+                setOnHoverListener {_,event->paint(event.actionMasked!=MotionEvent.ACTION_HOVER_EXIT);false}
+                setOnClickListener {if(binding==revision){ui.feedback.tap(this,"candidate");ui.action("candidate:${frame.candidateVersion}:${candidate.index}")}}
+            }
+            list.addView(item,LayoutParams(-2,-1));if(i==selected)active=item
+        }
+        if(aiText.isNotBlank())list.addView(TextView(context).apply {
+            text=aiText;textSize=p.font.toFloat();setTextColor(theme.accent.toInt());gravity=Gravity.CENTER;setSingleLine();setPadding(ui.dp(10),0,ui.dp(10),0)
+            setCompoundDrawables(LucideIcons.drawable(context,"ai",theme.accent.toInt(),ui.dp(16)),null,null,null);compoundDrawablePadding=ui.dp(4);contentDescription="AI 建议：$aiText"
+            setOnClickListener {if(binding==revision)chooseAi()}
+        },LayoutParams(-2,-1))
+        scroll.addView(list,FrameLayout.LayoutParams(-2,-1));row.addView(scroll,LayoutParams(0,-1,1f))
+        if(previous||next)row.addView(control("right","下一页","hardware_page:1",revision,next),LayoutParams(ui.dp(28),-1))
+        if(!p.card&&!showPreedit)row.addView(tools(mode,revision),LayoutParams(-2,-1))
+        addView(row,LayoutParams(-1,ui.dp(p.rowHeight)))
+        active?.let {item->scroll.post {if(binding==revision)scroll.smoothScrollTo((item.left-(scroll.width-item.width)/2).coerceAtLeast(0),0)}}
+    }
+    private fun tools(mode:InputMode,revision:Long)=LinearLayout(context).apply {
+        gravity=Gravity.CENTER_VERTICAL
+        addView(View(context).apply {setBackgroundColor((ui.theme.muted.toInt() and 0xffffff) or 0x33000000)},LayoutParams(ui.dp(1),ui.dp(20)).apply {setMargins(ui.dp(4),0,ui.dp(4),0)})
+        addView(TextView(context).apply {text=if(mode==InputMode.EN26)"英"else"中";textSize=16f;gravity=Gravity.CENTER;setTextColor(ui.theme.muted.toInt());contentDescription="切换中英文";setOnClickListener {if(binding==revision)ui.action("hardware_language")}},LayoutParams(ui.dp(32),-1))
+        addView(control("voice","离线语音","hardware_tool:voice",revision,ui.featureAvailability("voice")),LayoutParams(ui.dp(32),-1))
+        addView(TextView(context).apply {text="符";textSize=16f;gravity=Gravity.CENTER;setTextColor(ui.theme.muted.toInt());contentDescription="符号";setOnClickListener {if(binding==revision)ui.action("hardware_tool:symbols")}},LayoutParams(ui.dp(32),-1))
+        addView(control("emoji","表情","hardware_tool:emoji",revision),LayoutParams(ui.dp(32),-1))
+    }
+    private fun control(icon:String,label:String,action:String,revision:Long,enabled:Boolean=true)=ImageButton(context).apply {
+        if(action=="hardware_tool:voice")tag="voice"
+        setImageDrawable(LucideIcons.drawable(context,icon,ui.theme.muted.toInt(),ui.dp(19)));scaleType=ImageView.ScaleType.CENTER;setBackgroundColor(Color.TRANSPARENT);setPadding(0,0,0,0);contentDescription=label;isEnabled=enabled;alpha=if(enabled)1f else .3f
+        setOnClickListener {if(binding==revision)ui.action(action)}
+    }
+}

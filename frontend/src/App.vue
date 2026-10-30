@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
 import orchid from './brand.svg'
-import { state as ui, themes, navigate, initRouter, routeScroll, closeActiveModal } from './workspace'
-import { connecting, native, notice, prefs, send, setPref, state } from './state'
+import { state as ui, themes, navigate, initRouter, routeScroll, closeActiveModal, closeNativeToolbar } from './workspace'
+import { allResourcesReady, connecting, native, notice, prefs, send, setPref, state } from './state'
+import { resourcePresentation } from './resources'
 import UiIcon from './components/UiIcon.vue'
 import BaseModal from './components/BaseModal.vue'
 import ResourceOverview from './components/ResourceOverview.vue'
@@ -24,8 +25,9 @@ const theme=computed(()=>{
 })
 const navItems=[{id:'home',name:'首页',en:'HOME',icon:'home'},{id:'appearance',name:'外观',en:'APPEARANCE',icon:'palette'},{id:'settings',name:'设置',en:'SETTINGS',icon:'sliders'}]
 const currentNav=computed(()=>navItems.find(n=>n.id===ui.nav)??navItems[0])
-const resourceActive=computed(()=>!ui.onboardingOpen&&!!state.value&&(state.value.resources.phase!=='ready')&&(state.value.resources.consented||state.value.resources.running))
-const resourceProgress=computed(()=>state.value?.resources.percent??-1)
+const resourceStatus=computed(()=>resourcePresentation(state.value?.resources,allResourcesReady.value))
+const resourceActive=computed(()=>!ui.onboardingOpen&&!!state.value&&resourceStatus.value.kind!=='ready'&&(state.value.resources.consented||state.value.resources.running||resourceStatus.value.kind==='checking'))
+const resourceProgress=computed(()=>resourceStatus.value.percent)
 const reduced=computed(()=>ui.reducedMotion||window.matchMedia('(prefers-reduced-motion: reduce)').matches)
 watchEffect(()=>{
  const t=theme.value,root=document.documentElement
@@ -50,6 +52,7 @@ watch(()=>state.value?.navigation?.id,()=>{
 function back(){
  if(closeActiveModal())return
  if(downloadOpen.value){downloadOpen.value=false;return}
+ if(ui.nativeToolbarOpen){closeNativeToolbar();return}
  if(ui.onboardingOpen){if(ui.onboardingStep>0)ui.onboardingStep--;else if(state.value?.onboarded)ui.onboardingOpen=false;else send('close');return}
  if(ui.nav==='settings'&&ui.settingPage!=='root'){navigate('settings');return}
  if(ui.nav!=='home'){navigate('home');return}
@@ -74,7 +77,7 @@ watch(reduced,value=>{if(value){clearTimeout(introStart);clearTimeout(introEnd);
 <template>
   <a href="#main-content" class="skip-link">跳到主内容</a>
   <div class="app-root" :class="{'is-onboarding':ui.onboardingOpen,'app-entry-reveal':entryPhase==='reveal','has-native-preview':ui.nav==='appearance','is-ime-visible':!!state?.imeVisible}">
-    <div v-if="resourceActive" class="global-download"><button @click="downloadOpen=true"><UiIcon name="download" :size="14"/><span>{{ state?.resources.running?'本机资源准备中':state?.resources.phase==='error'?'资源准备遇到问题':'本机资源已暂停' }}</span><strong>{{ resourceProgress>=0?`${Math.round(resourceProgress)}%`:'等待进度' }}</strong><span class="download-detail">查看进度</span><UiIcon name="chevron-right" :size="13"/></button><div class="global-progress" role="progressbar" :aria-valuenow="resourceProgress>=0?resourceProgress:undefined" aria-label="后台资源下载"><span v-if="resourceProgress>=0" :style="{transform:`scaleX(${resourceProgress/100})`}"></span><span v-else-if="state?.resources.running" class="indeterminate"></span></div></div>
+    <div v-if="resourceActive" class="global-download"><button @click="downloadOpen=true"><UiIcon :name="resourceStatus.kind==='downloading'?'download':resourceStatus.kind==='error'?'warning':'cpu'" :size="14"/><span>{{ resourceStatus.label }}</span><strong v-if="resourceProgress!==null">{{ Math.round(resourceProgress) }}%</strong><span class="download-detail">{{ resourceProgress===null?'查看状态':'查看进度' }}</span><UiIcon name="chevron-right" :size="13"/></button><div v-if="resourceProgress!==null" class="global-progress" role="progressbar" :aria-valuenow="resourceProgress" aria-label="后台资源下载"><span :style="{transform:`scaleX(${resourceProgress/100})`}"></span></div></div>
     <div v-if="connecting" class="native-connect" role="status"><img :src="orchid" alt=""><p>正在连接本机设置…</p></div>
     <OnboardingView v-else-if="ui.onboardingOpen"/>
     <div v-else class="app-shell"><aside class="app-sidebar"><button class="brand" aria-label="蓝心输入法，返回首页" @click="navigate('home')"><img :src="orchid" alt=""><span>蓝心<span class="brand-sub">LANXIN INPUT</span></span></button><div class="sidebar-caption">一字一句，皆是心意。</div><nav class="sidebar-nav" aria-label="主要导航"><button v-for="item in navItems" :key="item.id" :class="{active:ui.nav===item.id}" :aria-current="ui.nav===item.id?'page':undefined" @click="navigate(item.id)"><UiIcon :name="item.icon" :size="21"/><span>{{ item.name }}<small>{{ item.en }}</small></span><UiIcon v-if="ui.nav===item.id" name="arrow-right" :size="15"/></button></nav><div class="sidebar-bottom"><span class="sidebar-flower"><UiIcon name="flower" :size="34" weight="thin"/></span><p>让表达，<br>自然发生。</p><span>蓝心输入法 / {{ state?.version || '本机设置' }}</span></div></aside>

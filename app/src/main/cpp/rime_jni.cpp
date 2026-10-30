@@ -184,6 +184,12 @@ Java_me_djyx_modularime_engine_RimeNative_command(JNIEnv* env,jobject,jlong hand
       case 8: api->set_caret_pos(s,std::min((size_t)std::max(0,value),safe(api->get_input(s)).size()));break;
       case 10: break; // Incremental iterator request does not change the native menu page.
       case 11: handled=value>=0 && api->select_candidate(s,(size_t)value);break;
+      // Physical confirmation must stay ordered even when the schema declines a digit.
+      case 12:
+        if(value<32||value>126)throw std::runtime_error("Invalid physical confirmation");
+        handled=api->process_key(s,value,0);
+        if(!handled){raw_commit=safe(api->get_input(s));api->clear_composition(s);raw_commit.push_back((char)value);handled=true;}
+        break;
       default: handled=false;
     }
     return snapshot(env,s,handled,raw_commit,op==10?std::max(0,value):-1);

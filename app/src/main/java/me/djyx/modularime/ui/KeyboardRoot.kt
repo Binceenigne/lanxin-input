@@ -24,6 +24,18 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     val preedit get()=ghosts.preedit
     val ai get()=ghosts.ai
     private val slot=FrameLayout(context)
+    private val hardwareMenu by lazy {HardwareCandidateMenu(this)}
+    private var hardwareLanguage=InputMode.ZH26
+    private var hardwareDisplay=EngineFrame()
+    private var hardwareSelection=0
+    private var hardwarePrevious=false
+    private var hardwareNext=false
+    fun hardwareCandidates(value:EngineFrame,selected:Int=0,previous:Boolean=false,next:Boolean=value.hasNext){
+        if(!hardwareMode)return
+        hardwareDisplay=value;hardwareSelection=selected;hardwarePrevious=previous;hardwareNext=next
+        hardwareMenu.bind(value,selected,previous,next,hardwareLanguage,aiCandidateText){aiCandidateTap?.invoke()};mountSlot(hardwareMenu)
+        applySurfaceVisibility();requestLayout();onFloatingGeometryChanged()
+    }
     private val body=FrameLayout(context)
     private val accessory=LinearLayout(context)
     private var accessorySignature=""
@@ -47,8 +59,11 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     private var hardwareCaretTop=Float.NaN
     private var hardwareCaretBottom=Float.NaN
     fun hardwareAnchor(info:android.view.inputmethod.CursorAnchorInfo?){
-        if(info==null){hardwareCaretX=Float.NaN;hardwareCaretTop=Float.NaN;hardwareCaretBottom=Float.NaN;requestLayout();return}
-        val points=floatArrayOf(info.insertionMarkerHorizontal,info.insertionMarkerTop,info.insertionMarkerHorizontal,info.insertionMarkerBottom)
+        val visible=info!=null&&info.insertionMarkerFlags and android.view.inputmethod.CursorAnchorInfo.FLAG_HAS_VISIBLE_REGION!=0&&info.insertionMarkerHorizontal.isFinite()&&info.insertionMarkerTop.isFinite()&&info.insertionMarkerBottom.isFinite()
+        val editor=if(!visible&&android.os.Build.VERSION.SDK_INT>=33)info?.editorBoundsInfo?.editorBounds else null
+        if(info==null||!visible&&(editor==null||editor.isEmpty)){hardwareCaretX=Float.NaN;hardwareCaretTop=Float.NaN;hardwareCaretBottom=Float.NaN;requestLayout();return}
+        val points=if(visible)floatArrayOf(info.insertionMarkerHorizontal,info.insertionMarkerTop,info.insertionMarkerHorizontal,info.insertionMarkerBottom)
+            else floatArrayOf(editor!!.left,editor.top,editor.left,editor.bottom)
         info.matrix.mapPoints(points)
         val ours=IntArray(2);getLocationOnScreen(ours)
         hardwareCaretX=points[0]-ours[0];hardwareCaretTop=points[1]-ours[1];hardwareCaretBottom=points[3]-ours[1]
@@ -56,6 +71,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     }
     private fun hardwareCandidatesVisible()=lastFrame.raw.isNotEmpty()||aiCandidateText.isNotEmpty()
     private fun applySurfaceVisibility(){
+        slot.setBackgroundColor(if(hardwareMode)Color.TRANSPARENT else theme.candidate.toInt())
         ghosts.visibility=if(hardwareMode)GONE else VISIBLE
         body.visibility=if(hardwareMode)GONE else VISIBLE
         accessory.visibility=if(hardwareMode)GONE else VISIBLE
@@ -269,6 +285,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         if(touchpad&&actions.size==1)accessory.addView(CursorTouchpad(this,true,action),LayoutParams(0,-1,1f))
     }
     fun keyboard(mode:InputMode,shift:Boolean=false,enter:String="完成") {
+        hardwareLanguage=mode
         val animate=panel in setOf("clipboard","clipboard_actions","emoji","symbols","assistant","capture","toolbar","bottom_adjust","menu")
         leaveCapture()
         panel="";this.mode=mode;this.shift=shift;this.enter=enter
@@ -352,8 +369,11 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         // Establish child constraints before LinearLayout measures or caches them.
         applyWidth(MeasureSpec.getSize(widthSpec))
         val params=slot.layoutParams as LayoutParams
-        val desiredWidth=if(hardwareMode)minOf(dp(480),(MeasureSpec.getSize(widthSpec)-dp(16)).coerceAtLeast(dp(80)))else -1
+        val profile=HardwareCandidates.profile(prefs::text,prefs::number)
+        val desiredWidth=if(hardwareMode)minOf(dp(profile.maxWidth),(MeasureSpec.getSize(widthSpec)-dp(16)).coerceAtLeast(dp(80)))else -1
         if(params.width!=desiredWidth){params.width=desiredWidth;slot.layoutParams=params}
+        val desiredHeight=if(hardwareMode)dp(profile.rowHeight*(if(profile.card||!profile.hostPreedit)2 else 1)+if(profile.card||!profile.hostPreedit)1 else 0)else dp(42)
+        if(params.height!=desiredHeight){params.height=desiredHeight;slot.layoutParams=params}
         super.onMeasure(widthSpec,heightSpec)
         if(floatingMode||hardwareMode){
             val limit=if(floatingViewport>0)floatingViewport else (resources.displayMetrics.heightPixels-dp(24)).coerceAtLeast(measuredHeight)
@@ -364,9 +384,8 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     override fun onLayout(changed:Boolean,left:Int,top:Int,right:Int,bottom:Int){
         super.onLayout(changed,left,top,right,bottom)
         if(hardwareMode){
-            val margin=dp(8);val x=(if(hardwareCaretX.isFinite())hardwareCaretX.toInt()else margin).coerceIn(margin,maxOf(margin,width-slot.measuredWidth-margin))
-            val desired=if(hardwareCaretBottom.isFinite())hardwareCaretBottom.toInt()+dp(4)else height-slot.measuredHeight-margin
-            val y=(if(desired+slot.measuredHeight>height-margin&&hardwareCaretTop.isFinite())hardwareCaretTop.toInt()-slot.measuredHeight-dp(4)else desired).coerceIn(margin,maxOf(margin,height-slot.measuredHeight-margin))
+            val placement=HardwareCandidates.place(width,height,slot.measuredWidth,slot.measuredHeight,hardwareCaretX,hardwareCaretTop,hardwareCaretBottom,dp(8),dp(6))
+            val x=placement.x;val y=placement.y
             slot.layout(x,y,x+slot.measuredWidth,y+slot.measuredHeight)
             if(changed)onFloatingGeometryChanged()
         }else if(floatingMode){
@@ -379,8 +398,8 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         }
     }
     fun frame(value:EngineFrame,holdCandidates:Boolean=false) {
-        lastFrame=value;ghosts.frame(value)
-        if(hardwareMode){applySurfaceVisibility();requestLayout();onFloatingGeometryChanged()}
+        lastFrame=value;ghosts.frame(if(prefs.text("screenPreeditLocation","menu")=="host")value.copy(preedit="")else value)
+        if(hardwareMode){hardwareCandidates(if(holdCandidates)value.copy(candidates=emptyList())else value);return}
         if(panel.isNotEmpty())return
         if(holdCandidates){pendingCandidates();return}
         candidateSlot={if(value.candidates.isEmpty())toolbar()else candidates(value)}
@@ -388,6 +407,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     }
     /** Keep the fixed slot mounted, but release committed words while associations load. */
     fun pendingCandidates(){
+        if(hardwareMode){hardwareCandidates(lastFrame.copy(candidates=emptyList(),hasNext=false));return}
         if(panel.isNotEmpty()&&panel!="ink")return
         candidateSlot={bindCandidates(emptyList(),"","pending")}
         renderCandidateSlot()
@@ -399,7 +419,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         candidateSlot={renderCandidateOnly(items,close,choose)}
         renderCandidateSlot()
     }
-    private fun renderCandidateSlot(){candidateSlot?.invoke()?:toolbar()}
+    private fun renderCandidateSlot(){if(hardwareMode)hardwareCandidates(hardwareDisplay,hardwareSelection,hardwarePrevious,hardwareNext)else candidateSlot?.invoke()?:toolbar()}
     private fun renderCandidateOnly(items:List<String>,close:Boolean,choose:(String)->Unit) {
         val cells=items.map {word->Cell(word,theme.label.toInt(),word,{choose(word)},{})}
         bindCandidates(cells,if(close)"close_associations"else"","association")
@@ -647,7 +667,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
                 if(isSelected)surface(this,6)
             },LayoutParams(0,dp(42),1f))
         };controls.addView(locations,LayoutParams(-1,dp(42)))
-        controls.addView(label("滑动微调，移至外圈持续移动。底栏按住 0.4 秒后滑动选择文字。",12f).apply {setTextColor(theme.muted.toInt())},LayoutParams(-1,dp(50)))
+        controls.addView(label("拖动跟手；可在 App 开启外圈持续移动。底栏按住 0.4 秒后滑动选择文字。",12f).apply {setTextColor(theme.muted.toInt())},LayoutParams(-1,dp(50)))
         listOf(Triple("bottomMargin","左右边距",0..64),Triple("bottomIconSize","图标大小",18..38),Triple("bottomHeight","底栏高度",42..96)).forEach {(key,title,range)->
             val fallback=when(key){"bottomMargin"->16;"bottomIconSize"->28;else->54}
             val label=label("$title · ${prefs.number(key,fallback)} dp",14f);controls.addView(label,LayoutParams(-1,dp(30)))

@@ -100,7 +100,7 @@ class MeetingInteractionTest {
             assertTrue("Consumed physical key leaked its up",service.onKeyUp(code,event(KeyEvent.ACTION_UP)))
         }
         fun seedEntry(id:String,word:String,code:String,language:String,frequency:Int){PersonalLexicon(prefs).upsert(JSONObject().put("id",id).put("word",word).put("code",code).put("language",language).put("frequency",frequency))}
-        fun choose(word:String){val candidate=frame.candidates.single {it.text==word&&it.comment=="个人词库"};action("candidate:${frame.candidateVersion}:${candidate.index}")}
+        fun choose(word:String){val displayed=if(root.hardwareMode)field<EngineFrame>(service,"hardwareFrame")else frame;val candidate=displayed.candidates.single {it.text==word&&it.comment=="个人词库"};action("candidate:${displayed.candidateVersion}:${candidate.index}")}
         fun clearHost(){writer.finish();editor.setText("");editor.setSelection(0);put(service,"en","");publish(EngineFrame())}
         fun close(){
             invoke(service,"cancelAsync",arrayOf(Boolean::class.javaPrimitiveType!!),false)
@@ -147,6 +147,64 @@ class MeetingInteractionTest {
         assertEquals("Ab",f.editor.text.toString());f.press(KeyEvent.KEYCODE_TAB)
         assertEquals("Ab complete",f.editor.text.toString());assertFalse(f.writer.hasGhost);assertFalse(field<Boolean>(f.service,"aiGhostShown"))
     }}
+    @Test fun physicalCandidateArrowsCrossPagesAndNumberingRestartsWithoutDroppingSpelling()=fixture(InputMode.ZH26){f->
+        startRime(f)
+        main {f.prefs.put("hardwareStripCandidates",3);f.press(KeyEvent.KEYCODE_N);f.press(KeyEvent.KEYCODE_I)}
+        waitFor("First hardware page"){field<EngineFrame?>(f.service,"hardwareFrame")?.candidates?.size==3&&!field<Boolean>(f.service,"hardwareLoading")&&field<Int>(f.service,"nativePending")==0}
+        main {assertTrue(f.editor.text.isNotEmpty());repeat(3){f.press(KeyEvent.KEYCODE_DPAD_RIGHT)}}
+        waitFor("Next page"){field<Int>(f.service,"hardwareOffset")==3&&!field<Boolean>(f.service,"hardwareLoading")}
+        val expected=main {assertEquals(0,field<Int>(f.service,"hardwareSelected"));assertEquals("ni",f.frame.raw);field<EngineFrame>(f.service,"hardwareFrame").candidates.first().text}
+        main {f.press(KeyEvent.KEYCODE_1)}
+        waitFor("Number 1 must choose this page"){f.editor.text.toString()==expected&&f.frame.raw.isEmpty()}
+    }
+    @Test fun menuPreeditDoesNotWriteHostAndEnterAlwaysCommitsOriginalCode()=fixture(InputMode.ZH26){f->
+        startRime(f)
+        main {f.prefs.put("hardwareLayout","card");"nihao".forEach {f.press(KeyEvent.KEYCODE_A+(it-'a'))}}
+        waitFor("Menu preedit"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0}
+        main {assertEquals("",f.editor.text.toString());f.press(KeyEvent.KEYCODE_ENTER)}
+        waitFor("Raw enter"){f.editor.text.toString()=="nihao"&&f.frame.raw.isEmpty()}
+    }
+    @Test fun hostCompositionAcknowledgementsDoNotClearTheNextSpelling()=fixture(InputMode.ZH26){f->
+        startRime(f)
+        main {f.press(KeyEvent.KEYCODE_N)}
+        waitFor("First preedit"){f.writer.composing.isNotEmpty()&&field<Int>(f.service,"nativePending")==0}
+        val n=main {f.writer.composing.length}
+        main {f.press(KeyEvent.KEYCODE_I)}
+        waitFor("Second preedit"){f.frame.raw=="ni"&&field<Int>(f.service,"nativePending")==0}
+        main {f.service.onUpdateSelection(0,0,n,n,0,n)}
+        waitFor("ACK preserved next spelling"){f.frame.raw=="ni"&&!field<Boolean>(f.service,"hardwareLoading")}
+        main {assertEquals(f.frame.preedit,f.editor.text.toString());f.press(KeyEvent.KEYCODE_ENTER)}
+        waitFor("No duplicate composing text"){f.editor.text.toString()=="ni"&&f.frame.raw.isEmpty()}
+    }
+    @Test fun committedWordLateAckIsProvenAcrossTheNextOwnedHostComposition()=fixture(InputMode.ZH26){f->
+        startRime(f)
+        main {"nihao".forEach {f.press(KeyEvent.KEYCODE_A+(it-'a'))}}
+        waitFor("Ready to commit"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0&&!field<Boolean>(f.service,"hardwareLoading")}
+        main {f.press(KeyEvent.KEYCODE_1)}
+        waitFor("Committed first word"){f.editor.text.toString()=="你好"&&f.frame.raw.isEmpty()}
+        main {f.press(KeyEvent.KEYCODE_N)}
+        waitFor("Next owned preedit"){f.frame.raw=="n"&&f.editor.text.toString()=="你好n"&&field<Int>(f.service,"nativePending")==0}
+        main {f.service.onUpdateSelection(0,0,2,2,-1,-1);assertEquals("n",f.frame.raw);assertEquals("你好n",f.editor.text.toString());f.press(KeyEvent.KEYCODE_ENTER)}
+        waitFor("Late ACK must not duplicate or erase"){f.editor.text.toString()=="你好n"&&f.frame.raw.isEmpty()}
+    }
+    @Test fun rapidPhysicalSpellingSpaceAndNextLettersKeepOrderedNativeCommits()=fixture(InputMode.ZH26){f->
+        startRime(f)
+        main {"nihao".forEach {f.press(KeyEvent.KEYCODE_A+(it-'a'))};f.press(KeyEvent.KEYCODE_SPACE);f.press(KeyEvent.KEYCODE_N)}
+        waitFor("Queued confirmation was not swallowed"){f.editor.text.toString()=="你好n"&&f.frame.raw=="n"&&field<Int>(f.service,"nativePending")==0}
+    }
+    @Test fun bareShiftTogglesButShiftLettersAndControlShortcutsKeepHostSemantics()=fixture {f->main {
+        fun e(action:Int,code:Int,meta:Int=0)=KeyEvent(1,2,action,code,0,meta,0,0,0,InputDevice.SOURCE_KEYBOARD)
+        f.service.onKeyDown(KeyEvent.KEYCODE_SHIFT_LEFT,e(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_SHIFT_LEFT))
+        f.press(KeyEvent.KEYCODE_A,KeyEvent.META_SHIFT_ON)
+        f.service.onKeyUp(KeyEvent.KEYCODE_SHIFT_LEFT,e(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_SHIFT_LEFT))
+        assertEquals(InputMode.EN26,field<InputMode>(f.service,"mode"));assertEquals("A",f.editor.text.toString())
+        for(code in listOf(KeyEvent.KEYCODE_A,KeyEvent.KEYCODE_C,KeyEvent.KEYCODE_V,KeyEvent.KEYCODE_X,KeyEvent.KEYCODE_Z))assertFalse(f.service.onKeyDown(code,e(KeyEvent.ACTION_DOWN,code,KeyEvent.META_CTRL_ON)))
+        assertFalse(f.service.onKeyDown(KeyEvent.KEYCODE_DPAD_LEFT,e(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DPAD_LEFT,KeyEvent.META_SHIFT_ON)))
+        f.service.onKeyDown(KeyEvent.KEYCODE_SHIFT_LEFT,e(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_SHIFT_LEFT))
+        f.service.onKeyUp(KeyEvent.KEYCODE_SHIFT_LEFT,e(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_SHIFT_LEFT))
+        // Switching starts the real Chinese engine asynchronously; mode itself changes immediately.
+        assertEquals(InputMode.ZH26,field<InputMode>(f.service,"mode"))
+    }}
     @Test fun cursorSelectionUsesTheRealGraphemeRangeAndRejectsAnOwnerChange()=fixture {f->main {
         f.editor.setText("abcd🙂ef");f.editor.setSelection(6)
         f.gesture("cursor_select_begin");val state=field<Any>(f.service,"cursorGesture")
@@ -186,12 +244,12 @@ class MeetingInteractionTest {
     @Test fun physicalPinyinUsesRealRimeAndAnExplicitChineseCodeCommitsAndLearns()=fixture(InputMode.ZH26){f->
         startRime(f)
         main {"nihao".forEach {f.press(KeyEvent.KEYCODE_A+(it-'a'))}}
-        waitFor("Real physical pinyin did not decode"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.firstOrNull()?.text=="你好"}
+        waitFor("Real physical pinyin did not decode"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.firstOrNull()?.text=="你好"&&!field<Boolean>(f.service,"hardwareLoading")}
         main {assertTrue(f.root.hardwareMode);f.press(KeyEvent.KEYCODE_1)}
         waitFor("Physical candidate 1 did not reach the real editor"){f.editor.text.toString()=="你好"&&f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
         main {f.clearHost();f.prefs.put("learning",true);f.seedEntry("meeting_zh","会议专词","nihao","zh",23);"nihao".forEach {f.press(KeyEvent.KEYCODE_A+(it-'a'))}}
-        waitFor("Explicit Chinese code candidate did not join real Rime results"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.any {it.text=="会议专词"&&it.comment=="个人词库"}}
-        main {assertEquals("",f.editor.text.toString());assertEquals(23,PersonalLexicon(f.prefs).items().single().frequency);f.choose("会议专词")}
+        waitFor("Explicit Chinese code candidate did not join real Rime results"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0&&field<EngineFrame?>(f.service,"hardwareFrame")?.candidates?.any {it.text=="会议专词"&&it.comment=="个人词库"}==true&&!field<Boolean>(f.service,"hardwareLoading")}
+        main {assertEquals(f.frame.preedit,f.editor.text.toString());assertEquals(23,PersonalLexicon(f.prefs).items().single().frequency);f.choose("会议专词")}
         waitFor("Chinese code candidate was not committed"){f.editor.text.toString()=="会议专词"&&f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
         main {assertEquals(24,PersonalLexicon(f.prefs).items().single().frequency);assertSame(f.ordinary,f.service.currentInputConnection)}
     }

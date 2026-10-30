@@ -95,6 +95,25 @@ open class ModularImeService:InputMethodService() {
         }
     }
     private var root:KeyboardRoot?=null
+    private var nativeDemo:NativeFeatureDemo?=null
+    private fun startNativeDemo(feature:String,generation:Int){
+        if(!active||!viewVisible||!prefs.flag("settingsPreviewTour")||prefs.number("settingsTourGeneration",0)!=generation||
+            !NativeDemoScope.allows(packageName,pkg(),currentInputEditorInfo?.privateImeOptions,currentInputEditorInfo?.inputType?:0,currentInputEditorInfo?.imeOptions?:0))return
+        if(nativeDemo?.generation==generation)return
+        nativeDemo?.dispose();cancelAsync();engine.finish();gate.newSession();writer.forget();frame=EngineFrame();en=""
+        lateinit var demo:NativeFeatureDemo
+        demo=NativeFeatureDemo(this,prefs,feedback,generation,{currentInputEditorInfo},{currentInputConnection},
+            {active&&viewVisible&&!serviceDestroyed&&prefs.flag("settingsPreviewTour")&&prefs.number("settingsTourGeneration",0)==generation},
+            {state->sendBroadcast(Intent("me.djyx.modularime.SETTINGS_TOUR_STATE").setPackage(packageName).putExtra("generation",generation)
+                .putExtra("active",state.active).putExtra("feature",state.feature).putExtra("status",state.status).putExtra("stepIndex",state.stepIndex).putExtra("stepCount",state.stepCount).putExtra("completed",state.completed))},
+            {if(nativeDemo===demo){nativeDemo=null;root?.let {setInputView(it);it.keyboard(mode,shift,enterLabel());it.frame(EngineFrame())}}})
+        nativeDemo=demo;setInputView(demo.view)
+        if(!demo.play(feature)){
+            demo.dispose();nativeDemo=null;root?.let(::setInputView)
+            sendBroadcast(Intent("me.djyx.modularime.SETTINGS_TOUR_STATE").setPackage(packageName).putExtra("generation",generation)
+                .putExtra("active",false).putExtra("feature",feature).putExtra("status","专用演示输入框尚未就绪，请重新播放"))
+        }
+    }
     private val main=Handler(Looper.getMainLooper())
     private val gate=SessionGate()
     private var assistantDraft:AssistantDraft?=null
@@ -132,7 +151,9 @@ open class ModularImeService:InputMethodService() {
     private fun publishFrame(value:EngineFrame,stamp:SessionStamp,holdCandidates:Boolean=false){
         frame=value.copy(commit="",candidateVersion=++candidateVersion);frameStamp=stamp
         candidateSnapshot=CandidateSnapshot(frame.candidateVersion,stamp,mode,frame.raw,frame.candidates)
+        syncPreeditLocation()
         root?.frame(frame,holdCandidates)
+        if(hardwareActive)updateHardwareCandidates()
     }
     private fun publishCandidateBoard(value:EngineFrame,stamp:SessionStamp){
         val displayed=value.copy(candidateVersion=++candidateVersion)
@@ -155,6 +176,82 @@ open class ModularImeService:InputMethodService() {
     private var speechRevision=0L
     private var hardwareActive=false
     private val hardwareConsumed=mutableSetOf<Int>()
+    private var hardwareShift:Int?=null
+    private var hardwareShiftUsed=false
+    private var hardwareQuery=""
+    private var hardwareOffset=0
+    private var hardwareSelected=0
+    private var hardwareFrame:EngineFrame?=null
+    private var hardwareSnapshot:CandidateSnapshot?=null
+    private var hardwareRequest=0L
+    private var hardwareLoading=false
+    private fun hostPreedit()=if(hardwareActive)HardwareCandidates.profile(prefs::text,prefs::number).hostPreedit else prefs.text("screenPreeditLocation","menu")=="host"
+    private fun syncPreeditLocation(){
+        if(!chinese()||assistantDraft!=null||aiGhostShown)return
+        val text=if(hostPreedit()&&!privacy().sensitive)frame.preedit.ifEmpty {frame.raw}else ""
+        writer.compose(text)
+    }
+    private fun resetHardwareCandidates(){hardwareRequest++;hardwareLoading=false;hardwareQuery="";hardwareOffset=0;hardwareSelected=0;hardwareFrame=null;hardwareSnapshot=null}
+    private fun updateHardwareCandidates(){
+        if(!hardwareActive)return
+        val query="${gate.epoch}:${mode}:${frame.raw}:${frame.rawCaret}"
+        if(query!=hardwareQuery){resetHardwareCandidates();hardwareQuery=query}
+        if(frame.raw.isEmpty()){hardwareFrame=null;hardwareSnapshot=null;return}
+        if(nativePending>0){hardwareSnapshot=null;return}
+        loadHardwarePage(hardwareOffset,hardwareSelected)
+    }
+    private fun loadHardwarePage(offset:Int,selected:Int=0){
+        if(!hardwareActive||frame.raw.isEmpty()||nativePending>0)return
+        val count=HardwareCandidates.profile(prefs::text,prefs::number).count
+        val target=offset.coerceAtLeast(0);val stamp=gate.stamp();val raw=frame.raw;val request=++hardwareRequest
+        hardwareLoading=true
+        fun deliver(value:EngineFrame,absolute:Boolean){
+            if(request!=hardwareRequest||!hardwareActive||!gate.accepts(stamp)||frame.raw!=raw)return
+            hardwareLoading=false
+            if(value.candidates.isEmpty()&&target>0)return
+            hardwareOffset=target;hardwareSelected=selected.coerceIn(0,(value.candidates.size.coerceAtMost(count)-1).coerceAtLeast(0))
+            val page=value.copy(raw=frame.raw,preedit=frame.preedit,candidates=value.candidates.take(count),hasNext=value.hasNext||value.candidates.size>count,candidateVersion=++candidateVersion)
+            hardwareFrame=page;hardwareSnapshot=CandidateSnapshot(page.candidateVersion,stamp,mode,raw,page.candidates,absolute)
+            root?.hardwareCandidates(page,hardwareSelected,target>0,page.hasNext)
+        }
+        if(chinese()&&engineAvailable&&!PreeditMapping.hasInvalidUmlautInput(raw)){
+            // Keep the same ranked prefix as the screen keyboard. Moving every auxiliary
+            // English/emoji item before native results would change what physical "1" means.
+            val leading=frame.candidates.mapIndexed {i,item->if(item.source==CandidateSource.NATIVE)item else item.copy(index=-20000-i)}
+            val nativeStart=(leading.filter {it.source==CandidateSource.NATIVE}.maxOfOrNull {it.index}?:-1)+1
+            val nativeOffset=nativeStart+(target-leading.size).coerceAtLeast(0)
+            engine.command(stamp,10,nativeOffset){result->
+                result.onSuccess {deliver(it.copy(candidates=leading.drop(target)+it.candidates),true)}.onFailure {if(request==hardwareRequest){hardwareLoading=false;root?.notice("候选加载失败，可再次翻页")}}
+            }
+        }else deliver(frame.copy(candidates=frame.candidates.drop(target),hasNext=false),false)
+    }
+    private fun moveHardwareCandidate(delta:Int,page:Boolean=false){
+        if(hardwareLoading||nativePending>0)return
+        val value=hardwareFrame?:return;val count=HardwareCandidates.profile(prefs::text,prefs::number).count
+        val next=hardwareSelected+delta
+        when {
+            page&&delta>0||!page&&next>=value.candidates.size->if(value.hasNext)loadHardwarePage(hardwareOffset+count)
+            page&&delta<0||!page&&next<0->if(hardwareOffset>0)loadHardwarePage((hardwareOffset-count).coerceAtLeast(0),if(page)0 else count-1)
+            else->{hardwareSelected=next;root?.hardwareCandidates(value,next,hardwareOffset>0,value.hasNext)}
+        }
+    }
+    private fun chooseHardwareCandidate(position:Int,confirmation:Int=0x20){
+        // A loading page never changes the meaning of the still-visible previous page.
+        // Before the first page arrives, queue confirmation beside native keystrokes,
+        // rather than waiting for an iterator callback and losing its input order.
+        val snapshot=hardwareSnapshot
+        if(nativePending>0||snapshot==null||!gate.accepts(snapshot.stamp)||snapshot.mode!=mode||snapshot.raw!=frame.raw){
+            if(chinese())command(12,confirmation)
+            return
+        }
+        if(hardwareLoading){hardwareRequest++;hardwareLoading=false}
+        val value=hardwareFrame?:return;val choice=value.candidates.getOrNull(position)
+        if(choice==null){if(chinese())command(12,confirmation)else act("literal:"+confirmation.toChar());return}
+        act("candidate:${value.candidateVersion}:${choice.index}")
+    }
+    private fun toggleHardwareLanguage(){
+        resetHardwareCandidates();act("mode:"+if(mode==InputMode.EN26)"ZH26"else"EN26");requestGhostCursor()
+    }
     private data class CursorGesture(val stamp:SessionStamp,val owner:InputConnection?,val selecting:Boolean,
         val moves:MutableList<Int> = mutableListOf(),var ready:Boolean=false,var ended:Boolean=false)
     private var cursorGesture:CursorGesture?=null
@@ -177,7 +274,7 @@ open class ModularImeService:InputMethodService() {
         if(key!=null&&!serviceDestroyed){
             when {
                 key in setOf("floatX","floatY","floatWidth","floatHeight")->root?.refreshLayoutGeometry()
-                key in appearanceKeys||key.startsWith("color.")->{
+                key in appearanceKeys||key.startsWith("color.")||key in HardwareCandidates.strings||key in HardwareCandidates.ranges||key=="touchpadEdgeRepeat"->{
                     redrawTask?.let(main::removeCallbacks)
                     redrawTask=Runnable {
                         if(!active||!viewVisible)return@Runnable
@@ -186,7 +283,7 @@ open class ModularImeService:InputMethodService() {
                         if(ui.panel=="bottom_adjust"){ui.renderAccessory();return@Runnable}
                         if(ui.panel=="resize"){ui.refreshLayoutGeometry();return@Runnable}
                         if(holdVoice!=null)return@Runnable
-                        ui.keyboard(mode,shift,enterLabel());ui.frame(frame);updateNavigationBar()
+                        ui.keyboard(mode,shift,enterLabel());ui.frame(frame);syncPreeditLocation();if(hardwareActive){resetHardwareCandidates();updateHardwareCandidates()};updateNavigationBar()
                     }.also {main.postDelayed(it,16)}
                 }
                 key=="personalWords"->if(active&&viewVisible&&frame.raw.isNotEmpty())requestAuxiliary(frame,gate.stamp())
@@ -194,26 +291,13 @@ open class ModularImeService:InputMethodService() {
         }
     }
     private val settingsActionReceiver=object:BroadcastReceiver(){override fun onReceive(context:Context?,intent:Intent?){
-        if(intent?.action!="me.djyx.modularime.SETTINGS_PREVIEW_ACTION"||!prefs.flag("settingsAppearancePreview")||pkg()!=packageName)return
+        if(intent?.action!="me.djyx.modularime.SETTINGS_PREVIEW_ACTION"||pkg()!=packageName)return
         val tool=intent.getStringExtra("tool")?:return
-        if(tool=="tour"&&active&&viewVisible&&prefs.flag("settingsPreviewTour")&&
-            currentInputEditorInfo?.privateImeOptions=="lanxin.settings.preview"&&!privacy().sensitive&&
-            intent.getIntExtra("generation",-1)==prefs.number("settingsTourGeneration",0)){
-            val feature=intent.getStringExtra("feature");val step=intent.getStringExtra("step")
-            if(step=="type"){
-                when(feature){
-                    "spell"->"nihao".forEach {act(it.toString())}
-                    "completion","inline"->act("literal:今天想去")
-                    "panel"->act("ai")
-                }
-            }else if(step=="accept"){
-                when(feature){
-                    "completion"->if(writer.hasGhost&&aiGhostShown)acceptAi()else root?.notice("有输入补全建议时，点亮的笔形键可以采用")
-                    "spell"->if(aiProofreading)acceptAi()else root?.notice("拼写建议出现后，点击右上角建议采用")
-                    "inline"->acceptInline()
-                    "panel"->act("ai")
-                }
-            }
+        if(tool=="tour"&&intent.getStringExtra("step")=="stop"){if(nativeDemo?.generation==intent.getIntExtra("generation",-1))nativeDemo?.stop();return}
+        if(!prefs.flag("settingsAppearancePreview"))return
+        if(tool=="tour"){
+            if(intent.getStringExtra("step") in setOf("stop","end")){nativeDemo?.stop();return}
+            if(intent.getStringExtra("step")=="play")startNativeDemo(intent.getStringExtra("feature").orEmpty(),intent.getIntExtra("generation",-1))
             return
         }
         if(tool in setOf("resize","bottom_adjust","toolbar")&&active){
@@ -558,18 +642,18 @@ open class ModularImeService:InputMethodService() {
     override fun onEvaluateInputViewShown()=hardwareActive || (::prefs.isInitialized&&prefs.flag("settingsAppearancePreview")) || super.onEvaluateInputViewShown()
     override fun onShowInputRequested(flags:Int,configChange:Boolean):Boolean {
         // An explicit system request for the screen keyboard exits the physical-key presentation.
-        if(flags and 1!=0&&hardwareActive){hardwareActive=false;root?.hardwareMode=false;root?.keyboard(mode,shift,enterLabel());root?.frame(frame)}
+        if(flags and 1!=0&&hardwareActive){hardwareActive=false;resetHardwareCandidates();root?.hardwareMode=false;syncPreeditLocation();root?.keyboard(mode,shift,enterLabel());root?.frame(frame)}
         return super.onShowInputRequested(flags,configChange)
     }
     override fun onConfigurationChanged(newConfig:android.content.res.Configuration){
         super.onConfigurationChanged(newConfig)
-        if(newConfig.keyboard==android.content.res.Configuration.KEYBOARD_NOKEYS){hardwareActive=false;root?.hardwareMode=false}
+        if(newConfig.keyboard==android.content.res.Configuration.KEYBOARD_NOKEYS){hardwareActive=false;resetHardwareCandidates();root?.hardwareMode=false;if(active&&nativeDemo==null)syncPreeditLocation()}
         root?.setFloatingViewportHeight(resources.displayMetrics.heightPixels)
         root?.refreshTheme();root?.refreshLayoutGeometry();updateNavigationBar()
     }
     override fun onComputeInsets(outInsets:Insets){
         super.onComputeInsets(outInsets)
-        val ui=root?:return;val location=IntArray(2);ui.getLocationInWindow(location)
+        val ui=nativeDemo?.keyboard?:root?:return;val location=IntArray(2);ui.getLocationInWindow(location)
         outInsets.contentTopInsets=location[1]+ui.solidTop
         outInsets.visibleTopInsets=outInsets.contentTopInsets
         outInsets.touchableInsets=Insets.TOUCHABLE_INSETS_REGION
@@ -598,8 +682,9 @@ open class ModularImeService:InputMethodService() {
         view.keyboard(mode,shift,enterLabel());view.frame(frame);return view
     }
     override fun onStartInput(attribute:EditorInfo?,restarting:Boolean){super.onStartInput(attribute,restarting)
+        nativeDemo?.stop()
         refreshClipboardPolicy()
-        hardwareActive=false;hardwareConsumed.clear();root?.hardwareMode=false
+        hardwareActive=false;hardwareConsumed.clear();hardwareShift=null;resetHardwareCandidates();root?.hardwareMode=false;root?.hardwareAnchor(null)
         clipboardPolicyRevision++;active=true;cancelAsync();aiDismissedAnchor=null;lastInputWasInk=false;gate.newSession();writer.forget();writer.selectionChanged(attribute?.initialSelStart?:-1,attribute?.initialSelEnd?:-1);frame=EngineFrame();en="";selecting=false;toolOriginInk=false;shift=false;lastEngineError=""
         val cls=(attribute?.inputType?:0) and InputType.TYPE_MASK_CLASS
         mode=when {
@@ -608,11 +693,15 @@ open class ModularImeService:InputMethodService() {
             else->prefs.mode
         }
         if(mode in listOf(InputMode.ZH26,InputMode.ZH9,InputMode.EN26))previous=mode
-        beginEngine();root?.keyboard(mode,shift,enterLabel());root?.frame(frame)
+        if(attribute?.privateImeOptions!=NativeDemoScope.EDITOR_OPTIONS)beginEngine()
+        root?.keyboard(mode,shift,enterLabel());root?.frame(frame)
     }
     override fun onStartInputView(info:EditorInfo?,restarting:Boolean){super.onStartInputView(info,restarting)
         captureLayoutPending=false
         active=true;viewVisible=true;feedback.reload();root?.refreshTheme();root?.keyboard(mode,shift,enterLabel());root?.frame(frame)
+        if(info?.privateImeOptions==NativeDemoScope.EDITOR_OPTIONS&&prefs.flag("settingsPreviewTour")){
+            startNativeDemo(prefs.text("settingsTourFeature"),prefs.number("settingsTourGeneration",0));return
+        }
         val snapshot=prefs.text("excludedApps")+prefs.flag("private").toString()+prefs.flag("learning",true)+prefs.number("resetLearning",0)
         if(prefSnapshot.isNotEmpty() && prefSnapshot!=snapshot)restartInputState()
         recordClipboard()
@@ -647,20 +736,23 @@ open class ModularImeService:InputMethodService() {
     }
     private val motionFrameRate=MotionFrameRate {window?.window}
     override fun onFinishInputView(finishingInput:Boolean){
-        viewVisible=false;cancelAsync();writer.finish()
+        nativeDemo?.stop()
+        viewVisible=false;cancelAsync();if(chinese()&&writer.composing.isNotEmpty()&&!aiGhostShown)writer.compose("");writer.finish()
         // English preedit is already in the host and finish() finalizes it. Retaining en
         // would append a formerly displayed suggestion to those now committed letters.
         if(mode==InputMode.EN26 && en.isNotEmpty()){en="";frame=EngineFrame();frameStamp=gate.stamp()}
         super.onFinishInputView(finishingInput)
     }
-    override fun onFinishInput(){active=false;viewVisible=false;cancelAsync();gate.newSession();engine.finish();writer.forget();en="";frame=EngineFrame();super.onFinishInput()}
-    override fun onDestroy(){serviceDestroyed=true;active=false;viewVisible=false;writer.forget();prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener);runCatching {unregisterReceiver(settingsActionReceiver)};ResourcePreparation.remove(resourceListener);SpeechModel.remove(speechReadyListener);redrawTask?.let(main::removeCallbacks);previewGeometryTask?.let(main::removeCallbacks);getSystemService(ClipboardManager::class.java).removePrimaryClipChangedListener(clipboardChanged);cancelAsync();auxiliary.close();local.close();localWorker.shutdown();associationEngine.close();speech.dispose();completion.close();inlineCompletion.close();workClients.forEach {it.close()};cancelCapture();engine.close();ink.close();feedback.close();root?.dispose();super.onDestroy()}
+    override fun onFinishInput(){nativeDemo?.stop();active=false;viewVisible=false;cancelAsync();gate.newSession();engine.finish();writer.forget();en="";frame=EngineFrame();super.onFinishInput()}
+    override fun onDestroy(){nativeDemo?.dispose();serviceDestroyed=true;active=false;viewVisible=false;writer.forget();prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener);runCatching {unregisterReceiver(settingsActionReceiver)};ResourcePreparation.remove(resourceListener);SpeechModel.remove(speechReadyListener);redrawTask?.let(main::removeCallbacks);previewGeometryTask?.let(main::removeCallbacks);getSystemService(ClipboardManager::class.java).removePrimaryClipChangedListener(clipboardChanged);cancelAsync();auxiliary.close();local.close();localWorker.shutdown();associationEngine.close();speech.dispose();completion.close();inlineCompletion.close();workClients.forEach {it.close()};cancelCapture();engine.close();ink.close();feedback.close();root?.dispose();super.onDestroy()}
     override fun onUpdateSelection(oldStart:Int,oldEnd:Int,newStart:Int,newEnd:Int,candidatesStart:Int,candidatesEnd:Int){
         super.onUpdateSelection(oldStart,oldEnd,newStart,newEnd,candidatesStart,candidatesEnd)
+        if(nativeDemo!=null)return
         if(!active || (oldStart==newStart && oldEnd==newEnd))return
         val verifyNativeCommit=chinese()&&!privacy().sensitive
         writer.trackCommitAcknowledgements(verifyNativeCommit)
         val ownCommit=writer.consumeCommitAck(newStart,newEnd,verify=verifyNativeCommit)
+        val ownPreedit=writer.consumeCompositionAck(newStart,newEnd,candidatesStart,candidatesEnd)
         writer.selectionChanged(newStart,newEnd)
         if(workLive&&workStreaming&&writer.consumeStreamAck(newStart,newEnd))return
         if(writer.hasHostGhost&&aiGhostShown&&newStart==newEnd&&newEnd==candidatesEnd&&aiContext()==aiQuery?.context)return
@@ -669,10 +761,10 @@ open class ModularImeService:InputMethodService() {
             closeDraft();root?.keyboard(mode,shift,enterLabel());root?.notice("光标已变化，指令已取消")
         }
         cancelWork();if(captureResumed||(viewVisible&&captureEditor?.let {!captureMatches(it)}==true))cancelCapture()
-        nativeCommitAcknowledged=ownCommit&&chinese()
+        nativeCommitAcknowledged=(ownCommit||ownPreedit)&&chinese()
         if(root?.panel=="edit"){nativeCommitAcknowledged=false;cancelAi();gate.edit();return}
         cancelAi();gate.edit()
-        if(!ownCommit&&((writer.composing.isNotEmpty() && (candidatesEnd<0 || newStart!=candidatesEnd || newEnd!=candidatesEnd)) || (chinese() && frame.raw.isNotEmpty() && oldStart==oldEnd && newStart!=oldStart))) {
+        if(!ownCommit&&!ownPreedit&&((writer.composing.isNotEmpty() && (candidatesEnd<0 || newStart!=candidatesEnd || newEnd!=candidatesEnd)) || (chinese() && frame.raw.isNotEmpty() && oldStart==oldEnd && newStart!=oldStart))) {
             // A real cursor relocation ends the previous composition, invalidating queued host writes.
             restartInputState()
         }else {
@@ -703,11 +795,16 @@ open class ModularImeService:InputMethodService() {
         else publishCandidateBoard(expanded,stamp)
     }
     private fun requestGhostCursor(){
-        if(active&&viewVisible&&(hardwareActive||prefs.flag("aiInputMode")&&privacy().network))
-            currentInputConnection?.requestCursorUpdates(android.view.inputmethod.InputConnection.CURSOR_UPDATE_IMMEDIATE or android.view.inputmethod.InputConnection.CURSOR_UPDATE_MONITOR)
+        if(active&&viewVisible&&(hardwareActive||prefs.flag("aiInputMode")&&privacy().network)){
+            val flags=InputConnection.CURSOR_UPDATE_IMMEDIATE or InputConnection.CURSOR_UPDATE_MONITOR
+            val connection=currentInputConnection?:return
+            val detailed=if(hardwareActive&&Build.VERSION.SDK_INT>=33)connection.requestCursorUpdates(flags,InputConnection.CURSOR_UPDATE_FILTER_EDITOR_BOUNDS or InputConnection.CURSOR_UPDATE_FILTER_INSERTION_MARKER)else false
+            if(!detailed)connection.requestCursorUpdates(flags)
+        }
     }
     override fun onUpdateCursorAnchorInfo(info:android.view.inputmethod.CursorAnchorInfo?){
         super.onUpdateCursorAnchorInfo(info)
+        nativeDemo?.let {it.cursor(info);return}
         if(hardwareActive)root?.hardwareAnchor(info)
         if(!active||!viewVisible||!aiGhostShown||!writer.hasGhost||writer.hasHostGhost)return
         if(info==null||info.selectionStart!=writer.ghostStart||info.selectionEnd!=writer.ghostStart){cancelAi();return}
@@ -716,6 +813,12 @@ open class ModularImeService:InputMethodService() {
         root?.completionCursor(if(atEnd)info else null)
     }
     override fun onKeyDown(keyCode:Int,event:KeyEvent?):Boolean {
+        if(nativeDemo!=null){nativeDemo?.stop();return true}
+        if(hardwareShift!=null&&keyCode!=hardwareShift)hardwareShiftUsed=true
+        if(event!=null&&isPhysicalEvent(event)&&keyCode in setOf(KeyEvent.KEYCODE_SHIFT_LEFT,KeyEvent.KEYCODE_SHIFT_RIGHT)){
+            if(event.repeatCount==0){hardwareShift=keyCode;hardwareShiftUsed=event.isCtrlPressed||event.isAltPressed||event.isMetaPressed}
+            return super.onKeyDown(keyCode,event)
+        }
         if(event!=null&&physicalKey(keyCode,event)){hardwareConsumed.add(keyCode);return true}
         // Physical delete must discard a pending preview just like the on-screen key.
         // Letting the host edit a legacy composing span would bypass its owned range.
@@ -725,35 +828,49 @@ open class ModularImeService:InputMethodService() {
         return super.onKeyDown(keyCode,event)
     }
     override fun onKeyUp(keyCode:Int,event:KeyEvent?):Boolean {
+        if(keyCode==hardwareShift){
+            val toggle=event!=null&&isPhysicalEvent(event)&&!hardwareShiftUsed&&!event.isCanceled
+            hardwareShift=null
+            if(toggle){hardwareActive=true;root?.hardwareMode=true;toggleHardwareLanguage()}
+            return super.onKeyUp(keyCode,event)
+        }
         if(hardwareConsumed.remove(keyCode))return true
         return super.onKeyUp(keyCode,event)
     }
+    private fun isPhysicalEvent(event:KeyEvent)=active&&event.deviceId!=KeyCharacterMap.VIRTUAL_KEYBOARD&&event.flags and KeyEvent.FLAG_SOFT_KEYBOARD==0&&event.source and InputDevice.SOURCE_KEYBOARD==InputDevice.SOURCE_KEYBOARD
     private fun physicalKey(code:Int,event:KeyEvent):Boolean {
-        if(!active||event.deviceId==KeyCharacterMap.VIRTUAL_KEYBOARD||event.flags and KeyEvent.FLAG_SOFT_KEYBOARD!=0||
-            event.source and InputDevice.SOURCE_KEYBOARD!=InputDevice.SOURCE_KEYBOARD||event.isCtrlPressed||event.isAltPressed||event.isMetaPressed)return false
+        if(!isPhysicalEvent(event))return false
+        if(code==KeyEvent.KEYCODE_SPACE&&event.isCtrlPressed&&!event.isAltPressed&&!event.isMetaPressed){
+            if(event.repeatCount==0){hardwareActive=true;root?.hardwareMode=true;toggleHardwareLanguage()};return true
+        }
+        // Preserve standard application shortcuts and shifted selection; only a bare Shift toggles language.
+        if(event.isCtrlPressed||event.isAltPressed||event.isMetaPressed||event.isShiftPressed&&code in setOf(KeyEvent.KEYCODE_DPAD_LEFT,KeyEvent.KEYCODE_DPAD_RIGHT,KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_DOWN,KeyEvent.KEYCODE_MOVE_HOME,KeyEvent.KEYCODE_MOVE_END))return false
         if(code in setOf(KeyEvent.KEYCODE_SHIFT_LEFT,KeyEvent.KEYCODE_SHIFT_RIGHT,KeyEvent.KEYCODE_CAPS_LOCK,KeyEvent.KEYCODE_CTRL_LEFT,KeyEvent.KEYCODE_CTRL_RIGHT))return false
         val unicode=event.unicodeChar
         if(code !in setOf(KeyEvent.KEYCODE_TAB,KeyEvent.KEYCODE_ENTER,KeyEvent.KEYCODE_DEL,KeyEvent.KEYCODE_ESCAPE,
+            KeyEvent.KEYCODE_PAGE_UP,KeyEvent.KEYCODE_PAGE_DOWN,KeyEvent.KEYCODE_MOVE_HOME,KeyEvent.KEYCODE_MOVE_END,
             KeyEvent.KEYCODE_DPAD_LEFT,KeyEvent.KEYCODE_DPAD_RIGHT,KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_DOWN)&&unicode<=0)return false
         hardwareActive=true;root?.hardwareMode=true
         if(!viewVisible)showWindow(true)
         root?.apply {hardwareMode=true;setFloatingViewportHeight(resources.displayMetrics.heightPixels)}
         clearAssociations();cancelInline();requestGhostCursor()
         when(code){
-            KeyEvent.KEYCODE_TAB->{if(aiGhostShown&&writer.hasGhost){act("accept_ai");return true};return false}
+            KeyEvent.KEYCODE_TAB->{if(aiGhostShown&&writer.hasGhost){act("accept_ai");return true};if(frame.raw.isNotEmpty()){moveHardwareCandidate(if(event.isShiftPressed)-1 else 1);return true};return false}
             KeyEvent.KEYCODE_DEL->{act("backspace");return true}
             KeyEvent.KEYCODE_ESCAPE->{if(frame.raw.isNotEmpty())act("clear")else cancelAi();return true}
             KeyEvent.KEYCODE_ENTER->{act("enter");return true}
+            KeyEvent.KEYCODE_PAGE_UP,KeyEvent.KEYCODE_PAGE_DOWN->{if(frame.raw.isEmpty())return false;moveHardwareCandidate(if(code==KeyEvent.KEYCODE_PAGE_UP)-1 else 1,true);return true}
+            KeyEvent.KEYCODE_MOVE_HOME,KeyEvent.KEYCODE_MOVE_END->{if(!chinese()||frame.raw.isEmpty())return false;command(8,if(code==KeyEvent.KEYCODE_MOVE_HOME)0 else frame.raw.length);return true}
             KeyEvent.KEYCODE_DPAD_LEFT,KeyEvent.KEYCODE_DPAD_RIGHT,KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_DOWN->{
-                if(chinese()&&frame.raw.isNotEmpty()){
-                    command(1,when(code){KeyEvent.KEYCODE_DPAD_LEFT->0xff51;KeyEvent.KEYCODE_DPAD_UP->0xff52;KeyEvent.KEYCODE_DPAD_RIGHT->0xff53;else->0xff54});return true
+                if(frame.raw.isNotEmpty()){
+                    moveHardwareCandidate(if(code==KeyEvent.KEYCODE_DPAD_LEFT||code==KeyEvent.KEYCODE_DPAD_UP)-1 else 1);return true
                 };return false
             }
         }
-        if(unicode==' '.code){act("space");return true}
-        if(chinese()&&frame.raw.isNotEmpty()&&unicode in '1'.code..'9'.code){
-            val selected=frame.candidates.getOrNull(unicode-'1'.code);val snapshot=candidateSnapshot
-            if(selected!=null&&snapshot!=null){act("candidate:${snapshot.version}:${selected.index}");return true}
+        if(unicode==' '.code){if(chinese()&&nativePending>0)act("space")else if(frame.raw.isNotEmpty()&&(hardwareFrame!=null||hardwareLoading))chooseHardwareCandidate(hardwareSelected)else act("space");return true}
+        if(chinese()&&nativePending>0&&unicode in '1'.code..'9'.code){command(12,unicode);return true}
+        if(frame.raw.isNotEmpty()&&unicode in '1'.code..'9'.code){
+            chooseHardwareCandidate(unicode-'1'.code,unicode);return true
         }
         if(unicode in 'a'.code..'z'.code||unicode in 'A'.code..'Z'.code){
             val letter=unicode.toChar().toString()
@@ -917,7 +1034,7 @@ open class ModularImeService:InputMethodService() {
         else->true
     }
     private fun privacy()=PrivacyPolicy.evaluate(currentInputEditorInfo?.inputType?:0,currentInputEditorInfo?.imeOptions?:0,
-        prefs.flag("private") || prefs.excluded(pkg()),prefs.flag("aiConsent"),prefs.allowed(pkg()))
+        prefs.flag("private") || prefs.excluded(pkg()) || (pkg()==packageName&&currentInputEditorInfo?.privateImeOptions==NativeDemoScope.EDITOR_OPTIONS),prefs.flag("aiConsent"),prefs.allowed(pkg()))
     private fun personalLearning()=assistantDraft==null && privacy().learn && prefs.flag("learning",true)
     private fun rememberAiWord(exposure:AiWordHistory.Exposure?,word:String){
         if(aiWords.accept(exposure,word,true,personalLearning()))AiWordHistory.canonicalWord(word)?.let {local.learnEnglish(it)}
@@ -956,7 +1073,7 @@ open class ModularImeService:InputMethodService() {
         val correction=if(mode==InputMode.ZH26&&personalLearning()&&nativePending==0){
             val chosen=when(op){
                 2->frame.candidates.firstOrNull {it.source==CandidateSource.NATIVE&&it.index==value}
-                11->expandedFrame?.candidates?.firstOrNull {it.source==CandidateSource.NATIVE&&it.index==value}
+                11->(if(hardwareActive)hardwareFrame else expandedFrame)?.candidates?.firstOrNull {it.source==CandidateSource.NATIVE&&it.index==value}
                 3->frame.candidates.firstOrNull {it.source==CandidateSource.NATIVE&&it.index==0}
                 1->if(value==0x20)frame.candidates.firstOrNull {it.source==CandidateSource.NATIVE&&it.index==0}else null
                 else->null
@@ -1096,7 +1213,7 @@ open class ModularImeService:InputMethodService() {
         root?.completionPreview("");root?.setGhostAvailable(aiGhostShown);aiProofreading=false;aiConfirmedPrefix="";aiTask?.let(main::removeCallbacks);aiTask=null;completion.cancel();aiText="";aiReady=false;aiQuery=null;aiExposure=null;root?.clearAi()
         if(clearInline)cancelInline()
     }
-    private fun cancelAsync(keepDraft:Boolean=false){nativeCommitAcknowledged=false;cancelGestureState();auxiliary.cancel();correctionIntents.clear();correctionSession.clear();candidateSnapshot=null;expandedSnapshot=null;expandedFrame=null;clipboardRequest++;clipboardSelecting=false;clipboardSelected.clear();clearAssociations();predictionEligibility.clear();inlineAnchor=null;root?.clearAiCandidate();inkSpelling=emptyList();cancelAi();cancelWork();if(captureResumed||(captureEditor!=null&&captureToken==null))cancelCapture();if(assistantDraft!=null&&!keepDraft)closeDraft(false);speechRevision++;speech.close();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null}
+    private fun cancelAsync(keepDraft:Boolean=false){resetHardwareCandidates();nativeCommitAcknowledged=false;cancelGestureState();auxiliary.cancel();correctionIntents.clear();correctionSession.clear();candidateSnapshot=null;expandedSnapshot=null;expandedFrame=null;clipboardRequest++;clipboardSelecting=false;clipboardSelected.clear();clearAssociations();predictionEligibility.clear();inlineAnchor=null;root?.clearAiCandidate();inkSpelling=emptyList();cancelAi();cancelWork();if(captureResumed||(captureEditor!=null&&captureToken==null))cancelCapture();if(assistantDraft!=null&&!keepDraft)closeDraft(false);speechRevision++;speech.close();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null}
     private fun aiContext()=TextSafety.tailCodePoints(writer.context(160),80)
     private fun markCommitted(origin:CommitOrigin=CommitOrigin.KEYBOARD){
         val context=aiContext()
@@ -1306,20 +1423,23 @@ open class ModularImeService:InputMethodService() {
             }
         }
         when {
+            id=="hardware_language"->{toggleHardwareLanguage();return}
+            id.startsWith("hardware_page:")->{moveHardwareCandidate(id.substringAfter(':').toIntOrNull()?:return,true);return}
+            id.startsWith("hardware_tool:")->{hardwareActive=false;root?.hardwareMode=false;resetHardwareCandidates();root?.keyboard(mode,shift,enterLabel());act(id.substringAfter(':'));return}
             id.startsWith("preedit_caret:")->{if(chinese())command(8,id.substringAfter(':').toIntOrNull()?:return);return}
             id.startsWith("literal:")->{insert(id.removePrefix("literal:"));return}
             id.startsWith("pair:")->{val pair=id.removePrefix("pair:");flushThen {writer.pair(pair.take(1),pair.drop(1));rememberSymbol(pair);if(!symbolsLocked)backPanel()};return}
             id.startsWith("symbol_tab:")->{symbolCategory=id.substringAfter(':');showSymbols();return}
             id.startsWith("symbol:")->{flushThen {writer.commit(id.substringAfter(':'));rememberSymbol(id.substringAfter(':'));if(!symbolsLocked)backPanel()};return}
             id.startsWith("candidate:")->{
-                val snapshot=(if(ui.panel=="candidates")expandedSnapshot else candidateSnapshot)?:return
+                val snapshot=(if(hardwareActive)hardwareSnapshot else if(ui.panel=="candidates")expandedSnapshot else candidateSnapshot)?:return
                 val selected=snapshot.select(id,gate.stamp(),mode,frame.raw)?:return
                 if(chinese()){
                     if(nativePending>0 || !engineAvailable){ui.notice("候选更新中，请稍后选择");return}
                     // The accepted touch owns this immutable selection. Release its old hit targets
                     // now: the ordered native queue may still be busy with resource preparation.
-                    candidateSnapshot=null;expandedSnapshot=null
-                    if(snapshot.expanded)ui.candidateBoard(frame.copy(candidates=emptyList(),hasNext=false))
+                    candidateSnapshot=null;expandedSnapshot=null;hardwareSnapshot=null;hardwareRequest++;hardwareLoading=false
+                    if(snapshot.expanded&&!hardwareActive)ui.candidateBoard(frame.copy(candidates=emptyList(),hasNext=false))
                     else ui.pendingCandidates()
                     if(selected.source!=CandidateSource.NATIVE){
                         if(selected.source==CandidateSource.MEMORY){

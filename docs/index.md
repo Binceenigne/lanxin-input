@@ -1,5 +1,9 @@
 # 组件与页面索引
 
+外设候选与自动演示修订：`core/HardwareCandidates` 与 `ui/HardwareCandidateMenu` 定义条形/双层独立配置、真实候选分页、光标/编辑框锚点及屏幕钳制；`ModularImeService` 路由独立 Shift、方向翻页、原文回车和有序确认。`CommitController` 对宿主音节及提交的迟到回调保留内容证明。`NativeFeatureDemo` 是仅本 App 专用编辑器可运行的自动原生触摸脚本，AI预设明确标记且无网络，Rime采用独立无学习会话。`FeatureTour` 仅展示原生播放状态。
+
+`TouchpadJoystick.edgeRepeat` 默认关闭，显式开启后外圈扩大到约90%可用行程；`ResourceReadiness` 区分检查、下载、准备与确认就绪，未知进度不再夹到99%。Vue `HardwareKeyboardSettings` 对应原生白名单及备份；`ThemeEditor/theme-flow` 分意象、生成、预览应用；设置工具栏入口直接打开原生调控页。当前测试结果见 `docs/STATUS.md`，未运行项目不作为完成证明。
+
 无线实机修订：`frontend/onboarding.ts` 和 `OnboardingView` 管理紧凑分步，`ResourceOverview` 只呈现全资源总任务；`FeatureTour/HelpTip` 提供显式示例及真实编辑器练习。`SettingsWebContainer.imeVisible` 驱动导航隐藏，顶部返回与 `workspace` 滚动记忆配合；`TouchpadSettings` 通过原生原子确认处理冲突。`SettingsPublicationTest`、`DeviceUiFlowReplayTest`、候选生命周期及手势专项记录真实运行结果，见[无线验收记录](verification/device-ux-stability.md)。
 
 会议App重构：提供的v1.4.1 Vue工作区已接入原生AgentWeb，三导航、四步引导、六项外观与独立AI设置使用真实桥接状态。外观的预览是原生EditText呼出的本IME；主题、图片裁剪、底栏调节、个人词库通过原生白名单保存。见[Vue映射](verification/meeting-vue-app.md)、[原生外观](verification/meeting-appearance.md)。

@@ -1,5 +1,6 @@
 import { computed, reactive, ref } from 'vue'
 import { defaultToolbar, normalizeToolbar } from './toolbar.ts'
+import { hardwareDefaults } from './hardware.ts'
 
 export type PrefValue = string | number | boolean
 export interface ResourceTask {
@@ -22,12 +23,12 @@ export interface NativeState {
   microphoneGranted: boolean
   reduceMotion: boolean
   resources: { phase: string; rime: boolean; speech: boolean; error: string; failedStage?: string;
-    grammar?: boolean; consented?: boolean; running?: boolean; canFinish?: boolean; allReady?: boolean; wifiOnly?: boolean;
+    checking?: boolean; indeterminate?: boolean; progressStage?: string; downloadPercent?: number; grammar?: boolean; consented?: boolean; running?: boolean; canFinish?: boolean; allReady?: boolean; wifiOnly?: boolean;
     bytesDownloaded?: number; bytesTotal?: number; percent?: number; source?: string; current?: string; pauseNotice?: string; tasks?: ResourceTask[] }
   largeScreen?: boolean
   imeVisible?: boolean
   apiTest?: {busy:boolean;status:string;success:boolean;revision:number}
-  nativeTour?: {active:boolean;feature:string;status:string}
+  nativeTour?: {active:boolean;feature:string;status:string;stepIndex?:number;stepCount?:number;completed?:boolean}
   ink: Record<string, boolean>
   inkDownloading: string[]
   inkErrors: Record<string, string>
@@ -61,6 +62,7 @@ declare global {
 }
 
 export const defaults: Record<string, PrefValue> = {
+  ...hardwareDefaults,
   appTheme: 'system', colorMode: 'custom', theme: 'porcelain', themeLight: 'porcelain', themeDark: 'ink',
   texture: 'jelly', customThemes: '[]', keyStyle: 'bare', mode: 'ZH26',
   bottomMode: 'system', toolbar: defaultToolbar.join(','), bottomActions: 'ime,hide',
@@ -79,7 +81,7 @@ export const defaults: Record<string, PrefValue> = {
   backgroundTextColor: 'auto', backgroundAverage: '#EFF1F5', imageScale: 100, imageOffsetX: 50, imageOffsetY: 50,
   floatWidth: 70, floatX: 50, floatY: 0, downloadWifi: true,
   swipeDeletePreedit: true, doubleSwipeDeleteAll: false, spaceTouchpad: true, spaceDoubleSwipeSelect: true,
-  spaceHoldVoice: true, globalHandwriting: true, editTouchpad: false, soundPreset: 'system', touchpadLocation:'space',
+  spaceHoldVoice: true, globalHandwriting: true, editTouchpad: false, soundPreset: 'system', touchpadLocation:'space', touchpadEdgeRepeat:false,
   backgroundEnabled: true, backgroundPaletteEnabled: false, backgroundBarColor: 'auto', backgroundBottomAverage: '#EFF1F5', floatHeight: 100,
 }
 export const prefs = reactive<Record<string, PrefValue>>({ ...defaults })
@@ -107,7 +109,7 @@ export function setPref(key: string, value: PrefValue, confirmed = false) {
 }
 export const allResourcesReady = computed(() => {
   const s = state.value
-  return !!s && s.resources.phase === 'ready' && s.resources.rime && s.resources.grammar===true && s.resources.speech
+  return !!s && s.resources.phase === 'ready' && !s.resources.checking && !s.resources.running && s.resources.allReady!==false && s.resources.rime && s.resources.grammar===true && s.resources.speech
     && ['zh-Hans','en-US',...s.requiredInk].every(language => s.ink[language])
 })
 // A prepared dictionary can type while the complete mandatory resource bundle downloads.

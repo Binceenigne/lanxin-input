@@ -53,6 +53,13 @@ test('mandatory English handwriting cannot be omitted by an empty requested-lang
   assert.equal(allResourcesReady.value,true)
 })
 
+test('stale ready flags cannot finish setup while native checks or transfers remain active',()=>{
+ for(const pending of [{checking:true},{running:true},{allReady:false}]){
+  state.value={...base(),resources:{...base().resources,...pending}}
+  assert.equal(allResourcesReady.value,false)
+ }
+})
+
 test('native snapshots do not toggle unchanged preferences through defaults',()=>{
   prefs.aiConsent=true
   const changes=[]
@@ -95,6 +102,8 @@ test('offline defaults and native preference contract are preserved', () => {
   assert.equal(defaults.bottomHeight, 54)
   assert.equal(defaults.keyboardWidth, 100)
   assert.equal(defaults.bottomMode, 'system')
+  assert.equal(defaults.touchpadEdgeRepeat,false)
+  assert.equal(defaults.screenPreeditLocation,'menu')
   assert.equal(defaults.toolbar, 'menu,clipboard,emoji,edit,voice,hide')
   const messages = []
   window.Jiayu = { postMessage: message => messages.push(JSON.parse(message)) }

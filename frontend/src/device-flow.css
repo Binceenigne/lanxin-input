@@ -34,3 +34,24 @@ html[data-reduced=true] :is(.page-forward-enter-active,.page-forward-leave-activ
  .topbar-leading{gap:9px}.topbar-back{min-width:49px;font-size:10px;gap:5px}
  .app-root.is-ime-visible .app-topbar{padding-inline:15px}
 }
+
+/* The glyph is quiet; the surrounding button retains a generous touch target. */
+.help-tip{margin-left:3px}
+.help-tip-trigger,.feature-help .feature-help-trigger.help-tip-trigger{width:36px;height:36px;min-width:36px;min-height:36px;border:0;border-radius:0;background:transparent;padding:0}
+.help-tip-glyph{display:flex;align-items:center;justify-content:center;width:15px;height:15px;border:1px solid var(--line);border-radius:50%;font:600 10px/1 var(--sans);color:var(--muted);pointer-events:none}
+.texture-picker .texture-picker-footer{grid-template-columns:minmax(0,1fr);min-height:40px;margin-top:5px;justify-items:start}
+.tour-step-progress{display:flex;align-items:center;gap:10px;width:100%;font-size:10px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.tour-step-progress>div{position:relative;height:3px;flex:1;background:var(--line);overflow:hidden}
+.tour-step-progress i{display:block;width:100%;height:100%;background:var(--accent);transform-origin:left}
+.hardware-settings{display:flex;flex-direction:column;gap:16px;min-width:0}
+.hardware-settings .section-heading{margin:5px 0 0}.hardware-settings>.card{margin:0}
+.hardware-layouts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.hardware-layouts>button{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:15px;min-height:144px;padding:20px;background:var(--surface);border:1px solid var(--line);text-align:left}
+.hardware-layouts>button.selected{border-color:var(--accent);box-shadow:inset 2px 0 0 var(--accent)}
+.hardware-layouts>button>.ui-icon{position:absolute;right:13px;top:12px;color:var(--accent)}
+.hardware-layouts strong{display:block;font-size:14px;font-weight:600}.hardware-layouts small{display:block;font-size:11px;color:var(--muted);margin-top:4px;line-height:1.7}
+.hardware-layout-sketch{display:flex;align-items:center;gap:4px;min-height:38px;width:110px;padding:7px;border:1px solid var(--line);background:var(--bg)}
+.hardware-layout-sketch>i{display:block;background:var(--tint);border:1px solid var(--line);flex:1;height:14px}
+.hardware-layout-sketch.card{width:110px;display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:6px}.hardware-layout-sketch.card>i{height:7px}.hardware-layout-sketch.card>i:first-child{grid-column:1/-1;width:40%;background:var(--line)}
+.hardware-profile-note{font-size:11px;color:var(--muted);line-height:1.8}
+@media(max-width:420px){.hardware-layouts{gap:9px}.hardware-layouts>button{padding:17px 12px;gap:12px;min-height:132px}.hardware-layouts strong{font-size:13px}.hardware-layouts small{font-size:10px}.hardware-layout-sketch{width:96px}.hardware-settings{gap:13px}}

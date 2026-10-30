@@ -151,10 +151,10 @@ class ShortcutGestureTest {
     }}
     @Test fun spaceOnlyRepeatsInOuterZoneAndCenterStopsItsTimer()=fixture {f->
         lateinit var key:KeyView;var count=0
-        ui {key=f.key("space");f.event(key,MotionEvent.ACTION_DOWN,60f,40f,0);f.event(key,MotionEvent.ACTION_MOVE,90f,40f,80);count=f.actions.size}
+        ui {f.prefs.put("touchpadEdgeRepeat",true);key=f.key("space");f.event(key,MotionEvent.ACTION_DOWN,60f,40f,0);f.event(key,MotionEvent.ACTION_MOVE,90f,40f,80);count=f.actions.size}
         SystemClock.sleep(310);ui {
             assertEquals("A medium stationary displacement repeated",count,f.actions.size)
-            f.event(key,MotionEvent.ACTION_MOVE,150f,40f,450);count=f.actions.count {it=="cursor_right"}
+            f.event(key,MotionEvent.ACTION_MOVE,190f,40f,450);count=f.actions.count {it=="cursor_right"}
         }
         SystemClock.sleep(310);ui {
             assertTrue("Outer-zone stationary finger did not repeat",f.actions.count {it=="cursor_right"}>=count+2)
@@ -169,17 +169,18 @@ class ShortcutGestureTest {
     @Test fun editorOuterZoneRepeatsAwayFromEdgesAndCancelStopsItsTimer()=fixture {f->
         lateinit var pad:CursorTouchpad;var count=0
         ui {
+            f.prefs.put("touchpadEdgeRepeat",true)
             pad=CursorTouchpad(f.root){f.actions.add(it)}
             pad.measure(View.MeasureSpec.makeMeasureSpec(f.dp(300),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(f.dp(180),View.MeasureSpec.EXACTLY));pad.layout(0,0,pad.measuredWidth,pad.measuredHeight)
             f.event(pad,MotionEvent.ACTION_DOWN,150f,90f,0);f.event(pad,MotionEvent.ACTION_MOVE,185f,90f,80);count=f.actions.size
         }
         SystemClock.sleep(310);ui {
             assertEquals("A medium drag started joystick repeat",count,f.actions.size)
-            f.event(pad,MotionEvent.ACTION_MOVE,245f,90f,450);count=f.actions.count {it=="cursor_right"}
+            f.event(pad,MotionEvent.ACTION_MOVE,275f,90f,450);count=f.actions.count {it=="cursor_right"}
         }
         SystemClock.sleep(310);ui {
             assertTrue("Outer displacement inside the pad did not repeat",f.actions.count {it=="cursor_right"}>=count+2)
-            f.event(pad,MotionEvent.ACTION_CANCEL,245f,90f,800);assertEquals("cursor_end",f.actions.last());count=f.actions.size
+            f.event(pad,MotionEvent.ACTION_CANCEL,275f,90f,800);assertEquals("cursor_end",f.actions.last());count=f.actions.size
         }
         SystemClock.sleep(160);ui {assertEquals(count,f.actions.size)}
     }
@@ -252,17 +253,32 @@ class ShortcutGestureTest {
     @Test fun compactVerticalOuterZoneIsReachableBeforeTheFingerLeavesItsSurface()=fixture {f->
         lateinit var pad:CursorTouchpad;var count=0
         ui {
+            f.prefs.put("touchpadEdgeRepeat",true)
             pad=CursorTouchpad(f.root,true){f.actions.add(it)}
             pad.measure(View.MeasureSpec.makeMeasureSpec(f.dp(180),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(f.dp(48),View.MeasureSpec.EXACTLY));pad.layout(0,0,pad.measuredWidth,pad.measuredHeight)
             f.event(pad,MotionEvent.ACTION_DOWN,90f,24f,0);f.event(pad,MotionEvent.ACTION_MOVE,90f,36f,80);count=f.actions.size
         }
         SystemClock.sleep(250);ui {
             assertEquals("Inner compact motion repeated",count,f.actions.size)
-            f.event(pad,MotionEvent.ACTION_MOVE,90f,42f,400);count=f.actions.count {it=="cursor_down"}
+            f.event(pad,MotionEvent.ACTION_MOVE,90f,47f,400);count=f.actions.count {it=="cursor_down"}
         }
         SystemClock.sleep(280);ui {
             assertTrue("Compact vertical outer zone was unreachable",f.actions.count {it=="cursor_down"}>=count+2)
-            f.event(pad,MotionEvent.ACTION_CANCEL,90f,42f,750);assertEquals("cursor_end",f.actions.last())
+            f.event(pad,MotionEvent.ACTION_CANCEL,90f,47f,750);assertEquals("cursor_end",f.actions.last())
+        }
+    }
+    @Test fun defaultDisabledRepeatLeavesStationarySpaceAndCompactPadStill()=fixture {f->
+        lateinit var key:KeyView;lateinit var pad:CursorTouchpad;var count=0
+        ui {
+            assertFalse(f.prefs.flag("touchpadEdgeRepeat",false));key=f.key("space")
+            f.event(key,MotionEvent.ACTION_DOWN,30f,40f,0);f.event(key,MotionEvent.ACTION_MOVE,190f,40f,80)
+            pad=CursorTouchpad(f.root,true){f.actions.add(it)}
+            pad.measure(View.MeasureSpec.makeMeasureSpec(f.dp(180),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(f.dp(48),View.MeasureSpec.EXACTLY));pad.layout(0,0,pad.measuredWidth,pad.measuredHeight)
+            f.event(pad,MotionEvent.ACTION_DOWN,90f,24f,100);f.event(pad,MotionEvent.ACTION_MOVE,90f,47f,180);count=f.actions.size
+        }
+        SystemClock.sleep(450);ui {
+            assertEquals("Default-off surfaces repeated at a stationary outer point",count,f.actions.size)
+            f.event(key,MotionEvent.ACTION_CANCEL,190f,40f,700);f.event(pad,MotionEvent.ACTION_CANCEL,90f,47f,700)
         }
     }
 }

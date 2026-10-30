@@ -12,29 +12,40 @@ class TouchpadJoystickTest {
         assertEquals(0 to 0,joystick.update(30f,36f));assertFalse(joystick.displaced)
     }
     @Test fun centerResetAndInvalidPointerStopAllMovement(){
-        val joystick=TouchpadJoystick()
-        joystick.update(90f,0f);joystick.update(2f,3f)
+        val joystick=TouchpadJoystick().apply {repeatEnabled=true}
+        joystick.update(150f,0f);joystick.update(2f,3f)
         repeat(4){assertEquals(0 to 0,joystick.tick())}
         assertFalse(joystick.displaced)
-        joystick.update(-90f,70f);joystick.reset();assertEquals(0 to 0,joystick.tick())
-        joystick.update(90f,70f);joystick.update(Float.NaN,0f);assertFalse(joystick.displaced)
+        joystick.update(-150f,100f);joystick.reset();assertEquals(0 to 0,joystick.tick())
+        joystick.update(150f,100f);joystick.update(Float.NaN,0f);assertFalse(joystick.displaced)
     }
     @Test fun onlyOuterDisplacementRepeatsAndHysteresisAvoidsBoundaryJitter(){
-        val joystick=TouchpadJoystick()
-        joystick.update(90f,-70f);val close=joystick.repeatDelayMillis
+        val joystick=TouchpadJoystick().apply {repeatEnabled=true}
+        joystick.update(150f,-100f);val close=joystick.repeatDelayMillis
         repeat(4){assertEquals(1 to -1,joystick.tick())}
-        joystick.update(70f,-50f);assertTrue(joystick.displaced)
-        joystick.update(72f,-50f);assertTrue(joystick.displaced)
-        joystick.update(50f,-30f);assertFalse(joystick.displaced)
-        joystick.update(-200f,0f);assertTrue(joystick.repeatDelayMillis<close);assertEquals(-1 to 0,joystick.tick())
+        joystick.update(130f,-70f);assertTrue(joystick.displaced)
+        joystick.update(120f,-70f);assertTrue(joystick.displaced)
+        joystick.update(85f,-45f);assertFalse(joystick.displaced)
+        joystick.update(-300f,0f);assertTrue(joystick.repeatDelayMillis<close);assertEquals(-1 to 0,joystick.tick())
     }
     @Test fun compactOuterZoneIsReachableWithinThePadInEveryDirection(){
-        val joystick=TouchpadJoystick(64f,40f);joystick.geometry(180f,48f,90f,24f)
-        joystick.update(0f,12f);assertFalse(joystick.displaced)
-        joystick.update(0f,18f);assertEquals(0 to 1,joystick.tick())
-        joystick.reset();joystick.update(0f,-18f);assertEquals(0 to -1,joystick.tick())
+        val joystick=TouchpadJoystick(100f,56f).apply {repeatEnabled=true};joystick.geometry(180f,48f,90f,24f)
+        joystick.update(0f,18f);assertFalse(joystick.displaced)
+        joystick.update(0f,22f);assertEquals(0 to 1,joystick.tick())
+        joystick.reset();joystick.update(0f,-22f);assertEquals(0 to -1,joystick.tick())
         joystick.reset();joystick.geometry(180f,48f,150f,24f)
-        joystick.update(20f,0f);assertFalse(joystick.displaced)
-        joystick.update(22f,0f);assertEquals(1 to 0,joystick.tick())
+        joystick.update(22f,0f);assertFalse(joystick.displaced)
+        joystick.update(28f,0f);assertEquals(1 to 0,joystick.tick())
+    }
+    @Test fun repeatIsOffByDefaultEvenAtTheEdgeAndCanBeDisabledDuringMovement(){
+        val joystick=TouchpadJoystick();joystick.geometry(180f,48f,90f,24f)
+        joystick.update(85f,23f);repeat(4){assertEquals(0 to 0,joystick.tick())};assertFalse(joystick.displaced)
+        joystick.repeatEnabled=true;joystick.update(85f,23f);assertEquals(1 to 1,joystick.tick())
+        joystick.repeatEnabled=false;repeat(4){assertEquals(0 to 0,joystick.tick())};assertFalse(joystick.displaced)
+    }
+    @Test fun expandedOuterZonePreservesAnOrdinaryRangeBeforeRepeatBegins(){
+        val joystick=TouchpadJoystick().apply {repeatEnabled=true};joystick.geometry(300f,180f,150f,90f)
+        joystick.update(100f,60f);assertFalse(joystick.displaced);assertEquals(0 to 0,joystick.tick())
+        joystick.update(125f,0f);assertEquals(1 to 0,joystick.tick())
     }
 }
