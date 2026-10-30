@@ -218,6 +218,8 @@ open class ModularImeService:InputMethodService() {
     private var hardwareShiftUsed=false
     private var directKeysHidden=false
     private fun hideForDirectKeys(){if(!directKeysHidden){directKeysHidden=true;if(window!=null)requestHideSelf(0)}}
+    private fun hasPhysicalEditor()=currentInputConnection!=null&&
+        (currentInputEditorInfo?.inputType?:InputType.TYPE_NULL) and InputType.TYPE_MASK_CLASS!=InputType.TYPE_NULL
     private var hardwarePreviewSeeded=false
     private fun hardwarePreviewTarget()=::prefs.isInitialized&&prefs.flag("settingsHardwarePreview")&&
         currentInputEditorInfo?.packageName==packageName&&currentInputEditorInfo?.privateImeOptions==HardwareCandidates.PREVIEW_EDITOR_OPTIONS
@@ -916,9 +918,9 @@ open class ModularImeService:InputMethodService() {
             if(id.isNotEmpty())act(id)
             return true
         }
-        if(event!=null&&isPhysicalEvent(event)&&(currentInputEditorInfo?.inputType?:0) and InputType.TYPE_MASK_CLASS==InputType.TYPE_NULL){
-            // Remote desktops and key-only views require the original down/up pair.
-            // Converting it into commitText/deleteSurroundingText silently drops keys.
+        if(event!=null&&isPhysicalEvent(event)&&!hasPhysicalEditor()){
+            // Only absent editors and explicitly raw key targets bypass the IME.
+            // A focused text editor still needs CommitController, including plain English.
             hardwareShift=null
             if(hardwareActive){hardwareActive=false;root?.hardwareMode=false;resetHardwareCandidates()}
             hideForDirectKeys()
@@ -947,7 +949,9 @@ open class ModularImeService:InputMethodService() {
         if(hardwareConsumed.remove(keyCode))return true
         return super.onKeyUp(keyCode,event)
     }
-    private fun isPhysicalEvent(event:KeyEvent)=active&&event.deviceId!=KeyCharacterMap.VIRTUAL_KEYBOARD&&event.flags and KeyEvent.FLAG_SOFT_KEYBOARD==0&&event.source and InputDevice.SOURCE_KEYBOARD==InputDevice.SOURCE_KEYBOARD
+    // System/remote keyboard injection can use VIRTUAL_KEYBOARD without being a
+    // soft IME event. Source + SOFT_KEYBOARD distinguish it without dropping text.
+    private fun isPhysicalEvent(event:KeyEvent)=active&&event.flags and KeyEvent.FLAG_SOFT_KEYBOARD==0&&event.source and InputDevice.SOURCE_KEYBOARD==InputDevice.SOURCE_KEYBOARD
     private fun physicalKey(code:Int,event:KeyEvent):Boolean {
         if(!isPhysicalEvent(event))return false
         if(code==KeyEvent.KEYCODE_SPACE&&event.isCtrlPressed&&!event.isAltPressed&&!event.isMetaPressed){
@@ -958,14 +962,9 @@ open class ModularImeService:InputMethodService() {
         if(code in setOf(KeyEvent.KEYCODE_SHIFT_LEFT,KeyEvent.KEYCODE_SHIFT_RIGHT,KeyEvent.KEYCODE_CAPS_LOCK,KeyEvent.KEYCODE_CTRL_LEFT,KeyEvent.KEYCODE_CTRL_RIGHT))return false
         val unicode=event.unicodeChar
         val composing=frame.raw.isNotEmpty()||en.isNotEmpty()||nativePending>0
-        if(!composing&&!aiGhostShown&&code in setOf(KeyEvent.KEYCODE_DEL,KeyEvent.KEYCODE_ENTER,KeyEvent.KEYCODE_ESCAPE,
+        if(!composing&&!aiGhostShown&&code in setOf(KeyEvent.KEYCODE_ESCAPE,
             KeyEvent.KEYCODE_DPAD_LEFT,KeyEvent.KEYCODE_DPAD_RIGHT,KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_DOWN,
             KeyEvent.KEYCODE_MOVE_HOME,KeyEvent.KEYCODE_MOVE_END,KeyEvent.KEYCODE_PAGE_UP,KeyEvent.KEYCODE_PAGE_DOWN))return false
-        if(mode==InputMode.EN26&&!prefs.flag("englishWordMode")&&unicode>=32&&!aiGhostShown){
-            hardwareActive=true;root?.hardwareMode=true
-            hideForDirectKeys()
-            return false
-        }
         if(code !in setOf(KeyEvent.KEYCODE_TAB,KeyEvent.KEYCODE_ENTER,KeyEvent.KEYCODE_DEL,KeyEvent.KEYCODE_ESCAPE,
             KeyEvent.KEYCODE_PAGE_UP,KeyEvent.KEYCODE_PAGE_DOWN,KeyEvent.KEYCODE_MOVE_HOME,KeyEvent.KEYCODE_MOVE_END,
             KeyEvent.KEYCODE_DPAD_LEFT,KeyEvent.KEYCODE_DPAD_RIGHT,KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_DOWN)&&unicode<=0)return false
@@ -985,9 +984,9 @@ open class ModularImeService:InputMethodService() {
         }
         when(code){
             KeyEvent.KEYCODE_TAB->{if(aiGhostShown&&writer.hasGhost){act("accept_ai");return true};if(frame.raw.isNotEmpty()||nativePending>0){moveHardwareCandidate(if(event.isShiftPressed)-1 else 1);return true};return false}
-            KeyEvent.KEYCODE_DEL->{act("backspace");return true}
+            KeyEvent.KEYCODE_DEL->{if(!composing&&!aiGhostShown){changed();writer.delete()}else act("backspace");return true}
             KeyEvent.KEYCODE_ESCAPE->{if(frame.raw.isNotEmpty())act("clear")else cancelAi();return true}
-            KeyEvent.KEYCODE_ENTER->{act("enter");return true}
+            KeyEvent.KEYCODE_ENTER->{if(!composing&&!aiGhostShown)writer.enter(currentInputEditorInfo)else act("enter");return true}
             KeyEvent.KEYCODE_PAGE_UP,KeyEvent.KEYCODE_PAGE_DOWN->{if(frame.raw.isEmpty()&&nativePending==0)return false;moveHardwareCandidate(if(code==KeyEvent.KEYCODE_PAGE_UP)-1 else 1,true);return true}
             KeyEvent.KEYCODE_MOVE_HOME,KeyEvent.KEYCODE_MOVE_END->{if(!chinese()||frame.raw.isEmpty())return false;command(8,if(code==KeyEvent.KEYCODE_MOVE_HOME)0 else frame.raw.length);return true}
             KeyEvent.KEYCODE_DPAD_LEFT,KeyEvent.KEYCODE_DPAD_RIGHT,KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_DOWN->{

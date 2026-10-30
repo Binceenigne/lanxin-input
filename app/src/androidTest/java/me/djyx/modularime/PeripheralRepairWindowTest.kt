@@ -85,6 +85,56 @@ class PeripheralRepairWindowTest {
             }
         }finally {main {prefs.raw.edit().apply {keys.forEach(::remove);saved.forEach {(k,v)->when(v){is String->putString(k,v);is Boolean->putBoolean(k,v);is Int->putInt(k,v)}}}.commit()}}
     }
+    @Test fun focusedTextEditorReceivesPhysicalEnglishThroughItsInputConnection(){
+        val prefs=AppPrefs(inst.targetContext)
+        val keys=setOf("mode","englishWordMode","aiConsent","private","learning")
+        val saved=prefs.raw.all.filterKeys {it in keys}
+        class Editor(context:android.content.Context):me.djyx.modularime.ui.OwnEditorEditText(context){
+            var rawTextKeys=0
+            var virtualSource=false;var softSource=false;var keyboardSource=false
+            init {id=android.R.id.edit;isFocusableInTouchMode=true;inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE;imeOptions=EditorInfo.IME_ACTION_NONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI}
+            override fun onCreateInputConnection(info:EditorInfo)=super.onCreateInputConnection(info).also {info.privateImeOptions="lanxin.editable.fixture"}
+            // Model a text host that supports InputConnection but cannot edit raw key events.
+            override fun onKeyDown(code:Int,event:KeyEvent):Boolean {
+                if(event.unicodeChar>=32||code in listOf(KeyEvent.KEYCODE_DEL,KeyEvent.KEYCODE_ENTER)){
+                    rawTextKeys++;virtualSource=event.deviceId==KeyCharacterMap.VIRTUAL_KEYBOARD
+                    softSource=event.flags and KeyEvent.FLAG_SOFT_KEYBOARD!=0
+                    keyboardSource=event.source and InputDevice.SOURCE_KEYBOARD==InputDevice.SOURCE_KEYBOARD
+                    return true
+                }
+                return super.onKeyDown(code,event)
+            }
+        }
+        try {
+            main {prefs.raw.edit().putString("mode","EN26").putBoolean("englishWordMode",false).putBoolean("aiConsent",false).putBoolean("private",false).putBoolean("learning",false).commit()}
+            ActivityScenario.launch(PhraseEditorActivity::class.java).use {scenario->
+                lateinit var editor:Editor
+                scenario.onActivity {a->
+                    editor=Editor(a)
+                    a.setContentView(FrameLayout(a).apply {addView(editor,FrameLayout.LayoutParams(-1,(120*a.resources.displayMetrics.density).toInt()).apply {gravity=Gravity.CENTER})})
+                    a.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+                    editor.requestFocus();editor.post {a.getSystemService(InputMethodManager::class.java).showSoftInput(editor,0)}
+                }
+                waitFor("Editable window has no focus"){editor.hasWindowFocus()&&editor.hasFocus()&&editor.width>0}
+                scenario.onActivity {a->editor.requestFocus();a.getSystemService(InputMethodManager::class.java).restartInput(editor);a.getSystemService(InputMethodManager::class.java).showSoftInput(editor,0)}
+                waitFor("Text editor was not attached to the real IME") {val ime=root()?.context as? ModularImeService;ime?.currentInputEditorInfo?.privateImeOptions=="lanxin.editable.fixture"&&ime.isInputViewShown}
+                fun press(code:Int,meta:Int=0){
+                    val time=SystemClock.uptimeMillis()
+                    inst.sendKeySync(KeyEvent(time,time,KeyEvent.ACTION_DOWN,code,0,meta,0,0,0,InputDevice.SOURCE_KEYBOARD))
+                    inst.sendKeySync(KeyEvent(time,time+1,KeyEvent.ACTION_UP,code,0,meta,0,0,0,InputDevice.SOURCE_KEYBOARD))
+                }
+                press(KeyEvent.KEYCODE_A);press(KeyEvent.KEYCODE_B);press(KeyEvent.KEYCODE_1)
+                val routing=main {val ime=root()!!.context as ModularImeService;" virtual=${editor.virtualSource} soft=${editor.softSource} keyboard=${editor.keyboardSource} type=${ime.currentInputEditorInfo?.inputType}"}
+                try {waitFor("Physical text bypassed the InputConnection"+routing){editor.text.toString()=="ab1"}}
+                catch(error:AssertionError){throw AssertionError("Synthetic editor result: "+main {editor.text.toString()},error)}
+                press(KeyEvent.KEYCODE_DEL)
+                waitFor("Physical delete bypassed the InputConnection"){editor.text.toString()=="ab"}
+                press(KeyEvent.KEYCODE_ENTER)
+                waitFor("Physical enter bypassed the InputConnection"){editor.text.toString()=="ab\n"}
+                main {assertEquals(0,editor.rawTextKeys)}
+            }
+        }finally {main {prefs.raw.edit().apply {keys.forEach(::remove);saved.forEach {(k,v)->when(v){is String->putString(k,v);is Boolean->putBoolean(k,v);is Int->putInt(k,v)}}}.commit()}}
+    }
     @Test fun keyOnlyRemoteStyleViewGetsOriginalSystemDownUpPairs(){
         class Terminal(context:android.content.Context):View(context){
             var value="";var downs=0;var ups=0;var converted=0

@@ -66,8 +66,9 @@ class MeetingInteractionTest {
         var connection:InputConnection=ordinary
         var editorOptions=0
         var editorType=InputType.TYPE_CLASS_TEXT
+        var hasConnection=true
         val service=object:ModularImeService(){
-            override fun getCurrentInputConnection()=connection
+            override fun getCurrentInputConnection()=if(hasConnection)connection else null
             override fun getCurrentInputEditorInfo()=EditorInfo().apply {inputType=editorType;imeOptions=editorOptions;packageName=context.packageName}
         }
         val prefs=AppPrefs(context).apply {
@@ -94,9 +95,9 @@ class MeetingInteractionTest {
         fun action(id:String){invoke(service,"act",arrayOf(String::class.java),id)}
         fun gesture(id:String){assertEquals(true,invoke(service,"handleGestureAction",arrayOf(String::class.java),id))}
         fun publish(value:EngineFrame){invoke(service,"publishFrame",arrayOf(EngineFrame::class.java,SessionStamp::class.java,Boolean::class.javaPrimitiveType!!),value,gate.stamp(),false)}
-        fun press(code:Int,meta:Int=0){
+        fun press(code:Int,meta:Int=0,device:Int=0){
             val now=SystemClock.uptimeMillis()
-            fun event(action:Int)=KeyEvent(now,now,action,code,0,meta,0,0,0,InputDevice.SOURCE_KEYBOARD)
+            fun event(action:Int)=KeyEvent(now,now,action,code,0,meta,device,0,0,InputDevice.SOURCE_KEYBOARD)
             val down=event(KeyEvent.ACTION_DOWN);val up=event(KeyEvent.ACTION_UP)
             val handled=service.onKeyDown(code,down)
             if(!handled)editor.dispatchKeyEvent(down)
@@ -151,6 +152,46 @@ class MeetingInteractionTest {
         assertEquals("Ab",f.editor.text.toString());f.press(KeyEvent.KEYCODE_TAB)
         assertEquals("Ab complete",f.editor.text.toString());assertFalse(f.writer.hasGhost);assertFalse(field<Boolean>(f.service,"aiGhostShown"))
     }}
+    @Test fun editableEnglishUsesTextConnectionAndNeverRequestsDirectKeyHiding()=fixture {f->main {
+        var commits=0;var deletes=0
+        f.connection=object:InputConnectionWrapper(f.ordinary,false){
+            override fun commitText(text:CharSequence?,position:Int):Boolean {commits++;return super.commitText(text,position)}
+            override fun deleteSurroundingText(before:Int,after:Int):Boolean {deletes++;return super.deleteSurroundingText(before,after)}
+        }
+        f.press(KeyEvent.KEYCODE_A,KeyEvent.META_SHIFT_ON);f.press(KeyEvent.KEYCODE_B)
+        f.press(KeyEvent.KEYCODE_1);f.press(KeyEvent.KEYCODE_PERIOD)
+        assertEquals("Ab1.",f.editor.text.toString());assertEquals(4,commits)
+        f.press(KeyEvent.KEYCODE_DEL)
+        assertEquals("Ab1",f.editor.text.toString());assertEquals(1,deletes)
+        assertFalse("A focused text editor was treated as raw key-only input",field<Boolean>(f.service,"directKeysHidden"))
+        assertTrue(f.root.hardwareMode)
+    }}
+    @Test fun missingInputConnectionPassesPhysicalKeysWithoutEnteringTheIme()=fixture(InputMode.ZH26){f->main {
+        f.hasConnection=false
+        val time=SystemClock.uptimeMillis()
+        for(code in listOf(KeyEvent.KEYCODE_N,KeyEvent.KEYCODE_DEL,KeyEvent.KEYCODE_SHIFT_LEFT)){
+            fun key(action:Int)=KeyEvent(time,time,action,code,0,0,0,0,0,InputDevice.SOURCE_KEYBOARD)
+            assertFalse("No editor must not consume physical input",f.service.onKeyDown(code,key(KeyEvent.ACTION_DOWN)))
+            assertFalse(f.service.onKeyUp(code,key(KeyEvent.ACTION_UP)))
+        }
+        assertFalse(f.root.hardwareMode);assertEquals("",f.frame.raw)
+        assertEquals("",f.editor.text.toString())
+    }}
+    @Test fun virtualDeviceKeyboardSourceStillUsesTheFocusedTextEditor()=fixture {f->main {
+        var commits=0
+        f.connection=object:InputConnectionWrapper(f.ordinary,false){
+            override fun commitText(text:CharSequence?,position:Int):Boolean {commits++;return super.commitText(text,position)}
+        }
+        f.press(KeyEvent.KEYCODE_A,device=android.view.KeyCharacterMap.VIRTUAL_KEYBOARD)
+        assertEquals("a",f.editor.text.toString());assertEquals(1,commits);assertTrue(f.root.hardwareMode)
+    }}
+    @Test fun softImeKeyboardEventsDoNotReenterThePhysicalRoute()=fixture {f->main {
+        val time=SystemClock.uptimeMillis();val code=KeyEvent.KEYCODE_A
+        fun key(action:Int)=KeyEvent(time,time,action,code,0,0,android.view.KeyCharacterMap.VIRTUAL_KEYBOARD,0,KeyEvent.FLAG_SOFT_KEYBOARD,InputDevice.SOURCE_KEYBOARD)
+        assertFalse(f.service.onKeyDown(code,key(KeyEvent.ACTION_DOWN)))
+        assertFalse(f.service.onKeyUp(code,key(KeyEvent.ACTION_UP)))
+        assertEquals("",f.editor.text.toString());assertFalse(f.root.hardwareMode)
+    }}
     @Test fun keyOnlyRemoteTargetReceivesOriginalKeysWithoutTextConversion()=fixture(InputMode.ZH26){f->main {
         f.editorType=InputType.TYPE_NULL
         var converted=0
@@ -171,7 +212,7 @@ class MeetingInteractionTest {
         main {val page=field<EngineFrame>(f.service,"expandedFrame");val choice=page.candidates.first {it.text=="我"};f.action("candidate:${page.candidateVersion}:${choice.index}")}
         waitFor("Partial choice did not immediately commit only 我") {f.editor.text.toString()=="我"&&f.frame.raw=="aini"&&field<Int>(f.service,"nativePending")==0}
     }
-    @Test fun emptyPhysicalDeletePassesToHostAndHidingRestoresScreenKeyboard()=fixture(InputMode.ZH26){f->main {
+    @Test fun emptyPhysicalDeleteUsesTextConnectionAndHidingRestoresScreenKeyboard()=fixture(InputMode.ZH26){f->main {
         f.editor.setText("ab");f.editor.setSelection(2)
         f.press(KeyEvent.KEYCODE_DEL);assertEquals("a",f.editor.text.toString())
         put(f.service,"hardwareActive",true);f.root.hardwareMode=true
