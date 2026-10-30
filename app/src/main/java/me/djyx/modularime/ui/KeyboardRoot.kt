@@ -34,11 +34,14 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         set(value){field=value;refreshAvailability()}
     private val gatedActions=setOf("voice","ink","ink_half","ink_full")
     fun refreshAvailability(){
-        fun visit(view:View){
-            val id=if(view is KeyView)view.spec.action else view.tag as? String
-            if(id in gatedActions){val enabled=featureAvailability(id!!);if(!enabled&&view is KeyView){view.gestureCleanup?.invoke();view.resetTransientState()};view.isEnabled=enabled;view.alpha=if(enabled)1f else .35f}
-            if(view is android.view.ViewGroup)for(i in 0 until view.childCount)visit(view.getChildAt(i))
-        };visit(this)
+        updateAvailability(this)
+        // A cached toolbar may be detached while candidates are shown when models become ready.
+        toolbarRow?.takeIf {it.parent==null}?.let(::updateAvailability)
+    }
+    private fun updateAvailability(view:View){
+        val id=if(view is KeyView)view.spec.action else view.tag as? String
+        if(id in gatedActions){val enabled=featureAvailability(id!!);if(!enabled&&view is KeyView){view.gestureCleanup?.invoke();view.resetTransientState()};view.isEnabled=enabled;view.alpha=if(enabled)1f else .35f}
+        if(view is android.view.ViewGroup)for(i in 0 until view.childCount)updateAvailability(view.getChildAt(i))
     }
     private var hardwareCaretX=Float.NaN
     private var hardwareCaretTop=Float.NaN
@@ -62,6 +65,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     private var globalInk:GlobalInkArea?=null
     var onGlobalInkStarted:(InkCanvas)->Unit={}
     var onGlobalInkStrokes:(InkCanvas,List<List<me.djyx.modularime.handwriting.InkProvider.Point>>)->Unit={_,_->}
+    var onGlobalInkFinished:(InkCanvas)->Unit={}
     fun endGlobalInk(){globalInk?.endInk()}
     val floatingMode get()=prefs.text("layout","full")=="floating"&&!hardwareMode&&!captureCompact&&!fullInk
     var onFloatingGeometryChanged:()->Unit={}
@@ -251,15 +255,18 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         val targetHeight=systemHeight+if(custom)dp(barHeight)else 0
         if(accessory.layoutParams.height!=targetHeight)accessory.layoutParams=LayoutParams(-1,targetHeight)
         val actions=prefs.actionList("bottomActions",listOf("ime","hide"),6)
-        val signature="$custom:$actions:$theme:${prefs.texture()}:${prefs.bottomBarColor()}"
+        val touchpad=prefs.bottomTouchpad()
+        val signature="$custom:$actions:$touchpad:$theme:${prefs.texture()}:${prefs.bottomBarColor()}"
+        if(panel=="bottom_adjust")fitBottomAdjustment()
         if(signature==accessorySignature){for(i in 0 until accessory.childCount)accessory.getChildAt(i).invalidate();return}
         accessorySignature=signature;accessory.removeAllViews()
         if(!custom)return
         actions.forEachIndexed {i,id ->
-            if(actions.size==2 && i==1)accessory.addView(Space(context),LayoutParams(0,1,1f))
+            if(actions.size==2 && i==1)accessory.addView(if(touchpad)CursorTouchpad(this,true,action)else Space(context),LayoutParams(0,if(touchpad)-1 else 1,1f))
             val bar=ThemeContrast.readable(theme.muted,listOf(prefs.bottomBarColor().toLong() and 0xffffffffL),4.5)
-            accessory.addView(keyView(KeySpec(Layouts.actions[id].orEmpty(),id,icon=id),theme.copy(label=bar,muted=bar)).apply {accessoryIcon=true},LayoutParams(if(actions.size==2)dp(54)else 0,-1,if(actions.size==2)0f else 1f))
+            accessory.addView(keyView(KeySpec(Layouts.actions[id].orEmpty(),id,icon=id),theme.copy(label=bar,muted=bar)).apply {accessoryIcon=true},LayoutParams(if(actions.size==2||touchpad)dp(54)else 0,-1,if(actions.size==2||touchpad)0f else 1f))
         }
+        if(touchpad&&actions.size==1)accessory.addView(CursorTouchpad(this,true,action),LayoutParams(0,-1,1f))
     }
     fun keyboard(mode:InputMode,shift:Boolean=false,enter:String="完成") {
         val animate=panel in setOf("clipboard","clipboard_actions","emoji","symbols","assistant","capture","toolbar","bottom_adjust","menu")
@@ -273,7 +280,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         val height=keyboardHeight()
         animateHeights(listOf(body to dp(height)),animate)
         if(mode==InputMode.ZH26){
-            val area=GlobalInkArea(context,prefs,feedback,{onGlobalInkStarted(it)},{ink,strokes->onGlobalInkStrokes(ink,strokes)})
+            val area=GlobalInkArea(context,prefs,feedback,{onGlobalInkStarted(it)},{ink,strokes->onGlobalInkStrokes(ink,strokes)}).apply {onCharacterComplete={onGlobalInkFinished(it)}}
             area.addView(rows,FrameLayout.LayoutParams(-1,-1));body.addView(area,FrameLayout.LayoutParams(-1,-1));globalInk=area
         }else body.addView(rows,FrameLayout.LayoutParams(-1,-1))
         canvas=rows
@@ -403,6 +410,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         if(toolbarRow==null||signature!=toolbarSignature){
             toolbarSignature=signature;toolbarRow=LinearLayout(context).apply {items.forEach {id->addView(keyView(KeySpec("",id,icon=id)),LayoutParams(0,-1,1f))}}
         }
+        updateAvailability(toolbarRow!!)
         mountSlot(toolbarRow!!)
     }
     private fun candidates(value:EngineFrame) {
@@ -616,7 +624,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         val left=LinearLayout(context).apply {orientation=VERTICAL};row.addView(left,LayoutParams(dp(56),-1))
         listOf("全选" to "select_all","复制" to "copy","粘贴" to "paste","剪切" to "cut").forEach {(label,id)->left.addView(actionKey(label,id),LayoutParams(-1,0,1f))}
         if(prefs.flag("editTouchpad",false)){
-            val pad=CursorTouchpad(this,action);row.addView(pad,LayoutParams(0,-1,1f));selectionButton=null
+            val pad=CursorTouchpad(this,action=action);row.addView(pad,LayoutParams(0,-1,1f));selectionButton=null
         }else{
             val pad=EditorDirectionPad(this,action);row.addView(pad,LayoutParams(0,-1,1f));selectionButton=pad.selection;updateSelection(selecting)
         }
@@ -626,9 +634,20 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     fun updateSelection(selected:Boolean){selectionButton?.apply {text=if(selected)"选中"else"选择";isSelected=selected;setTextColor(if(selected)theme.accent2.toInt()else theme.label.toInt());contentDescription=if(selected)"选择模式已开启"else"选择模式已关闭"}}
     /** The preview is the real accessory row, kept below the scrollable slider controls. */
     fun adjustBottomToolbar(){
-        prefs.put("bottomMode","accessory");renderAccessory()
+        val modeReady=prefs.setGesturePreference("bottomMode","accessory");renderAccessory()
         val box=panel("底部工具栏","bottom_adjust",keyboardHeight()+32)
         val scroll=ScrollView(context);val controls=LinearLayout(context).apply {orientation=VERTICAL};scroll.addView(controls);box.addView(scroll,LayoutParams(-1,0,1f))
+        controls.addView(label("触摸板位置",14f),LayoutParams(-1,dp(32)))
+        val locations=LinearLayout(context)
+        listOf("space" to "空格键","bottom" to "底栏中央").forEach {(id,title)->
+            locations.addView(button(title){chooseTouchpadLocation(id)}.apply {
+                textSize=14f;isSelected=prefs.flag("spaceTouchpad",true)&&prefs.text("touchpadLocation","space")==id
+                setTextColor(if(isSelected)theme.accent.toInt()else theme.muted.toInt())
+                setCompoundDrawables(LucideIcons.drawable(context,if(id=="space")"space"else"edit",currentTextColor,dp(16)),null,null,null);compoundDrawablePadding=dp(6)
+                if(isSelected)surface(this,6)
+            },LayoutParams(0,dp(42),1f))
+        };controls.addView(locations,LayoutParams(-1,dp(42)))
+        controls.addView(label("滑动微调，移至外圈持续移动。底栏按住 0.4 秒后滑动选择文字。",12f).apply {setTextColor(theme.muted.toInt())},LayoutParams(-1,dp(50)))
         listOf(Triple("bottomMargin","左右边距",0..64),Triple("bottomIconSize","图标大小",18..38),Triple("bottomHeight","底栏高度",42..96)).forEach {(key,title,range)->
             val fallback=when(key){"bottomMargin"->16;"bottomIconSize"->28;else->54}
             val label=label("$title · ${prefs.number(key,fallback)} dp",14f);controls.addView(label,LayoutParams(-1,dp(30)))
@@ -642,6 +661,33 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
             },LayoutParams(-1,dp(42)))
         }
         box.addView(button("恢复默认"){prefs.put("bottomMargin",16);prefs.put("bottomIconSize",28);prefs.put("bottomHeight",54);adjustBottomToolbar()},LayoutParams(-1,dp(40)))
+        fitBottomAdjustment()
+        if(!modeReady)confirmChange("关闭底栏触摸板？","当前底栏设置包含中间工具。继续调整将关闭底栏触摸板，保留这些工具。","关闭触摸板并继续"){
+            prefs.setGesturePreference("bottomMode","accessory",true);adjustBottomToolbar()
+        }
+    }
+    private fun fitBottomAdjustment(){
+        val available=(resources.displayMetrics.heightPixels/d).toInt()-106-(accessory.layoutParams.height/d).toInt()
+        val height=dp(minOf(keyboardHeight()+32,available.coerceAtLeast(140)))
+        if(body.layoutParams.height!=height)animateHeights(listOf(body to height),false)
+    }
+    private fun chooseTouchpadLocation(location:String){
+        if(prefs.setGesturePreference("touchpadLocation",location)){adjustBottomToolbar();return}
+        confirmChange("启用底栏触摸板？","底栏中央需要留空。继续将移除中间工具，保留左右两端按钮。","移除中间工具并启用"){
+            prefs.setGesturePreference("touchpadLocation",location,true);adjustBottomToolbar()
+        }
+    }
+    /** A native modal inside the IME window retains its token and blocks the controls behind it. */
+    private fun confirmChange(title:String,message:String,confirm:String,accepted:()->Unit){
+        val modal=FrameLayout(context).apply {setBackgroundColor(0x66000000);isClickable=true;isFocusable=true;tag="gesture_confirmation";accessibilityPaneTitle=title}
+        val card=LinearLayout(context).apply {orientation=VERTICAL;setPadding(dp(14),dp(12),dp(14),dp(12));background=GradientDrawable().apply {cornerRadius=dp(12).toFloat();setColor(theme.canvas.toInt())}}
+        card.addView(label(title,17f).apply {setCompoundDrawables(LucideIcons.drawable(context,"edit",theme.accent.toInt(),dp(19)),null,null,null);compoundDrawablePadding=dp(8);isAccessibilityHeading=true},LayoutParams(-1,dp(40)))
+        card.addView(label(message,13f).apply {setTextColor(theme.muted.toInt());setPadding(dp(12),dp(6),dp(12),dp(8))},LayoutParams(-1,-2))
+        val buttons=LinearLayout(context)
+        buttons.addView(button("取消"){body.removeView(modal)},LayoutParams(0,dp(44),1f))
+        buttons.addView(button(confirm){body.removeView(modal);accepted()}.apply {textSize=13f;setTextColor(theme.accent.toInt())},LayoutParams(0,dp(44),2f));card.addView(buttons)
+        modal.addView(card,FrameLayout.LayoutParams(-1,-2,Gravity.CENTER).apply {leftMargin=dp(12);rightMargin=dp(12)})
+        body.addView(modal,FrameLayout.LayoutParams(-1,-1));modal.requestFocus()
     }
     fun inkToolbar(){candidateSlot={toolbar()};renderCandidateSlot()}
     fun actionKey(label:String,id:String,icon:String="")=keyView(KeySpec(label,id,icon=icon))

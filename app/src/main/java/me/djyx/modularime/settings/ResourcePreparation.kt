@@ -46,6 +46,7 @@ object ResourcePreparation {
     private var app: Context? = null
     private var catalog: ResourceCatalog? = null
     private var checking = false
+    private var preparedDictionaryRevision = ""
     private var current = ""
     private var lastProgressAt = 0L
     private var waitingInk = false
@@ -77,8 +78,9 @@ object ResourcePreparation {
         }
         return JSONObject().put("phase", phase).put("rime", rime).put("grammar", grammar).put("speech", speech)
             .put("error", error).put("failedStage", failedStage).put("running", running).put("consented", consented)
-            .put("canFinish", rime).put("current", current).put("bytesDownloaded", downloaded).put("bytesTotal", total)
-            .put("percent", if (total > 0) ((downloaded * 100) / total).toInt() else -1)
+            .put("canFinish", allReady(languages)).put("allReady", allReady(languages)).put("current", current).put("bytesDownloaded", downloaded).put("bytesTotal", total)
+            .put("percent", if (allReady(languages)) 100 else if (total > 0) ((downloaded * 100) / total).toInt().coerceAtMost(99) else -1)
+            .put("indeterminate", phase == "ink" && !allReady(languages))
             .put("source", if (phase == "waiting_wifi") "等待 Wi-Fi，已保留下载断点" else if (phase == "ink") "Google ML Kit 官方模型服务 · 无兼容镜像" else active?.source.orEmpty())
             .put("wifiOnly", app?.let { ResourceNetworkPolicy.wifiOnly(it) } ?: true)
             .put("tasks", entries)
@@ -87,8 +89,9 @@ object ResourcePreparation {
     fun inkJson(): JSONObject = JSONObject(inkReady.toMap())
     fun downloadsJson(): JSONArray = JSONArray(inkDownloading.toList())
     fun inkErrorsJson(): JSONObject = JSONObject(inkErrors.toMap())
-    /** Basic typing must not wait for optional grammar, speech, or Google model availability. */
-    fun allReady(@Suppress("UNUSED_PARAMETER") requiredInk: Collection<String>): Boolean = rime
+    /** Setup prepares the complete supported bundle; existing basic typing remains available. */
+    fun allReady(@Suppress("UNUSED_PARAMETER") requiredInk: Collection<String>): Boolean =
+        rime && grammar && speech && languages.all { inkReady[it] == true }
     private fun changed() { listeners.toList().forEach { it() } }
     private fun post(action: () -> Unit) { main.post(action) }
     private fun initialize(context: Context): ResourceCatalog {
@@ -109,7 +112,7 @@ object ResourcePreparation {
             val outcome = runCatching { checkLocal(context.applicationContext, resources) }
             post {
                 checking = false
-                if (!running) phase = if (outcome.isFailure) "error" else if (rime && grammar && speech) "ready" else if (preferences(context).getBoolean("paused", false)) "paused" else "idle"
+                if (!running) phase = if (outcome.isFailure) "error" else if (allReady(languages)) "ready" else if (preferences(context).getBoolean("paused", false)) "paused" else "idle"
                 if (outcome.isFailure) { error = "本地资源校验未完成，请检查空间后重试。"; failedStage = "local" }
                 changed()
             }
@@ -130,12 +133,21 @@ object ResourcePreparation {
     }
 
     private fun prepareDictionary(context: Context) {
+        // Validate installed files off the UI/decoding queues; do not create four probe
+        // sessions every time settings resumes with the identical verified resource set.
+        RimeResources.install(context)
+        val revision = RimeResources.installedRevision
+        if (revision.isNotEmpty() && revision == preparedDictionaryRevision && rime) {
+            post { grammar = RimeResources.grammarReady; changed() }
+            return
+        }
         val latch = CountDownLatch(1)
         var result: Result<Unit>? = null
         val engine = RimeEngine(context)
         engine.prepare { outcome -> result = outcome; engine.close(); latch.countDown() }
         check(latch.await(180, TimeUnit.SECONDS)) { "词库初始化超时，请重试" }
         checkNotNull(result).getOrThrow()
+        preparedDictionaryRevision = revision
         post { rime = true; grammar = RimeResources.grammarReady; changed() }
     }
     private fun prepareSpeech(context: Context) {
@@ -152,6 +164,8 @@ object ResourcePreparation {
     /** Call only from an explicit user download/retry/continue action. Separate from AI consent. */
     fun start(context: Context) {
         initialize(context)
+        AppPrefs(context).raw.edit().putBoolean("downloadWifi", false)
+            .putString("settingsRequiredInk", languages.joinToString(",")).apply()
         if (running) return
         preferences(context).edit().putBoolean("consent-v1", true).putBoolean("paused", false).commit()
         consented = true; error = ""; failedStage = ""
@@ -245,9 +259,8 @@ object ResourcePreparation {
                 post {
                     if (!cancelled.get()) {
                         phase = "ink"; changed()
-                        val selected = AppPrefs(context).text("settingsRequiredInk", "zh-Hans,en-US").split(',').filter { it in languages }
                         waitingInk = true; queueFailures = failures.toList()
-                        selected.forEach { downloadInk(it) }
+                        languages.forEach { downloadInk(it) }
                         finishInkQueue()
                     } else { running = false; phase = "paused"; changed() }
                 }
@@ -265,6 +278,7 @@ object ResourcePreparation {
                 if (ticket == inkGeneration[language] && language !in inkDownloading) {
                     inkReady[language] = ready
                     if (ready) inkErrors.remove(language)
+                    if (!running && !checking && allReady(languages)) phase = "ready"
                     changed()
                 }
             }

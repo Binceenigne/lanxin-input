@@ -71,11 +71,11 @@ class InteractionRefreshTest {
         views(root).filterIsInstance<TextView>().single {it.text=="选择"}.performClick();assertEquals("select",actions.last())
         root.editPad(true);assertSame(layout,body.getChildAt(0));assertEquals(1,views(root).filterIsInstance<TextView>().count {it.text=="选中"})
     }
-    @Test fun aiTabsAndFooterUseOfficialIconsAndReadyCardsStayInPlace()=root {root,actions->
+    @Test fun aiTabsKeepOfficialIconsTextFooterAndReadyCardsStayInPlace()=root {root,actions->
         val panel=AiPanel(root,"reply",{},actions::add);layout(root)
         val header=views(root.getChildAt(1)).filterIsInstance<TextView>()
         assertEquals(listOf("回复","写作","润色","翻译"),header.map {it.text.toString()});assertTrue(header.all {it.compoundDrawables[0]!=null})
-        for(label in listOf("截屏回复","默认动作","设置","停止"))assertNotNull(views(root.getChildAt(2)).filterIsInstance<TextView>().single {it.text==label}.compoundDrawables[0])
+        for(label in listOf("截屏回复","默认动作","设置","停止"))assertTrue(views(root.getChildAt(2)).filterIsInstance<TextView>().single {it.text==label}.compoundDrawables.all {it==null})
         panel.prepare(1){};panel.result(0,"第一段",false)
         val card=views(root).filterIsInstance<TextView>().single {it.text=="第一段"};panel.result(0,"第一段正文",true)
         assertSame(card,views(root).filterIsInstance<TextView>().single {it.text=="第一段正文"});assertTrue(card.isEnabled)

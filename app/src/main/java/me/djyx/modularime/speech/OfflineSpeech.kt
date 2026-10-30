@@ -24,6 +24,11 @@ import kotlin.math.sqrt
 /** ONNX operations share one queue. Audio and results never touch disk/logs. */
 object SpeechModel {
     val worker=Executors.newSingleThreadExecutor {Thread(it,"ime-onnx")}
+    private val main=Handler(Looper.getMainLooper())
+    private val listeners=java.util.concurrent.CopyOnWriteArraySet<()->Unit>()
+    fun listen(listener:()->Unit){listeners.add(listener)}
+    fun remove(listener:()->Unit){listeners.remove(listener)}
+    private fun publishReady(value:Boolean){if(ready==value)return;ready=value;main.post {listeners.forEach {it()}}}
     private var recognizer:OfflineRecognizer?=null
     private var activeLanguage=""
     private var verifiedDir:File?=null
@@ -51,11 +56,11 @@ object SpeechModel {
             }
         }
         verifiedDir=dir
-        ready=false;recognizer?.release();recognizer=null
+        publishReady(false);recognizer?.release();recognizer=null
         recognizer=OfflineRecognizer(config=OfflineRecognizerConfig(modelConfig=OfflineModelConfig(
             senseVoice=OfflineSenseVoiceModelConfig(model=File(dir,"model.int8.onnx").path,language=requested,useInverseTextNormalization=true),
             tokens=File(dir,"tokens.txt").path,numThreads=2,debug=false,provider="cpu")))
-        activeLanguage=requested;ready=true
+        activeLanguage=requested;publishReady(true)
     }
     /** Real model entry point, also exercised with official audio fixtures on device. */
     fun recognize(context:Context,samples:FloatArray,language:String="auto"):String{

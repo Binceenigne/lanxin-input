@@ -25,6 +25,7 @@ class InkCanvas(context:Context,private val color:Int,private val begin:()->Unit
     private var drawing:Stroke?=null
     private var nextCharacter=false
     val hasPreview:Boolean get()=nextCharacter
+    val isDrawing:Boolean get()=active>=0
     init{contentDescription="手写区域";isFocusable=true}
     fun stageNext(){nextCharacter=true}
     /** Visual tails may outlive a committed character; recognition and undo data cannot. */

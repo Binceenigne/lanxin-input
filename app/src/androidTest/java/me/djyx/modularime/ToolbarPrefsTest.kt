@@ -40,4 +40,26 @@ class ToolbarPrefsTest {
         prefs.put("toolbar","menu,clipboard,clipboard,hide")
         assertEquals(listOf("menu","clipboard","hide"),prefs.toolbarItems())
     }
+    @Test fun touchpadConflictsRequireConfirmationAndApplyAtomically()=isolated {context->
+        val prefs=AppPrefs(context);prefs.put("bottomActions","ime,clipboard,emoji,hide")
+        assertEquals("center_tools",prefs.gestureConflict("touchpadLocation","bottom"))
+        assertFalse(prefs.setGesturePreference("touchpadLocation","bottom"))
+        assertEquals("system",prefs.text("bottomMode","system"));assertEquals("space",prefs.text("touchpadLocation","space"))
+        assertEquals("ime,clipboard,emoji,hide",prefs.text("bottomActions"))
+        assertTrue(prefs.setGesturePreference("touchpadLocation","bottom",true))
+        assertEquals("ime,hide",prefs.text("bottomActions"));assertTrue(prefs.bottomTouchpad());assertFalse(prefs.spaceTouchpad())
+        assertFalse(prefs.setGesturePreference("bottomActions","ime,clipboard,hide"))
+        assertEquals("ime,hide",prefs.text("bottomActions"));assertTrue(prefs.bottomTouchpad())
+        assertTrue(prefs.setGesturePreference("bottomActions","ime,clipboard,hide",true))
+        assertFalse(prefs.flag("spaceTouchpad",true));assertEquals("ime,clipboard,hide",prefs.text("bottomActions"))
+        assertFalse(prefs.setGesturePreference("spaceTouchpad",true))
+        assertTrue(prefs.setGesturePreference("spaceTouchpad",true,true));assertTrue(prefs.bottomTouchpad())
+        assertTrue(prefs.setGesturePreference("touchpadLocation","space"));assertTrue(prefs.spaceTouchpad());assertFalse(prefs.bottomTouchpad())
+    }
+    @Test fun conflictingRestoredPreferencesCannotCoverToolsAndLocationSurvivesBundle()=isolated {context->
+        val prefs=AppPrefs(context)
+        prefs.raw.edit().putBoolean("spaceTouchpad",true).putString("touchpadLocation","bottom").putString("bottomMode","accessory").putString("bottomActions","ime,clipboard,hide").commit()
+        assertFalse(prefs.bottomTouchpad());assertFalse(prefs.spaceTouchpad())
+        assertEquals("bottom",me.djyx.modularime.data.PreferenceBundle.snapshot(context,setOf("settings")).sections.getValue("settings").getString("touchpadLocation"))
+    }
 }

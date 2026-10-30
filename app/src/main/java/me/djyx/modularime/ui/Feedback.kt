@@ -57,21 +57,23 @@ class Feedback(private val context:Context,private val prefs:AppPrefs) {
     fun tap(view:View,kind:String="key") {
         val now=SystemClock.uptimeMillis();if(now-last<22)return;last=now
         val quiet=audio.ringerMode!=AudioManager.RINGER_MODE_NORMAL || notifications.currentInterruptionFilter!=NotificationManager.INTERRUPTION_FILTER_ALL
-        val always=prefs.text("vibrationPolicy","follow_dnd")=="always"
-        val dnd=notifications.currentInterruptionFilter!=NotificationManager.INTERRUPTION_FILTER_ALL
-        if(prefs.flag("haptic",true) && (always || !dnd)) {
-            val duration=prefs.number("vibrationMs",0).coerceIn(0,40)
-            val strength=when(kind){"ai_charge_1"->.35f;"ai_charge_2"->.65f;"ai_trigger"->1.3f;else->1f}
-            // Sonification usage is subject to DND; accessibility usage is an explicit user's override.
-            // Android/OEM battery and hardware policy can still suppress vibration.
-            if(vibrator.hasVibrator())vibrator.vibrate(VibrationEffect.createOneShot((if(duration==0)8 else duration).toLong(),if(vibrator.hasAmplitudeControl())(prefs.number("amplitude",80)*strength).toInt().coerceIn(1,255)else VibrationEffect.DEFAULT_AMPLITUDE),
-                AudioAttributes.Builder().setUsage(if(always)AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY else AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).build())
-        }
+        vibrate(when(kind){"ai_charge_1"->.35f;"ai_charge_2"->.65f;"ai_trigger"->1.3f;else->1f})
         if(prefs.flag("sound") && !quiet) {
             val volume=prefs.number("volume",25).coerceIn(0,100)/100f
             if(loaded)pool?.play(soundId,volume,volume,1,0,1f)
             else if(Settings.System.getInt(context.contentResolver,Settings.System.SOUND_EFFECTS_ENABLED,0)!=0)audio.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD,volume)
         }
+    }
+    /** Gesture boundary acknowledgement never plays key audio. */
+    fun lightHaptic(){vibrate(.35f,true)}
+    private fun vibrate(strength:Float,light:Boolean=false){
+        val always=prefs.text("vibrationPolicy","follow_dnd")=="always"
+        val dnd=notifications.currentInterruptionFilter!=NotificationManager.INTERRUPTION_FILTER_ALL
+        if(!prefs.flag("haptic",true)||!always&&dnd||!vibrator.hasVibrator())return
+        val configured=prefs.number("vibrationMs",0).coerceIn(0,40)
+        val duration=if(light)minOf(if(configured==0)6 else configured,6)else if(configured==0)8 else configured
+        vibrator.vibrate(VibrationEffect.createOneShot(duration.toLong(),if(vibrator.hasAmplitudeControl())(prefs.number("amplitude",80)*strength).toInt().coerceIn(1,255)else VibrationEffect.DEFAULT_AMPLITUDE),
+            AudioAttributes.Builder().setUsage(if(always)AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY else AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).build())
     }
     fun close(){pool?.release();pool=null}
 }

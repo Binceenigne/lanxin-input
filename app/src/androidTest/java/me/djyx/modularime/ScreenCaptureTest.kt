@@ -21,6 +21,64 @@ import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class ScreenCaptureTest {
+    @Test fun permissionPromptCannotStartASecondCollapseBeforeItReturnsFocus() {
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val token=ScreenCaptureBroker.begin(NoActivityContext(instrumentation.targetContext),allowAccessibility=false){}
+            try {
+                assertFalse(ScreenCaptureBroker.readyForLayout(token))
+                ScreenCaptureBroker.attachService(token,{},{})
+                assertFalse(ScreenCaptureBroker.readyForLayout(token))
+                ScreenCaptureBroker.permissionGranted(token)
+                assertFalse("The consent Activity still owns focus",ScreenCaptureBroker.readyForLayout(token))
+                ScreenCaptureBroker.activityFinished(token)
+                assertTrue(ScreenCaptureBroker.readyForLayout(token))
+                ScreenCaptureBroker.cancel()
+                assertFalse(ScreenCaptureBroker.readyForLayout(token))
+            }finally{ScreenCaptureBroker.cancel()}
+        }
+    }
+
+    @Test fun permissionCompletionResumesAnExistingImeWithoutWindowRestart() {
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        val resumed=CountDownLatch(1)
+        val captured=CountDownLatch(1)
+        var token=-1L
+        var starts=0
+        instrumentation.runOnMainSync {
+            token=ScreenCaptureBroker.begin(NoActivityContext(instrumentation.targetContext),allowAccessibility=false,onReady={
+                resumed.countDown()
+                val revision=ScreenCaptureBroker.beginLayout(token)
+                if(revision!=null){
+                    assertTrue(ScreenCaptureBroker.layoutReady(token,revision,42))
+                    assertTrue(ScreenCaptureBroker.consumeWhenReady(token))
+                }
+            }){}
+            ScreenCaptureBroker.attachService(token,{starts++;captured.countDown()},{})
+            ScreenCaptureBroker.permissionGranted(token)
+            assertEquals(1L,resumed.count)
+            ScreenCaptureBroker.activityFinished(token)
+        }
+        try {
+            assertTrue(resumed.await(2,TimeUnit.SECONDS))
+            assertTrue(captured.await(2,TimeUnit.SECONDS))
+            instrumentation.runOnMainSync {assertEquals(1,starts)}
+        }finally{instrumentation.runOnMainSync {ScreenCaptureBroker.cancel()}}
+    }
+
+    @Test fun cancelledPermissionResumeCannotWakeAnotherEditor() {
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        var resumes=0
+        instrumentation.runOnMainSync {
+            val token=ScreenCaptureBroker.begin(NoActivityContext(instrumentation.targetContext),allowAccessibility=false,onReady={resumes++}){}
+            ScreenCaptureBroker.permissionGranted(token)
+            ScreenCaptureBroker.activityFinished(token)
+            ScreenCaptureBroker.cancel()
+        }
+        instrumentation.waitForIdleSync()
+        assertEquals(0,resumes)
+    }
+
     @Test fun cropExcludesKeyboardAndJpegRespectsBounds() {
         val source = Bitmap.createBitmap(1440, 3200, Bitmap.Config.ARGB_8888)
         source.eraseColor(Color.WHITE)

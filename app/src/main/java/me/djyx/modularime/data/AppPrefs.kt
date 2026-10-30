@@ -32,6 +32,43 @@ class AppPrefs(val context:Context) {
     fun toolbarItems():List<String> = ToolbarConfig.normalize(raw.getString("toolbar",null))
     fun actionList(key:String,default:List<String>,max:Int=8):List<String> = if(key=="toolbar")toolbarItems()else text(key,default.joinToString(","))
         .split(',').map {it.trim()}.filter {it in Layouts.actions}.let {if(key=="bottomActions")it else it.distinct()}.take(max).ifEmpty {default}
+    fun spaceTouchpad()=flag("spaceTouchpad",true)&&text("touchpadLocation","space")!="bottom"
+    /** Conflicting imported or partially updated preferences must never cover center tools. */
+    fun bottomTouchpad()=flag("spaceTouchpad",true)&&text("touchpadLocation","space")=="bottom"&&
+        text("bottomMode","system")=="accessory"&&actionList("bottomActions",listOf("ime","hide"),6).size<=2
+    fun gestureConflict(key:String,value:Any):String? {
+        if(key=="bottomMode"&&value=="system")return null
+        val enabled=if(key=="spaceTouchpad")value as Boolean else if(key=="touchpadLocation")true else flag("spaceTouchpad",true)
+        val location=if(key=="touchpadLocation")value as String else text("touchpadLocation","space")
+        val actions=if(key=="bottomActions")(value as String).split(',')else actionList("bottomActions",listOf("ime","hide"),6)
+        if(!enabled||location!="bottom"||actions.size<=2)return null
+        return if(key in setOf("spaceTouchpad","touchpadLocation"))"center_tools"else"bottom_touchpad"
+    }
+    /** The native settings bridge and IME use the same explicit, atomic conflict resolution. */
+    fun setGesturePreference(key:String,value:Any,confirmed:Boolean=false):Boolean {
+        when(key){
+            "spaceTouchpad"->require(value is Boolean)
+            "touchpadLocation"->require(value is String&&value in setOf("space","bottom"))
+            "bottomMode"->require(value is String&&value in setOf("system","accessory"))
+            "bottomActions"->{require(value is String);val items=value.split(',');require(items.size in 1..6&&items.all {it in Layouts.actions})}
+            else->error("Unsupported gesture preference")
+        }
+        val conflict=gestureConflict(key,value)
+        if(conflict!=null&&!confirmed)return false
+        val edit=raw.edit()
+        if(value is Boolean)edit.putBoolean(key,value)else edit.putString(key,value as String)
+        if(key=="touchpadLocation")edit.putBoolean("spaceTouchpad",true)
+        if(key in setOf("touchpadLocation","spaceTouchpad")&&
+            (if(key=="touchpadLocation")value=="bottom"else value==true&&text("touchpadLocation","space")=="bottom")){
+            edit.putString("bottomMode","accessory")
+            if(conflict=="center_tools"){
+                val actions=actionList("bottomActions",listOf("ime","hide"),6)
+                edit.putString("bottomActions",listOf(actions.first(),actions.last()).joinToString(","))
+            }
+        }
+        if(conflict=="bottom_touchpad")edit.putBoolean("spaceTouchpad",false)
+        edit.apply();return true
+    }
     fun theme():ThemeTokens {
         val dark=(context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES
         val customThemes=AppearancePreferences.customThemes(text("customThemes","[]"))

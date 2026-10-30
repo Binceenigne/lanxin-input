@@ -8,6 +8,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import me.djyx.modularime.core.*
@@ -24,6 +25,7 @@ import java.util.UUID
 class ShortcutGestureTest {
     private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
     private fun ui(block:()->Unit)=instrumentation.runOnMainSync {block()}
+    private fun views(view:View):List<View> = listOf(view)+if(view is ViewGroup)(0 until view.childCount).flatMap {views(view.getChildAt(it))}else emptyList()
     private inner class Fixture(val context:Context) {
         val prefs=AppPrefs(context).apply {put("animations",false);put("haptic",false);put("sound",false);put("backgroundEnabled",false)}
         val actions=mutableListOf<String>()
@@ -73,10 +75,10 @@ class ShortcutGestureTest {
         lateinit var f:Fixture;ui {f=Fixture(context)}
         try {test(f)}finally{ui {f.close()};names.forEach {base.deleteSharedPreferences(it)};check(directory.canonicalFile.parentFile==base.cacheDir.canonicalFile);directory.deleteRecursively()}
     }
-    @Test fun heldSpaceWaitsASecondAndReleasesToFinishWithoutInsertingSpace()=fixture {f->
+    @Test fun heldSpaceStartsAfter400msAndReleasesWithoutInsertingSpace()=fixture {f->
         lateinit var key:KeyView;ui {key=f.key("space");f.event(key,MotionEvent.ACTION_DOWN,60f,40f,0)}
-        SystemClock.sleep(600);ui {assertFalse(f.actions.contains("hold_voice_start"))}
-        SystemClock.sleep(500);ui {
+        SystemClock.sleep(250);ui {assertFalse(f.actions.contains("hold_voice_start"))}
+        SystemClock.sleep(260);ui {
             assertEquals(listOf("hold_voice_start"),f.actions)
             f.event(key,MotionEvent.ACTION_UP,60f,40f,1120)
             assertEquals(listOf("hold_voice_start","hold_voice_end"),f.actions)
@@ -101,7 +103,7 @@ class ShortcutGestureTest {
             assertFalse("hold_voice_start" in f.actions);f.event(key,MotionEvent.ACTION_UP,90f,85f,1200);assertEquals("cursor_end",f.actions.last())
             f.actions.clear();f.event(key,MotionEvent.ACTION_DOWN,30f,30f,1400);f.event(key,MotionEvent.ACTION_UP,30f,30f,1430)
             f.event(key,MotionEvent.ACTION_DOWN,30f,30f,1500);f.event(key,MotionEvent.ACTION_MOVE,90f,30f,1530);f.event(key,MotionEvent.ACTION_UP,90f,30f,1550)
-            assertEquals("space",f.actions.first());assertTrue("cursor_select_begin" in f.actions);assertEquals("cursor_end",f.actions.last())
+            assertTrue(f.actions.first().startsWith("space_tap:"));assertTrue(f.actions.any {it.startsWith("cursor_space_select_begin:")});assertEquals("cursor_end",f.actions.last())
         }
     }
     @Test fun disabledTouchpadStillCancelsARecordingHoldWhenTheFingerDrags()=fixture {f->
@@ -147,4 +149,120 @@ class ShortcutGestureTest {
         f.pointers(pad,MotionEvent.ACTION_UP,intArrayOf(1),90)
         assertEquals(listOf("cursor_begin","cursor_end"),f.actions)
     }}
+    @Test fun spaceOnlyRepeatsInOuterZoneAndCenterStopsItsTimer()=fixture {f->
+        lateinit var key:KeyView;var count=0
+        ui {key=f.key("space");f.event(key,MotionEvent.ACTION_DOWN,60f,40f,0);f.event(key,MotionEvent.ACTION_MOVE,90f,40f,80);count=f.actions.size}
+        SystemClock.sleep(310);ui {
+            assertEquals("A medium stationary displacement repeated",count,f.actions.size)
+            f.event(key,MotionEvent.ACTION_MOVE,150f,40f,450);count=f.actions.count {it=="cursor_right"}
+        }
+        SystemClock.sleep(310);ui {
+            assertTrue("Outer-zone stationary finger did not repeat",f.actions.count {it=="cursor_right"}>=count+2)
+            f.event(key,MotionEvent.ACTION_MOVE,60f,40f,800);count=f.actions.size
+        }
+        SystemClock.sleep(210);ui {
+            assertEquals(count,f.actions.size);assertFalse("hold_voice_start" in f.actions)
+            f.event(key,MotionEvent.ACTION_UP,60f,40f,1100);assertEquals("cursor_end",f.actions.last());count=f.actions.size
+        }
+        SystemClock.sleep(150);ui {assertEquals(count,f.actions.size)}
+    }
+    @Test fun editorOuterZoneRepeatsAwayFromEdgesAndCancelStopsItsTimer()=fixture {f->
+        lateinit var pad:CursorTouchpad;var count=0
+        ui {
+            pad=CursorTouchpad(f.root){f.actions.add(it)}
+            pad.measure(View.MeasureSpec.makeMeasureSpec(f.dp(300),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(f.dp(180),View.MeasureSpec.EXACTLY));pad.layout(0,0,pad.measuredWidth,pad.measuredHeight)
+            f.event(pad,MotionEvent.ACTION_DOWN,150f,90f,0);f.event(pad,MotionEvent.ACTION_MOVE,185f,90f,80);count=f.actions.size
+        }
+        SystemClock.sleep(310);ui {
+            assertEquals("A medium drag started joystick repeat",count,f.actions.size)
+            f.event(pad,MotionEvent.ACTION_MOVE,245f,90f,450);count=f.actions.count {it=="cursor_right"}
+        }
+        SystemClock.sleep(310);ui {
+            assertTrue("Outer displacement inside the pad did not repeat",f.actions.count {it=="cursor_right"}>=count+2)
+            f.event(pad,MotionEvent.ACTION_CANCEL,245f,90f,800);assertEquals("cursor_end",f.actions.last());count=f.actions.size
+        }
+        SystemClock.sleep(160);ui {assertEquals(count,f.actions.size)}
+    }
+    @Test fun completedGlobalPreviewRetiresBeforeNextTapAndReplaysQuickNextStroke()=fixture {f->ui {
+        var starts=0;var completions=0;var current:InkCanvas?=null
+        f.root.onGlobalInkStarted={starts++;current=it};val area=f.area()
+        f.root.onGlobalInkFinished={completions++;area.endInk()}
+        fun stroke(start:Long){f.event(area,MotionEvent.ACTION_DOWN,20f,25f,start);f.event(area,MotionEvent.ACTION_MOVE,70f,48f,start+90);f.event(area,MotionEvent.ACTION_UP,90f,60f,start+120)}
+        stroke(0);val first=current!!;first.stageNext()
+        f.event(area,MotionEvent.ACTION_DOWN,20f,25f,200);f.event(area,MotionEvent.ACTION_UP,20f,25f,240)
+        assertEquals(1,completions);assertTrue("A plain letter tap stayed trapped in ink","q" in f.actions);assertEquals(1,starts)
+        stroke(300);val second=current!!;second.stageNext();stroke(500)
+        assertEquals(2,completions);assertEquals(3,starts);assertNotSame(second,current)
+        assertEquals("The next stroke lost its original DOWN",20f,current!!.snapshot().single().first().x/f.context.resources.displayMetrics.density,.01f)
+    }}
+    @Test fun completedGlobalPreviewKeepsTheBackspaceUpRouteWhenDismissed()=fixture {f->ui {
+        var current:InkCanvas?=null;f.root.onGlobalInkStarted={current=it};val area=f.area()
+        f.event(area,MotionEvent.ACTION_DOWN,20f,25f,0);f.event(area,MotionEvent.ACTION_MOVE,70f,48f,90);f.event(area,MotionEvent.ACTION_UP,90f,60f,120);current!!.stageNext()
+        f.onAction={if(it=="backspace")area.endInk()}
+        val y=area.height/f.context.resources.displayMetrics.density*.62f
+        f.event(area,MotionEvent.ACTION_DOWN,380f,y,200);f.event(area,MotionEvent.ACTION_UP,380f,y,240)
+        assertEquals(listOf("backspace"),f.actions);assertEquals(1,area.childCount)
+    }}
+    @Test fun nativeBottomTouchpadRequiresVisibleConfirmationAndKeepsItsPreviewVisible()=fixture {f->ui {
+        f.prefs.put("bottomActions","ime,clipboard,hide");f.root.adjustBottomToolbar()
+        fun click(text:String){views(f.root).filterIsInstance<TextView>().single {it.text.toString()==text}.performClick()}
+        click("底栏中央")
+        assertNotNull(f.root.findViewWithTag<View>("gesture_confirmation"));assertEquals("ime,clipboard,hide",f.prefs.text("bottomActions"))
+        click("取消");assertNull(f.root.findViewWithTag<View>("gesture_confirmation"));assertFalse(f.prefs.bottomTouchpad())
+        click("底栏中央");click("移除中间工具并启用")
+        assertTrue(f.prefs.bottomTouchpad());assertEquals("ime,hide",f.prefs.text("bottomActions"))
+        f.prefs.put("bottomHeight",96);f.root.renderAccessory()
+        repeat(2){f.root.measure(View.MeasureSpec.makeMeasureSpec(f.dp(400),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(f.dp(900),View.MeasureSpec.AT_MOST));f.root.layout(0,0,f.root.measuredWidth,f.root.measuredHeight)}
+        val accessory=f.root.getChildAt(3)
+        assertEquals(View.VISIBLE,accessory.visibility);assertTrue(accessory.height>=f.dp(96));assertTrue(accessory.bottom<=f.root.height)
+        assertTrue(views(accessory).any {it is CursorTouchpad})
+    }}
+    @Test fun bottomHoldArmsSelectionAt400msThenMotionExtendsEndpoint()=fixture {f->
+        lateinit var pad:CursorTouchpad
+        ui {
+            pad=CursorTouchpad(f.root,true){f.actions.add(it)}
+            pad.measure(View.MeasureSpec.makeMeasureSpec(f.dp(300),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(f.dp(54),View.MeasureSpec.EXACTLY));pad.layout(0,0,pad.measuredWidth,pad.measuredHeight)
+            f.event(pad,MotionEvent.ACTION_DOWN,150f,27f,0)
+        }
+        SystemClock.sleep(250);ui {assertFalse("cursor_select_begin" in f.actions)}
+        SystemClock.sleep(240);ui {
+            assertEquals(listOf("cursor_begin","cursor_end","cursor_select_begin"),f.actions)
+            f.event(pad,MotionEvent.ACTION_MOVE,190f,27f,510)
+            assertTrue(f.actions.indexOf("cursor_right")>f.actions.indexOf("cursor_select_begin"))
+            f.event(pad,MotionEvent.ACTION_UP,190f,27f,530);assertEquals("cursor_end",f.actions.last())
+        }
+    }
+    @Test fun bottomPendingHoldIsCancelledBySmallMotionBoundsExitAndRelease()=fixture {f->
+        lateinit var pad:CursorTouchpad
+        ui {
+            pad=CursorTouchpad(f.root,true){f.actions.add(it)}
+            pad.measure(View.MeasureSpec.makeMeasureSpec(f.dp(300),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(f.dp(54),View.MeasureSpec.EXACTLY));pad.layout(0,0,pad.measuredWidth,pad.measuredHeight)
+            f.event(pad,MotionEvent.ACTION_DOWN,150f,27f,0);f.event(pad,MotionEvent.ACTION_MOVE,157f,27f,100)
+        }
+        SystemClock.sleep(450);ui {
+            assertFalse("cursor_select_begin" in f.actions);f.event(pad,MotionEvent.ACTION_UP,157f,27f,600);f.actions.clear()
+            f.event(pad,MotionEvent.ACTION_DOWN,2f,27f,1000);f.event(pad,MotionEvent.ACTION_MOVE,-1f,27f,1100)
+        }
+        SystemClock.sleep(450);ui {
+            assertFalse("cursor_select_begin" in f.actions);f.event(pad,MotionEvent.ACTION_UP,-1f,27f,1600);f.actions.clear()
+            f.event(pad,MotionEvent.ACTION_DOWN,150f,27f,2000);f.event(pad,MotionEvent.ACTION_UP,150f,27f,2050)
+        }
+        SystemClock.sleep(450);ui {assertFalse("cursor_select_begin" in f.actions)}
+    }
+    @Test fun compactVerticalOuterZoneIsReachableBeforeTheFingerLeavesItsSurface()=fixture {f->
+        lateinit var pad:CursorTouchpad;var count=0
+        ui {
+            pad=CursorTouchpad(f.root,true){f.actions.add(it)}
+            pad.measure(View.MeasureSpec.makeMeasureSpec(f.dp(180),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(f.dp(48),View.MeasureSpec.EXACTLY));pad.layout(0,0,pad.measuredWidth,pad.measuredHeight)
+            f.event(pad,MotionEvent.ACTION_DOWN,90f,24f,0);f.event(pad,MotionEvent.ACTION_MOVE,90f,36f,80);count=f.actions.size
+        }
+        SystemClock.sleep(250);ui {
+            assertEquals("Inner compact motion repeated",count,f.actions.size)
+            f.event(pad,MotionEvent.ACTION_MOVE,90f,42f,400);count=f.actions.count {it=="cursor_down"}
+        }
+        SystemClock.sleep(280);ui {
+            assertTrue("Compact vertical outer zone was unreachable",f.actions.count {it=="cursor_down"}>=count+2)
+            f.event(pad,MotionEvent.ACTION_CANCEL,90f,42f,750);assertEquals("cursor_end",f.actions.last())
+        }
+    }
 }

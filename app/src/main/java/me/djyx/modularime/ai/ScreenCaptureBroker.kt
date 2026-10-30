@@ -27,6 +27,7 @@ object ScreenCaptureBroker {
         val token: Long,
         val context: Context,
         var excludeBottomPx: Int,
+        val onReady: () -> Unit,
         val callback: (Result<ByteArray>) -> Unit,
     ) {
         var activity: WeakReference<Activity>? = null
@@ -49,11 +50,12 @@ object ScreenCaptureBroker {
         context: Context,
         excludeBottomPx: Int = 0,
         allowAccessibility: Boolean = true,
+        onReady: () -> Unit = {},
         onResult: (Result<ByteArray>) -> Unit,
     ): Long {
         requireMainThread()
         cancel()
-        val request = Pending(generation, context.applicationContext, excludeBottomPx.coerceAtLeast(0), onResult)
+        val request = Pending(generation, context.applicationContext, excludeBottomPx.coerceAtLeast(0), onReady, onResult)
         pending = request
         if (allowAccessibility && AccessibilityCaptureService.ready()) {
             request.permissionResolved = true
@@ -89,6 +91,14 @@ object ScreenCaptureBroker {
     fun isCapturing(token: Long): Boolean {
         requireMainThread()
         return pending?.let { it.token == token && it.started } == true
+    }
+
+    /** The permission window must finish taking focus before the IME prepares another layout. */
+    fun readyForLayout(token: Long): Boolean {
+        requireMainThread()
+        return pending?.let {
+            it.token == token && !it.started && it.permissionResolved && it.activityFinished && it.start != null
+        } == true
     }
 
     /**
@@ -178,6 +188,7 @@ object ScreenCaptureBroker {
         request.activityFinished = true
         request.finishedAt = SystemClock.uptimeMillis()
         maybeStart(request)
+        notifyReady(request)
     }
 
     internal fun attachService(token: Long, start: (Int) -> Unit, stop: () -> Unit): Boolean {
@@ -186,7 +197,17 @@ object ScreenCaptureBroker {
         request.start = start
         request.stop = stop
         maybeStart(request)
+        notifyReady(request)
         return true
+    }
+
+    private fun notifyReady(request: Pending) {
+        // Some OEMs keep the original IME window alive underneath consent and send
+        // no new onStartInputView. Resume explicitly, still revalidating editor/layout.
+        main.post {
+            if (pending === request && request.permissionResolved && request.activityFinished && !request.started)
+                request.onReady()
+        }
     }
 
     internal fun complete(token: Long, result: Result<ByteArray>) {

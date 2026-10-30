@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.MotionEvent
 import me.djyx.modularime.core.TouchpadMotion
+import me.djyx.modularime.core.TouchpadJoystick
 import me.djyx.modularime.data.AppPrefs
 import kotlin.math.abs
 
@@ -11,12 +12,22 @@ import kotlin.math.abs
 class KeyGestureRouter(private val key:KeyView,private val prefs:AppPrefs,private val feedback:Feedback,private val action:(String)->Unit) {
     private val handler=Handler(Looper.getMainLooper())
     private val d=key.resources.displayMetrics.density
-    private val motion=TouchpadMotion()
+    private val joystick=TouchpadJoystick()
     private var pointer=-1
-    private var startX=0f;private var startY=0f;private var x=0f;private var y=0f
+    private var startX=0f;private var startY=0f
     private var moved=false;private var voice=false;private var cancelVoice=false;private var swiped=false;private var repeated=false
     private var select=false;private var lastTap=-1000L;private var lastSwipe=-1000L
     private var cursorActive=false
+    private var cursorScheduled=false
+    private val cursorRepeat=object:Runnable{override fun run(){
+        cursorScheduled=false
+        if(pointer<0||!cursorActive||!joystick.displaced)return
+        dispatch(joystick.tick());scheduleCursor()
+    }}
+    private fun scheduleCursor(){
+        if(joystick.displaced&&!cursorScheduled){cursorScheduled=true;handler.postDelayed(cursorRepeat,joystick.repeatDelayMillis)}
+        else if(!joystick.displaced){handler.removeCallbacks(cursorRepeat);cursorScheduled=false}
+    }
     private val voiceHold=Runnable {
         if(pointer>=0&&!moved&&prefs.flag("spaceHoldVoice",true)){
             voice=true;feedback.tap(key,"flick");action("hold_voice_start")
@@ -31,11 +42,11 @@ class KeyGestureRouter(private val key:KeyView,private val prefs:AppPrefs,privat
         val space=key.spec.action=="space"
         when(e.actionMasked){
             MotionEvent.ACTION_DOWN->{
-                dispose();pointer=e.getPointerId(0);startX=e.x;startY=e.y;x=e.x;y=e.y
+                dispose();pointer=e.getPointerId(0);startX=e.x;startY=e.y
                 moved=false;voice=false;cancelVoice=false;swiped=false;repeated=false
                 select=space&&prefs.flag("spaceDoubleSwipeSelect",true)&&e.eventTime-lastTap in 1..320
-                motion.reset();key.gesturePressed(true);feedback.tap(key);key.parent?.requestDisallowInterceptTouchEvent(true)
-                if(space&&prefs.flag("spaceHoldVoice",true))handler.postDelayed(voiceHold,1000)
+                joystick.reset();joystick.geometry(key.width/d,key.height/d,startX/d,startY/d);key.gesturePressed(true);feedback.tap(key);key.parent?.requestDisallowInterceptTouchEvent(true)
+                if(space&&prefs.flag("spaceHoldVoice",true))handler.postDelayed(voiceHold,400)
                 if(!space)handler.postDelayed(repeat,360)
             }
             MotionEvent.ACTION_MOVE->{
@@ -44,11 +55,11 @@ class KeyGestureRouter(private val key:KeyView,private val prefs:AppPrefs,privat
                 if(voice){
                     val cancel=py-startY < -54*d
                     if(cancel!=cancelVoice){cancelVoice=cancel;feedback.tap(key,"flick");action(if(cancel)"hold_voice_cancel_on"else"hold_voice_cancel_off")}
-                }else if(space&&prefs.flag("spaceTouchpad",true)){
+                }else if(space&&prefs.spaceTouchpad()){
                     if(!moved&&(abs(px-startX)>12*d||abs(py-startY)>16*d)){
-                        moved=true;cursorActive=true;handler.removeCallbacks(voiceHold);action(if(select)"cursor_select_begin"else"cursor_begin");feedback.tap(key,"flick")
+                        moved=true;cursorActive=true;handler.removeCallbacks(voiceHold);action(if(select)"cursor_space_select_begin:$lastTap"else"cursor_begin")
                     }
-                    if(moved){val step=motion.move((px-x)/d,(py-y)/d);dispatch(step)}
+                    if(moved){val outer=joystick.displaced;val step=joystick.update((px-startX)/d,(py-startY)/d);if(outer!=joystick.displaced)feedback.lightHaptic();dispatch(step);scheduleCursor()}
                 }else if(space){
                     // Turning off the touchpad does not turn a drag into a stationary hold.
                     if(abs(px-startX)>12*d||abs(py-startY)>16*d){moved=true;handler.removeCallbacks(voiceHold)}
@@ -58,15 +69,14 @@ class KeyGestureRouter(private val key:KeyView,private val prefs:AppPrefs,privat
                     else {if(prefs.flag("swipeDeletePreedit",true))action("gesture_clear_preedit");lastSwipe=e.eventTime}
                 }
                 if(!space&&(abs(px-startX)>24*d||abs(py-startY)>24*d))handler.removeCallbacks(repeat)
-                x=px;y=py
             }
             MotionEvent.ACTION_UP->{
                 if(pointer<0)return true
-                handler.removeCallbacksAndMessages(null);pointer=-1;key.gesturePressed(false)
+                handler.removeCallbacksAndMessages(null);pointer=-1;cursorScheduled=false;if(joystick.displaced)feedback.lightHaptic();joystick.reset();key.gesturePressed(false)
                 when {
                     voice->action(if(cancelVoice)"hold_voice_cancel"else"hold_voice_end")
                     cursorActive->action("cursor_end")
-                    !moved&&!swiped&&!repeated->{action(if(space)"space"else"backspace");if(space)lastTap=e.eventTime}
+                    !moved&&!swiped&&!repeated->{action(if(space)"space_tap:${e.eventTime}"else"backspace");if(space)lastTap=e.eventTime}
                 };voice=false;moved=false;cursorActive=false
             }
             MotionEvent.ACTION_CANCEL->dispose()
@@ -82,6 +92,6 @@ class KeyGestureRouter(private val key:KeyView,private val prefs:AppPrefs,privat
     fun dispose(){
         handler.removeCallbacksAndMessages(null)
         if(pointer>=0){if(voice)action("hold_voice_cancel")else if(cursorActive)action("cursor_end")}
-        pointer=-1;voice=false;moved=false;cursorActive=false;key.gesturePressed(false)
+        pointer=-1;voice=false;moved=false;cursorActive=false;cursorScheduled=false;if(joystick.displaced)feedback.lightHaptic();joystick.reset();key.gesturePressed(false)
     }
 }

@@ -1,0 +1,35 @@
+package me.djyx.modularime.core
+
+import kotlin.math.abs
+
+/** Ordinary drags follow motion; only the outer zone repeats while the finger is stationary. */
+class TouchpadJoystick(private val outerHorizontal:Float=72f,private val outerVertical:Float=56f) {
+    private val motion=TouchpadMotion(10f,18f)
+    private var x=0f;private var y=0f
+    private var left=outerHorizontal;private var right=outerHorizontal;private var up=outerVertical;private var down=outerVertical
+    var direction:Pair<Int,Int> = 0 to 0;private set
+    var repeatDelayMillis=120L;private set
+    val displaced:Boolean get()=direction.first!=0||direction.second!=0
+    fun reset(){direction=0 to 0;repeatDelayMillis=120L;x=0f;y=0f;motion.reset()}
+    /** Outer movement is relative to the room available in that direction, including narrow bars. */
+    fun geometry(width:Float,height:Float,originX:Float,originY:Float){
+        if(!width.isFinite()||!height.isFinite()||!originX.isFinite()||!originY.isFinite()||width<=0f||height<=0f)return
+        fun threshold(available:Float,cap:Float)=(available.coerceAtLeast(0f)*.7f).coerceIn(8f,cap)
+        left=threshold(originX,outerHorizontal);right=threshold(width-originX,outerHorizontal)
+        up=threshold(originY,outerVertical);down=threshold(height-originY,outerVertical)
+    }
+    /** Return relative motion now. [tick] is nonzero only after entering the outer zone. */
+    fun update(dx:Float,dy:Float):Pair<Int,Int>{
+        if(!dx.isFinite()||!dy.isFinite()){reset();return 0 to 0}
+        val step=motion.move(dx-x,dy-y);x=dx;y=dy
+        val horizontal=if(dx<0)left else right;val vertical=if(dy<0)up else down
+        val distance=maxOf(abs(dx)/horizontal,abs(dy)/vertical)
+        // A small hysteresis band avoids repeated boundary buzz from finger jitter.
+        val outer=if(displaced)distance>.85f else distance>=1f
+        fun axis(value:Float,zone:Float)=if(abs(value)<zone*.6f)0 else if(value>0)1 else -1
+        direction=if(outer)axis(dx,horizontal) to axis(dy,vertical)else 0 to 0
+        repeatDelayMillis=when {distance>=3f->55L;distance>=2f->75L;distance>=1.5f->95L;else->120L}
+        return step
+    }
+    fun tick():Pair<Int,Int> = direction
+}

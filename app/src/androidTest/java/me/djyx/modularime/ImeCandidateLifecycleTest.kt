@@ -7,6 +7,9 @@ import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
 import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -87,6 +90,7 @@ class ImeCandidateLifecycleTest {
             put(service,"associationEngine",associations)
             put(service,"aiWords",AiWordMemory(context));put(service,"secrets",SecretStore(context));put(service,"speech",OfflineSpeech(context))
             put(service,"writer",writer);put(service,"root",root);put(service,"mode",mode)
+            writer.selectionChanged(editor.selectionStart,editor.selectionEnd)
             gate.newSession();root.keyboard(mode);layout(root)
         }
         fun publish(value:EngineFrame)=invoke(service,"publishFrame",arrayOf(EngineFrame::class.java,SessionStamp::class.java,Boolean::class.javaPrimitiveType!!),value,gate.stamp(),false)
@@ -160,6 +164,255 @@ class ImeCandidateLifecycleTest {
                 assertTrue("Committed candidates remain visible while dictionary IO is blocked",views(slot).filterIsInstance<TextView>().isEmpty())
             }
         }finally {release.countDown()}
+    }
+    @Test fun acceptedCandidateClearsBeforeABusyNativeQueueCanCommitIt()=fixture(InputMode.ZH26,true){fixture->
+        main {fixture.prefs.put("private",true)}
+        startRime(fixture)
+        main {fixture.prefs.put("private",false)}
+        val entered=CountDownLatch(1);val release=CountDownLatch(1)
+        val worker=RimeEngine::class.java.getDeclaredField("worker").apply {isAccessible=true}.get(null) as ExecutorService
+        worker.execute {entered.countDown();release.await(20,TimeUnit.SECONDS)}
+        assertTrue("The deliberate native barrier did not start",entered.await(5,TimeUnit.SECONDS))
+        val slot=main {fixture.root.getChildAt(1)}
+        val layer=main {(slot as ViewGroup).getChildAt(0)}
+        try {
+            main {
+                val chosen=fixture.frame.candidates.first {it.text=="你好"}
+                val oldAction="candidate:${fixture.frame.candidateVersion}:${chosen.index}"
+                fixture.action(oldAction)
+                layout(fixture.root)
+                assertEquals("The native barrier must still defer the host write","",fixture.editor.text.toString())
+                assertEquals(1,fixture.pending())
+                assertSame(layer,(slot as ViewGroup).getChildAt(0));assertEquals(fixture.root.dp(42),slot.height)
+                assertTrue("An accepted candidate remained visible before the native callback",views(slot).filterIsInstance<TextView>().isEmpty())
+                assertNull(field<CandidateSnapshot?>(fixture.service,"candidateSnapshot"))
+                fixture.action(oldAction)
+                assertEquals("A stale second touch queued the same selection again",1,fixture.pending())
+                // The later revision must not cancel the already accepted ordered commit.
+                fixture.action("n")
+            }
+        }finally {release.countDown()}
+        waitFor("The ordered selection or subsequent letter was lost"){
+            fixture.editor.text.toString()=="你好"&&fixture.frame.raw=="n"&&fixture.pending()==0
+        }
+    }
+    @Test fun acceptedExpandedCandidateClearsWhileItsNativeSelectionIsStillQueued()=fixture(InputMode.ZH26,true){fixture->
+        main {fixture.prefs.put("private",true)}
+        startRime(fixture)
+        main {fixture.prefs.put("private",false);fixture.action("candidates")}
+        waitFor("The real expanded native page was not loaded"){
+            fixture.root.panel=="candidates"&&!field<Boolean>(fixture.service,"candidateLoading")&&
+                field<EngineFrame?>(fixture.service,"expandedFrame")?.candidates?.any {it.text=="你好"}==true
+        }
+        val entered=CountDownLatch(1);val release=CountDownLatch(1)
+        val worker=RimeEngine::class.java.getDeclaredField("worker").apply {isAccessible=true}.get(null) as ExecutorService
+        worker.execute {entered.countDown();release.await(20,TimeUnit.SECONDS)}
+        assertTrue(entered.await(5,TimeUnit.SECONDS))
+        try {
+            main {
+                val snapshot=field<CandidateSnapshot>(fixture.service,"expandedSnapshot")
+                val displayed=field<EngineFrame>(fixture.service,"expandedFrame")
+                val chosen=displayed.candidates.first {it.text=="你好"}
+                val action="candidate:${snapshot.version}:${chosen.index}"
+                fixture.action(action);layout(fixture.root)
+                assertEquals("",fixture.editor.text.toString());assertEquals(1,fixture.pending())
+                assertEquals("candidates",fixture.root.panel)
+                assertTrue("The expanded list retained the accepted word",views(fixture.root).filterIsInstance<TextView>().none {it.text.toString()=="你好"})
+                assertNull(field<CandidateSnapshot?>(fixture.service,"expandedSnapshot"))
+                assertSame("Selection evidence must survive the visual clear",displayed,field<EngineFrame>(fixture.service,"expandedFrame"))
+                fixture.action(action);assertEquals(1,fixture.pending())
+            }
+        }finally {release.countDown()}
+        waitFor("The queued expanded native choice did not commit exactly once"){
+            fixture.editor.text.toString()=="你好"&&fixture.frame.raw.isEmpty()&&fixture.pending()==0
+        }
+    }
+    @Test fun privacyRestartInvalidatesAnAcceptedChoiceBeforeItsDelayedNativeCallback()=fixture(InputMode.ZH26,true){fixture->
+        main {fixture.prefs.put("private",true)}
+        startRime(fixture)
+        main {fixture.prefs.put("private",false)}
+        val entered=CountDownLatch(1);val release=CountDownLatch(1)
+        val worker=RimeEngine::class.java.getDeclaredField("worker").apply {isAccessible=true}.get(null) as ExecutorService
+        worker.execute {entered.countDown();release.await(20,TimeUnit.SECONDS)}
+        assertTrue(entered.await(5,TimeUnit.SECONDS))
+        try {
+            main {
+                val chosen=fixture.frame.candidates.first {it.text=="你好"}
+                fixture.action("candidate:${fixture.frame.candidateVersion}:${chosen.index}")
+                fixture.prefs.put("private",true)
+                invoke(fixture.service,"restartInputState",emptyArray())
+            }
+        }finally {release.countDown()}
+        waitFor("The privacy restart did not finish its new native session"){
+            field<Boolean>(fixture.service,"engineAvailable")&&fixture.pending()==0&&fixture.frame.raw.isEmpty()
+        }
+        main {assertEquals("An invalidated callback wrote across the privacy boundary","",fixture.editor.text.toString())}
+    }
+    @Test fun delayedOwnCandidateCommitAcknowledgementPreservesTheNextRealPinyin()=fixture(InputMode.ZH26,true){fixture->
+        main {fixture.prefs.put("private",true)}
+        startRime(fixture)
+        main {
+            fixture.prefs.put("private",false)
+            val chosen=fixture.frame.candidates.first {it.text=="你好"}
+            fixture.action("candidate:${fixture.frame.candidateVersion}:${chosen.index}")
+            fixture.action("n")
+        }
+        waitFor("The real ordered choice and following key did not complete"){
+            fixture.editor.text.toString()=="你好"&&fixture.frame.raw=="n"&&fixture.pending()==0
+        }
+        main {
+            val epoch=fixture.gate.epoch
+            // Editors, particularly threaded browser editors, acknowledge commitText later.
+            // This is the exact selection acknowledgement of the preceding real native commit.
+            fixture.service.onUpdateSelection(0,0,2,2,-1,-1)
+            assertEquals("An acknowledgement erased the next real native composition","n",fixture.frame.raw)
+            assertEquals("An own commit acknowledgement restarted the native session",epoch,fixture.gate.epoch)
+            assertNotNull("The retained spelling lost its current display binding",field<CandidateSnapshot?>(fixture.service,"candidateSnapshot"))
+            assertEquals(fixture.gate.stamp(),field<CandidateSnapshot>(fixture.service,"candidateSnapshot").stamp)
+            fixture.action("enter")
+        }
+        waitFor("The following spelling could not be committed as its original letters"){
+            fixture.editor.text.toString()=="你好n"&&fixture.frame.raw.isEmpty()&&fixture.pending()==0
+        }
+    }
+    @Test fun ownCommitAcknowledgementRebindsARealKeyStillWaitingOnTheNativeQueue()=fixture(InputMode.ZH26,true){fixture->
+        main {fixture.prefs.put("private",true)}
+        startRime(fixture)
+        main {
+            fixture.prefs.put("private",false)
+            val chosen=fixture.frame.candidates.first {it.text=="你好"}
+            fixture.action("candidate:${fixture.frame.candidateVersion}:${chosen.index}")
+        }
+        waitFor("The real candidate did not commit"){fixture.editor.text.toString()=="你好"&&fixture.frame.raw.isEmpty()&&fixture.pending()==0}
+        val entered=CountDownLatch(1);val release=CountDownLatch(1)
+        val worker=RimeEngine::class.java.getDeclaredField("worker").apply {isAccessible=true}.get(null) as ExecutorService
+        worker.execute {entered.countDown();release.await(20,TimeUnit.SECONDS)}
+        assertTrue(entered.await(5,TimeUnit.SECONDS))
+        try {
+            main {
+                fixture.action("n");assertEquals(1,fixture.pending())
+                val before=fixture.gate.stamp()
+                fixture.service.onUpdateSelection(0,0,2,2,-1,-1)
+                assertEquals("An own acknowledgement replaced the editor epoch",before.epoch,fixture.gate.epoch)
+                assertFalse("AI still accepted the older input revision",fixture.gate.accepts(before))
+            }
+        }finally {release.countDown()}
+        waitFor("The acknowledged native queue did not deliver the following key"){fixture.frame.raw=="n"&&fixture.pending()==0}
+        main {
+            assertEquals("The completed key retained a stale candidate revision",fixture.gate.stamp(),field<CandidateSnapshot>(fixture.service,"candidateSnapshot").stamp)
+            fixture.action("enter")
+        }
+        waitFor("The queued original letter did not commit exactly once"){fixture.editor.text.toString()=="你好n"&&fixture.frame.raw.isEmpty()&&fixture.pending()==0}
+    }
+    @Test fun aRealCursorMoveAfterACommitStillInvalidatesTheFollowingPinyin()=fixture(InputMode.ZH26,true){fixture->
+        main {fixture.prefs.put("private",true)}
+        startRime(fixture)
+        main {
+            fixture.prefs.put("private",false)
+            val chosen=fixture.frame.candidates.first {it.text=="你好"}
+            fixture.action("candidate:${fixture.frame.candidateVersion}:${chosen.index}");fixture.action("n")
+        }
+        waitFor("The real candidate and next spelling did not complete"){fixture.editor.text.toString()=="你好"&&fixture.frame.raw=="n"&&fixture.pending()==0}
+        main {
+            val epoch=fixture.gate.epoch
+            fixture.editor.setSelection(1)
+            fixture.service.onUpdateSelection(0,0,1,1,-1,-1)
+            assertTrue("A foreign caret location retained the old native session",fixture.gate.epoch>epoch)
+            assertEquals("A real cursor move retained its obsolete spelling","",fixture.frame.raw)
+        }
+        waitFor("The relocated editor's new session did not initialize"){fixture.pending()==0}
+        main {assertEquals("你好",fixture.editor.text.toString());assertEquals(1,fixture.editor.selectionStart)}
+    }
+    @Test fun lengthFilteredNativeDispatchCannotHideARealMoveToItsPredictedCaret()=fixture(InputMode.ZH26,true){fixture->
+        main {fixture.prefs.put("private",true)}
+        startRime(fixture)
+        main {
+            fixture.prefs.put("private",false)
+            fixture.editor.setText("你好原文");fixture.editor.setSelection(0)
+            fixture.writer.selectionChanged(0,0)
+            fixture.editor.filters=arrayOf(android.text.InputFilter.LengthFilter(4))
+            val chosen=fixture.frame.candidates.first {it.text=="你好"}
+            fixture.action("candidate:${fixture.frame.candidateVersion}:${chosen.index}");fixture.action("n")
+        }
+        waitFor("The real filtered selection and following key did not finish"){
+            fixture.editor.text.toString()=="你好原文"&&fixture.frame.raw=="n"&&fixture.pending()==0
+        }
+        main {
+            assertEquals("The full editor must have filtered the native insertion",0,fixture.editor.selectionStart)
+            val epoch=fixture.gate.epoch
+            fixture.editor.setSelection(2)
+            // The old text deliberately equals the proposed insertion at this position.
+            fixture.service.onUpdateSelection(0,0,2,2,-1,-1)
+            assertTrue("A filtered dispatch hid the user's actual caret relocation",fixture.gate.epoch>epoch)
+            assertEquals("A real relocation retained obsolete native spelling","",fixture.frame.raw)
+        }
+        waitFor("The relocated filtered editor did not finish restarting"){fixture.pending()==0}
+        main {assertEquals("你好原文",fixture.editor.text.toString());assertEquals(2,fixture.editor.selectionStart)}
+    }
+    @Test fun delayedOwnCommitRebindsAnOpenChineseCandidateBoard()=fixture(InputMode.ZH26,true){fixture->
+        main {fixture.prefs.put("private",true)}
+        startRime(fixture)
+        main {
+            fixture.prefs.put("private",false)
+            val chosen=fixture.frame.candidates.first {it.text=="你好"}
+            fixture.action("candidate:${fixture.frame.candidateVersion}:${chosen.index}");fixture.action("n")
+        }
+        waitFor("The real native prefix and following key did not finish"){
+            fixture.editor.text.toString()=="你好"&&fixture.frame.raw=="n"&&fixture.pending()==0
+        }
+        main {fixture.action("candidates")}
+        waitFor("The real Chinese candidate board did not load"){
+            fixture.root.panel=="candidates"&&!field<Boolean>(fixture.service,"candidateLoading")&&
+                field<EngineFrame?>(fixture.service,"expandedFrame")?.candidates?.isNotEmpty()==true
+        }
+        val committed=AtomicReference<String>()
+        main {
+            val before=field<CandidateSnapshot>(fixture.service,"expandedSnapshot")
+            val displayed=field<EngineFrame>(fixture.service,"expandedFrame")
+            val chosen=displayed.candidates.first {it.source==CandidateSource.NATIVE}
+            fixture.service.onUpdateSelection(0,0,2,2,-1,-1)
+            val current=field<CandidateSnapshot>(fixture.service,"expandedSnapshot")
+            assertEquals("The open Chinese board retained an obsolete revision",fixture.gate.stamp(),current.stamp)
+            assertTrue("The acknowledged board did not get a new touch binding",current.version>before.version)
+            assertEquals("candidates",fixture.root.panel);assertEquals("n",fixture.frame.raw)
+            fixture.action("candidate:${before.version}:${chosen.index}")
+            assertEquals("The obsolete board touch still selected a word",0,fixture.pending())
+            committed.set("你好"+chosen.text)
+            fixture.action("candidate:${current.version}:${chosen.index}")
+        }
+        waitFor("The rebound real Chinese candidate was not selectable"){
+            fixture.editor.text.toString()==committed.get()&&fixture.frame.raw.isEmpty()&&fixture.pending()==0
+        }
+    }
+    private class CountingConnection(target:InputConnection):InputConnectionWrapper(target,false){
+        var reads=0
+        override fun getSelectedText(flags:Int):CharSequence?{reads++;return super.getSelectedText(flags)}
+        override fun getTextBeforeCursor(length:Int,flags:Int):CharSequence?{reads++;return super.getTextBeforeCursor(length,flags)}
+        override fun getExtractedText(request:ExtractedTextRequest?,flags:Int):android.view.inputmethod.ExtractedText?{reads++;return super.getExtractedText(request,flags)}
+    }
+    @Test fun disabledAiFeaturesNeverReadTheHostOnLocalPinyinCallbacksEvenWithCloudConsent()=fixture(InputMode.ZH26,true){fixture->
+        main {fixture.prefs.put("private",true)}
+        startRime(fixture)
+        val counted=main {
+            fixture.prefs.raw.edit().putBoolean("private",false).putBoolean("aiConsent",true).putString("aiApps",fixture.base.packageName)
+                .putBoolean("aiInputMode",false).putBoolean("aiInline",false).putBoolean("aiProofread",false).putBoolean("aiWake",false).apply()
+            CountingConnection(fixture.connection).also {put(fixture.service,"writer",CommitController {it})}
+        }
+        main {fixture.action("n")}
+        waitFor("The real local key was not decoded"){fixture.frame.raw=="nihaon"&&fixture.pending()==0}
+        main {assertEquals("Disabled cloud features queried editor content during local decoding",0,counted.reads)}
+    }
+    @Test fun commitEligibilityReadsOneConsistentHostContext()=fixture(InputMode.ZH26,true){fixture->
+        main {
+            put(fixture.service,"active",true);put(fixture.service,"viewVisible",true)
+            fixture.prefs.raw.edit().putBoolean("aiConsent",true).putString("aiApps",fixture.base.packageName)
+                .putBoolean("aiInputMode",false).putBoolean("aiInline",false).putBoolean("aiProofread",false).apply()
+            fixture.editor.setText("固定测试正文");fixture.editor.setSelection(fixture.editor.length())
+            val counted=CountingConnection(fixture.connection)
+            put(fixture.service,"writer",CommitController {counted})
+            invoke(fixture.service,"markCommitted",arrayOf(CommitOrigin::class.java),CommitOrigin.KEYBOARD)
+            assertEquals("One eligibility decision repeated synchronous host context reads",1,counted.reads)
+        }
     }
     @Test fun lateHiddenRevisionReadsCurrentNativeStateAndPreservesRawEnter()=fixture(InputMode.ZH26){fixture->
         startRime(fixture)

@@ -4,6 +4,8 @@ import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.ExtractedTextRequest
+import java.security.MessageDigest
+import java.util.ArrayDeque
 import java.util.Locale
 
 /** The only component that writes to the host editor. */
@@ -11,15 +13,103 @@ class CommitController(private val connection:()->InputConnection?) {
     private var selectionAnchor:Int?=null
     private var selectionHead:Int?=null
     private val ownSelections=mutableSetOf<Pair<Int,Int>>()
+    // Ephemeral, bounded ownership proof: positions/length, 128-unit context windows and
+    // an insertion digest. No persistent history or key events. A baseline is read once;
+    // later verification only runs for a potentially matching native acknowledgement.
+    private var trackCommitAcks=true
+    private var commitOwner:InputConnection?=null
+    private var commitCursor:Pair<Int,Int>?=null
+    private data class CommitAnchor(val length:Int,val start:Int,val end:Int,val before:String,val after:String)
+    private data class CommitAck(val position:Pair<Int,Int>,val anchor:CommitAnchor,val first:Int,val count:Int,
+                                 val before:String,val after:String,val digest:ByteArray)
+    private val commitAcks=ArrayDeque<CommitAck>()
+    private var commitAnchor:CommitAnchor?=null
+    private var commitSnapshotUnavailable=false
+    private fun clearCommitAcks(){commitOwner=null;commitCursor=null;commitAnchor=null;commitSnapshotUnavailable=false;commitAcks.clear()}
+    fun forgetCommitAcknowledgements(){clearCommitAcks()}
+    fun trackCommitAcknowledgements(enabled:Boolean){if(trackCommitAcks!=enabled){clearCommitAcks();trackCommitAcks=enabled}}
+    private fun cursor(start:Int,end:Int)=if(start>=0&&end>=0)start to end else null
+    private fun anchor(value:Snapshot):CommitAnchor {
+        val first=minOf(value.start,value.end);val last=maxOf(value.start,value.end)
+        return CommitAnchor(value.text.length,value.absoluteStart,value.absoluteEnd,
+            value.text.substring(maxOf(0,first-128),first),value.text.substring(last,minOf(value.text.length,last+128)))
+    }
+    private fun commitDigest(text:String):ByteArray {
+        val bytes=ByteArray(text.length*2)
+        text.forEachIndexed {index,char->bytes[index*2]=(char.code ushr 8).toByte();bytes[index*2+1]=char.code.toByte()}
+        return try {MessageDigest.getInstance("SHA-256").digest(bytes)}finally {bytes.fill(0)}
+    }
+    private fun prepareCommitAnchor(c:InputConnection,observed:Snapshot?=null){
+        if(!trackCommitAcks||composing.isNotEmpty())return
+        if(commitOwner!==c){clearCommitAcks();commitOwner=c}
+        if(observed!=null){commitAnchor=anchor(observed);commitCursor=observed.absoluteStart to observed.absoluteEnd;commitSnapshotUnavailable=false;return}
+        if(commitAnchor!=null||commitSnapshotUnavailable)return
+        val value=snapshot(c,true)
+        if(value==null){commitSnapshotUnavailable=true;return}
+        commitAnchor=anchor(value);commitCursor=value.absoluteStart to value.absoluteEnd
+    }
+    private fun committed(c:InputConnection,text:String){
+        if(!trackCommitAcks)return
+        val before=commitAnchor
+        if(composing.isNotEmpty()||commitOwner!==c){clearCommitAcks();return}
+        if(before==null)return // Incomplete/unavailable readback never prevents a normal host write.
+        val first=minOf(before.start,before.end)
+        val next=first.toLong()+text.length
+        val length=before.length.toLong()-kotlin.math.abs(before.start-before.end)+text.length
+        if(next>Int.MAX_VALUE||commitAcks.size>=64){clearCommitAcks();return}
+        if(length !in 0..Int.MAX_VALUE.toLong()){clearCommitAcks();return}
+        val position=next.toInt() to next.toInt()
+        val following=CommitAnchor(length.toInt(),position.first,position.second,(before.before+text).takeLast(128),before.after)
+        commitAcks.addLast(CommitAck(position,following,first,text.length,before.before,before.after,commitDigest(text)))
+        commitAnchor=following;commitCursor=position
+    }
+    private fun matchesCommit(value:Snapshot,expected:CommitAck):Boolean {
+        val first=expected.first;val last=first+expected.count
+        return value.absoluteStart==expected.position.first&&value.absoluteEnd==expected.position.second&&
+            value.text.length==expected.anchor.length&&first>=expected.before.length&&last<=value.text.length&&
+            value.text.regionMatches(first-expected.before.length,expected.before,0,expected.before.length)&&
+            last+expected.after.length<=value.text.length&&value.text.regionMatches(last,expected.after,0,expected.after.length)&&
+            commitDigest(value.text.substring(first,last)).contentEquals(expected.digest)
+    }
+    /** A dispatched write alone is not ownership. Native ACKs require a complete current
+     * readback matching an actual prior anchor, exact inserted bytes, length and caret.
+     * English-only notifications can advance metadata without an unnecessary host read. */
+    fun consumeCommitAck(start:Int,end:Int,verify:Boolean=true):Boolean {
+        val c=connection();val position=cursor(start,end)
+        val matching=if(c!=null&&c===commitOwner&&position!=null)commitAcks.indexOfFirst {it.position==position}else -1
+        if(matching>=0){
+            // Later dispatched commits may already be visible while this older ACK is delivered.
+            val actual=if(verify)snapshot(c!!,true)else null
+            val proven=!verify||(actual!=null&&connection()===c&&commitAcks.drop(matching).any {matchesCommit(actual,it)})
+            if(proven){
+                var consumed:CommitAck
+                do{consumed=commitAcks.removeFirst()}while(consumed.position!=position)
+                commitAnchor=commitAcks.peekLast()?.anchor?:actual?.let(::anchor)?:consumed.anchor
+                commitCursor=commitAcks.peekLast()?.position?:position
+                return verify
+            }
+        }
+        val unavailable=commitSnapshotUnavailable&&c===commitOwner
+        clearCommitAcks();commitOwner=c;commitCursor=position;commitSnapshotUnavailable=unavailable
+        return false
+    }
     fun selectionMode(enabled:Boolean){
         selectionAnchor=null;selectionHead=null;ownSelections.clear()
         if(enabled){connection()?.getExtractedText(ExtractedTextRequest(),0)?.let {selectionAnchor=it.startOffset+it.selectionStart;selectionHead=it.startOffset+it.selectionEnd}}
     }
     fun selectionChanged(start:Int,end:Int){
+        val c=connection()
+        if(c!==commitOwner){clearCommitAcks();commitOwner=c}
+        if(commitAcks.isEmpty()){
+            if(commitAnchor?.let {it.start!=start||it.end!=end}==true)commitAnchor=null
+            commitCursor=cursor(start,end)
+        }
         if(ownSelections.remove(start to end))return
         if(selectionAnchor!=null && (start!=selectionAnchor || end!=selectionHead)){selectionAnchor=start;selectionHead=end}
     }
     fun move(code:Int,select:Boolean=false){
+        clearCommitAcks()
+        tapSpace=null
         val c=connection()?:return
         // Only the host knows visual line breaks, proportional glyph widths and the
         // remembered horizontal column. DPAD delegates wrapped-line movement to it.
@@ -43,8 +133,12 @@ class CommitController(private val connection:()->InputConnection?) {
     }
     private data class OwnedComposition(val owner:InputConnection,val anchor:Snapshot,val first:Int,val last:Int,val text:String)
     private var ownedComposition:OwnedComposition?=null
+    private data class TapSpace(val owner:InputConnection,val token:Long,val before:Snapshot,val after:Snapshot)
+    private var tapSpace:TapSpace?=null
     var composing="";private set
     fun compose(text:String){val c=connection()?:return;if(text==composing)return
+        clearCommitAcks()
+        tapSpace=null
         // One anchor per composition, never two whole-editor readbacks on every typed letter.
         val before=if(text.isNotEmpty() && composing.isEmpty())snapshot(c,true)else null
         val previous=ownedComposition
@@ -60,26 +154,54 @@ class CommitController(private val connection:()->InputConnection?) {
     /** Keep large clipboard entries intact without a single oversized Binder transaction. */
     fun commitChecked(text:String):Boolean {
         if(text.isEmpty())return true
+        tapSpace=null
         val c=connection()?:return false
         c.beginBatchEdit()
         try {
             var from=0
+            prepareCommitAnchor(c)
             while(from<text.length){
                 if(connection()!==c)return false
                 var end=minOf(from+8192,text.length)
                 if(end<text.length&&Character.isHighSurrogate(text[end-1]))end--
-                if(!c.commitText(text.substring(from,end),1))return false
+                val chunk=text.substring(from,end)
+                if(!c.commitText(chunk,1)){clearCommitAcks();return false}
+                committed(c,chunk)
                 composing="";ownedComposition=null;from=end
             }
             return true
         }finally {c.endBatchEdit()}
     }
     data class ObservedCommit(val submitted:Boolean,val verified:Boolean)
+    /** Record only an observed insertion, so a later space gesture cannot delete foreign text. */
+    fun commitTapSpace(token:Long):Boolean {
+        val c=connection()?:return false
+        val before=if(composing.isEmpty()&&!hasGhost)snapshot(c,true)?.takeIf {it.start==it.end}else null
+        if(before!=null)prepareCommitAnchor(c,before)
+        val submitted=commitChecked(" ")
+        val after=if(submitted&&before!=null&&connection()===c)snapshot(c,true)else null
+        if(before!=null&&after!=null&&replacementObserved(before,after,before.absoluteEnd,before.absoluteEnd," "))
+            tapSpace=TapSpace(c,token,before,after)
+        return submitted
+    }
+    /** Consume once, at the exact unchanged caret/context owned by that particular first tap. */
+    fun consumeTapSpace(token:Long):Boolean {
+        val owned=tapSpace?:return false;tapSpace=null
+        val c=connection()
+        if(owned.token!=token||c!==owned.owner||composing.isNotEmpty()||hasGhost||snapshot(c,true)!=owned.after)return false
+        clearCommitAcks()
+        c.beginBatchEdit()
+        return try {
+            if(connection()!==c||snapshot(c,true)!=owned.after)false
+            else c.deleteSurroundingText(1,0)&&connection()===c&&snapshot(c,true)==owned.before
+        }finally {c.endBatchEdit()}
+    }
     /** Host compatibility uses the normal commit path; only a complete exact readback permits learning. */
     fun commitObserved(text:String):ObservedCommit {
         if(text.isEmpty() || hasGhost)return ObservedCommit(false,false)
         val c=connection()?:return ObservedCommit(false,false)
         val before=snapshot(c,true)
+        if(before!=null)prepareCommitAnchor(c,before)
         val owned=ownedComposition
         val range=if(before==null)null else if(composing.isEmpty())
             minOf(before.absoluteStart,before.absoluteEnd) to maxOf(before.absoluteStart,before.absoluteEnd)
@@ -92,8 +214,10 @@ class CommitController(private val connection:()->InputConnection?) {
         return ObservedCommit(submitted,verified)
     }
     fun finish(){if(hasGhost){discardGhost();return};connection()?.finishComposingText();composing="";ownedComposition=null}
-    fun forget(){composing="";ownedComposition=null;ghostState=null;hostGhostState=null;streamAcks.clear();selectionMode(false)}
+    fun forget(){clearCommitAcks();composing="";ownedComposition=null;tapSpace=null;ghostState=null;hostGhostState=null;streamAcks.clear();selectionMode(false)}
     fun delete(){val c=connection()?:return
+        clearCommitAcks()
+        tapSpace=null
         val selected=c.getSelectedText(0)
         if(!selected.isNullOrEmpty()){c.commitText("",1);return}
         val before=c.getTextBeforeCursor(128,0)?.toString().orEmpty()
@@ -105,6 +229,7 @@ class CommitController(private val connection:()->InputConnection?) {
         }else {c.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DEL));c.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_DEL))}
     }
     fun key(code:Int,select:Boolean=false){
+        clearCommitAcks()
         val c=connection()?:return;val time=android.os.SystemClock.uptimeMillis()
         fun event(action:Int,key:Int,meta:Int)=KeyEvent(time,android.os.SystemClock.uptimeMillis(),action,key,0,meta,
             android.view.KeyCharacterMap.VIRTUAL_KEYBOARD,0,KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE,android.view.InputDevice.SOURCE_KEYBOARD)
@@ -115,10 +240,11 @@ class CommitController(private val connection:()->InputConnection?) {
         try{c.sendKeyEvent(event(KeyEvent.ACTION_DOWN,code,meta));c.sendKeyEvent(event(KeyEvent.ACTION_UP,code,meta))}
         finally{if(select)c.sendKeyEvent(event(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_SHIFT_LEFT,0))}
     }
-    fun menu(id:Int)=connection()?.performContextMenuAction(id)?:false
+    fun menu(id:Int):Boolean {clearCommitAcks();return connection()?.performContextMenuAction(id)?:false}
     fun cursorRange():Pair<Int,Int>? = connection()?.let {snapshot(it)?.let {value->value.absoluteStart to value.absoluteEnd}}
     /** Explicit opt-in gesture only. Refuse partial extracted text rather than clearing an unknown range. */
     fun clearEditor():Boolean {
+        clearCommitAcks()
         val c=connection()?:return false
         val value=snapshot(c,true)?:return false
         if(connection()!==c || value.offset!=0)return false

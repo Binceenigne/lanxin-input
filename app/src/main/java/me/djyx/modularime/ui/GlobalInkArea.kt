@@ -16,6 +16,7 @@ class GlobalInkArea(context:Context,private val prefs:AppPrefs,private val feedb
     private val events=ArrayList<MotionEvent>()
     private var ink:InkCanvas?=null
     private var drawing=false
+    var onCharacterComplete:(InkCanvas)->Unit={}
     private var keysTarget:View?=null
     private var downAt=0L;private var x=0f;private var y=0f
     private var minX=0f;private var maxX=0f;private var minY=0f;private var maxY=0f;private var length=0f
@@ -42,10 +43,19 @@ class GlobalInkArea(context:Context,private val prefs:AppPrefs,private val feedb
             if(event.actionMasked in setOf(MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL))keysTarget=null
             return handled
         }
+        ink?.takeIf {event.actionMasked==MotionEvent.ACTION_DOWN&&it.hasPreview}?.let {preview->
+            val next=if(childCount>0)keyAt(getChildAt(0),event.x,event.y)?.spec?.action.orEmpty()else ""
+            if(next.length==1&&next[0] in 'a'..'z'){
+                // Finish before routing this DOWN: a key tap resumes pinyin, while a new
+                // crossing stroke keeps its DOWN in the detector's replay buffer.
+                onCharacterComplete(preview)
+                if(ink===preview)endInk()
+            }
+        }
         val current=ink
         if(current!=null){
             if(event.actionMasked==MotionEvent.ACTION_DOWN){
-                val deleteKey=event.x>width*.85f && event.y>height*.50f
+                val deleteKey=childCount>0&&keyAt(getChildAt(0),event.x,event.y)?.spec?.action=="backspace"
                 drawing=event.y<current.height&&!deleteKey
                 if(!drawing){keysTarget=getChildAt(0);return keysTarget?.dispatchTouchEvent(event)?:false}
             }
@@ -73,7 +83,9 @@ class GlobalInkArea(context:Context,private val prefs:AppPrefs,private val feedb
                     ink=canvas;drawing=true;addView(canvas,LayoutParams(-1,(height*.75f).toInt()))
                     canvas.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec((height*.75f).toInt(),View.MeasureSpec.EXACTLY))
                     canvas.layout(0,0,width,canvas.measuredHeight);feedback.tap(this,"flick");onStarted(canvas)
-                    events.forEach(canvas::onTouchEvent);releaseEvents();return true
+                    // A privacy/model gate may reject the canvas synchronously.
+                    if(ink===canvas)events.forEach(canvas::onTouchEvent)
+                    releaseEvents();return true
                 }
             }
             MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->releaseEvents()

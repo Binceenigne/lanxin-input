@@ -44,6 +44,66 @@ class ObservedCommitTest {
         editor.selection(0,2);assertTrue(writer.commitObserved("新").verified);assertEquals("新金渐层",editor.value())
         editor.selection(4,1);assertTrue(writer.commitObserved("词").verified);assertEquals("新词",editor.value())
     }
+    @Test fun ordinaryCommitAcknowledgementsVerifyOnlyPossibleMatchesAndReuseOneBaseline()=onMain {
+        val editor=Editor("");val writer=CommitController {editor}
+        writer.selectionChanged(0,0)
+        repeat(3){assertTrue(writer.commitChecked("a"))}
+        assertEquals("Ordinary commits repeated the baseline IPC",1,editor.snapshots)
+        assertTrue(writer.consumeCommitAck(1,1))
+        assertTrue("The host cannot coalesce two queued acknowledgements",writer.consumeCommitAck(3,3))
+        assertFalse("A consumed cursor acknowledgement was reusable",writer.consumeCommitAck(3,3))
+        assertEquals("A consumed/nonmatching ACK triggered another host read",3,editor.snapshots)
+        writer.forget();writer.selectionChanged(3,3)
+        repeat(100){assertTrue(writer.commitChecked("a"))}
+        assertFalse("Unbounded old cursor acknowledgements remained eligible",writer.consumeCommitAck(4,4))
+        assertTrue("Overflow caused a host read on every commit",editor.snapshots<=5)
+    }
+    @Test fun ignoredOrTransformedDispatchCannotHideARealCursorMoveAtTheForecastPosition()=onMain {
+        val editor=Editor("你好其他");editor.selection(0)
+        val writer=CommitController {editor};writer.selectionChanged(0,0)
+        editor.ignore=true;assertTrue("Unverifiable hosts must still receive ordinary writes",writer.commitChecked("你好"))
+        editor.ignore=false;editor.selection(2)
+        assertFalse("A true dispatch plus a coincident real caret move acquired commit ownership",writer.consumeCommitAck(2,2))
+        assertEquals("你好其他",editor.value())
+        writer.forget();editor.content.clear();editor.selection(0);writer.selectionChanged(0,0)
+        editor.afterCommit={editor.content.replace(0,2,"您好");editor.selection(2)}
+        assertTrue(writer.commitChecked("你好"))
+        assertFalse("A same-length host transformation matched the claimed insertion",writer.consumeCommitAck(2,2))
+    }
+    @Test fun unreadableEditorsAndNonChineseFieldsKeepNormalWritesWithoutPerKeyProbes()=onMain {
+        val editor=Editor("").apply {missing=true};val writer=CommitController {editor};writer.selectionChanged(0,0)
+        repeat(12){assertTrue(writer.commitChecked("a"));assertFalse(writer.consumeCommitAck(it+1,it+1));writer.selectionChanged(it+1,it+1)}
+        assertEquals("An unreadable editor was probed on every letter",1,editor.snapshots)
+        assertEquals(12,editor.value().length)
+        writer.forget();writer.trackCommitAcknowledgements(false);editor.missing=false
+        val before=editor.snapshots
+        repeat(12){assertTrue(writer.commitChecked("b"));writer.consumeCommitAck(it+13,it+13,verify=false);writer.selectionChanged(it+13,it+13)}
+        assertEquals("Non-Chinese/private input added acknowledgement readback",before,editor.snapshots)
+        assertEquals(24,editor.value().length)
+    }
+    @Test fun observedCommitReusesItsExistingSnapshotForAcknowledgementEvidence()=onMain {
+        val editor=Editor("");val writer=CommitController {editor};writer.selectionChanged(0,0)
+        assertTrue(writer.commitObserved("已选").verified)
+        assertEquals("Observed commit added another baseline read",2,editor.snapshots)
+        assertTrue(writer.consumeCommitAck(2,2));assertEquals(3,editor.snapshots)
+    }
+    @Test fun differentCursorConnectionAndPrivacyForgetCannotConsumeAnOldCommitAcknowledgement()=onMain {
+        val editor=Editor("");var current:InputConnection=editor;val writer=CommitController {current}
+        writer.selectionChanged(0,0);assertTrue(writer.commitChecked("字"))
+        assertFalse(writer.consumeCommitAck(0,0))
+        assertFalse("A real cursor move retained an old commit expectation",writer.consumeCommitAck(1,1))
+        writer.forget();writer.selectionChanged(1,1);assertTrue(writer.commitChecked("字"))
+        current=Editor("其他");assertFalse("An acknowledgement crossed InputConnection ownership",writer.consumeCommitAck(2,2))
+        current=editor;writer.forget();writer.selectionChanged(2,2);assertTrue(writer.commitChecked("字"))
+        writer.forgetCommitAcknowledgements();assertFalse("A privacy restart retained its old commit",writer.consumeCommitAck(3,3))
+    }
+    @Test fun rejectedWritesAndComposingReplacementsDoNotClaimOrdinaryCommitAcknowledgements()=onMain {
+        val editor=Editor("");val writer=CommitController {editor};writer.selectionChanged(0,0)
+        editor.reject=true;assertFalse(writer.commitChecked("字"));assertFalse(writer.consumeCommitAck(1,1))
+        editor.reject=false;writer.forget();writer.selectionChanged(0,0)
+        writer.compose("a");assertTrue(writer.commitChecked("字"))
+        assertFalse("An English/handwriting composing replacement bypassed its separate checks",writer.consumeCommitAck(1,1))
+    }
     @Test fun hostRejectionAndTrueButIgnoredWriteCannotBecomeSuccessfulAdoption()=onMain {
         val editor=Editor("原文");val writer=CommitController {editor}
         editor.reject=true;assertEquals(CommitController.ObservedCommit(false,false),writer.commitObserved("建议"));assertEquals("原文",editor.value())

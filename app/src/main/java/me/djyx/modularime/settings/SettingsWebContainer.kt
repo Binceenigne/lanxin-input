@@ -50,6 +50,7 @@ class SettingsWebContainer(
     private val root = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
     private var destroyed = false
     var loaded = false; private set
+    var imeVisible = false; private set
     private val loader = WebViewAssetLoader.Builder()
         .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(activity)).build()
 
@@ -60,6 +61,8 @@ class SettingsWebContainer(
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
             view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard.bottom))
+            val visible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            if (visible != imeVisible) { imeVisible = visible; onReady() }
             insets
         }
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
