@@ -23,7 +23,7 @@ class AppPrefs(val context:Context) {
     fun text(key:String,default:String="")=raw.getString(key,default)?:default
     fun flag(key:String,default:Boolean=false)=raw.getBoolean(key,default)
     fun number(key:String,default:Int)=raw.getInt(key,default)
-    fun put(key:String,value:String){raw.edit().putString(key,when(key){"toolbar"->ToolbarConfig.normalize(value).joinToString(",");"model"->AiPreferences.validateModel(value,allowEmpty=true);else->value}).apply()}
+    fun put(key:String,value:String){raw.edit().putString(key,when(key){"toolbar"->ToolbarConfig.normalize(value).joinToString(",");"model"->AiPreferences.validateModel(value,allowEmpty=true);"touchpadMode"->value.also {require(it in setOf("follow","joystick"))};else->value}).apply()}
     fun put(key:String,value:Boolean){raw.edit().putBoolean(key,value).apply()}
     fun put(key:String,value:Int){raw.edit().putInt(key,value).apply()}
     var mode:InputMode
@@ -33,6 +33,7 @@ class AppPrefs(val context:Context) {
     fun actionList(key:String,default:List<String>,max:Int=8):List<String> = if(key=="toolbar")toolbarItems()else text(key,default.joinToString(","))
         .split(',').map {it.trim()}.filter {it in Layouts.actions}.let {if(key=="bottomActions")it else it.distinct()}.take(max).ifEmpty {default}
     fun spaceTouchpad()=flag("spaceTouchpad",true)&&text("touchpadLocation","space")!="bottom"
+    fun touchpadMode()=TouchpadJoystick.Mode.fromPreference(text("touchpadMode","follow"))
     /** Conflicting imported or partially updated preferences must never cover center tools. */
     fun bottomTouchpad()=flag("spaceTouchpad",true)&&text("touchpadLocation","space")=="bottom"&&
         text("bottomMode","system")=="accessory"&&actionList("bottomActions",listOf("ime","hide"),6).size<=2

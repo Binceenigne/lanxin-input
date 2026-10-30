@@ -273,7 +273,7 @@ open class ModularImeService:InputMethodService() {
     private var previewGeometryTask:Runnable?=null
     private val appearanceKeys=setOf("texture","theme","themeLight","themeDark","colorMode","customThemes","settingsThemePreview",
         "backgroundEnabled","backgroundRevision","backgroundPaletteEnabled","backgroundAverage","backgroundBottomAverage","backgroundTextColor","backgroundBarColor","imageOpacity","imageBlur",
-        "keyWidthPercent","keyHeightPercent","fontScale","keyFontSize","rowHeight","layout","splitGap","oneHandWidth","oneHandSide","editTouchpad","spaceTouchpad","touchpadLocation","bottomMode","bottomActions","bottomHeight","bottomIconSize","bottomMargin","toolbar","imageScale","imageOffsetX","imageOffsetY")
+        "keyWidthPercent","keyHeightPercent","fontScale","keyFontSize","rowHeight","layout","splitGap","oneHandWidth","oneHandSide","editTouchpad","spaceTouchpad","touchpadLocation","touchpadMode","bottomMode","bottomActions","bottomHeight","bottomIconSize","bottomMargin","toolbar","imageScale","imageOffsetX","imageOffsetY")
     private val preferenceListener=android.content.SharedPreferences.OnSharedPreferenceChangeListener {_,key->
         if(!serviceDestroyed&&(key==null||key in setOf("private","clipboardHistory","excludedApps")))refreshClipboardPolicy()
         if(!serviceDestroyed&&key in setOf("apiBase","model")){cancelAi();cancelWork();if(captureEditor!=null)cancelCapture()}

@@ -140,8 +140,8 @@ class MainActivity:ComponentActivity() {
     private val wordsImport=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)transferWords(uri,false)else {dictionaryBusy=false;publish()}}
     private val flags=mapOf("animations" to true,"clipboardHistory" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"private" to false,"learning" to true,"backgroundEnabled" to true,"backgroundPaletteEnabled" to false,"downloadWifi" to true,"swipeDeletePreedit" to true,"doubleSwipeDeleteAll" to false,"spaceTouchpad" to true,"spaceDoubleSwipeSelect" to true,"spaceHoldVoice" to true,"globalHandwriting" to true,"editTouchpad" to false,"touchpadEdgeRepeat" to false)
     private val ranges=mapOf("rowHeight" to Triple(40,76,62),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"bottomMargin" to Triple(0,64,16),"bottomIconSize" to Triple(18,38,28),"bottomHeight" to Triple(42,96,54),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiInlineDelay" to Triple(200,2000,500),"aiSpellDelay" to Triple(200,3000,1000),"aiWriteVariants" to Triple(1,3,1),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3),"splitGap" to Triple(0,40,18),"oneHandWidth" to Triple(55,90,75),"keyWidthPercent" to Triple(80,110,100),"keyHeightPercent" to Triple(80,110,100),"fontScale" to Triple(75,125,100),"imageScale" to Triple(100,200,100),"imageOffsetX" to Triple(0,100,50),"imageOffsetY" to Triple(0,100,50),"floatWidth" to Triple(45,90,70),"floatHeight" to Triple(65,125,100),"floatX" to Triple(0,100,50),"floatY" to Triple(0,100,0)) + HardwareCandidates.ranges
-    private val choices=mapOf("touchpadLocation" to listOf("space","bottom"),"aiPreviewMode" to listOf("visual","composing"),"appTheme" to listOf("system","light","dark"),"colorMode" to listOf("custom","system","light","dark"),"keyStyle" to listOf("bare","outline","filled"),"bottomMode" to listOf("accessory","system"),"vibrationPolicy" to listOf("follow_dnd","always"),"mode" to InputMode.values().map {it.name},"aiThinking" to listOf("disabled","low","medium","high"),"texture" to listOf("jelly","material","glass","lan"),"layout" to listOf("full","split","one-handed","floating"),"oneHandSide" to listOf("left","right"),"soundPreset" to Feedback.presets.keys.toList()) + HardwareCandidates.choices
-    private val texts=mapOf("touchpadLocation" to "space","aiPreviewMode" to "composing","appTheme" to "system","colorMode" to "custom","theme" to "porcelain","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","apiBase" to "","model" to "","aiApps" to "","aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "","themeLight" to "porcelain","themeDark" to "ink","texture" to "jelly","customThemes" to "[]","layout" to "full","oneHandSide" to "right","soundPreset" to "system","backgroundTextColor" to "auto","backgroundBarColor" to "auto","backgroundAverage" to "#EFF1F5","backgroundBottomAverage" to "#EFF1F5") + HardwareCandidates.strings
+    private val choices=mapOf("touchpadMode" to listOf("follow","joystick"),"touchpadLocation" to listOf("space","bottom"),"aiPreviewMode" to listOf("visual","composing"),"appTheme" to listOf("system","light","dark"),"colorMode" to listOf("custom","system","light","dark"),"keyStyle" to listOf("bare","outline","filled"),"bottomMode" to listOf("accessory","system"),"vibrationPolicy" to listOf("follow_dnd","always"),"mode" to InputMode.values().map {it.name},"aiThinking" to listOf("disabled","low","medium","high"),"texture" to listOf("jelly","material","glass","lan"),"layout" to listOf("full","split","one-handed","floating"),"oneHandSide" to listOf("left","right"),"soundPreset" to Feedback.presets.keys.toList()) + HardwareCandidates.choices
+    private val texts=mapOf("touchpadMode" to "follow","touchpadLocation" to "space","aiPreviewMode" to "composing","appTheme" to "system","colorMode" to "custom","theme" to "porcelain","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","apiBase" to "","model" to "","aiApps" to "","aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "","themeLight" to "porcelain","themeDark" to "ink","texture" to "jelly","customThemes" to "[]","layout" to "full","oneHandSide" to "right","soundPreset" to "system","backgroundTextColor" to "auto","backgroundBarColor" to "auto","backgroundAverage" to "#EFF1F5","backgroundBottomAverage" to "#EFF1F5") + HardwareCandidates.strings
 
     override fun onCreate(state:Bundle?) {
         setTheme(R.style.SettingsTheme)
@@ -441,7 +441,7 @@ class MainActivity:ComponentActivity() {
             setPadding(dp(18),dp(4),dp(18),dp(4));visibility=View.GONE
             importantForAutofill=View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         }
-        previewEditor=editor;root.addView(editor,LinearLayout.LayoutParams(-1,dp(48)))
+        previewEditor=editor;root.addView(editor,LinearLayout.LayoutParams(-1,1))
         root.viewTreeObserver.addOnGlobalLayoutListener {
             if(previewRequested&&!previewSuspended&&hasWindowFocus()&&editor.visibility==View.VISIBLE){
                 val visible=androidx.core.view.ViewCompat.getRootWindowInsets(root)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())==true
@@ -451,14 +451,27 @@ class MainActivity:ComponentActivity() {
     }
     private fun dp(value:Int)=(value*resources.displayMetrics.density+.5f).toInt()
     private fun activateAppearancePreview(enabled:Boolean,updateRequest:Boolean=true){
+        val wasEnabled=prefs.flag("settingsAppearancePreview")
         if(updateRequest)previewRequested=enabled
         prefs.put("settingsAppearancePreview",enabled&&!previewSuspended)
         previewEditor?.visibility=if(enabled&&!previewSuspended)View.VISIBLE else View.GONE
         if(enabled&&!previewSuspended){
             val dark=prefs.theme().dark
-            previewEditor?.setBackgroundColor(Color.parseColor(if(dark)"#2F343E"else"#FFFFFF"))
-            previewEditor?.setTextColor(Color.parseColor(if(dark)"#E2E5EC"else"#353B4B"))
-            previewEditor?.setHintTextColor(Color.parseColor(if(dark)"#A5ADBB"else"#687082"))
+            previewEditor?.let {editor->
+                // Appearance needs a real IME connection, not a visible test field. The
+                // explicit teaching flow keeps its editor so adopted text remains visible.
+                val teaching=editor.privateImeOptions==NativeDemoScope.EDITOR_OPTIONS
+                val wantedHeight=if(teaching)dp(48)else 1
+                if(editor.layoutParams.height!=wantedHeight)editor.layoutParams=editor.layoutParams.apply {height=wantedHeight}
+                editor.alpha=if(teaching)1f else 0f
+                editor.importantForAccessibility=if(teaching)View.IMPORTANT_FOR_ACCESSIBILITY_YES else View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                editor.contentDescription=if(teaching)"自动演示专用输入框"else ""
+                editor.setBackgroundColor(if(teaching)Color.parseColor(if(dark)"#2F343E"else"#FFFFFF")else Color.TRANSPARENT)
+                editor.setTextColor(Color.parseColor(if(dark)"#E2E5EC"else"#353B4B"))
+            }
+            // Reopening after a tall tool panel must establish the normal keyboard surface.
+            // Repeated state publications do not restart the active preview composition.
+            if(!wasEnabled)previewEditor?.takeUnless {it.privateImeOptions==NativeDemoScope.EDITOR_OPTIONS}?.let {getSystemService(InputMethodManager::class.java).restartInput(it)}
             showPreviewKeyboard()
         }else{
             prefs.put("settingsThemePreview","")

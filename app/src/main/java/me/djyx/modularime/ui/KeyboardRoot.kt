@@ -20,7 +20,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     private var completionText=""
     fun completionPreview(text:String){completionText=text;completion.clear();ghosts.completionText(text)}
     fun completionCursor(info:android.view.inputmethod.CursorAnchorInfo?){ghosts.completionText(if(completion.show(completionText,info))""else completionText)}
-    override fun onDetachedFromWindow(){completionPreview("");heightMotion.cancel();super.onDetachedFromWindow()}
+    override fun onDetachedFromWindow(){completionPreview("");heightMotion.cancel();joystickOwner?.let {showCursorJoystick(it,false)};super.onDetachedFromWindow()}
     val preedit get()=ghosts.preedit
     val ai get()=ghosts.ai
     private val slot=FrameLayout(context)
@@ -38,6 +38,26 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     }
     private val body=FrameLayout(context)
     private val accessory=LinearLayout(context)
+    private var joystickOwner:View?=null
+    private val joystickPaint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private var joystickFromX=0f;private var joystickFromY=0f;private var joystickX=0f;private var joystickY=0f
+    private val joystickOverlay=object:View(context){override fun onDraw(canvas:android.graphics.Canvas){
+        joystickPaint.color=theme.accent.toInt();joystickPaint.style=android.graphics.Paint.Style.STROKE;joystickPaint.strokeWidth=1.5f*d;joystickPaint.alpha=175
+        canvas.drawCircle(joystickFromX,joystickFromY,9*d,joystickPaint);canvas.drawLine(joystickFromX,joystickFromY,joystickX,joystickY,joystickPaint)
+        joystickPaint.style=android.graphics.Paint.Style.FILL;joystickPaint.alpha=50;canvas.drawCircle(joystickX,joystickY,15*d,joystickPaint);joystickPaint.alpha=255;canvas.drawCircle(joystickX,joystickY,4*d,joystickPaint)
+    }}.apply {importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO;isClickable=false}
+    internal val joystickIndicatorVisible get()=joystickOwner!=null
+    /** Root overlay draws after key caps, including a space drag that crosses another row. */
+    internal fun showCursorJoystick(source:View,active:Boolean,startX:Float=0f,startY:Float=0f,x:Float=0f,y:Float=0f):Boolean {
+        if(!active){if(joystickOwner===source){overlay.remove(joystickOverlay);joystickOwner=null};return false}
+        var parent=source.parent
+        while(parent!==this&&parent is View)parent=parent.parent
+        if(parent!==this||width<=0||height<=0)return false
+        val rect=android.graphics.Rect(0,0,source.width,source.height);offsetDescendantRectToMyCoords(source,rect)
+        joystickFromX=rect.left+startX;joystickFromY=rect.top+startY;joystickX=rect.left+x;joystickY=rect.top+y
+        if(joystickOwner==null)overlay.add(joystickOverlay)
+        joystickOwner=source;joystickOverlay.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));joystickOverlay.layout(0,0,width,height);joystickOverlay.invalidate();return true
+    }
     private var accessorySignature=""
     private var canvas:LinearLayout?=null
     var hardwareMode=false
@@ -120,7 +140,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     private var imageStamp=-1L
     private var imageLoadingStamp=-1L
     private var imageCache:KeyboardBackground?=null
-    fun dispose(){completionPreview("");disposed=true;imageTicket++;heightMotion.cancel();imageWorker.shutdown();imageCache=null;main.removeCallbacksAndMessages(null)}
+    fun dispose(){completionPreview("");joystickOwner?.let {showCursorJoystick(it,false)};disposed=true;imageTicket++;heightMotion.cancel();imageWorker.shutdown();imageCache=null;main.removeCallbacksAndMessages(null)}
     var onHeightMotion: (Boolean)->Unit = {}
     private val heightMotion=HeightMotion(this){onHeightMotion(it)}
     var captureCompact=false;private set
@@ -272,7 +292,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         if(accessory.layoutParams.height!=targetHeight)accessory.layoutParams=LayoutParams(-1,targetHeight)
         val actions=prefs.actionList("bottomActions",listOf("ime","hide"),6)
         val touchpad=prefs.bottomTouchpad()
-        val signature="$custom:$actions:$touchpad:$theme:${prefs.texture()}:${prefs.bottomBarColor()}"
+        val signature="$custom:$actions:$touchpad:${prefs.touchpadMode()}:$theme:${prefs.texture()}:${prefs.bottomBarColor()}"
         if(panel=="bottom_adjust")fitBottomAdjustment()
         if(signature==accessorySignature){for(i in 0 until accessory.childCount)accessory.getChildAt(i).invalidate();return}
         accessorySignature=signature;accessory.removeAllViews()
@@ -490,6 +510,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     private fun keyView(spec:KeySpec,colors:ThemeTokens=theme)=KeyView(context,spec,colors,prefs,feedback,action).apply {
         val router=KeyGestureRouter(this,prefs,feedback,action)
         gestureDelegate=router::onTouch;gestureCleanup=router::dispose
+        joystickIndicator={active,sx,sy,x,y->showCursorJoystick(this,active,sx,sy,x,y)}
         setGhostAvailable(this@KeyboardRoot.aiGhostAvailable)
         if(spec.action in gatedActions){isEnabled=featureAvailability(spec.action);alpha=if(isEnabled)1f else .35f}
         toggleState(spec.action)?.let { enabled->isSelected=enabled;contentDescription=Layouts.actions[spec.action]+if(enabled)"，已开启"else"，已关闭" }
@@ -667,7 +688,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
                 if(isSelected)surface(this,6)
             },LayoutParams(0,dp(42),1f))
         };controls.addView(locations,LayoutParams(-1,dp(42)))
-        controls.addView(label("拖动跟手；可在 App 开启外圈持续移动。底栏按住 0.4 秒后滑动选择文字。",12f).apply {setTextColor(theme.muted.toInt())},LayoutParams(-1,dp(50)))
+        controls.addView(label("在 App 选择跟手或摇杆；跟手可选外圈持续移动。底栏按住 0.4 秒后滑动选择文字。",12f).apply {setTextColor(theme.muted.toInt())},LayoutParams(-1,dp(50)))
         listOf(Triple("bottomMargin","左右边距",0..64),Triple("bottomIconSize","图标大小",18..38),Triple("bottomHeight","底栏高度",42..96)).forEach {(key,title,range)->
             val fallback=when(key){"bottomMargin"->16;"bottomIconSize"->28;else->54}
             val label=label("$title · ${prefs.number(key,fallback)} dp",14f);controls.addView(label,LayoutParams(-1,dp(30)))

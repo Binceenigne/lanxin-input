@@ -9,12 +9,12 @@ import base64, hashlib, io, json, re, sys, tarfile, urllib.request
 import xml.etree.ElementTree as ET
 import importlib.metadata
 from fetch_verified import download
-from pypinyin import lazy_pinyin
 
 ROOT=Path(__file__).resolve().parents[1]
 CACHE=ROOT/'third_party/archives/lookup'
 LOCK=ROOT/'third_party/lookup.lock.json'
 updating='--lock' in sys.argv
+icons_only='--icons-only' in sys.argv
 lock={} if updating else json.loads(LOCK.read_text())
 def fetch(name,url):
     CACHE.mkdir(parents=True,exist_ok=True)
@@ -40,11 +40,20 @@ aliases['menu']='layout-grid'
 aliases['clipboard']='clipboard-list'
 aliases['edit']='text-cursor-input'
 aliases.update({'close_associations':'circle-x','collapse_preedit':'circle-minus','english_word':'book-a','ai_mode':'wand-sparkles','pencil':'pencil'})
+aliases.update({'bottom_adjust':'list-filter','reply':'messages-square','write':'pencil','proofread':'wand-sparkles','translate':'languages','stop':'circle-x','demo_touch':'pointer'})
 license_dir=ROOT/'app/src/main/assets/licenses';license_dir.mkdir(exist_ok=True)
 drawable_dir=ROOT/'app/src/main/res/drawable'
 originals=ROOT/'app/src/main/assets/icons';originals.mkdir(exist_ok=True)
+pack_path=originals/'PACK.json'
+previous_pack=json.loads(pack_path.read_text(encoding='utf-8')) if pack_path.is_file() else {}
+previous_icons=previous_pack.get('icons',{}) if previous_pack.get('version')=='0.468.0' else {}
 from xml.sax.saxutils import escape
 with tarfile.open(fileobj=io.BytesIO(archive),mode='r:gz') as tar:
+    # Keep verified legacy originals in the manifest even when an alias was renamed.
+    for name,digest in previous_icons.items():
+        original=tar.extractfile('package/icons/'+name+'.svg').read()
+        assert hashlib.sha256(original).hexdigest()==digest
+        assert originals.joinpath(name+'.svg').read_bytes()==original
     lic=next(n for n in tar.getnames() if n.endswith('/LICENSE'))
     license_dir.joinpath('Lucide.txt').write_bytes(tar.extractfile(lic).read())
     paths={}
@@ -71,7 +80,9 @@ with tarfile.open(fileobj=io.BytesIO(archive),mode='r:gz') as tar:
         resource='lucide_'+name.replace('-','_')
         drawable_dir.joinpath(resource+'.xml').write_text(vector,encoding='utf-8')
         paths[alias]=resource
-originals.joinpath('PACK.json').write_text(json.dumps({'library':'lucide-static','version':'0.468.0','license':'ISC / MIT','source':meta['dist']['tarball'],'icons':{name:hashlib.sha256(originals.joinpath(name+'.svg').read_bytes()).hexdigest() for name in sorted(set(aliases.values()))}},indent=2)+'\n',encoding='utf-8')
+icons=dict(previous_icons)
+icons.update({name:hashlib.sha256(originals.joinpath(name+'.svg').read_bytes()).hexdigest() for name in sorted(set(aliases.values()))})
+pack_path.write_text(json.dumps({'library':'lucide-static','version':'0.468.0','license':'ISC / MIT','source':meta['dist']['tarball'],'icons':icons},indent=2)+'\n',encoding='utf-8')
 data=',\n'.join('        '+json.dumps(k)+ ' to R.drawable.'+v for k,v in paths.items())
 code='''package me.djyx.modularime.ui
 import android.content.Context
@@ -89,6 +100,7 @@ object LucideIcons {
 DATA
     )
     private val cache=LongSparseArray<Drawable>()
+    fun drawable(context:Context,id:String,color:Int,size:Int):Drawable = context.getDrawable(resources[id]?:resources.getValue("settings"))!!.mutate().apply {setTint(color);setBounds(0,0,size,size)}
     fun draw(context:Context,c:Canvas,p:Paint,id:String,x:Float,y:Float,size:Float) {
         val res=resources[id]?:resources.getValue("settings")
         val key=(res.toLong() shl 32) or (p.color.toLong() and 0xffffffffL)
@@ -99,7 +111,11 @@ DATA
 }
 '''.replace('DATA',data)
 ROOT.joinpath('app/src/main/java/me/djyx/modularime/ui/LucideIcons.kt').write_text(code,encoding='utf-8')
+if icons_only:
+    print(json.dumps({'lucide_icons':len(paths),'lookup_data_unchanged':True}))
+    sys.exit(0)
 
+from pypinyin import lazy_pinyin
 entries={}
 for locale in ('en','zh'):
     for folder in ('annotations','annotationsDerived'):

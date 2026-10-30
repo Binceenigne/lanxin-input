@@ -4,6 +4,27 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TouchpadJoystickTest {
+    @Test fun explicitJoystickHasASmallDeadZoneAndRepeatsWithoutAnOuterFlag(){
+        val joystick=TouchpadJoystick().apply {mode=TouchpadJoystick.Mode.JOYSTICK;geometry(200f,60f,100f,30f)}
+        assertFalse(joystick.repeatEnabled);assertEquals(0 to 0,joystick.update(5f,4f));assertEquals(0 to 0,joystick.tick())
+        assertEquals(1 to 0,joystick.update(18f,0f));repeat(3){assertEquals(1 to 0,joystick.tick())}
+        assertEquals(0 to 0,joystick.update(18f,0f));assertTrue(joystick.displaced)
+        joystick.update(0f,0f);repeat(3){assertEquals(0 to 0,joystick.tick())}
+    }
+    @Test fun joystickSpeedUsesAvailableDirectionalSpaceAndResetRevokesIt(){
+        val joystick=TouchpadJoystick().apply {mode=TouchpadJoystick.Mode.JOYSTICK;geometry(180f,48f,90f,24f)}
+        joystick.update(10f,0f);val slow=joystick.repeatDelayMillis
+        joystick.update(70f,0f);assertTrue(joystick.repeatDelayMillis<slow)
+        joystick.update(0f,-22f);assertEquals(0 to -1,joystick.tick());assertTrue(joystick.repeatDelayMillis<=80)
+        joystick.reset();assertEquals(0 to 0,joystick.tick());joystick.update(20f,0f);joystick.update(Float.POSITIVE_INFINITY,0f);assertFalse(joystick.displaced)
+    }
+    @Test fun switchingModesStopsOldRepeatsAndUnknownPreferencesKeepFollowDefault(){
+        assertEquals(TouchpadJoystick.Mode.FOLLOW,TouchpadJoystick.Mode.fromPreference("unexpected"))
+        assertEquals(TouchpadJoystick.Mode.FOLLOW,TouchpadJoystick().mode)
+        val joystick=TouchpadJoystick().apply {mode=TouchpadJoystick.Mode.JOYSTICK};joystick.update(18f,0f)
+        joystick.mode=TouchpadJoystick.Mode.FOLLOW;assertEquals(0 to 0,joystick.tick())
+        joystick.update(18f,0f);assertEquals(0 to 0,joystick.tick());assertEquals(0 to 0,joystick.update(18f,0f))
+    }
     @Test fun smallAndMediumDragsFollowMotionWithoutStationaryRepeat(){
         val joystick=TouchpadJoystick()
         assertEquals(1 to 1,joystick.update(10f,18f))

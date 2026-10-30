@@ -7,16 +7,22 @@ import android.text.Editable
 import android.text.Selection
 import android.text.SpannableStringBuilder
 import android.view.View
+import android.view.Gravity
+import android.view.WindowManager
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedText
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import me.djyx.modularime.core.NativeDemoScope
 import me.djyx.modularime.data.AppPrefs
 import me.djyx.modularime.ime.CommitController
+import me.djyx.modularime.settings.PhraseEditorActivity
 import me.djyx.modularime.ui.Feedback
 import me.djyx.modularime.ui.NativeFeatureDemo
 import org.junit.Assert.*
@@ -46,29 +52,54 @@ class NativeFeatureDemoTest {
     private fun main(block:()->Unit)=instrumentation.runOnMainSync(block)
     private fun writer(demo:NativeFeatureDemo)=NativeFeatureDemo::class.java.getDeclaredField("writer").apply {isAccessible=true}.get(demo) as CommitController
     private fun layout(demo:NativeFeatureDemo){val root=demo.view;repeat(2){root.measure(View.MeasureSpec.makeMeasureSpec(demo.keyboard.dp(360),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(demo.keyboard.dp(900),View.MeasureSpec.AT_MOST));root.layout(0,0,root.measuredWidth,root.measuredHeight)}}
+    @Test fun playbackPointerNeverAddsHeightBeyondTheKeyboardAndShrinksAfterPanels()=main {
+        val base=instrumentation.targetContext;val name="native-demo-height-${UUID.randomUUID()}"
+        val context=object:ContextWrapper(base){override fun getSharedPreferences(ignored:String,mode:Int)=base.getSharedPreferences(name,mode)}
+        val prefs=AppPrefs(context).apply {put("animations",false);put("haptic",false);put("sound",false)};val feedback=Feedback(context,prefs)
+        val info=EditorInfo().apply {packageName=base.packageName;privateImeOptions=NativeDemoScope.EDITOR_OPTIONS;inputType=1};val editor=Editor(context,"")
+        val demo=NativeFeatureDemo(context,prefs,feedback,19,{info},{editor},{true},{},{})
+        try {
+            demo.keyboard.keyboard(me.djyx.modularime.core.InputMode.EN26);layout(demo)
+            val normal=demo.keyboard.height;assertEquals(normal,demo.view.height);assertTrue(normal<demo.keyboard.dp(900))
+            demo.keyboard.panel("演示工具","menu",500);layout(demo);assertEquals(demo.keyboard.height,demo.view.height);assertTrue(demo.view.height>normal)
+            demo.keyboard.keyboard(me.djyx.modularime.core.InputMode.EN26);layout(demo)
+            assertEquals(normal,demo.view.height);assertEquals(demo.keyboard.height,demo.view.height)
+        }finally {demo.dispose();feedback.close();base.deleteSharedPreferences(name)}
+    }
     private fun replay(feature:String,verify:(String,List<NativeFeatureDemo.State>)->Unit={_,_->}){
         val base=instrumentation.targetContext;val name="native-demo-$feature-${UUID.randomUUID()}"
-        val context=object:ContextWrapper(base){override fun getSharedPreferences(ignored:String,mode:Int)=base.getSharedPreferences(name,mode)}
         lateinit var demo:NativeFeatureDemo;lateinit var editor:Editor;lateinit var prefs:AppPrefs;lateinit var feedback:Feedback
         var saved:Map<String,*> = emptyMap<String,Any?>();val latest=AtomicReference<NativeFeatureDemo.State>();val history=mutableListOf<NativeFeatureDemo.State>()
-        main {
-            editor=Editor(context,"");prefs=AppPrefs(context).apply {put("animations",false);put("haptic",false);put("sound",false);put("aiConsent",false);put("learning",true)}
-            saved=prefs.raw.all.toMap();feedback=Feedback(context,prefs)
-            val info=EditorInfo().apply {packageName=base.packageName;fieldId=42;privateImeOptions=NativeDemoScope.EDITOR_OPTIONS;inputType=1}
-            demo=NativeFeatureDemo(context,prefs,feedback,20,{info},{editor},{true},{latest.set(it);history.add(it);layout(demo)},{})
-            layout(demo);assertTrue(feature,demo.play(feature))
-        }
-        try {
-            val deadline=SystemClock.uptimeMillis()+45000
-            while(SystemClock.uptimeMillis()<deadline&&latest.get()?.active!=false)SystemClock.sleep(40)
-            main {
-                val final=latest.get();assertEquals("$feature: ${final?.status}",true,final?.completed);assertFalse(feature,demo.active)
-                assertTrue(feature,final!!.stepCount>0);assertEquals(feature,final.stepCount,final.stepIndex)
-                assertEquals("$feature changed persisted settings",saved,prefs.raw.all)
-                assertTrue(feature,history.all {it.status.contains("预设演示")&&it.status.contains("不联网")})
-                verify(editor.text.toString(),history)
+        ActivityScenario.launch(PhraseEditorActivity::class.java).use {scenario->
+            scenario.onActivity {activity->
+                activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+                activity.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(activity.window.decorView.windowToken,0)
+                val context=object:ContextWrapper(activity){override fun getSharedPreferences(ignored:String,mode:Int)=base.getSharedPreferences(name,mode)}
+                editor=Editor(context,"");prefs=AppPrefs(context).apply {put("animations",false);put("haptic",false);put("sound",false);put("aiConsent",false);put("learning",true)}
+                saved=prefs.raw.all.toMap();feedback=Feedback(context,prefs)
+                val info=EditorInfo().apply {packageName=base.packageName;fieldId=42;privateImeOptions=NativeDemoScope.EDITOR_OPTIONS;inputType=1}
+                demo=NativeFeatureDemo(context,prefs,feedback,20,{info},{editor},{true},{latest.set(it);history.add(it)},{})
+                // Stock TextView/LinearLayout clicks enqueue PerformClick on the attached
+                // View handler. A detached-only fixture can never exercise those controls.
+                activity.setContentView(FrameLayout(activity).apply {addView(demo.view,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))})
             }
-        }finally {main {demo.dispose();feedback.close();base.deleteSharedPreferences(name)}}
+            try {
+                instrumentation.waitForIdleSync()
+                main {assertTrue("$feature requires a real window",demo.view.isAttachedToWindow);assertTrue(feature,demo.play(feature))}
+                val timeout=(latest.get().stepCount*3000L+30000L).coerceIn(45000L,480000L)
+                val deadline=SystemClock.uptimeMillis()+timeout
+                while(SystemClock.uptimeMillis()<deadline&&latest.get()?.active!=false)SystemClock.sleep(40)
+                main {
+                    val final=latest.get();val lastStep=history.lastOrNull {it.active}?.status
+                    assertEquals("$feature at $lastStep: ${final?.status}",true,final?.completed);assertFalse(feature,demo.active)
+                    assertTrue(feature,final!!.stepCount>0);assertEquals(feature,final.stepCount,final.stepIndex)
+                    assertEquals("$feature changed persisted settings",saved,prefs.raw.all)
+                    assertTrue(feature,history.all {it.status.contains("预设演示")&&it.status.contains("不联网")})
+                    verify(editor.text.toString(),history)
+                }
+            }finally {main {demo.dispose();feedback.close();base.deleteSharedPreferences(name)}}
+        }
     }
     @Test fun eachAiSceneActuallyUsesItsNativeControlsAndOnlyAcceptsIntoThePracticeEditor(){
         replay("reply"){text,history->assertEquals("这是用于说明回复采用操作的固定演示文字。",text);assertTrue(history.any {it.status.contains("重试")})}
@@ -100,6 +131,19 @@ class NativeFeatureDemoTest {
             assertTrue(text.contains("a"))
             // A missing/failed model is a stated boundary, never a hard-coded recognition word.
             if(history.any {it.status.contains("模型未下载")||it.status.contains("没有放入")})assertTrue(history.any {it.status.contains("没有")||it.status.contains("缺模型")})
+        }
+    }
+    @Test fun aggregateGesturesCompleteEveryRealTouchWorkflowWhenExplicitlyRequested(){
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("nativeDemoAggregates")=="true")
+        replay("gestures"){text,history->
+            assertTrue(text.isNotEmpty());assertTrue(history.any {it.status.contains("摇杆")});assertTrue(history.any {it.status.contains("文字编辑圆盘")})
+        }
+    }
+    @Test fun aggregateAllCompletesEveryAiAndGestureWorkflowWhenExplicitlyRequested(){
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("nativeDemoAggregates")=="true")
+        replay("all"){text,history->
+            assertTrue(text.isNotEmpty());assertTrue(history.any {it.status.contains("真实拼音")});assertTrue(history.any {it.status.contains("默认动作")})
+            assertTrue(history.any {it.status.contains("摇杆")});assertTrue(history.any {it.status.contains("不伪造识别")});assertTrue(history.any {it.status.contains("全屏手写")})
         }
     }
     @Test fun completionAutomaticallyRefreshesAdoptsAndDiscardsWithoutChangingSavedSettings(){

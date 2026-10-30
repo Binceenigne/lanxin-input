@@ -40,6 +40,13 @@ class NativeFeatureDemo(
     val keyboard=KeyboardRoot(demoContext,prefs,feedback,::action)
     private val pointer=Pointer(context)
     val view:View=object:FrameLayout(context){
+        override fun onMeasure(widthSpec:Int,heightSpec:Int){
+            // A MATCH_PARENT pointer must not contribute the entire AT_MOST window
+            // height to a wrap-content IME. Its only size is the measured keyboard.
+            keyboard.measure(ViewGroup.getChildMeasureSpec(widthSpec,0,-1),ViewGroup.getChildMeasureSpec(heightSpec,0,-2))
+            setMeasuredDimension(resolveSize(keyboard.measuredWidth,widthSpec),resolveSize(keyboard.measuredHeight,heightSpec))
+            pointer.measure(View.MeasureSpec.makeMeasureSpec(measuredWidth,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(measuredHeight,View.MeasureSpec.EXACTLY))
+        }
         override fun dispatchTouchEvent(event:MotionEvent):Boolean {
             if(active){stop("已停止演示，可重新播放");return true}
             return false
@@ -107,7 +114,7 @@ class NativeFeatureDemo(
         keyboard.onGlobalInkStrokes={canvas,strokes->recognizeInk(canvas,strokes)}
         keyboard.onGlobalInkFinished={keyboard.endGlobalInk();inkCanvas=null}
         emit("准备演示，仅使用下方专用测试框")
-        post(250,::next)
+        post(500,::next)
         return true
     }
     fun cursor(info:CursorAnchorInfo?){if(active)keyboard.completionCursor(info)}
@@ -141,7 +148,7 @@ class NativeFeatureDemo(
     private fun next(){
         if(index>=steps.size){finish(true,"演示完成，可重新播放或继续设置");return}
         val step=steps[index++];emit(step.message)
-        step.run {post(750,::next)}
+        step.run {post(1200,::next)}
     }
     private fun waitFor(message:String,condition:()->Boolean,done:()->Unit){
         val start=SystemClock.uptimeMillis()
@@ -150,7 +157,7 @@ class NativeFeatureDemo(
     }
     private fun reset(text:String,zh:Boolean,done:()->Unit){
         panelRun++;ink.cancel();inkTicket++;inkCanvas=null;inkWords=emptyList();inkStatus=null;promptMode=false;prompt="";generated="";replaceSource="";voiceStarted=false;voiceCancelled=false
-        prefs.raw.edit().putString("bottomMode","system").putString("touchpadLocation","space").putBoolean("spaceTouchpad",true).putBoolean("touchpadEdgeRepeat",false).putBoolean("doubleSwipeDeleteAll",false).putBoolean("globalHandwriting",false).putBoolean("aiInputMode",false).apply()
+        prefs.raw.edit().putString("bottomMode","system").putString("touchpadLocation","space").putString("touchpadMode","follow").putBoolean("spaceTouchpad",true).putBoolean("touchpadEdgeRepeat",false).putBoolean("doubleSwipeDeleteAll",false).putBoolean("globalHandwriting",false).putBoolean("aiInputMode",false).apply()
         writer.discardGhost();writer.selectionMode(false);selecting=false;keyboard.setKeywordEntry(""){};keyboard.endGlobalInk();keyboard.completionPreview("");keyboard.clearAi();keyboard.setGhostAvailable(false);suggestion="";panel=null
         if(!writer.clearEditor()){stop("测试框未提供完整文本，未执行演示");return}
         if(text.isNotEmpty()&&!writer.commitChecked(text)){stop("测试框未接收演示文字");return}
@@ -474,6 +481,10 @@ class NativeFeatureDemo(
             step("切换演示自己的底栏触摸板，不改保存设置"){done->reset(source,false){prefs.setGesturePreference("touchpadLocation","bottom",true);keyboard.renderAccessory();done()}}
             step("底栏静止按住400毫秒，再拖动扩展选区"){done->val pad=descendants(keyboard).filterIsInstance<CursorTouchpad>().firstOrNull();if(pad==null)stop("未找到底栏触摸板")else drag(pad,-35*keyboard.d,0f,500){checked(writer.selected().isNotEmpty()&&text()==source,"底栏按住未选择文字",done)}}
             step("松手后暂停，选区保持；用退格真实删除选区"){done->val selected=writer.selected();tapKey("backspace"){checked(selected.isNotEmpty()&&text().length==source.length-selected.length,"底栏选区未采用",done)}}
+            step("切换演示自己的摇杆模式；已保存的触摸板设置不变"){done->reset("摇杆持续移动与选区练习。".repeat(18),false){prefs.setGesturePreference("touchpadLocation","bottom",true);prefs.put("touchpadMode","joystick");keyboard.renderAccessory();done()}}
+            step("摇杆小幅偏移后静止，方向与速度由偏移控制"){done->val pad=descendants(keyboard).filterIsInstance<CursorTouchpad>().firstOrNull();if(pad==null)stop("未找到摇杆触摸板")else {settleLayout();val x=pad.width/2f;val y=pad.height/2f;held=pad;downTime=SystemClock.uptimeMillis();dispatch(pad,MotionEvent.ACTION_DOWN,x,y);dispatch(pad,MotionEvent.ACTION_MOVE,x-22*keyboard.d,y);movePointer(pad,x-22*keyboard.d,y);val at=writer.cursorRange();post(650){checked(writer.cursorRange()!=at&&keyboard.joystickIndicatorVisible,"摇杆偏移没有持续移动或指示未显示",done)}}}
+            step("摇杆回到起点立即停止，松手后指示消失"){done->val pad=held;if(pad==null)stop("摇杆手势已中断")else {val x=pad.width/2f;val y=pad.height/2f;dispatch(pad,MotionEvent.ACTION_MOVE,x,y);movePointer(pad,x,y);val at=writer.cursorRange();post(500){val paused=writer.cursorRange()==at;dispatch(pad,MotionEvent.ACTION_UP,x,y);held=null;pointer.show=false;checked(paused&&!keyboard.joystickIndicatorVisible,"摇杆回中心或松手没有停止",done)}}}
+            step("摇杆仍支持静止按住400毫秒，再偏移扩展选区"){done->val pad=descendants(keyboard).filterIsInstance<CursorTouchpad>().firstOrNull();if(pad==null)stop("未找到摇杆触摸板")else drag(pad,-24*keyboard.d,0f,500){checked(writer.selected().isNotEmpty()&&!keyboard.joystickIndicatorVisible,"摇杆按住选择没有完成",done)}}
         }
         fun edgeRepeat(){
             step("外圈持续移动默认关闭；仅为本次演示临时开启"){done->reset("外圈持续移动练习文字。".repeat(18),false){prefs.setGesturePreference("touchpadLocation","bottom",true);prefs.put("touchpadEdgeRepeat",true);keyboard.renderAccessory();done()}}
@@ -536,7 +547,12 @@ class NativeFeatureDemo(
         var color=0xff2f5a91.toInt()
         var show=false;set(value){field=value;invalidate()}
         init {importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO;isClickable=false}
-        override fun onDraw(canvas:Canvas){if(show){paint.color=color;paint.alpha=55;canvas.drawCircle(xPoint,yPoint,16*d,paint);paint.alpha=210;paint.style=Paint.Style.STROKE;paint.strokeWidth=1.5f*d;canvas.drawCircle(xPoint,yPoint,10*d,paint);paint.style=Paint.Style.FILL}}
+        override fun onDraw(canvas:Canvas){if(show){
+            paint.color=color
+            val size=36*d
+            // Lucide 0.468's official pointer has its fingertip at viewBox (8, 2).
+            LucideIcons.draw(context,canvas,paint,"demo_touch",xPoint+size*(12f-8f)/24f,yPoint+size*(12f-2f)/24f,size)
+        }}
     }
 }
 

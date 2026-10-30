@@ -53,6 +53,7 @@ class VoiceReadinessTest {
         try {
             instrumentation.runOnMainSync {
                 val service=object:ModularImeService(){override fun getCurrentInputEditorInfo()=EditorInfo().apply {packageName=base.packageName;inputType=InputType.TYPE_CLASS_TEXT}}
+                ContextWrapper::class.java.getDeclaredMethod("attachBaseContext",Context::class.java).apply {isAccessible=true}.invoke(service,context)
                 val prefs=AppPrefs(context)
                 ModularImeService::class.java.getDeclaredField("prefs").apply {isAccessible=true}.set(service,prefs)
                 val feature=ModularImeService::class.java.getDeclaredMethod("featureAvailable",String::class.java).apply {isAccessible=true}

@@ -281,4 +281,58 @@ class ShortcutGestureTest {
             f.event(key,MotionEvent.ACTION_CANCEL,190f,40f,700);f.event(pad,MotionEvent.ACTION_CANCEL,90f,47f,700)
         }
     }
+    @Test fun joystickRepeatsFromSmallDisplacementAndCenterOrCancelStopsBothSurfaces()=fixture {f->
+        lateinit var key:KeyView;lateinit var pad:CursorTouchpad;var count=0
+        ui {
+            f.prefs.put("touchpadMode","joystick");assertFalse(f.prefs.flag("touchpadEdgeRepeat"));key=f.key("space")
+            f.event(key,MotionEvent.ACTION_DOWN,60f,40f,0);f.event(key,MotionEvent.ACTION_MOVE,80f,40f,80)
+            pad=CursorTouchpad(f.root,true){f.actions.add(it)}
+            pad.measure(View.MeasureSpec.makeMeasureSpec(f.dp(180),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(f.dp(48),View.MeasureSpec.EXACTLY));pad.layout(0,0,pad.measuredWidth,pad.measuredHeight)
+            f.event(pad,MotionEvent.ACTION_DOWN,90f,24f,100);f.event(pad,MotionEvent.ACTION_MOVE,70f,24f,180);count=f.actions.size
+        }
+        SystemClock.sleep(550);ui {
+            assertTrue("Joystick did not move while displaced",f.actions.size>=count+4)
+            f.event(key,MotionEvent.ACTION_MOVE,60f,40f,800);f.event(pad,MotionEvent.ACTION_MOVE,90f,24f,800);count=f.actions.size
+        }
+        SystemClock.sleep(300);ui {
+            assertEquals("Centered joystick kept moving",count,f.actions.size)
+            f.event(key,MotionEvent.ACTION_CANCEL,60f,40f,1200);f.event(pad,MotionEvent.ACTION_CANCEL,90f,24f,1200);count=f.actions.size
+        }
+        SystemClock.sleep(250);ui {assertEquals(count,f.actions.size)}
+    }
+    @Test fun joystickPreservesOwnedSpaceDoubleTapAndBottomStationarySelection()=fixture {f->
+        lateinit var pad:CursorTouchpad
+        ui {
+            f.prefs.put("touchpadMode","joystick");val key=f.key("space")
+            f.event(key,MotionEvent.ACTION_DOWN,60f,40f,0);f.event(key,MotionEvent.ACTION_UP,60f,40f,30)
+            f.event(key,MotionEvent.ACTION_DOWN,60f,40f,100);f.event(key,MotionEvent.ACTION_MOVE,80f,40f,140);f.event(key,MotionEvent.ACTION_UP,80f,40f,160)
+            assertTrue(f.actions.any {it.startsWith("cursor_space_select_begin:")});assertEquals("cursor_end",f.actions.last());f.actions.clear()
+            pad=CursorTouchpad(f.root,true){f.actions.add(it)}
+            pad.measure(View.MeasureSpec.makeMeasureSpec(f.dp(180),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(f.dp(48),View.MeasureSpec.EXACTLY));pad.layout(0,0,pad.measuredWidth,pad.measuredHeight)
+            f.event(pad,MotionEvent.ACTION_DOWN,90f,24f,300)
+        }
+        SystemClock.sleep(480);ui {
+            assertEquals(listOf("cursor_begin","cursor_end","cursor_select_begin"),f.actions)
+            f.event(pad,MotionEvent.ACTION_MOVE,70f,24f,800);assertEquals("cursor_left",f.actions.last());f.event(pad,MotionEvent.ACTION_UP,70f,24f,830)
+        }
+    }
+    @Test fun followHasNoIndicatorAndActiveSpaceJoystickIsAboveTheKeyCaps()=fixture {f->ui {
+        f.root.keyboard(InputMode.EN26)
+        repeat(2){f.root.measure(View.MeasureSpec.makeMeasureSpec(f.dp(400),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(f.dp(900),View.MeasureSpec.AT_MOST));f.root.layout(0,0,f.root.measuredWidth,f.root.measuredHeight)}
+        val key=views(f.root).filterIsInstance<KeyView>().first {it.spec.action=="space"}
+        f.event(key,MotionEvent.ACTION_DOWN,40f,20f,0);f.event(key,MotionEvent.ACTION_MOVE,70f,20f,80)
+        assertFalse(f.root.joystickIndicatorVisible);f.event(key,MotionEvent.ACTION_CANCEL,70f,20f,100)
+        f.prefs.put("touchpadMode","joystick")
+        f.event(key,MotionEvent.ACTION_DOWN,40f,20f,200);f.event(key,MotionEvent.ACTION_MOVE,40f,-35f,280)
+        assertTrue("Space joystick must use the root overlay",f.root.joystickIndicatorVisible)
+        val shown=android.graphics.Bitmap.createBitmap(f.root.width,f.root.height,android.graphics.Bitmap.Config.ARGB_8888);f.root.draw(android.graphics.Canvas(shown))
+        val rect=android.graphics.Rect(0,0,key.width,key.height);f.root.offsetDescendantRectToMyCoords(key,rect)
+        val x=rect.left+f.dp(40);val y=rect.top-f.dp(35);val marked=shown.getPixel(x,y)
+        f.event(key,MotionEvent.ACTION_CANCEL,40f,-35f,320);assertFalse(f.root.joystickIndicatorVisible)
+        val cleared=android.graphics.Bitmap.createBitmap(f.root.width,f.root.height,android.graphics.Bitmap.Config.ARGB_8888);f.root.draw(android.graphics.Canvas(cleared))
+        assertNotEquals("Joystick endpoint was hidden under a key cap",marked,cleared.getPixel(x,y));shown.recycle();cleared.recycle()
+        val pad=CursorTouchpad(f.root,true){};pad.layout(0,0,f.dp(180),f.dp(48))
+        val idle=android.graphics.Bitmap.createBitmap(f.dp(180),f.dp(48),android.graphics.Bitmap.Config.ARGB_8888);pad.draw(android.graphics.Canvas(idle))
+        val pixels=IntArray(idle.width*idle.height);idle.getPixels(pixels,0,idle.width,0,0,idle.width,idle.height);assertTrue("Idle bottom touchpad drew an icon",pixels.all {it==0});idle.recycle()
+    }}
 }

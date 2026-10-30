@@ -22,7 +22,8 @@ class KeyGestureRouter(private val key:KeyView,private val prefs:AppPrefs,privat
     private val cursorRepeat=object:Runnable{override fun run(){
         cursorScheduled=false
         if(pointer<0||!cursorActive||!joystick.displaced)return
-        if(!prefs.flag("touchpadEdgeRepeat",false)){joystick.repeatEnabled=false;return}
+        if(joystick.mode!=prefs.touchpadMode()){dispose();return}
+        if(joystick.mode==TouchpadJoystick.Mode.FOLLOW&&!prefs.flag("touchpadEdgeRepeat",false)){joystick.repeatEnabled=false;return}
         dispatch(joystick.tick());scheduleCursor()
     }}
     private fun scheduleCursor(){
@@ -46,7 +47,7 @@ class KeyGestureRouter(private val key:KeyView,private val prefs:AppPrefs,privat
                 dispose();pointer=e.getPointerId(0);startX=e.x;startY=e.y
                 moved=false;voice=false;cancelVoice=false;swiped=false;repeated=false
                 select=space&&prefs.flag("spaceDoubleSwipeSelect",true)&&e.eventTime-lastTap in 1..320
-                joystick.reset();joystick.repeatEnabled=prefs.flag("touchpadEdgeRepeat",false);joystick.geometry(key.width/d,key.height/d,startX/d,startY/d);key.gesturePressed(true);feedback.tap(key);key.parent?.requestDisallowInterceptTouchEvent(true)
+                joystick.reset();joystick.mode=prefs.touchpadMode();joystick.repeatEnabled=prefs.flag("touchpadEdgeRepeat",false);joystick.geometry(key.width/d,key.height/d,startX/d,startY/d);key.gesturePressed(true);feedback.tap(key);key.parent?.requestDisallowInterceptTouchEvent(true)
                 if(space&&prefs.flag("spaceHoldVoice",true))handler.postDelayed(voiceHold,400)
                 if(!space)handler.postDelayed(repeat,360)
             }
@@ -57,10 +58,11 @@ class KeyGestureRouter(private val key:KeyView,private val prefs:AppPrefs,privat
                     val cancel=py-startY < -54*d
                     if(cancel!=cancelVoice){cancelVoice=cancel;feedback.tap(key,"flick");action(if(cancel)"hold_voice_cancel_on"else"hold_voice_cancel_off")}
                 }else if(space&&prefs.spaceTouchpad()){
-                    if(!moved&&(abs(px-startX)>12*d||abs(py-startY)>16*d)){
+                    val thresholdX=if(joystick.mode==TouchpadJoystick.Mode.JOYSTICK)6f else 12f;val thresholdY=if(joystick.mode==TouchpadJoystick.Mode.JOYSTICK)6f else 16f
+                    if(!moved&&(abs(px-startX)>thresholdX*d||abs(py-startY)>thresholdY*d)){
                         moved=true;cursorActive=true;handler.removeCallbacks(voiceHold);action(if(select)"cursor_space_select_begin:$lastTap"else"cursor_begin")
                     }
-                    if(moved){if(!prefs.flag("touchpadEdgeRepeat",false))joystick.repeatEnabled=false;val outer=joystick.displaced;val step=joystick.update((px-startX)/d,(py-startY)/d);if(outer!=joystick.displaced)feedback.lightHaptic();dispatch(step);scheduleCursor()}
+                    if(moved){if(!prefs.flag("touchpadEdgeRepeat",false))joystick.repeatEnabled=false;val outer=joystick.displaced;val step=joystick.update((px-startX)/d,(py-startY)/d);if(outer!=joystick.displaced)feedback.lightHaptic();key.gestureJoystick(joystick.mode==TouchpadJoystick.Mode.JOYSTICK,startX,startY,px,py);dispatch(step);scheduleCursor()}
                 }else if(space){
                     // Turning off the touchpad does not turn a drag into a stationary hold.
                     if(abs(px-startX)>12*d||abs(py-startY)>16*d){moved=true;handler.removeCallbacks(voiceHold)}
@@ -73,7 +75,7 @@ class KeyGestureRouter(private val key:KeyView,private val prefs:AppPrefs,privat
             }
             MotionEvent.ACTION_UP->{
                 if(pointer<0)return true
-                handler.removeCallbacksAndMessages(null);pointer=-1;cursorScheduled=false;if(joystick.displaced)feedback.lightHaptic();joystick.reset();key.gesturePressed(false)
+                handler.removeCallbacksAndMessages(null);pointer=-1;cursorScheduled=false;if(joystick.displaced)feedback.lightHaptic();joystick.reset();key.gestureJoystick(false);key.gesturePressed(false)
                 when {
                     voice->action(if(cancelVoice)"hold_voice_cancel"else"hold_voice_end")
                     cursorActive->action("cursor_end")
@@ -93,6 +95,6 @@ class KeyGestureRouter(private val key:KeyView,private val prefs:AppPrefs,privat
     fun dispose(){
         handler.removeCallbacksAndMessages(null)
         if(pointer>=0){if(voice)action("hold_voice_cancel")else if(cursorActive)action("cursor_end")}
-        pointer=-1;voice=false;moved=false;cursorActive=false;cursorScheduled=false;if(joystick.displaced)feedback.lightHaptic();joystick.reset();key.gesturePressed(false)
+        pointer=-1;voice=false;moved=false;cursorActive=false;cursorScheduled=false;if(joystick.displaced)feedback.lightHaptic();joystick.reset();key.gestureJoystick(false);key.gesturePressed(false)
     }
 }

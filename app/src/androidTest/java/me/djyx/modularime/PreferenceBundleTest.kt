@@ -22,6 +22,18 @@ import java.util.zip.ZipOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class PreferenceBundleTest {
+    @Test fun touchpadModeDefaultsToFollowAndRoundTripsWithoutAcceptingUnknownModes()=isolated {context->
+        val prefs=context.getSharedPreferences("preferences",0)
+        assertEquals("follow",PreferenceBundle.snapshot(context,setOf("settings")).sections.getValue("settings").getString("touchpadMode"))
+        prefs.edit().putString("touchpadMode","joystick").commit()
+        val archive=encoded(PreferenceBundle.snapshot(context,setOf("settings")))
+        prefs.edit().putString("touchpadMode","follow").commit()
+        PreferenceBundle.restore(context,PreferenceBundle.read(archive.inputStream()),setOf("settings"))
+        assertEquals("joystick",prefs.getString("touchpadMode",null))
+        val invalid=PreferenceBundle.Contents(mapOf("settings" to JSONObject().put("rowHeight",70).put("touchpadMode","unknown")))
+        prefs.edit().putInt("rowHeight",54).commit();mustReject {PreferenceBundle.restore(context,invalid,setOf("settings"))}
+        assertEquals("joystick",prefs.getString("touchpadMode",null));assertEquals(54,prefs.getInt("rowHeight",0))
+    }
     @Test fun explicitPersonalVocabularyRoundTripsAndMalformedEntriesBlockAllWrites()=isolated {context->
         val prefs=context.getSharedPreferences("preferences",0)
         val entry=JSONObject().put("id","word_fixture").put("word","海边").put("code","hai bian").put("language","zh").put("frequency",12)

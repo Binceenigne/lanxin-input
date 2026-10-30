@@ -24,6 +24,8 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
         set(value){field=value;updatePaintTokens();invalidate()}
     var gestureDelegate:((MotionEvent)->Boolean)?=null
     var gestureCleanup:(()->Unit)?=null
+    var joystickIndicator:((Boolean,Float,Float,Float,Float)->Unit)?=null
+    fun gestureJoystick(active:Boolean,startX:Float=0f,startY:Float=0f,x:Float=0f,y:Float=0f){joystickIndicator?.invoke(active,startX,startY,x,y)}
     private var capInsetX=0f;private var capInsetY=0f
     internal fun setCapInsets(x:Float,y:Float){capInsetX=x;capInsetY=y}
     fun capBounds()=RectF(capInsetX,capInsetY,width-capInsetX,height-capInsetY)
