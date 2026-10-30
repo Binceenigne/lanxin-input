@@ -25,6 +25,20 @@ import me.djyx.modularime.speech.*
 import me.djyx.modularime.ui.*
 
 open class ModularImeService:InputMethodService() {
+    private var ownFrameworkConnection:InputConnection?=null
+    private var ownReaderToken:String?=null
+    private var ownReadbackConnection:InputConnection?=null
+    override fun getCurrentInputConnection():InputConnection? {
+        val framework=super.getCurrentInputConnection()?:return null
+        val info=currentInputEditorInfo
+        if(info?.packageName!=packageName)return framework
+        val token=OwnEditorReadbacks.token(info)
+        if(framework!==ownFrameworkConnection||token!=ownReaderToken){
+            ownFrameworkConnection=framework;ownReaderToken=token
+            ownReadbackConnection=OwnEditorReadbacks.wrap(framework,token)
+        }
+        return ownReadbackConnection
+    }
     private lateinit var prefs:AppPrefs
     private lateinit var feedback:Feedback
     private lateinit var engine:RimeEngine
@@ -53,6 +67,7 @@ open class ModularImeService:InputMethodService() {
     private fun speechLanguage()=prefs.text("speechLanguage","keyboard").let {if(it in setOf("auto","zh","en"))it else if(mode==InputMode.EN26)"en"else"auto"}
     // Voice partials own their composing span; an empty Rime frame must never clear it.
     private fun voiceOwnsEditor()=holdVoice!=null||root?.panel=="voice"
+    private fun inkOwnsEditor()=globalInk!=null||root?.panel=="ink"
     private fun prewarmModels(){if(!privacy().sensitive){speech.prewarm(speechLanguage());ink.prewarm(if(mode==InputMode.EN26)"en-US"else"zh-Hans")}}
     private fun showAssociations(){
         val ui=root?:return
@@ -82,6 +97,25 @@ open class ModularImeService:InputMethodService() {
     private val expandedCandidates=mutableListOf<Candidate>()
     private var candidateLoading=false
     private var candidateRequest=0L
+    private var horizontalRequest=0L
+    private var horizontalLoading=false
+    private fun loadHorizontalCandidates(){
+        if(horizontalLoading||!active||!viewVisible||hardwareActive||root?.panel!=""||!chinese()||nativePending>0||frame.raw.isEmpty()||!frame.hasNext)return
+        val original=frame;val stamp=gate.stamp();val request=++horizontalRequest
+        val native=original.candidates.filter {it.source==CandidateSource.NATIVE}
+        val offset=(native.maxOfOrNull {it.index}?:-1)+1
+        horizontalLoading=true
+        engine.command(stamp,10,offset){result->
+            if(request!=horizontalRequest)return@command
+            horizontalLoading=false
+            if(!active||!viewVisible||!gate.accepts(stamp)||frame.raw!=original.raw||root?.panel!="")return@command
+            result.onSuccess {batch->
+                val existing=frame.candidates
+                val added=batch.candidates.filter {item->existing.none {it.source==CandidateSource.NATIVE&&it.index==item.index}}
+                publishFrame(frame.copy(candidates=existing+added,hasNext=batch.hasNext&&batch.candidates.isNotEmpty()),stamp)
+            }.onFailure {root?.notice("更多候选暂未加载，滑动可重试")}
+        }
+    }
     private fun expandedCandidates(reset:Boolean){
         val ui=root?:return
         if(reset){candidateRequest++;expandedCandidates.clear();candidateLoading=false}
@@ -191,7 +225,7 @@ open class ModularImeService:InputMethodService() {
     private val hardwareNavigation=java.util.ArrayDeque<HardwareNavigation>()
     private fun hostPreedit()=if(hardwareActive)HardwareCandidates.profile(prefs::text,prefs::number).hostPreedit else prefs.text("screenPreeditLocation","menu")=="host"
     private fun syncPreeditLocation(){
-        if(!chinese()||assistantDraft!=null||aiGhostShown||voiceOwnsEditor())return
+        if(!chinese()||assistantDraft!=null||aiGhostShown||voiceOwnsEditor()||inkOwnsEditor())return
         val text=if(hostPreedit()&&!privacy().sensitive)frame.preedit.ifEmpty {frame.raw}else ""
         writer.compose(text)
     }
@@ -320,7 +354,7 @@ open class ModularImeService:InputMethodService() {
             else reloadGrammarIfIdle()
         }
     }
-    private val speechReadyListener:()->Unit={if(!serviceDestroyed)root?.refreshAvailability()}
+    private val speechReadyListener:()->Unit={if(!serviceDestroyed){recordVoiceReadiness("model");root?.refreshAvailability()}}
     private var aiText=""
     private var aiQuery:CompletionClient.Query?=null
     private var aiReady=false
@@ -672,6 +706,7 @@ open class ModularImeService:InputMethodService() {
         previewGeometryTask?.let(main::removeCallbacks);previewGeometryTask=null
         root?.dispose()
         val view=KeyboardRoot(this,prefs,feedback,::act);root=view;view.onHeightMotion=motionFrameRate::request
+        view.onCandidatesEnd=::loadHorizontalCandidates
         view.onGlobalInkStarted=::globalInkStarted;view.onGlobalInkStrokes=::globalInkStrokes;view.onGlobalInkFinished=::completeGlobalInk
         view.featureAvailability=::featureAvailable
         view.onFloatingGeometryChanged={window?.window?.decorView?.requestLayout()}
@@ -704,10 +739,12 @@ open class ModularImeService:InputMethodService() {
         if(mode in listOf(InputMode.ZH26,InputMode.ZH9,InputMode.EN26))previous=mode
         if(attribute?.privateImeOptions!=NativeDemoScope.EDITOR_OPTIONS)beginEngine()
         root?.keyboard(mode,shift,enterLabel());root?.frame(frame)
+        recordVoiceReadiness("editor");root?.refreshAvailability()
     }
     override fun onStartInputView(info:EditorInfo?,restarting:Boolean){super.onStartInputView(info,restarting)
         captureLayoutPending=false
         active=true;viewVisible=true;feedback.reload();root?.refreshTheme();root?.keyboard(mode,shift,enterLabel());root?.frame(frame)
+        recordVoiceReadiness("view");root?.refreshAvailability()
         if(info?.privateImeOptions==NativeDemoScope.EDITOR_OPTIONS&&prefs.flag("settingsPreviewTour")){
             startNativeDemo(prefs.text("settingsTourFeature"),prefs.number("settingsTourGeneration",0));return
         }
@@ -752,7 +789,7 @@ open class ModularImeService:InputMethodService() {
         if(mode==InputMode.EN26 && en.isNotEmpty()){en="";frame=EngineFrame();frameStamp=gate.stamp()}
         super.onFinishInputView(finishingInput)
     }
-    override fun onFinishInput(){nativeDemo?.stop();active=false;viewVisible=false;cancelAsync();gate.newSession();engine.finish();writer.forget();en="";frame=EngineFrame();super.onFinishInput()}
+    override fun onFinishInput(){nativeDemo?.stop();active=false;viewVisible=false;cancelAsync();gate.newSession();engine.finish();writer.forget();ownFrameworkConnection=null;ownReadbackConnection=null;ownReaderToken=null;en="";frame=EngineFrame();super.onFinishInput()}
     override fun onDestroy(){nativeDemo?.dispose();serviceDestroyed=true;active=false;viewVisible=false;writer.forget();prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener);runCatching {unregisterReceiver(settingsActionReceiver)};ResourcePreparation.remove(resourceListener);SpeechModel.remove(speechReadyListener);redrawTask?.let(main::removeCallbacks);previewGeometryTask?.let(main::removeCallbacks);getSystemService(ClipboardManager::class.java).removePrimaryClipChangedListener(clipboardChanged);cancelAsync();auxiliary.close();local.close();localWorker.shutdown();associationEngine.close();speech.dispose();completion.close();inlineCompletion.close();workClients.forEach {it.close()};cancelCapture();engine.close();ink.close();feedback.close();root?.dispose();super.onDestroy()}
     override fun onUpdateSelection(oldStart:Int,oldEnd:Int,newStart:Int,newEnd:Int,candidatesStart:Int,candidatesEnd:Int){
         super.onUpdateSelection(oldStart,oldEnd,newStart,newEnd,candidatesStart,candidatesEnd)
@@ -770,9 +807,19 @@ open class ModularImeService:InputMethodService() {
             closeDraft();root?.keyboard(mode,shift,enterLabel());root?.notice("光标已变化，指令已取消")
         }
         cancelWork();if(captureResumed||(viewVisible&&captureEditor?.let {!captureMatches(it)}==true))cancelCapture()
-        nativeCommitAcknowledged=(ownCommit||ownPreedit)&&chinese()&&!voiceOwnsEditor()
+        nativeCommitAcknowledged=(ownCommit||ownPreedit)&&chinese()&&!voiceOwnsEditor()&&!inkOwnsEditor()
         if(root?.panel=="edit"){nativeCommitAcknowledged=false;cancelAi();gate.edit();return}
         cancelAi();gate.edit()
+        if(inkOwnsEditor()){
+            // A preview/previous-character ACK cannot invalidate current handwriting.
+            // Real caret relocation cancels recognition; no Rime frame owns this span.
+            val nativeInkAck=writer.consumeNativeCompositionAck(newStart,newEnd,candidatesStart,candidatesEnd)
+            if(!ownCommit&&!ownPreedit&&!nativeInkAck){
+                cancelInkRequest();inkCanvas?.clearSilently()
+                if(globalInk!=null)finishGlobalInk()else inkInput?.finishCurrent()
+            }
+            return
+        }
         if(!ownCommit&&!ownPreedit&&((writer.composing.isNotEmpty() && (candidatesEnd<0 || newStart!=candidatesEnd || newEnd!=candidatesEnd)) || (chinese() && frame.raw.isNotEmpty() && oldStart==oldEnd && newStart!=oldStart))) {
             // A real cursor relocation ends the previous composition, invalidating queued host writes.
             restartInputState()
@@ -833,7 +880,7 @@ open class ModularImeService:InputMethodService() {
         // Letting the host edit a legacy composing span would bypass its owned range.
         if(keyCode==KeyEvent.KEYCODE_DEL&&active&&viewVisible&&aiGhostShown&&writer.hasGhost){act("backspace");return true}
         if(keyCode==KeyEvent.KEYCODE_BACK && root?.panel?.isNotEmpty()==true){backPanel();return true}
-        if(keyCode==KeyEvent.KEYCODE_BACK&&prefs.flag("settingsAppearancePreview"))return true
+        if(keyCode==KeyEvent.KEYCODE_BACK&&prefs.flag("settingsAppearancePinned"))return true
         return super.onKeyDown(keyCode,event)
     }
     override fun onKeyUp(keyCode:Int,event:KeyEvent?):Boolean {
@@ -1032,7 +1079,7 @@ open class ModularImeService:InputMethodService() {
             inkTask=null
             if(globalInk!==canvas||!active||!viewVisible||privacy().sensitive||ticket!=inkRequest)return@Runnable
             ink.recognize(strokes,"zh-Hans"){words,error->
-                if(globalInk!==canvas||!active||!viewVisible||!gate.accepts(session)||revision!=inkRevision||ticket!=inkRequest||privacy().sensitive)return@recognize
+                if(globalInk!==canvas||!active||!viewVisible||!gate.sameEditor(session)||revision!=inkRevision||ticket!=inkRequest||privacy().sensitive)return@recognize
                 if(error!=null){finishGlobalInk();root?.notice(error);return@recognize}
                 if(words.isEmpty()){finishGlobalInk();root?.notice("未识别到文字，请重新书写");return@recognize}
                 inkSpelling=words;inkInput?.preview(words.first())
@@ -1047,8 +1094,14 @@ open class ModularImeService:InputMethodService() {
         }.also {main.postDelayed(it,450)}
     }
     private fun pkg()=currentInputEditorInfo?.packageName.orEmpty()
+    private fun voiceReady()=ResourcePreparation.speech||SpeechModel.ready
+    private fun recordVoiceReadiness(source:String){
+        val restricted=privacy().sensitive
+        VoiceReadinessLog.changed(this,source,VoiceReadinessLog.State(voiceReady()&&!restricted,SpeechModel.ready,
+            ResourcePreparation.speech,restricted,pkg()==packageName,currentInputEditorInfo?.privateImeOptions==NativeDemoScope.EDITOR_OPTIONS,ResourcePreparation.phase))
+    }
     private fun featureAvailable(id:String):Boolean=when(id){
-        "voice"->(ResourcePreparation.speech||SpeechModel.ready)&&!privacy().sensitive
+        "voice"->(voiceReady()&&!privacy().sensitive).also {recordVoiceReadiness("button")}
         "ink","ink_half","ink_full"->ResourcePreparation.inkJson().optBoolean(if(mode==InputMode.EN26)"en-US"else"zh-Hans")&&!privacy().sensitive
         else->true
     }
@@ -1086,7 +1139,7 @@ open class ModularImeService:InputMethodService() {
         }
     }
     private fun restartInputState(){cancelAsync();writer.finish();writer.forgetCommitAcknowledgements();en="";frame=EngineFrame();gate.newSession();beginEngine();root?.keyboard(mode,shift,enterLabel());root?.frame(frame)}
-    private fun changed():SessionStamp {auxiliary.cancel();aiDismissedAnchor=null;inlineAnchor=null;predictionEligibility.clear();root?.clearAiCandidate();cancelAi();cancelWork();if(captureEditor!=null)cancelCapture();return gate.edit()}
+    private fun changed():SessionStamp {horizontalRequest++;horizontalLoading=false;auxiliary.cancel();aiDismissedAnchor=null;inlineAnchor=null;predictionEligibility.clear();root?.clearAiCandidate();cancelAi();cancelWork();if(captureEditor!=null)cancelCapture();return gate.edit()}
     private fun command(op:Int,value:Int=0,after:((EngineFrame)->Unit)?=null) {
         if(!engineAvailable && !engine.busy){root?.notice(lastEngineError.ifEmpty {"中文引擎未就绪"});return}
         val correction=if(mode==InputMode.ZH26&&personalLearning()&&nativePending==0){
@@ -1145,7 +1198,7 @@ open class ModularImeService:InputMethodService() {
         if(value.raw.isEmpty()&&nativePending==0)main.post(::reloadGrammarIfIdle)
     }
     private fun requestAuxiliary(value:EngineFrame,stamp:SessionStamp){
-        if(!active||!viewVisible||voiceOwnsEditor()||!gate.accepts(stamp)||value.raw.isBlank()||privacy().sensitive)return
+        if(!active||!viewVisible||voiceOwnsEditor()||inkOwnsEditor()||!gate.accepts(stamp)||value.raw.isBlank()||privacy().sensitive)return
         val lookupMode=mode;val learn=personalLearning();val version=frame.candidateVersion
         val words=english;val icons=emojis;val pinyin=readings
         val personal=if(learn)personalLexicon.suggest(value.raw,if(lookupMode==InputMode.EN26)"en"else"zh")else emptyList()
@@ -1164,12 +1217,12 @@ open class ModularImeService:InputMethodService() {
                 (extra+items).distinctBy {it.text}
             }
         }){result->
-            if(!active||!viewVisible||voiceOwnsEditor()||!gate.accepts(stamp)||mode!=lookupMode||privacy().sensitive||personalLearning()!=learn||frame.candidateVersion!=version||frame.raw!=value.raw)return@submit
+            if(!active||!viewVisible||voiceOwnsEditor()||inkOwnsEditor()||!gate.accepts(stamp)||mode!=lookupMode||privacy().sensitive||personalLearning()!=learn||frame.candidateVersion!=version||frame.raw!=value.raw)return@submit
             result.onSuccess {publishAuxiliaryResult(value.copy(candidates=it),stamp)}
         }
     }
     private fun publishAuxiliaryResult(value:EngineFrame,stamp:SessionStamp){
-        if(voiceOwnsEditor())return
+        if(voiceOwnsEditor()||inkOwnsEditor())return
         val expanded=expandedSnapshot
         val refreshExpanded=mode==InputMode.EN26 && root?.panel=="candidates" && expanded?.mode==InputMode.EN26 &&
             expanded.stamp==stamp && expanded.raw==value.raw
@@ -1233,7 +1286,7 @@ open class ModularImeService:InputMethodService() {
         root?.completionPreview("");root?.setGhostAvailable(aiGhostShown);aiProofreading=false;aiConfirmedPrefix="";aiTask?.let(main::removeCallbacks);aiTask=null;completion.cancel();aiText="";aiReady=false;aiQuery=null;aiExposure=null;root?.clearAi()
         if(clearInline)cancelInline()
     }
-    private fun cancelAsync(keepDraft:Boolean=false){resetHardwareCandidates();nativeCommitAcknowledged=false;cancelGestureState();auxiliary.cancel();correctionIntents.clear();correctionSession.clear();candidateSnapshot=null;expandedSnapshot=null;expandedFrame=null;clipboardRequest++;clipboardSelecting=false;clipboardSelected.clear();clearAssociations();predictionEligibility.clear();inlineAnchor=null;root?.clearAiCandidate();inkSpelling=emptyList();cancelAi();cancelWork();if(captureResumed||(captureEditor!=null&&captureToken==null))cancelCapture();if(assistantDraft!=null&&!keepDraft)closeDraft(false);speechRevision++;speech.close();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null}
+    private fun cancelAsync(keepDraft:Boolean=false){horizontalRequest++;horizontalLoading=false;resetHardwareCandidates();nativeCommitAcknowledged=false;cancelGestureState();auxiliary.cancel();correctionIntents.clear();correctionSession.clear();candidateSnapshot=null;expandedSnapshot=null;expandedFrame=null;clipboardRequest++;clipboardSelecting=false;clipboardSelected.clear();clearAssociations();predictionEligibility.clear();inlineAnchor=null;root?.clearAiCandidate();inkSpelling=emptyList();cancelAi();cancelWork();if(captureResumed||(captureEditor!=null&&captureToken==null))cancelCapture();if(assistantDraft!=null&&!keepDraft)closeDraft(false);speechRevision++;speech.close();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null}
     private fun aiContext()=TextSafety.tailCodePoints(writer.context(160),80)
     private fun markCommitted(origin:CommitOrigin=CommitOrigin.KEYBOARD){
         val context=aiContext()
@@ -1515,7 +1568,7 @@ open class ModularImeService:InputMethodService() {
             "zh26"->setMode(InputMode.ZH26)
             "language"->{val new=if(mode==InputMode.EN26)InputMode.ZH26 else InputMode.EN26;if(chinese()&&!engineAvailable&&!engine.busy)setModeWithoutEngine(new)else setMode(new)}
             "layout"->showInputModes()
-            "hide"->{if(prefs.flag("settingsAppearancePreview"))ui.notice("外观预览期间保持键盘展开")else {cancelAsync();requestHideSelf(0)}}
+            "hide"->{if(prefs.flag("settingsAppearancePinned"))ui.notice("外观预览期间保持键盘展开")else {cancelAsync();requestHideSelf(0)}}
             "ime"->getSystemService(InputMethodManager::class.java).showInputMethodPicker()
             "back_panel"->backPanel()
             "menu"->{cancelAi();ui.grid("工具","menu",Layouts.actions.filterKeys {it!="menu"}.map {it.value to it.key},4,true)}
@@ -1813,7 +1866,7 @@ open class ModularImeService:InputMethodService() {
     private fun showToolbar(){val ui=root?:return;cancelAi();ToolbarEditor(ui){backPanel()}}
     private fun showVoice(){val ui=root?:return;inkSpelling=emptyList();auxiliary.cancel();clearAssociations();predictionEligibility.clear();inlineAnchor=null;cancelAi()
         if(privacy().sensitive){ui.notice("私密输入中禁用语音服务");return}
-        if(!ResourcePreparation.speech){ui.notice("离线语音模型未就绪，请在 App 下载完成后使用");return}
+        if(!voiceReady()){ui.notice("离线语音模型未就绪，请在 App 下载完成后使用");return}
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){startActivity(Intent(this,MicrophonePermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return}
         speechRevision++;speech.close();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null;writer.finish();ui.resetGhosts()
         lateinit var voice:VoicePanel
@@ -1881,7 +1934,7 @@ open class ModularImeService:InputMethodService() {
                     if(ticket!=inkRevision || request!=inkRequest || ui.panel!="ink")return@Runnable
                     inkTask=null
                     ink.recognize(strokes,lang){words,error->
-                        if(active&&viewVisible&&gate.accepts(s)&&ticket==inkRevision&&request==inkRequest&&ui.panel=="ink") {
+                        if(active&&viewVisible&&gate.sameEditor(s)&&ticket==inkRevision&&request==inkRequest&&ui.panel=="ink") {
                             status.text=error?:"停笔预览 · 选词替换当前字"
                             inkSpelling=words
                             if(words.isNotEmpty())inkInput?.preview(words.first())

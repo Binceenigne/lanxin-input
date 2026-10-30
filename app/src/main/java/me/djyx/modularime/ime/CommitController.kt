@@ -135,6 +135,23 @@ class CommitController(private val connection:()->InputConnection?) {
     }
     private data class OwnedComposition(val owner:InputConnection,val anchor:Snapshot,val first:Int,val last:Int,val text:String)
     private var ownedComposition:OwnedComposition?=null
+    private data class NativeSpan(val owner:InputConnection,val first:Int,val last:Int)
+    private data class NativeAck(val owner:InputConnection,val position:Int,val from:Int,val to:Int)
+    private var nativeSpan:NativeSpan?=null
+    private val nativeAcks=ArrayDeque<NativeAck>()
+    private fun nativeAck(owner:InputConnection,position:Int,from:Int=-1,to:Int=-1){
+        if(nativeAcks.size>=64)nativeAcks.removeFirst()
+        nativeAcks.addLast(NativeAck(owner,position,from,to))
+    }
+    /** Native handwriting may acknowledge its composing range even when a host exposes
+     * only partial extraction. This metadata NEVER proves AI/replacement ownership. */
+    fun consumeNativeCompositionAck(start:Int,end:Int,from:Int,to:Int):Boolean {
+        if(start!=end)return false
+        val c=connection()?:return false
+        val match=nativeAcks.indexOfFirst {it.owner===c&&it.position==end&&it.from==from&&it.to==to}
+        if(match<0)return false
+        repeat(match+1){nativeAcks.removeFirst()};return true
+    }
     private val compositionAcks=ArrayDeque<Triple<InputConnection,Int,Int>>()
     /** Range metadata only identifies a possible delayed ACK. The current host must still
      * contain exactly our latest composition, even when this ACK describes an older span. */
@@ -157,14 +174,22 @@ class CommitController(private val connection:()->InputConnection?) {
     fun compose(text:String){val c=connection()?:return;if(text==composing)return
         tapSpace=null
         // One anchor per composition, never two whole-editor readbacks on every typed letter.
-        val before=if(text.isNotEmpty() && composing.isEmpty())snapshot(c,true)else null
+        val observed=if(text.isNotEmpty() && composing.isEmpty())snapshot(c)else null
+        val before=observed?.takeIf {it.full}
         val previous=ownedComposition
         val prior=composing
+        val nativeBefore=nativeSpan?.takeIf {it.owner===c&&prior.isNotEmpty()}
+        val first=nativeBefore?.first?:observed?.let {minOf(it.absoluteStart,it.absoluteEnd)}?:commitCursor?.let {minOf(it.first,it.second)}
         val commitBase=if(prior.isEmpty())before else previous?.takeIf {it.owner===c&&it.text==prior}?.anchor
         val keepsCommits=commitOwner===c&&commitBase!=null&&commitAcks.any {matchesCommit(commitBase,it)}
         if(!keepsCommits)clearCommitAcks()
         val accepted=if(text.isEmpty()){if(composing.isNotEmpty())c.setComposingText("",1);c.finishComposingText()}else c.setComposingText(text,1)
         composing=text;ownedComposition=null
+        if(accepted&&connection()===c&&first!=null){
+            if(text.isNotEmpty()){
+                nativeSpan=NativeSpan(c,first,first+text.length);nativeAck(c,first+text.length,first,first+text.length)
+            }else {nativeSpan=null;nativeAck(c,first)}
+        }
         if(text.isNotEmpty() && accepted && connection()===c){
             ownedComposition=if(prior.isNotEmpty())previous?.takeIf {it.owner===c && it.text==prior}?.copy(text=text)
                 else before?.let {OwnedComposition(c,it,minOf(it.absoluteStart,it.absoluteEnd),maxOf(it.absoluteStart,it.absoluteEnd),text)}
@@ -190,6 +215,7 @@ class CommitController(private val connection:()->InputConnection?) {
         c.beginBatchEdit()
         try {
             var from=0
+            val nativeBefore=nativeSpan?.takeIf {it.owner===c&&composing.isNotEmpty()}
             val composingCommit=if(composing.isNotEmpty())prepareComposingCommit(c,observed)else false
             if(!composingCommit)prepareCommitAnchor(c)
             while(from<text.length){
@@ -198,6 +224,7 @@ class CommitController(private val connection:()->InputConnection?) {
                 if(end<text.length&&Character.isHighSurrogate(text[end-1]))end--
                 val chunk=text.substring(from,end)
                 if(!c.commitText(chunk,1)){clearCommitAcks();return false}
+                if(nativeBefore!=null){nativeAck(c,nativeBefore.first+end);nativeSpan=null}
                 if(from==0&&composingCommit)composing=""
                 committed(c,chunk)
                 composing="";ownedComposition=null;from=end
@@ -246,8 +273,8 @@ class CommitController(private val connection:()->InputConnection?) {
             replacementObserved(before,snapshot(c,true),range.first,range.second,text)
         return ObservedCommit(submitted,verified)
     }
-    fun finish(){if(hasGhost){discardGhost();return};connection()?.finishComposingText();composing="";ownedComposition=null}
-    fun forget(){clearCommitAcks();compositionAcks.clear();composing="";ownedComposition=null;tapSpace=null;ghostState=null;hostGhostState=null;streamAcks.clear();selectionMode(false)}
+    fun finish(){if(hasGhost){discardGhost();return};val c=connection();if(c?.finishComposingText()==true)nativeSpan?.takeIf {it.owner===c}?.let {nativeAck(c,it.last)};nativeSpan=null;composing="";ownedComposition=null}
+    fun forget(){clearCommitAcks();compositionAcks.clear();nativeAcks.clear();nativeSpan=null;composing="";ownedComposition=null;tapSpace=null;ghostState=null;hostGhostState=null;streamAcks.clear();selectionMode(false)}
     fun delete(){val c=connection()?:return
         clearCommitAcks()
         tapSpace=null
@@ -298,7 +325,7 @@ class CommitController(private val connection:()->InputConnection?) {
         }else c.commitText("\n",1)
     }
     private data class Ghost(val owner:InputConnection,val anchor:Snapshot,val text:String)
-    private data class Snapshot(val text:String,val offset:Int,val start:Int,val end:Int) {
+    private data class Snapshot(val text:String,val offset:Int,val start:Int,val end:Int,val full:Boolean=true) {
         val absoluteStart get()=offset+start
         val absoluteEnd get()=offset+end
         fun rangeMatches(first:Int,last:Int,expected:String):Boolean {
@@ -315,11 +342,12 @@ class CommitController(private val connection:()->InputConnection?) {
     val hasGhost get()=ghostState!=null||hasHostGhost
     private fun snapshot(c:InputConnection,complete:Boolean=false):Snapshot? {
         val value=c.getExtractedText(ExtractedTextRequest(),0)?:return null
-        if(complete && (value.startOffset!=0 || value.partialStartOffset>=0 || value.partialEndOffset>=0))return null
+        val full=value.startOffset==0&&value.partialStartOffset<0&&value.partialEndOffset<0
+        if(complete&&!full)return null
         val text=value.text?.toString()?:return null
         if(value.startOffset<0 || value.startOffset.toLong()+text.length>Int.MAX_VALUE ||
             value.selectionStart !in 0..text.length || value.selectionEnd !in 0..text.length)return null
-        return Snapshot(text,value.startOffset,value.selectionStart,value.selectionEnd)
+        return Snapshot(text,value.startOffset,value.selectionStart,value.selectionEnd,full)
     }
     private fun replacementObserved(before:Snapshot,after:Snapshot?,first:Int,last:Int,replacement:String):Boolean =
         after!=null && after.offset==before.offset &&

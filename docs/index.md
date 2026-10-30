@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+Beta修复中：`OwnEditorReadbacks` 为App自己注册且当前聚焦的编辑器提供同线程只读连接；宿主写入仍走框架连接和`CommitController`，失效token不回退为阻塞读取。`OwnEditorEditText`及AgentWeb自有WebView登记弱引用，`VoiceReadinessLog`只保存64条可用状态变化。`BetaEnrollment`从本机构建资产解析临时配置，不向Vue回传密钥。
+
 最新修订：`ModularImeService.voiceOwnsEditor` 隔离普通语音与拼音/AI组合写入，`AiWakeFlowTest` 验证真实EditText回调与迟到结果。`EditorDirectionPad` 统一4dp间隔。`NativeFeatureDemo.DemoPreferences` 正确继承行高与动画；`MainActivity.tourReceiver` 在结束时释放预览强制展开，`FeatureTour` 可原地重播。`onboarding` 移除后续章节空过渡，原生与App步骤间隔1.8秒；词库与备份动作使用窄屏等宽列。
 
 本轮追加：`TouchpadJoystick.Mode` 区分默认跟随和位置控速摇杆；`KeyboardRoot` 顶层绘制活跃摇杆指示。`NativeFeatureDemo` 按键盘测量包装层，`demo_touch` 使用官方 Lucide pointer。`MainActivity` 普通外观采用透明原生焦点锚点、教学采用可见专用编辑器。`InlineSelect/ColorControl` 提供网页自己的选择弹窗；`FeatureHelp/FeatureTour` 对应简短步骤与固定播放底栏。见[开发与验收记录](verification/peripheral-settings.md)。

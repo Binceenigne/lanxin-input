@@ -49,6 +49,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** Settings only. The IME is a separate native InputMethodService, never a WebView. */
 class MainActivity:ComponentActivity() {
+    private var previewPinned=false
+    private var pendingBeta:BetaEnrollment?=null
     private companion object {
         // A document transfer can outlive an Activity recreation or a native dictionary callback.
         val bundleWorker=Executors.newSingleThreadExecutor()
@@ -79,6 +81,7 @@ class MainActivity:ComponentActivity() {
             // Playback owns the forced preview only while it runs. Keep its editor
             // private and its result visible, but allow hide/back and a fresh replay.
             previewRequested=false
+            previewPinned=false;prefs.put("settingsAppearancePinned",false)
             prefs.put("settingsAppearancePreview",false)
         }
         publish()
@@ -156,10 +159,12 @@ class MainActivity:ComponentActivity() {
         bundlePickerPending=state?.getBoolean("bundlePickerPending",false)?:false;bundleBusy=bundlePickerPending
         if(!prefs.raw.contains("rowHeight") && prefs.raw.contains("keyHeight"))prefs.put("rowHeight",prefs.number("keyHeight",54).coerceIn(40,76))
         container=SettingsWebContainer(this,::publish,{payload->runOnUiThread {if(!destroyed)handleCommand(payload)}},
-            {Toast.makeText(this,"设置页面已停止，请重新打开应用",Toast.LENGTH_LONG).show();finish()})
+            {Toast.makeText(this,"设置页面已停止，请重新打开应用",Toast.LENGTH_LONG).show();finish()},
+            {if(previewPinned&&previewRequested&&!previewSuspended)showPreviewKeyboard()})
         container.start()
         attachPreviewEditor()
         prefs.put("settingsAppearancePreview",false)
+        prefs.put("settingsAppearancePinned",false)
         prefs.put("settingsThemePreview","")
         prefs.raw.edit().remove("settingsPreviewWidthPx").remove("settingsPreviewHeightPx").apply()
         onBackPressedDispatcher.addCallback(this,object:OnBackPressedCallback(true){
@@ -178,10 +183,10 @@ class MainActivity:ComponentActivity() {
     }
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);navigationVersion++;publish()}
     override fun onSaveInstanceState(outState:Bundle){outState.putStringArrayList("bundleSelection",ArrayList(bundleSelection));outState.putBoolean("bundlePickerPending",bundlePickerPending);super.onSaveInstanceState(outState)}
-    override fun onResume(){super.onResume();publicationResumed=true;if(::container.isInitialized){container.resume();publish();ResourcePreparation.refresh(this);ResourcePreparation.checkInk();if(previewRequested)activateAppearancePreview(true)}}
-    override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus&&::prefs.isInitialized&&::container.isInitialized){publish();if(previewRequested&&!previewSuspended)showPreviewKeyboard()}}
+    override fun onResume(){super.onResume();publicationResumed=true;if(::container.isInitialized){container.resume();publish();ResourcePreparation.refresh(this);ResourcePreparation.checkInk();if(previewRequested&&previewPinned)activateAppearancePreview(true)}}
+    override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus&&::prefs.isInitialized&&::container.isInitialized){publish();if(previewRequested&&previewPinned&&!previewSuspended)showPreviewKeyboard()}}
     override fun onPause(){stopNativeTour();publicationResumed=false;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;cancelApiTest();cancelKeywordReview();cancelThemeGeneration();activateAppearancePreview(false,false);if(::container.isInitialized)container.pause();super.onPause()}
-    override fun onDestroy(){stopNativeTour();runCatching {unregisterReceiver(tourReceiver)};destroyed=true;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;ResourcePreparation.remove(resourceListener);if(inputMethodReceiverRegistered)unregisterReceiver(inputMethodReceiver);if(::prefs.isInitialized){prefs.put("settingsAppearancePreview",false);prefs.put("settingsThemePreview","");prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener)};if(::container.isInitialized)container.destroy();testClient.close();keywordClient.close();themeClient.close();feedback?.close();io.shutdown();super.onDestroy()}
+    override fun onDestroy(){stopNativeTour();runCatching {unregisterReceiver(tourReceiver)};destroyed=true;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;ResourcePreparation.remove(resourceListener);if(inputMethodReceiverRegistered)unregisterReceiver(inputMethodReceiver);if(::prefs.isInitialized){prefs.put("settingsAppearancePreview",false);prefs.put("settingsAppearancePinned",false);prefs.put("settingsThemePreview","");prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener)};if(::container.isInitialized)container.destroy();testClient.close();keywordClient.close();themeClient.close();feedback?.close();io.shutdown();super.onDestroy()}
     private fun requiredInk()=prefs.text("settingsRequiredInk").split(',').filter {it in ResourcePreparation.languages}.distinct()
     private fun updateAppearance(){
         val dark=when(prefs.text("appTheme","system")){"dark"->true;"light"->false;else->(resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES}
@@ -255,6 +260,13 @@ class MainActivity:ComponentActivity() {
     private fun command(data:JSONObject){
         when(data.getString("action")) {
             "ready"->publish()
+            "betaEnrollment"->{
+                val config=BetaEnrollment.load(this)?.takeIf {it.accepts(data.optString("code"))}
+                pendingBeta=config
+                val result=JSONObject().put("accepted",config!=null)
+                if(config!=null)result.put("base",config.base).put("model",config.model)
+                container.evaluate("window.onBetaEnrollment?.($result)")
+            }
             "saveAndTestApi"->saveAndTestApi(data)
             "nativeTour"->{
                 val feature=data.getString("feature");val step=data.getString("step")
@@ -277,7 +289,7 @@ class MainActivity:ComponentActivity() {
                     },5000)
                 }
             }
-            "appearancePreview"->{if(!data.getBoolean("enabled"))stopNativeTour();activateAppearancePreview(data.getBoolean("enabled"))}
+            "appearancePreview"->{val enabled=data.getBoolean("enabled");previewPinned=enabled;if(!enabled)stopNativeTour();activateAppearancePreview(enabled)}
             "appearanceAction"->{
                 val tool=data.getString("tool");require(tool in setOf("resize","bottom_adjust","toolbar"))
                 activateAppearancePreview(true)
@@ -397,8 +409,10 @@ class MainActivity:ComponentActivity() {
     /** A dedicated, explicit fixed-text connection check. It grants no persistent AI consent. */
     private fun saveAndTestApi(data:JSONObject){
         if(prefs.flag("private")||prefs.excluded(packageName)){notifyUser("当前处于隐私保护，请退出后再测试连接");return}
-        val key=data.getString("key").trim();val base=data.getString("base").trim().trimEnd('/')
+        val supplied=data.getString("key").trim();val base=data.getString("base").trim().trimEnd('/')
         val model=AiPreferences.validateModel(data.optString("model",prefs.text("model",texts.getValue("model"))))
+        val key=if(data.optBoolean("useBeta")){require(supplied.isEmpty());checkNotNull(pendingBeta).credential(base,model)}else supplied
+        pendingBeta=null
         val uri=java.net.URI(base)
         require(uri.scheme=="https"&&!uri.host.isNullOrBlank()&&uri.userInfo==null&&uri.query==null&&uri.fragment==null&&base.length<=2048)
         require(key.length<=8192)
@@ -430,9 +444,9 @@ class MainActivity:ComponentActivity() {
         val content=findViewById<ViewGroup>(android.R.id.content)
         val root=content.getChildAt(0) as? LinearLayout?:return
         if(root.childCount>0)root.getChildAt(0).layoutParams=LinearLayout.LayoutParams(-1,0,1f)
-        val editor=object:androidx.appcompat.widget.AppCompatEditText(this){
+        val editor=object:me.djyx.modularime.ui.OwnEditorEditText(this){
             override fun onKeyPreIme(keyCode:Int,event:KeyEvent):Boolean {
-                if(keyCode==KeyEvent.KEYCODE_BACK && previewRequested && !previewSuspended){
+                if(keyCode==KeyEvent.KEYCODE_BACK && previewRequested && previewPinned && !previewSuspended){
                     if(event.action==KeyEvent.ACTION_UP)container.evaluate("window.onNativeBack?.()")
                     return true
                 }
@@ -449,17 +463,18 @@ class MainActivity:ComponentActivity() {
         }
         previewEditor=editor;root.addView(editor,LinearLayout.LayoutParams(-1,1))
         root.viewTreeObserver.addOnGlobalLayoutListener {
-            if(previewRequested&&!previewSuspended&&hasWindowFocus()&&editor.visibility==View.VISIBLE){
+            if(previewRequested&&previewPinned&&!previewSuspended&&hasWindowFocus()&&editor.visibility==View.VISIBLE){
                 val visible=androidx.core.view.ViewCompat.getRootWindowInsets(root)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())==true
-                if(!visible)editor.postDelayed({if(previewRequested&&!previewSuspended&&!destroyed&&hasWindowFocus())showPreviewKeyboard()},180)
+                if(!visible)editor.postDelayed({if(previewRequested&&previewPinned&&!previewSuspended&&!destroyed&&hasWindowFocus())showPreviewKeyboard()},180)
             }
         }
     }
     private fun dp(value:Int)=(value*resources.displayMetrics.density+.5f).toInt()
     private fun activateAppearancePreview(enabled:Boolean,updateRequest:Boolean=true){
         val wasEnabled=prefs.flag("settingsAppearancePreview")
-        if(updateRequest)previewRequested=enabled
+        if(updateRequest){previewRequested=enabled;if(!enabled)previewPinned=false}
         prefs.put("settingsAppearancePreview",enabled&&!previewSuspended)
+        prefs.put("settingsAppearancePinned",enabled&&previewPinned&&!previewSuspended)
         previewEditor?.visibility=if(enabled&&!previewSuspended)View.VISIBLE else View.GONE
         if(enabled&&!previewSuspended){
             val dark=prefs.theme().dark

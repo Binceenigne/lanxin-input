@@ -29,7 +29,14 @@ class AiConsentPanel(ui:KeyboardRoot,app:String,endpoint:String,keyMissing:Boole
             actions.addView(ui.button(title,click).apply {textSize=13f;setPadding(ui.dp(5),0,ui.dp(5),0);val color=if(primary)ui.theme.accent.toInt()else ui.theme.muted.toInt();setTextColor(color);setCompoundDrawables(LucideIcons.drawable(context,icon,color,ui.dp(17)),null,null,null);compoundDrawablePadding=ui.dp(5);if(primary)ui.surface(this,6)},LinearLayout.LayoutParams(0,-1,if(primary)1.3f else 1f))
         }
         if(!keyMissing)control("允许此应用","check",true,allow)
-        control(if(keyMissing)"打开 AI 设置"else"连接与授权设置","settings",keyMissing,settings)
+        if(keyMissing){
+            actions.gravity=Gravity.CENTER
+            actions.addView(ui.button("打开 AI 设置",settings).apply {
+                textSize=13f;setTextColor(ui.theme.accent.toInt());background=null
+                paintFlags=paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
+                setPadding(ui.dp(12),0,ui.dp(12),0)
+            },LinearLayout.LayoutParams(-2,-1))
+        }else control("连接与授权设置","settings",false,settings)
         box.addView(actions,LinearLayout.LayoutParams(-1,ui.dp(50)))
     }
 }

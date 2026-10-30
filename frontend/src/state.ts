@@ -58,6 +58,7 @@ declare global {
     onNativeState?: (state: NativeState) => void
     onNativeNotice?: (message: string) => void
     onNativeBack?: () => void
+    onBetaEnrollment?: (value:{accepted:boolean;base?:string;model?:string}) => void
   }
 }
 

@@ -10,8 +10,8 @@ android {
         applicationId = "me.djyx.modularime"
         minSdk = 28
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.1.0-alpha05"
+        versionCode = 10001
+        versionName = "1.0.0-beta1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         externalNativeBuild { cmake { cppFlags += listOf("-std=c++17") } }
@@ -62,6 +62,9 @@ val stageRuntimeAssets by tasks.registering(Sync::class) {
     from("src/main/assets")
     exclude("rime/cn_dicts/**", "rime/*.gram", "speech/*.onnx")
     into(layout.buildDirectory.dir("generated/slimAssets"))
+    // A private beta credential is supplied locally, never checked into source control.
+    val betaFile = rootProject.file(".dev/beta-enrollment.json")
+    if (betaFile.isFile) from(betaFile) { rename { "beta-enrollment.json" } }
 }
 tasks.named("preBuild") { dependsOn(verifyPacks, stageRuntimeAssets) }
 val stageResourceTestFixtures by tasks.registering(Sync::class) {

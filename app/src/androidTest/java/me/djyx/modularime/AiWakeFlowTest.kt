@@ -65,9 +65,12 @@ class AiWakeFlowTest {
         val prefix="wake-flow-${UUID.randomUUID()}-";val names=mutableSetOf<String>()
         val context=object:ContextWrapper(base){override fun getSharedPreferences(name:String,mode:Int)=base.getSharedPreferences(prefix+name,mode).also {names+=prefix+name}}
         val editor=EditText(context).apply {setText("原文：");setSelection(text.length)}
-        var composingWrites=0;var finishWrites=0;var commitWrites=0
+        var composingWrites=0;var finishWrites=0;var commitWrites=0;var partialReadback=false
         private val ordinary=editor.onCreateInputConnection(EditorInfo())!!
         val connection=object:InputConnectionWrapper(ordinary,false){
+            override fun getExtractedText(request:android.view.inputmethod.ExtractedTextRequest?,flags:Int)=super.getExtractedText(request,flags)?.apply {
+                if(partialReadback)partialEndOffset=text.length
+            }
             override fun setComposingText(text:CharSequence?,newCursorPosition:Int):Boolean {composingWrites++;return super.setComposingText(text,newCursorPosition)}
             override fun finishComposingText():Boolean {finishWrites++;return super.finishComposingText()}
             override fun commitText(text:CharSequence?,newCursorPosition:Int):Boolean {commitWrites++;return super.commitText(text,newCursorPosition)}
@@ -131,6 +134,81 @@ class AiWakeFlowTest {
         finally{try{main {f.close()}}catch(error:Throwable){if(failure!=null)failure.addSuppressed(error)else throw error}}
     }
     private fun router()=WakeTriggers.VoiceSession(WakeTriggers.voiceRules(listOf(WakeTriggers.Rule("小蓝","reply"),WakeTriggers.Rule("小兰","translate"))))
+
+    /** Recognizer callback/lifecycle fixture only; no recognition accuracy claim. */
+    @Test fun handwritingFirstCandidateSurvivesItsHostAckAndContinuousCharactersDeleteOnce()=fixture {f->main {
+        f.prefs.put("aiConsent",false);put(f.service,"mode",InputMode.ZH26)
+        f.root.panel("手写","ink");f.root.inkToolbar()
+        lateinit var session:me.djyx.modularime.ime.HandwritingSession
+        val canvas=InkCanvas(f.context,0xff224488.toInt(),{session.finishCurrent()},false){}
+        session=me.djyx.modularime.ime.HandwritingSession(f.writer,canvas){}
+        put(f.service,"inkInput",session);put(f.service,"inkCanvas",canvas)
+        val initial=f.editor.length()
+        session.preview("甲")
+        f.service.onUpdateSelection(initial,initial,initial+1,initial+1,initial,initial+1)
+        assertEquals("原文：甲",f.editor.text.toString());assertEquals("甲",f.writer.composing)
+        assertFalse("A handwriting ACK was rebound as a Rime display",field<Boolean>(f.service,"nativeCommitAcknowledged"))
+        session.finishCurrent();session.preview("鱼")
+        f.service.onUpdateSelection(initial+1,initial+1,initial+2,initial+2,initial+1,initial+2)
+        assertEquals("原文：甲鱼",f.editor.text.toString());assertEquals("鱼",f.writer.composing)
+        session.finishCurrent();session.preview("好")
+        f.service.onUpdateSelection(initial+2,initial+2,initial+3,initial+3,initial+2,initial+3)
+        assertEquals("原文：甲鱼好",f.editor.text.toString())
+        repeat(3){index->session.backspace();assertEquals(initial+2-index,f.editor.length())}
+    }}
+    @Test fun latePreviousHandwritingAckKeepsTheCurrentPreviewAndQuickHandwritingSurface()=fixture {f->main {
+        f.prefs.put("aiConsent",false);put(f.service,"mode",InputMode.ZH26)
+        val canvas=InkCanvas(f.context,0xff224488.toInt(),{},false){}
+        val session=me.djyx.modularime.ime.HandwritingSession(f.writer,canvas){}
+        put(f.service,"globalInk",canvas);put(f.service,"inkInput",session)
+        val start=f.editor.length()
+        session.preview("甲");session.finishCurrent();session.preview("鱼")
+        f.service.onUpdateSelection(start,start,start+1,start+1,start,start+1)
+        assertSame("A previous-character ACK closed quick handwriting",canvas,field<InkCanvas?>(f.service,"globalInk"))
+        assertEquals("原文：甲鱼",f.editor.text.toString());assertEquals("鱼",f.writer.composing)
+        f.service.onUpdateSelection(start+1,start+1,start+2,start+2,start+1,start+2)
+        assertEquals("原文：甲鱼",f.editor.text.toString());assertEquals("鱼",f.writer.composing)
+    }}
+
+    @Test fun partialHostHandwritingAckKeepsCandidateReplacementClickableWithoutProvingAiOwnership()=fixture {f->main {
+        f.partialReadback=true;f.prefs.put("aiConsent",false);put(f.service,"mode",InputMode.ZH26)
+        f.root.panel("手写","ink");f.root.inkToolbar()
+        val canvas=InkCanvas(f.context,0xff224488.toInt(),{},false){}
+        val session=me.djyx.modularime.ime.HandwritingSession(f.writer,canvas){invoke(f.service,"cancelInkRequest")}
+        put(f.service,"inkInput",session);put(f.service,"inkCanvas",canvas)
+        val start=f.editor.length();val request=field<Long>(f.service,"inkRequest")
+        session.preview("甲")
+        f.root.candidateOnly(listOf("甲","申")){word->if(request==field<Long>(f.service,"inkRequest"))session.choose(word)}
+        assertFalse("Partial range metadata must not prove strict composition ownership",f.writer.consumeCompositionAck(start+1,start+1,start,start+1))
+        f.service.onUpdateSelection(start,start,start+1,start+1,start,start+1)
+        assertEquals("The handwriting callback invalidated its own candidate",request,field<Long>(f.service,"inkRequest"))
+        assertEquals("甲",f.writer.composing)
+        val second=views(f.root).filterIsInstance<TextView>().single {it.text.toString()=="申"}
+        assertTrue(second.performClick())
+        assertEquals("The tapped alternative must replace the preview once","原文：申",f.editor.text.toString())
+        assertEquals("",f.writer.composing)
+        f.service.onUpdateSelection(start+1,start+1,start+1,start+1,-1,-1)
+        session.preview("鱼");f.service.onUpdateSelection(start+1,start+1,start+2,start+2,start+1,start+2)
+        session.backspace();session.backspace();assertEquals("原文：",f.editor.text.toString())
+    }}
+
+    @Test fun partialHostLateAndFinalInkAcksCannotDismissTheNextQuickCharacter()=fixture {f->main {
+        f.partialReadback=true;f.prefs.put("aiConsent",false);put(f.service,"mode",InputMode.ZH26)
+        val canvas=InkCanvas(f.context,0xff224488.toInt(),{},false){}
+        val session=me.djyx.modularime.ime.HandwritingSession(f.writer,canvas){invoke(f.service,"cancelInkRequest")}
+        put(f.service,"globalInk",canvas);put(f.service,"inkInput",session)
+        val start=f.editor.length();session.preview("甲");session.finishCurrent();session.preview("鱼")
+        val request=field<Long>(f.service,"inkRequest")
+        f.service.onUpdateSelection(start,start,start+1,start+1,start,start+1)
+        f.service.onUpdateSelection(start+1,start+1,start+1,start+1,-1,-1)
+        f.service.onUpdateSelection(start+1,start+1,start+2,start+2,start+1,start+2)
+        assertEquals(request,field<Long>(f.service,"inkRequest"))
+        assertSame(canvas,field<InkCanvas?>(f.service,"globalInk"));assertEquals("鱼",f.writer.composing)
+        assertEquals("原文：甲鱼",f.editor.text.toString())
+        // A real cursor move still ends ownership; metadata never grants a general bypass.
+        f.editor.setSelection(0);f.service.onUpdateSelection(start+2,start+2,0,0,-1,-1)
+        assertNull(field<InkCanvas?>(f.service,"globalInk"));assertEquals("",f.writer.composing)
+    }}
 
     /** Synthetic recognizer callbacks, routed unchanged through production service + real editor.
      * This verifies transcription ownership and IPC, not acoustic model accuracy. */

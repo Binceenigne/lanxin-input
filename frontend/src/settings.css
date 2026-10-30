@@ -1206,3 +1206,8 @@
 .settings-view[data-settings-page=backup] .bundle-actions>.button{min-width:0;white-space:normal;padding:10px 8px;font-size:12px;line-height:1.5}
 .settings-view[data-settings-page=backup] .bundle-actions>.button svg{width:17px;height:17px;flex:none}
 .settings-view[data-settings-page=vocabulary] .inline-actions>.button{min-width:0;max-width:100%;white-space:normal}
+
+.settings-feature-link>.setting-row>svg:last-child{display:none}
+.settings-feature-link>.feature-help{padding-right:0}
+.settings-entry-arrow{flex:none;width:28px;min-height:44px;display:grid;place-items:center;color:var(--muted);background:transparent;border:0;padding:0 8px 0 0}
+.about-native>.about-brand{width:68px;height:96px;object-fit:contain}

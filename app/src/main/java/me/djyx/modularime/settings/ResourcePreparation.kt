@@ -175,7 +175,12 @@ object ResourcePreparation {
         preparedDictionaryRevision = revision
         return RimeResources.grammarReady
     }
-    private fun prepareSpeech(context: Context):Boolean = SpeechModel.worker.submit<Boolean> { SpeechModel.prepare(context);SpeechModel.ready }.get()
+    private fun prepareSpeech(context: Context):Boolean = SpeechModel.worker.submit<Boolean> {
+        // A settings/local-file check must not rebuild an already resident English model
+        // back to auto while the IME is using it. The complete files were checked above.
+        if(!SpeechModel.ready)SpeechModel.prepare(context)
+        SpeechModel.ready
+    }.get()
     private fun publish(spec: DownloadSpec, progress: TransferProgress, force: Boolean = false) {
         val now = System.nanoTime()
         if (!force && progress.state == "downloading" && now - lastProgressAt < 200_000_000) return

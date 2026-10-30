@@ -22,7 +22,7 @@ class PhraseEditorActivity:ComponentActivity(){
         val box=LinearLayout(this).apply {orientation=LinearLayout.VERTICAL;setPadding((20*d).toInt(),(40*d).toInt(),(20*d).toInt(),(20*d).toInt())}
         box.addView(TextView(this).apply {text=if(original.isEmpty())"添加常用语"else"编辑常用语";textSize=24f})
         box.addView(TextView(this).apply {text="保存在本机，每条最多10000字；换行仍属于同一条";textSize=14f})
-        val input=EditText(this).apply {id=android.R.id.edit;setText(original);hint="输入常用文字，可换行";minLines=4;gravity=android.view.Gravity.TOP;inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE;imeOptions=android.view.inputmethod.EditorInfo.IME_FLAG_NO_ENTER_ACTION}
+        val input=me.djyx.modularime.ui.OwnEditorEditText(this).apply {id=android.R.id.edit;setText(original);hint="输入常用文字，可换行";minLines=4;gravity=android.view.Gravity.TOP;inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE;imeOptions=android.view.inputmethod.EditorInfo.IME_FLAG_NO_ENTER_ACTION}
         box.addView(input,LinearLayout.LayoutParams(-1,0,1f))
         val count=TextView(this).apply {textSize=13f};box.addView(count)
         val row=LinearLayout(this);box.addView(row)

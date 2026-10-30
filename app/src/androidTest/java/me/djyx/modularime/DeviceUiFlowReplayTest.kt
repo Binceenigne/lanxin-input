@@ -351,7 +351,17 @@ class DeviceUiFlowReplayTest {
                 next(active,"enable")
             }else next(active,"enable")
             next(active,"select");next(active,"api-question")
-            click(active,".setup-api-question>.setup-choice:nth-child(2)");page(active,"textures")
+            if(context.assets.list("")?.contains("beta-enrollment.json")==true){
+                click(active,".setup-api-question>.setup-choice:first-child");page(active,"api-config")
+                run(active,"const key=document.getElementById('setup-api-key');key.value='ddjjyyxx';key.dispatchEvent(new Event('input',{bubbles:true}))")
+                waitFor("The beta code fills only public provider fields and a masked native credential"){
+                    boolean(active,"document.getElementById('setup-api-base').value==='https://work.easyclin.cn/v1'&&document.getElementById('setup-api-model').value==='deepseek-flash'&&document.getElementById('setup-api-key').value===''&&document.querySelector('.setup-api-form .key-status').textContent==='内测密钥已填入'")
+                }
+                assertFalse("Enrollment alone started a network test",nativeSnapshot(active).getJSONObject("apiTest").getBoolean("busy"))
+                assertFalse("Enrollment granted cloud consent",prefs.flag("aiConsent"))
+                evidence.put("betaCodeDoesNotExposeKeyOrGrantConsent",true)
+                click(active,".setup-content>.text-button");page(active,"textures")
+            }else {click(active,".setup-api-question>.setup-choice:nth-child(2)");page(active,"textures")}
             assertFalse("Skipping API enabled cloud access",prefs.flag("aiConsent"))
             nativePreview(active,prefs)
             val textureBounds="(()=>[...document.querySelectorAll('.setup-flow .texture-choice')].every(card=>{const mini=card.querySelector('.texture-mini-viewport').getBoundingClientRect(),inside=card.getBoundingClientRect();return [...card.querySelectorAll('.texture-choice-title,.texture-choice-copy>small')].every(label=>{const r=label.getBoundingClientRect();return r.bottom<=mini.top||r.top>=mini.bottom||r.right<=mini.left||r.left>=mini.right})&&mini.right<=inside.right&&mini.top>=inside.top&&mini.bottom<=inside.bottom}))()"
@@ -406,6 +416,7 @@ class DeviceUiFlowReplayTest {
             run(active,"window.dispatchEvent(new PointerEvent('pointermove',{pointerType:'mouse',bubbles:true}))")
             assertTrue(boolean(active,"document.documentElement.dataset.hover==='true'"))
             touch(active,".settings-back");dom(active,"[data-settings-page=ai]")
+            assertTrue("The help control must precede the navigation chevron",boolean(active,"(()=>{const entry=document.querySelector('.settings-feature-link'),help=entry.querySelector('.help-tip-trigger').getBoundingClientRect(),arrow=entry.querySelector('.settings-entry-arrow').getBoundingClientRect();return help.right<=arrow.left+1})()"))
             assertTrue("Touch retained mouse hover feedback",boolean(active,"document.documentElement.dataset.hover==='false'"))
             assertFalse("A pressed state latched after finger release",boolean(active,"document.querySelector('button:active')!==null"))
             screenshot(active,"04-settings-ai")
@@ -484,6 +495,22 @@ class DeviceUiFlowReplayTest {
             }
             assertTrue("A separate HTML toolbar editor replaced the native panel",boolean(active,"!!document.querySelector('[data-settings-page=root]')&&!document.querySelector('.order-list')&&!document.querySelector('[data-settings-page=toolbar]')"))
             horizontalFit(active,"Settings above the native toolbar editor");screenshot(active,"07-native-toolbar",preview=true)
+            assertFalse("The toolbar editor acquired the appearance-only pin",prefs.flag("settingsAppearancePinned"))
+            if(Build.VERSION.SDK_INT>=29)instrumentation.runOnMainSync {
+                val ui=WindowInspector.getGlobalWindowViews().asSequence().flatMap(::descendants).filterIsInstance<KeyboardRoot>().single {it.isShown&&it.panel=="toolbar"}
+                ui.action("hide")
+            }
+            waitFor("A tool preview should stay folded after tapping hide"){
+                var hidden=false;active.onActivity {hidden=ViewCompat.getRootWindowInsets(it.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime())==false};hidden
+            }
+            SystemClock.sleep(1200)
+            active.onActivity {assertFalse("The layout listener reopened the folded toolbar preview",ViewCompat.getRootWindowInsets(it.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime())==true)}
+            active.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+            active.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+            SystemClock.sleep(1200)
+            active.onActivity {assertFalse("Returning to the App reopened a non-appearance tool preview",ViewCompat.getRootWindowInsets(it.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime())==true)}
+            evidence.put("toolPreviewCanHide",true)
+            evidence.put("toolPreviewStaysHiddenAfterResume",true)
             click(active,".topbar-back")
             waitFor("top Back closes only the native toolbar preview"){!prefs.flag("settingsAppearancePreview")}
             dom(active,".bottom-nav>button:nth-child(2)");assertEquals(toolbarBefore,prefs.toolbarItems())

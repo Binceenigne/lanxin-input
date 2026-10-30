@@ -62,7 +62,8 @@ def main():
             raise ValueError('Missing Marisa license')
     destination = ROOT / 'dist'
     destination.mkdir(exist_ok=True)
-    filename = f'lanxin-ime-alpha-{version}-debug.apk'
+    channel = 'beta' if '-beta' in version else 'alpha'
+    filename = f'lanxin-ime-{channel}-{version}-debug.apk'
     output = destination / filename
     shutil.copyfile(apk, output)
     digest = hashlib.sha256(output.read_bytes()).hexdigest()
@@ -71,6 +72,7 @@ def main():
     dirty = bool(subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT, text=True).strip())
     info = {'applicationId': metadata['applicationId'], 'displayName': '蓝心输入法',
             'versionName': version, 'sourceCommit': revision, 'sourceDirty': dirty, 'apkSha256': digest,
+            'privateBetaEnrollmentBundled': 'assets/beta-enrollment.json' in package.namelist(),
             'sizeBytes': output.stat().st_size, 'abis': ['arm64-v8a', 'x86_64'],
             'bundled': ['Rime + Octagram native runtime, schemas, pack manifest and licenses', 'SCOWL English lexicon',
                         'CLDR Emoji Chinese/English/pinyin aliases', 'Rime-derived local phrase continuations',

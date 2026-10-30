@@ -179,7 +179,13 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     private var candidateSlot:(()->Unit)?=null
     private val candidateLayer=FrameLayout(context)
     private val candidateRow=LinearLayout(context).apply {orientation=HORIZONTAL}
-    private val candidateScroll=HorizontalScrollView(context).apply {isHorizontalScrollBarEnabled=false;addView(candidateRow)}
+    var onCandidatesEnd:()->Unit={}
+    private val candidateScroll=HorizontalScrollView(context).apply {
+        isHorizontalScrollBarEnabled=false;addView(candidateRow)
+        setOnScrollChangeListener {_,x,_,oldX,_->
+            if(x>oldX&&x+width>=candidateRow.width-dp(80)&&panel.isEmpty())onCandidatesEnd()
+        }
+    }
     private val candidateLabels=mutableListOf<CandidateLabel>()
     private var candidateEnd:View?=null
     private var candidateEndKind=""

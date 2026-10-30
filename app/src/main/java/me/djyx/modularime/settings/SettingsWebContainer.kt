@@ -1,10 +1,13 @@
 package me.djyx.modularime.settings
 
 import android.graphics.Color
+import android.content.Context
 import android.net.Uri
 import android.net.http.SslError
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import me.djyx.modularime.ime.OwnEditorReadbacks
 import android.webkit.ClientCertRequest
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
@@ -39,7 +42,16 @@ class SettingsWebContainer(
     private val onReady: () -> Unit,
     private val onCommand: (String) -> Unit,
     private val onBroken: () -> Unit,
+    private val onNonEditingFocus:()->Unit={},
 ) {
+    private class EditorWebView(context:Context,private val nonEditing:()->Unit):WebView(context){
+        override fun onCreateInputConnection(info:EditorInfo):android.view.inputmethod.InputConnection? {
+            val connection=super.onCreateInputConnection(info)
+            if(info.inputType==android.text.InputType.TYPE_NULL)post {if(hasFocus())nonEditing()}
+            return OwnEditorReadbacks.capture(this,info,connection)
+        }
+        override fun onDetachedFromWindow(){OwnEditorReadbacks.release(this);super.onDetachedFromWindow()}
+    }
     companion object {
         private const val ORIGIN = "https://appassets.androidplatform.net"
         private const val PAGE = "$ORIGIN/assets/settings/index.html"
@@ -79,6 +91,7 @@ class SettingsWebContainer(
         agent = AgentWeb.with(activity)
             .setAgentWebParent(root, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             .closeIndicator()
+            .setWebView(EditorWebView(activity,onNonEditingFocus))
             .closeWebViewClientHelper()
             .setOpenOtherPageWays(DefaultWebClient.OpenOtherPageWays.DISALLOW)
             .setWebViewClient(object : com.just.agentweb.WebViewClient() {
