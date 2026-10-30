@@ -1,7 +1,7 @@
 package me.djyx.modularime.core
 
 enum class KeyboardTexture(val id:String,val radiusDp:Float) {
-    JELLY("jelly",7f),MATERIAL("material",10f),GLASS("glass",7f),LAN("lan",0f);
+    JELLY("jelly",7f),MATERIAL("material",8f),GLASS("glass",7f),LAN("lan",0f);
     companion object {fun get(id:String)=entries.firstOrNull {it.id==id}?:JELLY}
 }
 

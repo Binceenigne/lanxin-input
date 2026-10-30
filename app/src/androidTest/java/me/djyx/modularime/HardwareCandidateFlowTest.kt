@@ -2,6 +2,7 @@ package me.djyx.modularime
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import android.os.SystemClock
 import android.view.InputDevice
@@ -30,6 +31,7 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.abs
 
 /** Real Rime and native Views, with only synthetic input in a dedicated private test context.
  * PNGs are native View renders, not screenshots of another app or visual timing evidence. */
@@ -148,7 +150,11 @@ class HardwareCandidateFlowTest {
                     val items=descendants(root).filterIsInstance<TextView>().filter {it.tag?.toString()?.startsWith("hardware_candidate_")==true}
                     assertEquals(minOf(frame.candidates.size,profile.count),items.size)
                     assertEquals("1 ${frame.candidates[0].text}",items[0].text.toString())
+                    val initiallyOffscreen=items.any {textOutsideViewport(it)}
+                    settleCapture(scene,width,height)
+                    items.forEach {assertVisibleTextLayout(it)}
                     assertTrue(items[0].isSelected);assertFalse(items[1].isSelected)
+                    val backgrounds=items.map {it.background}
                     pointer(items[1],MotionEvent.ACTION_HOVER_ENTER)
                     assertFalse(items[0].isSelected);assertTrue(items[1].isSelected)
                     pointer(items[1],MotionEvent.ACTION_HOVER_EXIT)
@@ -157,15 +163,25 @@ class HardwareCandidateFlowTest {
                     assertFalse(items[0].isSelected);assertTrue(items[2].isSelected)
                     pointer(items[2],MotionEvent.ACTION_CANCEL)
                     assertTrue(items[0].isSelected);assertFalse(items[2].isSelected)
+                    items.forEachIndexed {index,item->assertSame("Pointer highlighting replaced a candidate background",backgrounds[index],item.background)}
                     assertTrue(items[1].performClick())
                     assertEquals("candidate:${frame.candidateVersion}:${frame.candidates[1].index}",actions.last())
+                    val capturePasses=settleCapture(scene,width,height)
+                    items.forEach {assertVisibleTextLayout(it)}
                     val bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
+                    var selectedGlyphs=0;var ordinaryGlyphs=0
                     try {
                         scene.draw(Canvas(bitmap))
+                        selectedGlyphs=textPixels(bitmap,scene,items[0])
+                        ordinaryGlyphs=textPixels(bitmap,scene,items[1])
+                        assertTrue("The blue selected candidate rendered no visible text",selectedGlyphs>=12)
+                        assertTrue("The unselected candidate rendered no visible text",ordinaryGlyphs>=12)
                         File(directory,"hardware-$style.png").outputStream().use {assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
                     }finally {bitmap.recycle()}
                     evidence.put(JSONObject().put("file","hardware-$style.png").put("width",width).put("height",height)
-                        .put("style",style).put("hostPreedit",profile.hostPreedit).put("candidateCount",items.size))
+                        .put("style",style).put("hostPreedit",profile.hostPreedit).put("candidateCount",items.size)
+                        .put("neededPreDrawScroll",initiallyOffscreen).put("capturePasses",capturePasses)
+                        .put("selectedGlyphPixels",selectedGlyphs).put("ordinaryGlyphPixels",ordinaryGlyphs))
                 }
                 File(directory,"hardware-evidence.json").writeText(JSONObject().put("format",1).put("syntheticInput",true)
                     .put("realRime",true).put("captureType","native-view-render").put("images",evidence).toString(2))
@@ -173,6 +189,50 @@ class HardwareCandidateFlowTest {
         }
     }
     private fun descendants(view:View):List<View> = listOf(view)+if(view is ViewGroup)(0 until view.childCount).flatMap {descendants(view.getChildAt(it))}else emptyList()
+    /** An unattached tree has no ViewRootImpl traversal. TextView's single-line CENTER
+     * layout scrolls into view in onPreDraw, so measure/layout/draw alone omits its glyphs.
+     * Detached descendants may each own an observer; dispatch every measured observer. */
+    private fun settleCapture(scene:View,width:Int,height:Int):Int {
+        for(pass in 1..3){
+            scene.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY))
+            scene.layout(0,0,width,height)
+            var cancelled=false
+            descendants(scene).filter {it.visibility==View.VISIBLE&&it.width>0&&it.height>0}
+                .map {it.viewTreeObserver}.distinct().forEach {if(it.dispatchOnPreDraw())cancelled=true}
+            if(!cancelled&&!scene.isLayoutRequested)return pass
+        }
+        throw AssertionError("Native capture did not settle within three traversals")
+    }
+    private fun textOutsideViewport(view:TextView):Boolean {
+        val layout=view.layout?:return true
+        val left=layout.getLineLeft(0)+view.compoundPaddingLeft-view.scrollX
+        val right=layout.getLineRight(0)+view.compoundPaddingLeft-view.scrollX
+        return right<=0||left>=view.width
+    }
+    private fun assertVisibleTextLayout(view:TextView){
+        assertTrue("Candidate text has no measured line",view.lineCount>0)
+        assertFalse("Candidate glyphs remain outside their actual cell",textOutsideViewport(view))
+        assertTrue("Candidate baseline is outside its row",view.baseline-view.scrollY in 1 until view.height)
+    }
+    /** Count foreground ink in real scene pixels, excluding rounded edges and adjacent cells.
+     * A colored empty background cannot satisfy either selected/unselected text assertion. */
+    private fun textPixels(bitmap:Bitmap,scene:View,view:TextView):Int {
+        var child:View=view;var x=0;var y=0
+        while(child!==scene){
+            x+=child.left;y+=child.top
+            val parent=child.parent as? View?:throw AssertionError("Candidate is outside the captured tree")
+            x-=parent.scrollX;y-=parent.scrollY;child=parent
+        }
+        val left=maxOf(0,x+view.compoundPaddingLeft+2);val right=minOf(bitmap.width,x+view.width-view.compoundPaddingRight-2)
+        val top=maxOf(0,y+2);val bottom=minOf(bitmap.height,y+view.height-2)
+        val foreground=view.currentTextColor;var count=0
+        for(py in top until bottom)for(px in left until right){
+            val pixel=bitmap.getPixel(px,py)
+            if(Color.alpha(pixel)>200&&abs(Color.red(pixel)-Color.red(foreground))<=24&&
+                abs(Color.green(pixel)-Color.green(foreground))<=24&&abs(Color.blue(pixel)-Color.blue(foreground))<=24)count++
+        }
+        return count
+    }
     private fun pointer(view:View,action:Int){
         val now=SystemClock.uptimeMillis();val event=MotionEvent.obtain(now,now,action,view.width/2f,view.height/2f,0)
         val hover=action==MotionEvent.ACTION_HOVER_ENTER||action==MotionEvent.ACTION_HOVER_EXIT

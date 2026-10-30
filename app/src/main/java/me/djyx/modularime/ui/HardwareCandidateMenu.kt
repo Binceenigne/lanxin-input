@@ -34,7 +34,15 @@ class HardwareCandidateMenu(private val ui:KeyboardRoot):LinearLayout(ui.context
             val item=TextView(context).apply {
                 tag="hardware_candidate_$i";text="${i+1} ${candidate.text}";textSize=p.font.toFloat();typeface=Typeface.DEFAULT;gravity=Gravity.CENTER;setSingleLine();setPadding(ui.dp(10),0,ui.dp(10),0)
                 contentDescription="候选 ${i+1}，${candidate.text}";isClickable=true;isFocusable=true
-                fun paint(chosen:Boolean){isSelected=chosen;setTextColor(if(chosen)ThemeContrast.readable(0xffffffffL,listOf(theme.accent),4.5).toInt()else theme.label.toInt());background=GradientDrawable().apply {cornerRadius=ui.dp((p.radius-2).coerceAtLeast(0)).toFloat();setColor(if(chosen)theme.accent.toInt()else Color.TRANSPARENT)}}
+                val selectionBackground=GradientDrawable().apply {cornerRadius=ui.dp((p.radius-2).coerceAtLeast(0)).toFloat()}
+                background=selectionBackground
+                var painted:Boolean?=null
+                fun paint(chosen:Boolean){
+                    if(painted==chosen)return
+                    painted=chosen;isSelected=chosen
+                    setTextColor(if(chosen)ThemeContrast.readable(0xffffffffL,listOf(theme.accent),4.5).toInt()else theme.label.toInt())
+                    selectionBackground.setColor(if(chosen)theme.accent.toInt()else Color.TRANSPARENT)
+                }
                 highlights.add(::paint);paint(i==selected)
                 setOnHoverListener {_,event->highlight(if(event.actionMasked==MotionEvent.ACTION_HOVER_EXIT)-1 else i);false}
                 setOnTouchListener {_,event->when(event.actionMasked){MotionEvent.ACTION_DOWN->highlight(i);MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->highlight(-1)};false}
