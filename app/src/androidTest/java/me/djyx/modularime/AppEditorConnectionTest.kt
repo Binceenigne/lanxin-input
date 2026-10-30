@@ -41,6 +41,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicBoolean
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okio.Buffer
@@ -82,7 +83,7 @@ class AppEditorConnectionTest {
         }
         SystemClock.sleep(12)
     }
-    private fun settled(){waitFor("Actual Rime did not drain its ordered input queue"){val ime=keyboard()!!.context as ModularImeService;field<Int>(ime,"nativePending")==0&&field<Boolean>(ime,"engineAvailable")}}
+    private fun settled(){waitFor("Actual Rime did not drain its ordered input queue"){val ime=keyboard()?.context as? ModularImeService?:return@waitFor false;field<Int>(ime,"nativePending")==0&&field<Boolean>(ime,"engineAvailable")}}
     private fun waitDocument(scenario:ActivityScenario<MainActivity>,label:String,script:String){
         val deadline=SystemClock.uptimeMillis()+10000
         while(SystemClock.uptimeMillis()<deadline){if(evaluate(scenario,script)=="true")return;SystemClock.sleep(30)}
@@ -196,7 +197,8 @@ class AppEditorConnectionTest {
         try {
             instrumentation.runOnMainSync {prefs.raw.edit().putInt("onboardingVersion",2).putBoolean("aiConsent",false).putBoolean("learning",false).putBoolean("englishWordMode",false).putString("mode","ZH26").commit()}
             scenario=ActivityScenario.launch(Intent(context,MainActivity::class.java).putExtra("page","appearance").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            waitFor("Appearance keyboard ready"){keyboard()!=null};settled()
+            waitDocument(scenario,"Appearance route mounted","!!document.querySelector('.native-appearance')")
+            waitFor("Appearance keyboard ready"){(keyboard()?.context as? ModularImeService)?.currentInputEditorInfo?.privateImeOptions=="lanxin.settings.preview"&&prefs.flag("settingsAppearancePreview")};settled()
             var host=""
             instrumentation.runOnMainSync {host=(keyboard()!!.context as ModularImeService).currentInputConnection!!.getExtractedText(android.view.inputmethod.ExtractedTextRequest(),0)!!.text.toString()}
             action("phrases")
@@ -273,7 +275,12 @@ class AppEditorConnectionTest {
                 .putBoolean("spaceTouchpad",false).putString("mode","ZH26").putString("bottomMode","system").putString("bottomActions","ime,hide")
                 .putString("toolbar","menu,clipboard,emoji,edit,voice,hide").commit()}
             scenario=ActivityScenario.launch(Intent(context,MainActivity::class.java).putExtra("page","appearance").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            waitFor("Appearance keyboard ready"){keyboard()!=null}
+            waitDocument(scenario,"Appearance route mounted","!!document.querySelector('.native-appearance')")
+            waitFor("Appearance keyboard ready"){
+                val ime=keyboard()?.context as? ModularImeService
+                ime?.currentInputEditorInfo?.privateImeOptions=="lanxin.settings.preview"&&prefs.flag("settingsAppearancePreview")
+            }
+            settled()
             instrumentation.runOnMainSync {keyboard()!!.action("toolbar")}
             waitFor("Toolbar editor ready"){keyboard()?.panel=="toolbar"}
             fun click(prefix:String){instrumentation.runOnMainSync {descendants(keyboard()!!).first {it.contentDescription?.startsWith(prefix)==true}.performClick()}}
@@ -365,10 +372,29 @@ class AppEditorConnectionTest {
         val fixturePrefix="completion-web-${UUID.randomUUID()}-";val fixtureNames=mutableSetOf<String>()
         val isolated=object:ContextWrapper(context){override fun getSharedPreferences(name:String,mode:Int)=super.getSharedPreferences(fixturePrefix+name,mode).also {fixtureNames+=fixturePrefix+name}}
         val requests=AtomicInteger();val lastHttpStatus=AtomicInteger(-1);val suffix="，这是固定测试后缀。";val seed="今天傍晚天气凉爽"
+        val rejectedProviderShape=AtomicBoolean(false)
         val http=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
             .connectTimeout(8,TimeUnit.SECONDS).readTimeout(35,TimeUnit.SECONDS).callTimeout(60,TimeUnit.SECONDS).addInterceptor {chain->
             if(requests.incrementAndGet()>2)throw IOException("Synthetic completion replay request limit reached")
-            if(liveProvider)return@addInterceptor chain.proceed(chain.request()).also {lastHttpStatus.set(it.code)}
+            if(liveProvider)return@addInterceptor chain.proceed(chain.request()).also {response->
+                lastHttpStatus.set(response.code)
+                // Inspect only this fixed synthetic replay, without changing the real
+                // response. Model output is not deterministic: a rejected multiline,
+                // overlong or echoed result must leave the editor unchanged and must
+                // not start another automatic request. No response text is persisted.
+                if(response.code==200){
+                    val full=StringBuilder()
+                    response.peekBody(65536).string().lineSequence().filter {it.startsWith("data:")}.forEach {line->
+                        val data=line.removePrefix("data:").trim()
+                        if(data!="[DONE]")runCatching {
+                            val choice=JSONObject(data).optJSONArray("choices")?.optJSONObject(0)
+                            val delta=choice?.optJSONObject("delta")?.opt("content")
+                            if(delta is String)full.append(delta)
+                        }
+                    }
+                    rejectedProviderShape.set(me.djyx.modularime.core.AiSuggestionRules.completion(full.toString(),60,seed)==null)
+                }
+            }
             val payload=JSONObject().put("choices",org.json.JSONArray().put(JSONObject().put("delta",JSONObject().put("content",suffix)))).toString()
             val body="data: $payload\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
             lastHttpStatus.set(200)
@@ -409,15 +435,21 @@ class AppEditorConnectionTest {
                 scheduleCompletion(service)
             }
             waitFor("The actual framework ghost write lost its pending ownership"){
-                field<Boolean>(ime!!,"aiGhostShown")&&field<CommitController>(ime!!,"writer").hasHostGhost
+                if(liveProvider&&rejectedProviderShape.get())true
+                else field<Boolean>(ime!!,"aiGhostShown")&&field<CommitController>(ime!!,"writer").hasHostGhost
             }
             var expected=""
-            instrumentation.runOnMainSync {expected=seed+field<String>(ime!!,"aiText")}
+            instrumentation.runOnMainSync {expected=if(rejectedProviderShape.get())seed else seed+field<String>(ime!!,"aiText")}
             waitDocument(active,"The actual textarea did not display exactly one suffix","document.getElementById('theme-intention').value==="+JSONObject.quote(expected))
             instrumentation.runOnMainSync {repeat(6){scheduleCompletion(ime!!)}}
             SystemClock.sleep(1200)
             assertEquals("Stopped input recursively dispatched another completion",1,requests.get())
             assertEquals("The completion changed without any new input","true",evaluate(active,"document.getElementById('theme-intention').value==="+JSONObject.quote(expected)))
+            if(rejectedProviderShape.get()){
+                assertEquals("The real provider request did not succeed",200,lastHttpStatus.get())
+                instrumentation.runOnMainSync {assertFalse(field<Boolean>(ime!!,"aiReady"));assertFalse(field<CommitController>(ime!!,"writer").hasGhost)}
+                instrumentation.sendStatus(2,Bundle().apply {putString("stream","COMPLETION_WEB_SAFE_REJECTION http=200 requests=1 editorUnchanged=true\n")})
+            }
         }catch(error:Throwable){
             // Failure evidence is metadata only; neither provider text, editor text nor
             // credentials may enter instrumentation output, even when this test fails.

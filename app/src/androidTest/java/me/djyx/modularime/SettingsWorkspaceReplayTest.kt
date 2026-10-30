@@ -275,6 +275,39 @@ class SettingsWorkspaceReplayTest {
         }
     }
 
+    @Test fun manualServiceChoicesFitAndAnUnavailableChoiceKeepsTheOldSelection(){
+        assumeTrue("Run real settings replay explicitly",InstrumentationRegistry.getArguments().getString("meetingReplay")=="true")
+        val context=instrumentation.targetContext;val prefs=AppPrefs(context)
+        val keys=setOf("onboardingVersion","animations","aiConsent","apiBase","fimBaseUrl","model","aiCompletionMode","speechBackend","cloudSpeechBinding","speechLively")
+        val saved=keys.associateWith {prefs.raw.all[it]};var scenario:ActivityScenario<MainActivity>?=null
+        try {
+            instrumentation.runOnMainSync {prefs.raw.edit().putInt("onboardingVersion",2).putBoolean("animations",false).putBoolean("aiConsent",false)
+                .putString("apiBase","").putString("fimBaseUrl","").putString("model","").putString("aiCompletionMode","chat")
+                .putString("speechBackend","local").putString("cloudSpeechBinding","").putBoolean("speechLively",false).commit()}
+            directory=File(context.filesDir,"manual-service-replay").apply {check(isDirectory||mkdirs())}
+            val active=ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java).putExtra("page","ai").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));scenario=active
+            // The initial native navigation is acknowledged after the local Vue app
+            // mounts. Do not let that acknowledgement overwrite the replay's route.
+            waitDom(active,"[data-settings-page=ai]")
+            route(active,"#/settings/service",".completion-mode-picker")
+            run(active,"document.querySelector('.completion-mode-picker').scrollIntoView({block:'center'})")
+            val cards=inspect(active,"({width:innerWidth,cards:[...document.querySelectorAll('[data-completion-mode]')].map(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,height:r.height}})})")
+            assertEquals(3,cards.getJSONArray("cards").length())
+            for(i in 0..2){val r=cards.getJSONArray("cards").getJSONObject(i);assertTrue(r.getDouble("left")>=-1&&r.getDouble("right")<=cards.getInt("width")+1&&r.getDouble("height")>=32)}
+            click(active,"[data-completion-mode=fim]");SystemClock.sleep(200)
+            assertEquals("chat",prefs.text("aiCompletionMode"));assertTrue(boolean(active,"document.querySelector('[data-completion-mode=chat]')?.getAttribute('aria-pressed')==='true'"))
+            screenshot(active,"manual-completion-modes")
+            route(active,"#/settings/speech",".speech-backend-settings")
+            click(active,"[data-speech-backend=bailian]");SystemClock.sleep(200)
+            assertEquals("local",prefs.text("speechBackend"));assertEquals("",prefs.text("cloudSpeechBinding"))
+            val voice=inspect(active,"({width:innerWidth,controls:[...document.querySelectorAll('[data-speech-backend],#cloud-speech-model')].map(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,height:r.height}})})")
+            val controls=voice.getJSONArray("controls");assertEquals(3,controls.length())
+            for(i in 0 until controls.length()){val r=controls.getJSONObject(i);assertTrue(r.getDouble("left")>=-1&&r.getDouble("right")<=voice.getInt("width")+1&&r.getDouble("height")>=30)}
+            assertFalse(boolean(active,"document.querySelector('section[aria-label=\"活泼语音\"]')!==null"))
+            screenshot(active,"speech-backend-local")
+        }finally {scenario?.close();instrumentation.runOnMainSync {val edit=prefs.raw.edit();saved.forEach {(key,value)->put(edit,key,value)};edit.commit()}}
+    }
+
     @Test fun customPaletteLongPressEditsRemovesAndColorsTheActualApp(){
         assumeTrue("Run the real settings workspace replay explicitly",InstrumentationRegistry.getArguments().getString("meetingReplay")=="true")
         val context=instrumentation.targetContext;val prefs=AppPrefs(context)
