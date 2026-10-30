@@ -1,0 +1,19 @@
+{
+  "device": "emulator-5554",
+  "android": 15,
+  "mainPidBefore": 3495,
+  "mainPidAfter": 3638,
+  "capturePidBefore": 3522,
+  "capturePidAfter": 3522,
+  "before": {
+    "ready": true,
+    "status": "ready"
+  },
+  "after": {
+    "ready": true,
+    "status": "ready"
+  },
+  "authorizationChangedAfterMainProcessKill": false,
+  "captureSurvivedMainProcessKill": true,
+  "scope": "Killed only the own app main PID, not Android force-stop. No capture was uploaded."
+}

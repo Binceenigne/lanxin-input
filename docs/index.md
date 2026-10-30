@@ -2,7 +2,7 @@
 
 四项输入修复：`rime_jni.cpp/commit_selected_prefix`在真实Rime选择后，经原生提交通知完成已确认前缀并重建未处理后缀；原生写入仍走CommitController。`ModularImeService`区分原始按键目标、英文直输与中文组词，配对透传原按键，原生候选加载依据会话/音节而非AI严格revision；自身组合区清除ACK不再清掉下一段拼写。
 
-`HardwareKeyboardSettings`经`hardwarePreview`挂载专用原生输入框，自动用真实Rime准备预览，支持两套参数实时更新、重新显示与退出清理；预览禁止AI和学习。`AccessibilityCaptureService`和未导出的`AccessibilityCaptureRelayService`位于`:capture`，`AccessibilityCaptureClient`通过同UID Messenger接收连接状态和单次JPEG；`ScreenCaptureBroker`仍控制宿主、布局和取消门禁。
+`HardwareKeyboardSettings`经`hardwarePreview`挂载专用原生输入框，自动用真实Rime准备预览，支持两套参数实时更新、重新显示与退出清理；预览禁止AI和学习。卡片菜单的屏幕键盘按钮及条形菜单长按中/英可退出外设展示。`AccessibilityCaptureService`和未导出的`AccessibilityCaptureRelayService`位于`:capture`，`AccessibilityCaptureClient`通过同UID Messenger接收连接状态和单次JPEG；`ScreenCaptureBroker`仍控制宿主、布局和取消门禁。见[四项修复与真实验证边界](verification/input-peripheral-repair.md)。
 
 外设候选定位补丁：KeyboardRoot.hardwareAnchor/positionHardwareCandidates保留屏幕锚点，布局/绘制前按真实窗口原点重算；安全区域交集与紧凑编辑框避让由原生层完成。HardwareCandidates.place保留横向裁切光标的纵向定位；HardwareAnchorWindowTest验证实际Activity—IME窗口、真实CursorAnchorInfo和Rime候选。见[对照与截图](verification/hardware-anchor.md)。
 

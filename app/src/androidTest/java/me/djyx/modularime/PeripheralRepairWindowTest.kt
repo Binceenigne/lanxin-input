@@ -61,6 +61,10 @@ class PeripheralRepairWindowTest {
                     assertFalse(privacy.network);assertFalse(privacy.learn)
                 }
                 capture("preview-strip.png")
+                main {val v=views(root()!!).single {it.contentDescription=="切换中英文；长按打开屏幕键盘"};assertTrue(v.performLongClick())}
+                waitFor("Strip long press did not restore screen keys"){root()?.let {!it.hardwareMode&&it.keyboardContentView.visibility==View.VISIBLE}==true}
+                js(scenario,"document.querySelector('.hardware-settings .section-heading button').click()")
+                waitFor("Strip preview cannot reopen"){root()?.let {it.hardwareMode&&it.findViewWithTag<View>("hardware_candidate_0")?.isShown==true}==true}
                 js(scenario,"document.querySelectorAll('.hardware-layouts button')[1].click()")
                 waitFor("Card profile did not update") {root()?.let {r->r.hardwareMode&&r.prefs.text("hardwareLayout")=="card"&&r.findViewWithTag<View>("hardware_candidate_menu")?.height==r.dp(89)}==true}
                 capture("preview-card.png")
@@ -69,6 +73,10 @@ class PeripheralRepairWindowTest {
                 js(scenario,"(()=>{const e=document.getElementById('pref-hardwareCardCandidates');e.value=3;e.dispatchEvent(new Event('input',{bubbles:true}))})()")
                 waitFor("Range did not update the actual native menu") {root()?.let {r->r.prefs.number("hardwareCardCandidates",5)==3&&views(r).count {it.tag?.toString()?.matches(Regex("hardware_candidate_[0-9]+"))==true}==3}==true}
                 capture("preview-card-tuned.png")
+                main {root()!!.findViewWithTag<View>("hardware_candidate_menu").let {v->views(v).single {it.contentDescription=="屏幕键盘"}.performClick()}}
+                waitFor("Screen-keyboard control did not restore native keys"){root()?.let {!it.hardwareMode&&it.keyboardContentView.visibility==View.VISIBLE}==true}
+                js(scenario,"document.querySelector('.hardware-settings .section-heading button').click()")
+                waitFor("Reopening the peripheral preview failed"){root()?.let {it.hardwareMode&&it.findViewWithTag<View>("hardware_candidate_0")?.isShown==true}==true}
                 js(scenario,"location.hash='#/settings'")
                 waitFor("Leaving the settings retained the peripheral preview"){!prefs.flag("settingsHardwarePreview")&&!prefs.flag("settingsAppearancePreview")}
                 // A later ordinary tool request must still get the normal screen keyboard.
@@ -105,6 +113,21 @@ class PeripheralRepairWindowTest {
             }
             waitFor("System-dispatched remote keys were swallowed"){terminal.value=="a"&&terminal.downs==3&&terminal.ups==3}
             main {assertEquals(0,terminal.converted);assertFalse(root()!!.hardwareMode)}
+            // Android can bypass IME callbacks altogether for TYPE_NULL. Validate
+            // host-directed hide/show, rather than requiring a callback to hide it.
+            scenario.onActivity {a->a.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(terminal.windowToken,0)}
+            waitFor("The raw-key target cannot hide the screen keyboard"){(root()?.context as? ModularImeService)?.isInputViewShown!=true}
+            scenario.onActivity {a->a.getSystemService(InputMethodManager::class.java).showSoftInput(terminal,0)}
+            waitFor("The screen keyboard cannot reopen on this target"){(root()?.context as? ModularImeService)?.isInputViewShown==true}
+            for(code in listOf(KeyEvent.KEYCODE_C,KeyEvent.KEYCODE_DEL)){
+                val t=SystemClock.uptimeMillis()
+                inst.sendKeySync(KeyEvent(t,t,KeyEvent.ACTION_DOWN,code,0,0,0,0,0,InputDevice.SOURCE_KEYBOARD))
+                inst.sendKeySync(KeyEvent(t,t+1,KeyEvent.ACTION_UP,code,0,0,0,0,0,InputDevice.SOURCE_KEYBOARD))
+            }
+            waitFor("Reopened key-only input lost its second key pair"){terminal.value=="a"&&terminal.downs==5&&terminal.ups==5}
+            main {assertEquals(0,terminal.converted)}
+            scenario.onActivity {a->a.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(terminal.windowToken,0)}
+            waitFor("The reopened raw-key target cannot hide the screen keyboard"){(root()?.context as? ModularImeService)?.isInputViewShown!=true}
         }
     }
 }

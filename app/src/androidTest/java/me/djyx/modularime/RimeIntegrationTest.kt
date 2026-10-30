@@ -148,13 +148,13 @@ class RimeIntegrationTest {
             val index=edited.candidates.indexOfFirst {it.text=="你好"};assertTrue("No real prefix candidate",index>=0)
             val next=command(2,index)
             assertTrue("Selection did not advance to 中国",next.candidates.any {it.text=="中国"})
-            assertTrue("Confirmed prefix not exposed",next.selectionStart>0)
-            assertTrue(next.preedit.startsWith("你好"));assertTrue(next.preedit.contains("zhong"))
+            assertEquals("你好",next.commit);assertEquals("zhongguo",next.raw)
+            assertEquals(0,next.selectionStart);assertTrue(next.preedit.contains("zhong"))
             val evidence=me.djyx.modularime.core.AiSpelling.evidence(next)
-            assertEquals("你好",evidence?.confirmedPrefix)
+            assertEquals("",evidence?.confirmedPrefix)
             assertEquals("zhongguo",evidence?.raw?.replace("'",""))
             val done=command(2,next.candidates.indexOfFirst {it.text=="中国"})
-            assertEquals("你好中国",done.commit);assertTrue(done.raw.isEmpty())
+            assertEquals("中国",done.commit);assertEquals("你好中国",next.commit+done.commit);assertTrue(done.raw.isEmpty())
         }finally{engine.close()}
     }
     @Test fun realChineseAndT9(){

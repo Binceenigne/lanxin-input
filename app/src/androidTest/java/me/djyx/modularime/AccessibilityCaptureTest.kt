@@ -56,6 +56,9 @@ class AccessibilityCaptureTest {
     @Test fun repeatedRealCapturesNeedNoConsentActivityAndStayBounded() {
         requireEnabledService()
         val inst = InstrumentationRegistry.getInstrumentation()
+        val process=inst.targetContext.getSystemService(android.app.ActivityManager::class.java).runningAppProcesses
+            .single {it.processName==inst.targetContext.packageName+":capture"}
+        assertNotEquals("Screenshot service shares the IME/WebView process",android.os.Process.myPid(),process.pid)
         var launches = 0
         val context = object : ContextWrapper(inst.targetContext) {
             override fun getApplicationContext(): Context = this

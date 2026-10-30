@@ -1,0 +1,110 @@
+{
+  "date": "2026-10-30",
+  "baseline": "c54680c",
+  "checkpoint": "39428c3",
+  "device": {
+    "id": "emulator-5554",
+    "api": 35,
+    "abi": "x86_64",
+    "physicalPhoneTested": false,
+    "neteaseUuRemoteSessionTested": false
+  },
+  "checks": {
+    "staticPassed": 277,
+    "coreJvmPassed": 115,
+    "appJvmPassed": 71,
+    "frontendPassed": 49,
+    "androidApksCompiled": true,
+    "nativeAbisCompiled": [
+      "arm64-v8a",
+      "x86_64"
+    ],
+    "lintErrors": 0,
+    "lintWarnings": 144
+  },
+  "runs": {
+    "initialFull": {
+      "passed": 312,
+      "failed": 4,
+      "errors": 0,
+      "skipped": 18
+    },
+    "correctedInputRegression": {
+      "passed": 101,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    "latestWindowRegression": {
+      "passed": 2,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "finalApkActualCapture": {
+      "passed": 12,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "captureRecovery": {
+    "device": "emulator-5554",
+    "android": 15,
+    "mainPidBefore": 3495,
+    "mainPidAfter": 3638,
+    "capturePidBefore": 3522,
+    "capturePidAfter": 3522,
+    "before": {
+      "ready": true,
+      "status": "ready"
+    },
+    "after": {
+      "ready": true,
+      "status": "ready"
+    },
+    "authorizationChangedAfterMainProcessKill": false,
+    "captureSurvivedMainProcessKill": true,
+    "scope": "Killed only the own app main PID, not Android force-stop. No capture was uploaded."
+  },
+  "artifact": {
+    "file": "dist/lanxin-ime-beta-1.0.0-beta1-input-peripheral-debug.apk",
+    "version": "1.0.0-beta1",
+    "versionCode": 10001,
+    "sha256": "5b20d89470435ac92db52ff6277c57e4f13362f9e09b070623375cd71b1c560f",
+    "bytes": 101866270,
+    "v2SignatureVerified": true,
+    "zipAlignment16KBVerified": true,
+    "freshZipEntryContentUnchanged": true,
+    "zipEntries": 1073
+  },
+  "native": {
+    "arm64-v8a": {
+      "compiledSha256": "8a2604e12aeec455cc51a904793be5fb1beb5023c7074e28e5df3a21c5e8790f",
+      "apkSha256": "8de8b09f95bbc5447c45bd5d3fa849a7bba672149b137bc606275e67a8b1c595",
+      "compiledMergedIdentical": true,
+      "reproducedStripApkIdentical": true,
+      "speechAarIdentical": true,
+      "speechLibraries": 1
+    },
+    "x86_64": {
+      "compiledSha256": "34bdd91fd73f471107a1c51c1f5423f6435d6280beec5618241d571d7220d73e",
+      "apkSha256": "10257eecff7a7136f7bd7890fbbe9895578d69bc634d7ab26bad07486588defe",
+      "compiledMergedIdentical": true,
+      "reproducedStripApkIdentical": true,
+      "speechAarIdentical": true,
+      "speechLibraries": 1
+    }
+  },
+  "screenshots": {
+    "preview-card-tuned.png": "c6cb85565098fc9c32997e85d3ebc39eecab1ddce80bf76537b494f20b60d330",
+    "preview-card.png": "f1a0de79ffd29b46b8b7791adac3df661cdf16820e1911c1ab5a1a40f9f04c23",
+    "preview-strip.png": "7b1a8bed2ed4a26d4145cf9a5ea2d955d66b4cbe5fba7e5953040ae472fc5fca"
+  },
+  "limits": [
+    "No actual Uu remote desktop session or physical external keyboard was tested.",
+    "The full 334-case suite was not rerun after the targeted fixes; all affected cases ran in the 102-case regression, then two window cases and 12 capture cases reran.",
+    "Killing only the main process differs from force-stopping the entire package.",
+    "No user input/key/audio logs or API keys are included."
+  ]
+}

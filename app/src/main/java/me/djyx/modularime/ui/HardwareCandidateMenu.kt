@@ -64,10 +64,11 @@ class HardwareCandidateMenu(private val ui:KeyboardRoot):LinearLayout(ui.context
     private fun tools(mode:InputMode,revision:Long)=LinearLayout(context).apply {
         gravity=Gravity.CENTER_VERTICAL
         addView(View(context).apply {setBackgroundColor((ui.theme.muted.toInt() and 0xffffff) or 0x33000000)},LayoutParams(ui.dp(1),ui.dp(20)).apply {setMargins(ui.dp(4),0,ui.dp(4),0)})
-        addView(TextView(context).apply {text=if(mode==InputMode.EN26)"英"else"中";textSize=16f;gravity=Gravity.CENTER;setTextColor(ui.theme.muted.toInt());contentDescription="切换中英文";setOnClickListener {if(binding==revision)ui.action("hardware_language")}},LayoutParams(ui.dp(32),-1))
+        addView(TextView(context).apply {text=if(mode==InputMode.EN26)"英"else"中";textSize=16f;gravity=Gravity.CENTER;setTextColor(ui.theme.muted.toInt());contentDescription="切换中英文；长按打开屏幕键盘";setOnClickListener {if(binding==revision)ui.action("hardware_language")};setOnLongClickListener {if(binding==revision)ui.action("hardware_screen");true}},LayoutParams(ui.dp(32),-1))
         addView(control("voice","离线语音","hardware_tool:voice",revision,ui.featureAvailability("voice")),LayoutParams(ui.dp(32),-1))
         addView(TextView(context).apply {text="符";textSize=16f;gravity=Gravity.CENTER;setTextColor(ui.theme.muted.toInt());contentDescription="符号";setOnClickListener {if(binding==revision)ui.action("hardware_tool:symbols")}},LayoutParams(ui.dp(32),-1))
         addView(control("emoji","表情","hardware_tool:emoji",revision),LayoutParams(ui.dp(32),-1))
+        if(profile.card)addView(control("layout","屏幕键盘","hardware_screen",revision),LayoutParams(ui.dp(32),-1))
     }
     private fun control(icon:String,label:String,action:String,revision:Long,enabled:Boolean=true)=ImageButton(context).apply {
         if(action=="hardware_tool:voice")tag="voice"

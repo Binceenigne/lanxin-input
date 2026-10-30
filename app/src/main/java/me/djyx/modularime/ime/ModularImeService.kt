@@ -234,12 +234,15 @@ open class ModularImeService:InputMethodService() {
     private var hardwareSnapshot:CandidateSnapshot?=null
     private var hardwareRequest=0L
     private var hardwareLoading=false
+    private var nativePreeditClearPending=false
     private data class HardwareNavigation(val stamp:SessionStamp,val delta:Int,val page:Boolean)
     private val hardwareNavigation=java.util.ArrayDeque<HardwareNavigation>()
     private fun hostPreedit()=if(hardwareActive)HardwareCandidates.profile(prefs::text,prefs::number).hostPreedit else prefs.text("screenPreeditLocation","menu")=="host"
     private fun syncPreeditLocation(){
         if(!chinese()||hasLocalDraft()||aiGhostShown||voiceOwnsEditor()||inkOwnsEditor())return
         val text=if(hostPreedit()&&!privacy().sensitive)frame.preedit.ifEmpty {frame.raw}else ""
+        if(text.isEmpty()&&writer.composing.isNotEmpty())nativePreeditClearPending=true
+        else if(text.isNotEmpty())nativePreeditClearPending=false
         writer.compose(text)
     }
     private fun resetHardwareCandidates(clearNavigation:Boolean=true){hardwareRequest++;hardwareLoading=false;hardwareQuery="";hardwareOffset=0;hardwareSelected=0;hardwareFrame=null;hardwareSnapshot=null;if(clearNavigation)hardwareNavigation.clear()}
@@ -743,7 +746,7 @@ open class ModularImeService:InputMethodService() {
     override fun onStartInput(attribute:EditorInfo?,restarting:Boolean){super.onStartInput(attribute,restarting)
         nativeDemo?.stop()
         refreshClipboardPolicy()
-        hardwareActive=false;directKeysHidden=false;hardwarePreviewSeeded=false;hardwareConsumed.clear();hardwareShift=null;resetHardwareCandidates();root?.hardwareMode=false;root?.hardwareAnchor(null)
+        hardwareActive=false;directKeysHidden=false;hardwarePreviewSeeded=false;nativePreeditClearPending=false;hardwareConsumed.clear();hardwareShift=null;resetHardwareCandidates();root?.hardwareMode=false;root?.hardwareAnchor(null)
         clipboardPolicyRevision++;active=true;cancelAsync();aiDismissedAnchor=null;lastInputWasInk=false;gate.newSession();writer.forget();writer.selectionChanged(attribute?.initialSelStart?:-1,attribute?.initialSelEnd?:-1);frame=EngineFrame();en="";selecting=false;toolOriginInk=false;shift=false;lastEngineError=""
         val cls=(attribute?.inputType?:0) and InputType.TYPE_MASK_CLASS
         mode=when {
@@ -759,7 +762,7 @@ open class ModularImeService:InputMethodService() {
     }
     override fun onStartInputView(info:EditorInfo?,restarting:Boolean){super.onStartInputView(info,restarting)
         captureLayoutPending=false
-        active=true;viewVisible=true;feedback.reload();root?.refreshTheme();root?.keyboard(mode,shift,enterLabel());root?.frame(frame)
+        active=true;viewVisible=true;directKeysHidden=false;feedback.reload();root?.refreshTheme();root?.keyboard(mode,shift,enterLabel());root?.frame(frame)
         if(hardwarePreviewTarget()){hardwareActive=true;root?.hardwareMode=true;seedHardwarePreview()}
         recordVoiceReadiness("view");root?.refreshAvailability()
         if(info?.privateImeOptions==NativeDemoScope.EDITOR_OPTIONS&&prefs.flag("settingsPreviewTour")){
@@ -787,7 +790,7 @@ open class ModularImeService:InputMethodService() {
         if(lastEngineError.isNotEmpty())root?.notice(lastEngineError)
         updateNavigationBar();requestGhostCursor();main.postDelayed(::resumeCapture,400);scheduleAi()
     }
-    override fun onWindowShown(){super.onWindowShown();root?.post {root?.syncNavigationInsets()};main.postDelayed(::resumeCapture,400);main.postDelayed({if(active&&viewVisible)scheduleAi()},250)}
+    override fun onWindowShown(){super.onWindowShown();directKeysHidden=false;root?.post {root?.syncNavigationInsets()};main.postDelayed(::resumeCapture,400);main.postDelayed({if(active&&viewVisible)scheduleAi()},250)}
     private fun updateNavigationBar(){
         val color=root?.theme?.canvas?.toInt()?:return
         val light=androidx.core.graphics.ColorUtils.calculateLuminance(color)>.5
@@ -800,7 +803,7 @@ open class ModularImeService:InputMethodService() {
     private val motionFrameRate=MotionFrameRate {window?.window}
     override fun onFinishInputView(finishingInput:Boolean){
         nativeDemo?.stop()
-        hardwareActive=false;root?.hardwareMode=false;resetHardwareCandidates()
+        hardwareActive=false;nativePreeditClearPending=false;root?.hardwareMode=false;resetHardwareCandidates()
         viewVisible=false;cancelAsync();if(chinese()&&writer.composing.isNotEmpty()&&!aiGhostShown)writer.compose("");writer.finish()
         // English preedit is already in the host and finish() finalizes it. Retaining en
         // would append a formerly displayed suggestion to those now committed letters.
@@ -817,7 +820,12 @@ open class ModularImeService:InputMethodService() {
         writer.trackCommitAcknowledgements(verifyNativeCommit)
         val ownCommit=writer.consumeCommitAck(newStart,newEnd,verify=verifyNativeCommit)
         val ownPreedit=writer.consumeCompositionAck(newStart,newEnd,candidatesStart,candidatesEnd)
-        val ownNativePreedit=chinese()&&!voiceOwnsEditor()&&!inkOwnsEditor()&&writer.consumeNativeCompositionAck(newStart,newEnd,candidatesStart,candidatesEnd)
+        // Only the explicit host→menu clearing operation can use its predicted clear
+        // range. Ordinary live composition still requires content verification: an
+        // equal-length foreign replacement must invalidate the native session.
+        val ownNativePreedit=nativePreeditClearPending&&writer.composing.isEmpty()&&
+            chinese()&&!voiceOwnsEditor()&&!inkOwnsEditor()&&writer.consumeNativeCompositionAck(newStart,newEnd,candidatesStart,candidatesEnd)
+        if(ownNativePreedit)nativePreeditClearPending=false
         writer.selectionChanged(newStart,newEnd)
         if(workLive&&workStreaming&&writer.consumeStreamAck(newStart,newEnd))return
         if(writer.hasHostGhost&&aiGhostShown&&newStart==newEnd&&newEnd==candidatesEnd&&aiContext()==aiQuery?.context)return
@@ -1261,9 +1269,6 @@ open class ModularImeService:InputMethodService() {
             scheduleAi()
         }
         renderDraft()
-        if(hardwareActive&&value.raw.isEmpty()&&nativePending==0&&!hardwarePreviewTarget())main.post {
-            if(active&&hardwareActive&&frame.raw.isEmpty()&&nativePending==0&&!hardwarePreviewTarget())hideForDirectKeys()
-        }
         if(value.raw.isEmpty()&&nativePending==0)main.post(::reloadGrammarIfIdle)
     }
     private fun requestAuxiliary(value:EngineFrame,stamp:SessionStamp){
@@ -1573,6 +1578,7 @@ open class ModularImeService:InputMethodService() {
             }
         }
         when {
+            id=="hardware_screen"->{hardwareActive=false;root?.hardwareMode=false;resetHardwareCandidates();syncPreeditLocation();ui.keyboard(mode,shift,enterLabel());ui.frame(frame);return}
             id=="hardware_language"->{toggleHardwareLanguage();return}
             id.startsWith("hardware_page:")->{moveHardwareCandidate(id.substringAfter(':').toIntOrNull()?:return,true);return}
             id.startsWith("hardware_tool:")->{hardwareActive=false;root?.hardwareMode=false;resetHardwareCandidates();root?.keyboard(mode,shift,enterLabel());act(id.substringAfter(':'));return}
