@@ -17,6 +17,7 @@ def main():
     p.add_argument('--length',type=int,choices=range(32,193),default=96)
     p.add_argument('--pace',type=int,choices=range(51),default=10)
     p.add_argument('--rounds',type=int,choices=(1,2,3),default=1)
+    p.add_argument('--cadence',type=int,choices=(0,16,32),default=16)
     p.add_argument('--apk',type=Path,default=ROOT/'app/build/outputs/apk/debug/app-debug.apk')
     args=p.parse_args()
     if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}',args.label):p.error('Use a metric label, never input content')
@@ -32,7 +33,7 @@ def main():
         raise RuntimeError('Installed main APK differs from the declared experiment artifact')
     text=run('shell','am','instrument','-w','-r','-e','class','me.djyx.modularime.BurstInputPerformanceTest',
         '-e','benchmarkBurst','true','-e','burstRoute',args.route,'-e','burstLength',str(args.length),
-        '-e','burstPace',str(args.pace),'-e','burstRounds',str(args.rounds),
+        '-e','burstPace',str(args.pace),'-e','burstRounds',str(args.rounds),'-e','burstCadence',str(args.cadence),
         'me.djyx.modularime.test/androidx.test.runner.AndroidJUnitRunner',timeout=900)
     payload=[line.split('BURST_INPUT_PERF_JSON ',1)[1] for line in text.splitlines() if 'BURST_INPUT_PERF_JSON ' in line]
     if len(payload)!=1 or 'FAILURES!!!' in text or not re.search(r'OK \(\d+ tests?\)',text):

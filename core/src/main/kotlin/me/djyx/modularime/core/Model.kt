@@ -8,7 +8,8 @@ data class EngineFrame(
     val candidates: List<Candidate> = emptyList(), val commit: String = "",
     val hasNext: Boolean = false, val page: Int = 0, val handled: Boolean = true,
     val selectionStart:Int=0,val selectionEnd:Int=0,val caret:Int=0,val rawCaret:Int=0,
-    val candidateVersion:Long=0
+    val candidateVersion:Long=0,
+    val displayDeferred:Boolean=false
 )
 data class SessionStamp(val epoch: Long, val revision: Long)
 /** Main-thread owned. Captured stamps never survive focus, cursor, or privacy changes. */

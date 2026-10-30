@@ -1233,14 +1233,17 @@ open class ModularImeService:InputMethodService() {
         val s=changed();nativePending++
         pendingPreedit.enqueue(s,op,value,frame);showPendingPreedit()
         if(correction!=null){if(correctionIntents.size>=32)correctionIntents.remove(correctionIntents.keys.first());correctionIntents[s]=correction}
-        engine.command(s,op,value){result ->
-            if(!active || !gate.sameEditor(s))return@command
+        val receive:(Result<EngineFrame>)->Unit=receive@{result ->
+            if(!active || !gate.sameEditor(s))return@receive
             nativePending=(nativePending-1).coerceAtLeast(0)
             result.onSuccess {f -> applyFrame(f,s);after?.invoke(f)}.onFailure {root?.notice("本地引擎错误，请切换布局重新载入")}
         }
+        if(eagerPreedit()&&op==1&&value in 'a'.code..'z'.code&&after==null)engine.commandTyping(s,value,receive)
+        else engine.command(s,op,value,receive)
     }
     private fun applyFrame(value:EngineFrame,stamp:SessionStamp) {
         pendingPreedit.acknowledge(stamp,value)
+        if(value.displayDeferred)return // source ACK only; no invented menu/preedit/learning event
         val decision=privacy()
         writer.trackCommitAcknowledgements(chinese()&&!decision.sensitive)
         // Commits from older revisions in the SAME ordered native session must not be discarded.

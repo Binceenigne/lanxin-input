@@ -1,6 +1,8 @@
 # 组件与页面索引
 
-屏幕快速输入实验：`core/PendingPreedit` 维护尚未确认的源按键及有序原生 ACK；`KeyboardRoot.pendingNativeInput` 只回显待解码拼写，不提供候选或提交，固定候选槽清空旧绑定。`ModularImeService` 保留真实解码帧和原生提交顺序。`BurstInputPerformanceTest`/`tools/burst_input_performance.py` 使用固定连续声母和自然句夹具、完整校验的语法模型，分别测控件回显与原生确认，不读取用户输入，不代表显示 FPS。当前仍在对比原生队列方案，不能视作最终交付。
+屏幕快速输入：`core/PendingPreedit` 维护尚未确认的源按键及有序原生 ACK；`KeyboardRoot.pendingNativeInput` 只回显待解码拼写，不提供候选或提交，固定候选槽清空旧绑定。`OrderedBatchQueue`/`RimeEngine.commandTyping` 在全局 FIFO 内合并尚未开始的连续字母、默认32ms节流，控制/生命周期/维护操作构成屏障。`RimeNative.appendSpelling` 验证原生 speller 条件后合并源编辑、保留真实完整语法与候选，其他情况回退逐键；`ModularImeService` 仅消费中间源 ACK，真实有序提交仍经 CommitController。
+
+`BurstInputPerformanceTest`/`tools/burst_input_performance.py` 使用固定连续声母、插字标记及自然句夹具、完整校验语法模型，分别测控件回显、原生确认、实际解码批数与可选线程 CPU 时间；不读取或记录用户输入，不代表显示 FPS。`MeetingInteractionTest` 覆盖堵塞时即时拼写及确认、退格、拼写光标、清除、会话重启屏障。
 
 外设目标边界修订：`ModularImeService.hasPhysicalEditor/onKeyDown/physicalKey` 仅在缺少编辑器连接或 TYPE_NULL 时绕开输入法。普通文本框中的英文直输、退格、回车经 CommitController；物理 Shift/Caps 大小写及中文有序组词保留。`MeetingInteractionTest` 覆盖旧包会失败的英文连接写入和空连接透传；`PeripheralRepairWindowTest` 增加实际 Android 物理事件进入只支持 InputConnection 编辑的宿主验证。见[修复记录](verification/physical-editor-routing.md)。
 

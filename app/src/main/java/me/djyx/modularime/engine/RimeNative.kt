@@ -6,6 +6,8 @@ object RimeNative {
     external fun initialize(shared: String, user: String)
     external fun createSession(schema: String): Long
     external fun command(handle: Long, op: Int, value: Int): Array<String>
+    /** null means the current schema/context requires normal per-key processing. */
+    external fun appendSpelling(handle:Long,text:String):Array<String>?
     external fun destroySession(handle: Long)
     external fun setCorrectionWeights(handle:Long,serialized:String):Int
     external fun correctionBoost(handle:Long,rule:String):Double

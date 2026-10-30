@@ -6,6 +6,8 @@
 #include <rime_levers_api.h>
 #include <rime/context.h>
 #include <rime/service.h>
+#include <rime/schema.h>
+#include <rime/config.h>
 #include <filesystem>
 #include <map>
 #include <cstdint>
@@ -106,7 +108,7 @@ void commit_selected_prefix(RimeSessionId id) {
   composition.Reset(context->input().substr(0,end));
   if(context->Commit() && !remaining.empty())context->set_input(remaining);
 }
-jobjectArray snapshot(JNIEnv* env,RimeSessionId session,bool handled,const std::string& raw_commit={},int candidate_offset=-1) {
+jobjectArray snapshot(JNIEnv* env,RimeSessionId session,bool handled,const std::string& raw_commit={},int candidate_offset=-1,bool include_source=false,const std::string& source={}) {
   std::vector<std::string> values(8);
   values[0]=safe(api->get_input(session));
   values[4]="0";values[5]="0";values[6]=handled?"1":"0";values[7]="0";
@@ -136,6 +138,7 @@ jobjectArray snapshot(JNIEnv* env,RimeSessionId session,bool handled,const std::
     api->free_context(&ctx);
   }
   values.push_back(std::to_string(sel_start));values.push_back(std::to_string(sel_end));values.push_back(std::to_string(caret));values.push_back(std::to_string(api->get_caret_pos(session)));
+  if(include_source)values.push_back(source);
   jclass cls=env->FindClass("java/lang/String");
   auto out=env->NewObjectArray((jsize)values.size(),cls,nullptr);
   if(out) for(size_t i=0;i<values.size()&&!env->ExceptionCheck();i++) {
@@ -228,6 +231,39 @@ Java_me_djyx_modularime_engine_RimeNative_command(JNIEnv* env,jobject,jlong hand
 extern "C" JNIEXPORT void JNICALL
 Java_me_djyx_modularime_engine_RimeNative_destroySession(JNIEnv*,jobject,jlong handle) {
   std::lock_guard<std::mutex> guard(lock);weighted_sessions.erase((RimeSessionId)handle);if(initialized && handle)api->destroy_session((RimeSessionId)handle);
+}
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_me_djyx_modularime_engine_RimeNative_appendSpelling(JNIEnv* env,jobject,jlong handle,jstring text) {
+  std::lock_guard<std::mutex> guard(lock);
+  auto id=(RimeSessionId)handle;
+  if(!initialized||!id||!api->find_session(id)){error(env,"Expired input session");return nullptr;}
+  try {
+    const auto input=fromJava(env,text);
+    if(input.size()<2||input.size()>256||!std::all_of(input.begin(),input.end(),[](char c){return c>='a'&&c<='z';}))return nullptr;
+    const auto session=rime::Service::instance().GetSession(id);
+    auto* ctx=session?session->context():nullptr;
+    auto* schema=session?session->schema():nullptr;
+    auto* config=schema?schema->config():nullptr;
+    if(!ctx||!config||(schema->schema_id()!="modular_zh"&&schema->schema_id()!="modular_zh_private")||ctx->get_option("ascii_mode")||ctx->caret_pos()!=ctx->input().size())return nullptr;
+    // The pinned full-pinyin speller accepts every lower-case initial before any
+    // other processor. Refuse the fast path if automatic selection/clear or an
+    // edited schema would make per-key processing observably different.
+    std::string first,alphabet,initials,auto_clear;
+    bool auto_select=false;int maximum=0;
+    if(!config->GetString("engine/processors/@0",&first)||first!="speller"||!config->GetString("speller/alphabet",&alphabet))return nullptr;
+    config->GetString("speller/initials",&initials);config->GetString("speller/auto_clear",&auto_clear);
+    config->GetBool("speller/auto_select",&auto_select);config->GetInt("speller/max_code_length",&maximum);
+    if(auto_select||maximum>0||(!auto_clear.empty()&&auto_clear!="none"))return nullptr;
+    for(char c='a';c<='z';++c)if(alphabet.find(c)==std::string::npos||(!initials.empty()&&initials.find(c)==std::string::npos))return nullptr;
+    for(const auto& segment:ctx->composition())if(segment.status>=rime::Segment::kSelected)return nullptr;
+    const auto weighted=weighted_sessions.find(id);
+    modular_ime::CorrectionWeightsScope learned(weighted==weighted_sessions.end()?nullptr:&weighted->second.weights);
+    const auto before=ctx->input();
+    // Exactly the accepted speller source edit, with one real composition update.
+    // No candidates are fabricated and the full translator/grammar remain active.
+    ctx->PushInput(input);ctx->BeginEditing();
+    return snapshot(env,id,true,{},-1,true,before);
+  }catch(...){error(env,"Rime spelling update failed");return nullptr;}
 }
 extern "C" JNIEXPORT jint JNICALL
 Java_me_djyx_modularime_engine_RimeNative_setCorrectionWeights(JNIEnv* env,jobject,jlong handle,jstring serialized) {

@@ -289,6 +289,53 @@ class MeetingInteractionTest {
         main {"nihao".forEach {f.press(KeyEvent.KEYCODE_A+(it-'a'))};f.press(KeyEvent.KEYCODE_SPACE);f.press(KeyEvent.KEYCODE_N)}
         waitFor("Queued confirmation was not swallowed"){f.editor.text.toString()=="你好n"&&f.frame.raw=="n"&&field<Int>(f.service,"nativePending")==0}
     }
+    private fun pauseNativeQueue(block:()->Unit){
+        val entered=CountDownLatch(1);val release=CountDownLatch(1)
+        val worker=RimeEngine::class.java.getDeclaredField("worker").apply {isAccessible=true}.get(null) as ExecutorService
+        worker.execute {entered.countDown();release.await(20,TimeUnit.SECONDS)}
+        assertTrue("Native queue did not reach the test barrier",entered.await(5,TimeUnit.SECONDS))
+        try {block()}finally {release.countDown()}
+    }
+    @Test fun screenSourceShowsEveryLetterBeforeTheNativeQueueCanAcknowledgeIt()=fixture(InputMode.ZH26){f->
+        startRime(f)
+        val raw="sj".repeat(24)+"k"+"sj".repeat(24)
+        pauseNativeQueue {main {
+            raw.forEach {f.action(it.toString())}
+            assertEquals("The visible source still waited for native decoding",raw,f.root.preedit.text.toString())
+            assertEquals("Source feedback must not fabricate a native result","",f.frame.raw)
+            assertEquals("Unconfirmed spelling leaked into the host","",f.editor.text.toString())
+            assertEquals(raw.length,field<Int>(f.service,"nativePending"))
+        }}
+        waitFor("Merged decoding lost or reordered a source letter"){f.frame.raw==raw&&field<Int>(f.service,"nativePending")==0}
+        main {f.action("enter")}
+        waitFor("Raw Enter did not commit the entire burst once"){f.editor.text.toString()==raw&&f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
+    }
+    @Test fun screenBatchesCannotCrossAConfirmationOrSwallowTheFollowingSpelling()=fixture(InputMode.ZH26){f->
+        startRime(f)
+        pauseNativeQueue {main {"nihao".forEach {f.action(it.toString())};f.action("space");f.action("n")}}
+        waitFor("Screen confirmation or subsequent spelling was lost"){f.editor.text.toString()=="你好"&&f.frame.raw=="n"&&field<Int>(f.service,"nativePending")==0}
+        main {f.action("enter")}
+        waitFor("The next spelling was not committed exactly once"){f.editor.text.toString()=="你好n"&&f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
+    }
+    @Test fun screenBatchesKeepDeletionCaretClearAndRawEnterInOrder()=fixture(InputMode.ZH26){f->
+        startRime(f)
+        pauseNativeQueue {main {
+            "woaini".forEach {f.action(it.toString())};f.action("backspace");f.action("preedit_caret:2");f.action("k");f.action("enter")
+            "hao".forEach {f.action(it.toString())};f.action("clear");"ni".forEach {f.action(it.toString())};f.action("enter")
+        }}
+        waitFor("A control barrier moved across a batched source edit"){f.editor.text.toString()=="wokainni"&&f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
+    }
+    @Test fun restartedScreenSessionDoesNotReplayItsOldPendingSource()=fixture(InputMode.ZH26){f->
+        startRime(f)
+        pauseNativeQueue {main {
+            "nihao".forEach {f.action(it.toString())}
+            invoke(f.service,"restartInputState")
+            f.action("h")
+        }}
+        waitFor("The new editor session retained stale spelling"){f.frame.raw=="h"&&field<Int>(f.service,"nativePending")==0}
+        main {assertEquals("",f.editor.text.toString());f.action("enter")}
+        waitFor("The restarted session committed the old source"){f.editor.text.toString()=="h"&&f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
+    }
     @Test fun bareShiftTogglesButShiftLettersAndControlShortcutsKeepHostSemantics()=fixture {f->main {
         fun e(action:Int,code:Int,meta:Int=0)=KeyEvent(1,2,action,code,0,meta,0,0,0,InputDevice.SOURCE_KEYBOARD)
         f.service.onKeyDown(KeyEvent.KEYCODE_SHIFT_LEFT,e(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_SHIFT_LEFT))

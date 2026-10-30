@@ -13,9 +13,12 @@ import java.nio.charset.CodingErrorAction
 import me.djyx.modularime.resources.RimeResources
 
 class RimeEngine(private val context: Context) {
+    private data class Typing(val stamp:SessionStamp,val value:Int,val result:(Result<EngineFrame>)->Unit)
     // JNI is process-global. Onboarding and the IME must share one ordered queue.
     companion object {
         private val worker=Executors.newSingleThreadExecutor { r -> Thread(r,"ime-rime").apply { priority=Thread.NORM_PRIORITY } }
+        private val orderedQueue=OrderedBatchQueue<Typing>(worker)
+        private fun ordered(action:()->Unit)=orderedQueue.barrier(action)
         private var ready=false
         @Volatile private var activeResourcesRevision=""
         // A maintenance operation destroys every native session. Pointer-valued handles can be
@@ -56,7 +59,7 @@ class RimeEngine(private val context: Context) {
         /** Exports the actual modular_zh user dictionary through librime's official Levers API. */
         fun exportUserDictionary(context:Context,result:(Result<String>)->Unit) {
             val app=context.applicationContext;val main=Handler(Looper.getMainLooper())
-            worker.execute {
+            ordered {
                 val outcome=runCatching {
                     ensureReady(app)
                     withTransferFile(app) {file->
@@ -79,7 +82,7 @@ class RimeEngine(private val context: Context) {
         /** Validates all rows first, then merges through librime; an empty dictionary is a no-op. */
         fun importUserDictionary(context:Context,text:String,result:(Result<Int>)->Unit) {
             val app=context.applicationContext;val main=Handler(Looper.getMainLooper())
-            worker.execute {
+            ordered {
                 val outcome=runCatching {
                     val validated=validatedDictionary(text)
                     if(validated.rows==0)0 else {
@@ -130,7 +133,7 @@ class RimeEngine(private val context: Context) {
         internal fun <T> withIsolatedRuntimeForTest(context:Context, action:(File)->T, result:(Result<T>)->Unit) {
             require(context.filesDir.name.startsWith("resource-test-"))
             val main=Handler(Looper.getMainLooper())
-            worker.execute {
+            ordered {
                 val outcome=runCatching {
                     RimeNative.load();sessionGeneration++;RimeNative.shutdown();ready=false;activeResourcesRevision=""
                     try {
@@ -154,12 +157,53 @@ class RimeEngine(private val context: Context) {
     private var epoch=-1L
     private val closed=AtomicBoolean(false)
     @Volatile var busy=false; private set
+    @Volatile private var typingCadenceMs=32L
+    @Volatile private var typingObserver:((Int,Boolean,Long,Long)->Unit)?=null
+    private var lastTypingStarted=0L // exclusive native worker
+    internal fun typingCadenceForTest(millis:Long){
+        require(context.filesDir.name.startsWith("resource-test-")&&millis in setOf(0L,16L,32L))
+        typingCadenceMs=millis
+    }
+    internal fun observeTypingForTest(observer:(Int,Boolean,Long,Long)->Unit){
+        require(context.filesDir.name.startsWith("resource-test-"));typingObserver=observer
+    }
+    private fun paceTyping(){
+        val remaining=typingCadenceMs*1_000_000-(System.nanoTime()-lastTypingStarted)
+        if(remaining>0)android.os.SystemClock.sleep((remaining+999_999)/1_000_000)
+        lastTypingStarted=System.nanoTime()
+    }
+    /** Coalesce only uninterrupted plain letters. Control operations use ordered()
+     * and close the shared tail, so no confirmation/lifecycle operation can be crossed. */
+    fun commandTyping(stamp:SessionStamp,value:Int,result:(Result<EngineFrame>)->Unit){
+        if(closed.get())return
+        if(value !in 'a'.code..'z'.code){command(stamp,1,value,result);return}
+        orderedQueue.submit(Typing(stamp,value,result),this to stamp.epoch,::paceTyping){items->
+            if(stamp.epoch!=epoch||handle==0L||handleGeneration!=sessionGeneration)return@submit
+            val outcomes=try {
+                val letters=items.map {it.value.toChar()}.joinToString("")
+                val observer=typingObserver
+                val started=if(observer!=null)System.nanoTime()else 0L
+                val cpuStarted=if(observer!=null)android.os.Debug.threadCpuTimeNanos()else 0L
+                val combined=if(items.size>1)RimeNative.appendSpelling(handle,letters)else null
+                val frames=if(combined==null)items.map {runCatching {decode(RimeNative.command(handle,1,it.value))}}
+                else {
+                    val full=decode(combined);val before=combined.last()
+                    items.indices.map {index->Result.success(if(index==items.lastIndex)full else
+                        EngineFrame(raw=before+letters.take(index+1),rawCaret=before.length+index+1,displayDeferred=true))}
+                }
+                observer?.invoke(items.size,combined!=null,System.nanoTime()-started,android.os.Debug.threadCpuTimeNanos()-cpuStarted)
+                frames
+            }catch(error:Throwable){items.map {Result.failure<EngineFrame>(error)}}
+            val generation=sessionGeneration
+            main.post {if(!closed.get()&&generation==sessionGeneration)items.zip(outcomes).forEach {(item,outcome)->item.result(outcome)}}
+        }
+    }
     /** Main-thread lifecycle hint. The worker still checks generations before any JNI operation. */
     fun needsRestart()=!closed.get() && !busy && (!sessionExpected || handle==0L || handleGeneration!=sessionGeneration)
     fun resourcesNeedReload()=RimeResources.installedRevision.isNotEmpty() && RimeResources.installedRevision!=activeResourcesRevision
     /** Call only at an empty composition boundary. This invalidates all native sessions. */
     fun reloadResources(result:(Result<Unit>)->Unit) {
-        worker.execute {
+        ordered {
             val outcome=runCatching {
                 if(resourcesNeedReload()) {sessionGeneration++;if(ready)RimeNative.shutdown();ready=false;handle=0L}
                 ensureReady(context)
@@ -168,7 +212,7 @@ class RimeEngine(private val context: Context) {
         }
     }
     fun prepare(result:(Result<Unit>)->Unit) {
-        worker.execute {
+        ordered {
             val outcome=runCatching {
                 ensureReady(context)
                 for(schema in listOf("modular_zh","modular_t9","modular_zh_private","modular_t9_private")) {
@@ -182,7 +226,7 @@ class RimeEngine(private val context: Context) {
         if(closed.get()) return
         sessionExpected=true
         busy=true
-        worker.execute {
+        ordered {
             val outcome=runCatching {
                 if(reset) { sessionGeneration++;if(ready) RimeNative.shutdown();ready=false;handle=0;File(context.filesDir,"rime-user").deleteRecursively() }
                 ensureReady(context)
@@ -200,8 +244,8 @@ class RimeEngine(private val context: Context) {
     }
     fun command(stamp:SessionStamp,op:Int,value:Int=0,result:(Result<EngineFrame>)->Unit) {
         if(closed.get())return
-        worker.execute {
-            if(stamp.epoch!=epoch || handle==0L || handleGeneration!=sessionGeneration) return@execute
+        ordered {
+            if(stamp.epoch!=epoch || handle==0L || handleGeneration!=sessionGeneration) return@ordered
             val outcome=runCatching {
                 val frame=decode(RimeNative.command(handle,op,value))
                 if(op==10)frame.copy(candidates=frame.candidates.map {it.copy(index=it.index+value.coerceAtLeast(0))})else frame
@@ -212,7 +256,7 @@ class RimeEngine(private val context: Context) {
     }
     fun updateCorrectionWeights(stamp:SessionStamp,serialized:String){
         if(closed.get())return
-        worker.execute {
+        ordered {
             if(stamp.epoch==epoch&&handle!=0L&&handleGeneration==sessionGeneration)
                 runCatching {RimeNative.setCorrectionWeights(handle,serialized)}
         }
@@ -220,12 +264,12 @@ class RimeEngine(private val context: Context) {
     fun finish() {
         if(closed.get())return
         sessionExpected=false
-        worker.execute {destroyHandle();epoch=-1}
+        ordered {destroyHandle();epoch=-1}
     }
     fun close() {
         if(!closed.compareAndSet(false,true))return
         sessionExpected=false
-        worker.execute {destroyHandle();epoch=-1}
+        ordered {destroyHandle();epoch=-1}
     }
     private fun destroyHandle() {
         if(handle!=0L && handleGeneration==sessionGeneration)RimeNative.destroySession(handle)
