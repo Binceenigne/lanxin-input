@@ -1,0 +1,115 @@
+package me.djyx.modularime
+
+import android.content.Intent
+import android.content.SharedPreferences
+import android.os.Bundle
+import android.os.SystemClock
+import android.provider.Settings
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.webkit.WebView
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import me.djyx.modularime.data.AppPrefs
+import me.djyx.modularime.settings.MainActivity
+import me.djyx.modularime.settings.ResourcePreparation
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+
+/** Explicit full teaching replay in the actual Activity. Uses only the isolated teaching
+ * editor and preset examples; no cloud transport, capture, recording or preference learning. */
+@RunWith(AndroidJUnit4::class)
+class DeviceDemoAllReplayTest {
+    private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
+    private fun descendants(view:View):Sequence<View> = sequence {
+        yield(view)
+        if(view is ViewGroup)for(i in 0 until view.childCount)yieldAll(descendants(view.getChildAt(i)))
+    }
+    private fun evaluate(scenario:ActivityScenario<MainActivity>,expression:String):String {
+        val done=CountDownLatch(1);val value=AtomicReference<String>()
+        scenario.onActivity {activity->
+            val web=descendants(activity.window.decorView).filterIsInstance<WebView>().single()
+            assertEquals("https://appassets.androidplatform.net/assets/settings/index.html",web.url?.substringBefore('#'))
+            assertFalse(activity.isFinishing)
+            web.evaluateJavascript(expression){value.set(it);done.countDown()}
+        }
+        assertTrue("Settings renderer stopped responding",done.await(10,TimeUnit.SECONDS))
+        return value.get()?:"null"
+    }
+    private fun waitFor(label:String,timeoutMs:Long=25_000,condition:()->Boolean){
+        val end=SystemClock.uptimeMillis()+timeoutMs
+        while(SystemClock.uptimeMillis()<end){if(condition())return;SystemClock.sleep(150)}
+        fail("Timed out: $label")
+    }
+    private fun boolean(scenario:ActivityScenario<MainActivity>,expression:String)=evaluate(scenario,"Boolean(($expression))")=="true"
+    private fun click(scenario:ActivityScenario<MainActivity>,selector:String){
+        val quoted=JSONObject.quote(selector)
+        waitFor("visible control $selector"){boolean(scenario,"(()=>{const t=document.querySelector($quoted);return !!t&&!t.disabled&&t.getClientRects().length>0&&!document.querySelector('.page-forward-leave-active,.page-back-leave-active')})()")}
+        assertEquals("true",evaluate(scenario,"(()=>{document.querySelector($quoted).click();return true})()"))
+    }
+    private fun nativeTour(scenario:ActivityScenario<MainActivity>):JSONObject {
+        var result=JSONObject()
+        scenario.onActivity {activity->
+            fun field(key:String)=MainActivity::class.java.getDeclaredField(key).apply{isAccessible=true}.get(activity)
+            result=JSONObject().put("active",field("tourActive")).put("feature",field("tourFeature"))
+                .put("completed",field("tourCompleted")).put("status",field("tourStatus"))
+                .put("stepIndex",field("tourStep")).put("stepCount",field("tourCount"))
+        }
+        return result
+    }
+    private fun put(edit:SharedPreferences.Editor,key:String,value:Any?){when(value){
+        null->edit.remove(key);is String->edit.putString(key,value);is Int->edit.putInt(key,value)
+        is Boolean->edit.putBoolean(key,value);is Long->edit.putLong(key,value);is Float->edit.putFloat(key,value)
+        is Set<*>->edit.putStringSet(key,value.filterIsInstance<String>().toSet());else->error("Unexpected preference type")
+    }}
+    @Test fun allNativeAndAppDemosCompleteFromDirectoryWithoutChangingUserSettings(){
+        assumeTrue("Enable with -e deviceDemoAll true",InstrumentationRegistry.getArguments().getString("deviceDemoAll")=="true")
+        val context=instrumentation.targetContext
+        assertTrue("Select the real IME first",Settings.Secure.getString(context.contentResolver,Settings.Secure.DEFAULT_INPUT_METHOD)?.startsWith("${context.packageName}/")==true)
+        assertFalse(ResourcePreparation.running)
+        val prefs=AppPrefs(context)
+        val fixture=mapOf<String,Any>("onboardingVersion" to 2,"animations" to false,"aiConsent" to false,"aiInputMode" to false,"aiInline" to false,"aiProofread" to false,"aiWake" to false,"settingsAppearancePreview" to false,"settingsThemePreview" to "")
+        val saved=fixture.keys.associateWith {prefs.raw.all[it]}
+        val preserved=listOf("aiKeywords","customThemes","theme","texture","touchpadMode","touchpadLocation","touchpadEdgeRepeat","bottomActions","bottomMode","toolbar").associateWith {prefs.raw.all[it]}
+        var scenario:ActivityScenario<MainActivity>?=null
+        val evidence=JSONObject().put("complete",false).put("remoteRequests",0)
+        val directory=File(context.filesDir,"device-demo-all").apply{mkdirs()}
+        try {
+            instrumentation.runOnMainSync {val edit=prefs.raw.edit();fixture.forEach{(key,value)->put(edit,key,value)};check(edit.commit())}
+            val active=ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));scenario=active
+            active.onActivity{it.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)}
+            waitFor("real settings assets"){var ready=false;active.onActivity{ready=descendants(it.window.decorView).filterIsInstance<WebView>().singleOrNull()?.url?.substringBefore('#')=="https://appassets.androidplatform.net/assets/settings/index.html"};ready}
+            click(active,".bottom-nav>button:nth-child(3)")
+            waitFor("settings directory"){boolean(active,"!!document.querySelector('[data-settings-page=root]')")}
+            assertEquals("true",evaluate(active,"(()=>{const entry=[...document.querySelectorAll('button.setting-row')].find(x=>x.querySelector('.row-label')?.textContent.trim()==='功能演示');if(!entry)return false;entry.click();return true})()"))
+            click(active,"[data-demo-entry=all]");click(active,"dialog[open] [data-demo-play]")
+            waitFor("native aggregate starts"){val tour=nativeTour(active);tour.optString("feature")=="all"&&tour.optBoolean("active")}
+            waitFor("every native aggregate step completes",480_000){
+                val tour=nativeTour(active)
+                if(!tour.optBoolean("active")&&!tour.optBoolean("completed"))fail("Native aggregate stopped: ${tour.optString("status")}")
+                tour.optBoolean("completed")&&!tour.optBoolean("active")&&tour.optInt("stepCount")>0&&tour.optInt("stepIndex")==tour.optInt("stepCount")
+            }
+            evidence.put("native",nativeTour(active))
+            waitFor("both App presets automatically complete after native aggregate",90_000){boolean(active,"(()=>{const host=document.querySelector('dialog[open] [data-app-demo=theme_generate]');const play=document.querySelector('dialog[open] [data-demo-play]');return !!host&&host.getAttribute('aria-busy')==='false'&&!!host.querySelector('.app-demo-palette.is-applied')&&play?.textContent.trim()==='再看一遍'})()")}
+            assertEquals("25",evaluate(active,"document.querySelectorAll('[data-demo-entry]').length"))
+            assertFalse(prefs.flag("aiConsent"))
+            for((key,value)in preserved)assertEquals("The demo modified saved $key",value,prefs.raw.all[key])
+            evidence.put("appPresetsComplete",true).put("preferencesUnchanged",true).put("complete",true)
+            File(directory,"summary.json").writeText(evidence.toString(2))
+            instrumentation.sendStatus(2,Bundle().apply{putString("stream","DEVICE_DEMO_ALL_JSON $evidence\n")})
+        }finally{
+            scenario?.close()
+            instrumentation.runOnMainSync{val edit=prefs.raw.edit();saved.forEach{(key,value)->put(edit,key,value)};check(edit.commit())}
+            File(directory,"summary.json").writeText(evidence.toString(2))
+        }
+    }
+}

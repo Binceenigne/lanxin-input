@@ -56,10 +56,10 @@ object Layouts {
                 listOf(KeySpec("，","comma",weight=.65f),KeySpec("4","4","GHI"),KeySpec("5","5","JKL"),KeySpec("6","6","MNO"),KeySpec("清空","clear",weight=.65f)),
                 listOf(KeySpec("。","period",weight=.65f),KeySpec("7","7","PQRS"),KeySpec("8","8","TUV"),KeySpec("9","9","WXYZ"),KeySpec("全键","zh26",weight=.65f)), actionRow)
             InputMode.NUMBERS -> listOf("123","456","789").mapIndexed { i,s ->
-                listOf(KeySpec(listOf("·","/","+")[i],"literal:"+listOf(".","/","+")[i],weight=.85f))+
+                listOf(KeySpec(listOf("·","/","+")[i],"literal:"+listOf(".","/","+")[i],weight=1.1f))+
                     s.map {KeySpec(it.toString(),"literal:$it",weight=2.2f)}+
-                    KeySpec(listOf("","*","#")[i],listOf("backspace","literal:*","literal:#")[i],weight=1.3f,icon=if(i==0)"backspace"else"")
-            } + listOf(listOf(KeySpec("符","symbols",weight=.85f),KeySpec("","return",weight=2.2f,icon="return"),KeySpec("0","literal:0",weight=2.2f),KeySpec("","space",weight=2.2f,icon="space"),KeySpec(enter,"enter",weight=1.3f,icon=if(enter=="↵")"enter"else"")))
+                    KeySpec(listOf("","*","#")[i],listOf("backspace","literal:*","literal:#")[i],weight=1.1f,icon=if(i==0)"backspace"else"")
+            } + listOf(listOf(KeySpec("符","symbols",weight=1.1f),KeySpec("","return",weight=2.2f,icon="return"),KeySpec("0","literal:0",weight=2.2f),KeySpec("","space",weight=2.2f,icon="space"),KeySpec(enter,"enter",weight=1.1f,icon=if(enter=="↵")"enter"else"")))
             InputMode.SYMBOLS -> listOf("，。？！：；、…","（）【】《》“”","+-=*/@#%_").map { s -> s.map { KeySpec(it.toString(),"literal:$it") } } + listOf(listOf(KeySpec("返回","return"),KeySpec("123","numbers"),KeySpec("空格","space",weight=3f),KeySpec("","backspace",icon="backspace"),KeySpec(enter,"enter")))
             else -> listOf(keys("qwertyuiop"), listOf(KeySpec("","spacer",weight=.5f))+keys("asdfghjkl")+KeySpec("","spacer",weight=.5f),
                 listOf(KeySpec(if(mode==InputMode.EN26) "" else "分词",if(mode==InputMode.EN26) "shift" else "apostrophe",weight=1.5f,icon=if(mode==InputMode.EN26)"shift"else""))+keys("zxcvbnm")+KeySpec("","backspace",weight=1.5f,icon="backspace"),actionRow)

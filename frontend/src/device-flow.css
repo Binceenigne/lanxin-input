@@ -55,3 +55,22 @@ html[data-reduced=true] :is(.page-forward-enter-active,.page-forward-leave-activ
 .hardware-layout-sketch.card{width:110px;display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:6px}.hardware-layout-sketch.card>i{height:7px}.hardware-layout-sketch.card>i:first-child{grid-column:1/-1;width:40%;background:var(--line)}
 .hardware-profile-note{font-size:11px;color:var(--muted);line-height:1.8}
 @media(max-width:420px){.hardware-layouts{gap:9px}.hardware-layouts>button{padding:17px 12px;gap:12px;min-height:132px}.hardware-layouts strong{font-size:13px}.hardware-layouts small{font-size:10px}.hardware-layout-sketch{width:96px}.hardware-settings{gap:13px}}
+.settings-feature-link>.help-tip{align-self:stretch;align-items:center;padding-right:8px;margin-left:0}
+.ai-section-meta{display:flex;align-items:center;gap:8px;min-width:0;color:var(--muted);font-size:11px}
+.ai-section-meta>span{min-width:0}.ai-section-meta>.feature-help{flex:none}
+.create-theme-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.create-theme-actions>.button{min-width:0;min-height:44px;padding:9px 8px;gap:6px;font-size:11px;white-space:nowrap}
+.studio-theme-system .toggle-row{border-bottom:0}
+.studio-theme-system .toggle-row-main{min-height:60px;padding-block:12px;gap:12px}
+.studio-theme-system .row-text{flex:1;min-width:0}
+.studio-theme-system .square-switch{align-self:center;flex:0 0 36px}
+.texture-picker .texture-choice-copy strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.texture-picker .texture-choice.selected .texture-choice-title{color:var(--accent)}
+
+/* Keep the title on its own row; selection never shifts the miniature. */
+.texture-picker .texture-picker-grid>.texture-choice{grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:16px 28px;gap:3px 6px;height:62px;padding:7px 8px}
+.texture-picker .texture-choice>.texture-choice-copy{display:contents}
+.texture-picker .texture-choice-copy>.texture-choice-title{grid-column:1/-1;grid-row:1;align-self:center;margin:0;line-height:16px}
+.texture-picker .texture-choice-copy>small{grid-column:1;grid-row:2;align-self:center;margin:0;line-height:1.4;font-size:9px}
+.texture-picker .texture-choice>.texture-mini-viewport{grid-column:2;grid-row:2;width:44px;height:28px;align-self:center;justify-self:end}
+.texture-picker .texture-choice>.texture-mini-viewport>.texture-mini{transform:scale(.66)}

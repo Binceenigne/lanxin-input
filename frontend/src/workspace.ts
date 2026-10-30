@@ -2,6 +2,7 @@ import { reactive } from 'vue'
 import { state as nativeState, prefs, setPref, send, announce, allResourcesReady } from './state.ts'
 import { routeDepth } from './onboarding.ts'
 import { resourcePresentation } from './resources.ts'
+import { closeTopModal } from './modal-stack.ts'
 export { themes } from './data/palettes.ts'
 
 /** The supplied workspace interaction model, backed exclusively by Android state. */
@@ -29,7 +30,7 @@ const pages = new Set(['root','input-method','models','ai','completion','predict
 export function openNativeToolbar(){if(send('appearanceAction',{tool:'toolbar'}))state.nativeToolbarOpen=true}
 export function closeNativeToolbar(){if(state.nativeToolbarOpen){state.nativeToolbarOpen=false;send('appearancePreview',{enabled:false})}}
 export const routeScroll = new Map<string, number>()
-export function closeActiveModal(){const open=document.querySelectorAll<HTMLDialogElement>('dialog[open]');const dialog=open.item(open.length-1);if(!dialog)return false;dialog.dispatchEvent(new Event('cancel',{cancelable:true}));return true}
+export const closeActiveModal=closeTopModal
 export function navigate(page: string, section = 'root') {
   // A completed user's explicit destination exits an optional guide replay.
   // First-run setup stays mounted until Android verifies the complete model bundle.

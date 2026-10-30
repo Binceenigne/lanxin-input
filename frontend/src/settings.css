@@ -603,9 +603,6 @@
   margin-top: 16px;
   max-width: 400px;
 }
-.settings-select-label select {
-  width: 100%;
-}
 .settings-warning {
   color: var(--text);
   border-left: 2px solid var(--accent);
@@ -877,11 +874,6 @@
   color: var(--muted);
   line-height: 1.7;
 }
-.settings-app-action select {
-  min-width: 90px;
-  width: 100px;
-  flex: none;
-}
 .settings-keyboard-preview {
   max-width: 600px;
   margin-inline: auto;
@@ -975,7 +967,6 @@
 }
 .settings-view button:focus-visible,
 .settings-view input:focus-visible,
-.settings-view select:focus-visible,
 .settings-view textarea:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
@@ -983,9 +974,6 @@
 .settings-view button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-}
-.settings-view select {
-  appearance: auto;
 }
 .settings-view .sr-only {
   position: absolute !important;
@@ -1193,3 +1181,22 @@
 .settings-view .feature-help-trigger:focus-visible {
   outline-offset: -3px;
 }
+.settings-scroll[data-route=settings-vocabulary]{padding-top:14px;padding-bottom:20px}
+.settings-view[data-settings-page=vocabulary]>.settings-header{margin-bottom:10px}
+.settings-view[data-settings-page=vocabulary]>.settings-header>.eyebrow,.settings-view[data-settings-page=vocabulary]>.settings-header>.page-description{display:none}
+.settings-view[data-settings-page=vocabulary]>.settings-header>.page-heading{font-size:22px;line-height:1.4;margin:0}
+.settings-view[data-settings-page=vocabulary]>.settings-back{min-height:28px;margin-bottom:6px}
+.settings-view[data-settings-page=vocabulary] .dictionary-lead{padding:11px 14px;margin-bottom:9px;gap:12px}
+.settings-view[data-settings-page=vocabulary] .dictionary-lead h2{font-size:14px;line-height:1.4}
+.settings-view[data-settings-page=vocabulary] .dictionary-lead p{font-size:10px;line-height:1.5;margin-top:3px}
+.settings-view[data-settings-page=vocabulary] .dictionary-count{font-size:18px}
+.settings-view[data-settings-page=vocabulary] .dictionary-options{margin-bottom:12px}
+.settings-view[data-settings-page=vocabulary] .dictionary-options>.setting-row{min-height:46px;padding:7px 14px;gap:10px}
+.settings-view[data-settings-page=vocabulary] .dictionary-options .setting-label{font-size:12px}
+.settings-view[data-settings-page=vocabulary] .dictionary-options .setting-detail{font-size:10px;line-height:1.4}
+.settings-view[data-settings-page=vocabulary] .dictionary-actions-head{gap:8px;margin-bottom:10px}
+.settings-view[data-settings-page=vocabulary] .dictionary-actions-head p{font-size:10px;margin-top:1px}
+.settings-view[data-settings-page=vocabulary] .dictionary-tools>.button{padding:8px;min-height:42px;font-size:11px}
+.settings-view[data-settings-page=vocabulary] .dictionary-filter-row{gap:8px}
+.settings-view[data-settings-page=input-method] .setting-field.button-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.settings-view[data-settings-page=input-method] .setting-field.button-row>.button{min-width:0;min-height:44px;padding:10px 8px;white-space:normal;line-height:1.6;justify-content:center;font-size:11px}

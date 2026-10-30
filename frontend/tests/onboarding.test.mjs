@@ -11,6 +11,12 @@ test('phone setup retains every actual setup step and skips only the large-scree
   assert.equal(adjacentSetupPage('keys',1,true),'layout')
   assert.equal(adjacentSetupPage('feedback',-1,true),'layout')
   assert.equal(adjacentSetupPage('welcome',-1,false),'welcome')
+  assert.equal(adjacentSetupPage('appearance-intro',1,false),'textures')
+  assert.equal(adjacentSetupPage('textures',1,false),'colors')
+  assert.equal(adjacentSetupPage('colors',1,false),'size')
+  assert.equal(adjacentSetupPage('size',-1,false),'colors')
+  assert.equal(adjacentSetupPage('colors',-1,false),'textures')
+  assert.equal(adjacentSetupPage('feedback',1,false),'complete')
 })
 
 test('chapters begin with a complete introduction before their compact setup',()=>{

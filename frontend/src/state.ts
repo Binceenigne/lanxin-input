@@ -81,7 +81,7 @@ export const defaults: Record<string, PrefValue> = {
   backgroundTextColor: 'auto', backgroundAverage: '#EFF1F5', imageScale: 100, imageOffsetX: 50, imageOffsetY: 50,
   floatWidth: 70, floatX: 50, floatY: 0, downloadWifi: true,
   swipeDeletePreedit: true, doubleSwipeDeleteAll: false, spaceTouchpad: true, spaceDoubleSwipeSelect: true,
-  spaceHoldVoice: true, globalHandwriting: true, editTouchpad: false, soundPreset: 'system', touchpadLocation:'space', touchpadEdgeRepeat:false,
+  spaceHoldVoice: true, globalHandwriting: true, editTouchpad: false, soundPreset: 'system', touchpadLocation:'space', touchpadMode:'follow', touchpadEdgeRepeat:false,
   backgroundEnabled: true, backgroundPaletteEnabled: false, backgroundBarColor: 'auto', backgroundBottomAverage: '#EFF1F5', floatHeight: 100,
 }
 export const prefs = reactive<Record<string, PrefValue>>({ ...defaults })

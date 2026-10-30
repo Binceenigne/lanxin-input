@@ -2,6 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {demoCatalog,demoDefinition,demoFeature,demoFeatures,settingDemo,settingDemos} from '../src/demos.ts'
 import {appDemoFeatures} from '../src/app-demos.ts'
+import {demoGuide} from '../src/demo-guides.ts'
+import {entryDemos} from '../src/settings-help.ts'
 
 test('automatic demos cover every agreed native feature with distinct operation lists',()=>{
  const nativeIds=['completion','spell','inline','panel','gestures','reply','write','proofread','translate','default_action','ai_stop','ai_input','text_keyword','voice_wake','space_voice','space_select','bottom_select','edge_repeat','flick','delete_preedit','delete_all','handwriting','all']
@@ -13,6 +15,9 @@ test('automatic demos cover every agreed native feature with distinct operation 
   assert(item.title&&item.before&&item.after,item.id)
   assert(item.controls.length>=3&&item.steps.length>=3,item.id)
   assert.equal(new Set(item.controls).size,item.controls.length,item.id)
+  const guide=demoGuide(item.id)
+  assert(guide.intro,item.id)
+  assert.equal(guide.steps.length,3,item.id)
  }
 })
 
@@ -25,6 +30,9 @@ test('existing help aliases and every gesture preference lead to their specific 
  assert.equal(settingDemo('hardwareStripCandidates'),undefined)
  assert.equal(settingDemo('aiKeywordReview'),'domain_keywords')
  assert.equal(settingDemo('backgroundPaletteEnabled'),'theme_generate')
+ assert.equal(settingDemo('touchpadMode'),'gestures')
+ assert.equal(entryDemos.ai,'all')
+ assert.equal(entryDemos.prediction,'inline')
  assert.equal(settingDemo('apiBase'),undefined)
 })
 

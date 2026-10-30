@@ -61,3 +61,6 @@
  .theme-idea-stage textarea{height:64px;min-height:64px;padding:9px 11px!important}
  .theme-idea-seeds{display:none}
 }
+.eight-colors .color-slot>.color-control{flex:0 0 40px;width:40px;max-width:40px}
+.eight-colors .color-slot .color-control-trigger{width:40px;min-height:40px;padding:5px;gap:0}
+.eight-colors .color-slot .color-control-value,.eight-colors .color-slot .color-control-trigger>.ui-icon{display:none}

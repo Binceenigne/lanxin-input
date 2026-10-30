@@ -103,6 +103,7 @@ test('offline defaults and native preference contract are preserved', () => {
   assert.equal(defaults.keyboardWidth, 100)
   assert.equal(defaults.bottomMode, 'system')
   assert.equal(defaults.touchpadEdgeRepeat,false)
+  assert.equal(defaults.touchpadMode,'follow')
   assert.equal(defaults.screenPreeditLocation,'menu')
   assert.equal(defaults.toolbar, 'menu,clipboard,emoji,edit,voice,hide')
   const messages = []

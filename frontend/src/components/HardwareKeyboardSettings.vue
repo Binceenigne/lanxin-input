@@ -3,7 +3,6 @@ import { computed } from 'vue'
 import { native,prefs,setPref } from '../state'
 import { hardwareKey,hardwareLayout,hardwareRanges } from '../hardware'
 import Control from './SettingControl.vue'
-import HelpTip from './HelpTip.vue'
 import UiIcon from './UiIcon.vue'
 const active=computed(()=>hardwareLayout(prefs.hardwareLayout))
 const key=(field:Parameters<typeof hardwareKey>[1])=>hardwareKey(active.value,field)
@@ -27,7 +26,7 @@ const dimensions=[
   <section class="card settings-list" :aria-label="`${active==='strip'?'条形':'卡片'}候选参数`">
    <Control v-for="item in dimensions" :key="key(item.field)" :name="key(item.field)" :label="item.label" kind="range" :min="hardwareRanges[item.field][0]" :max="hardwareRanges[item.field][1]" :unit="item.unit"/>
   </section>
-  <div class="section-heading"><h2>外设音节显示<HelpTip title="外设音节显示" detail="条形与卡片各自保存音节位置、字号和显示长度。显示长度只截短可见的音节，不丢弃已经输入的内容。输入框位置需要宿主支持组合文本；菜单位置由输入法显示。"/></h2></div>
+  <div class="section-heading"><h2>外设音节显示</h2></div>
   <section class="card settings-list">
    <Control :name="key('PreeditLocation')" label="音节位置" kind="choice" :options="[['host','输入框内'],['menu','候选菜单内']]"/>
    <Control :name="key('PreeditSize')" label="菜单音节字号" kind="range" :min="hardwareRanges.PreeditSize[0]" :max="hardwareRanges.PreeditSize[1]" unit="sp" :disabled="prefs[key('PreeditLocation')]==='host'" detail="输入框内的字号沿用当前应用。"/>

@@ -5,6 +5,7 @@ import { checkedPersonalWord,filterPersonalWords,personalWordDraft,type Personal
 import UiIcon from './UiIcon.vue'
 import BaseModal from './BaseModal.vue'
 import Control from './SettingControl.vue'
+import InlineSelect from './InlineSelect.vue'
 
 const query=ref(''),language=ref('all'),editing=ref(false),clearOpen=ref(false),removeTarget=ref<PersonalWord|null>(null)
 const draft=ref(personalWordDraft()),error=ref(''),operationError=ref('')
@@ -24,6 +25,7 @@ function save(){
 }
 function remove(entry:PersonalWord){operationError.value='';removeTarget.value=entry}
 function resetSearch(){query.value='';language.value='all'}
+function setLanguage(value:string){if(value==='zh'||value==='en')draft.value.language=value}
 watch(()=>state.value?.lastOperation,operation=>{
   if(!operation||operation.id!==request.value)return
   const action=pending.value;pending.value='';request.value=''
@@ -47,7 +49,7 @@ watch(()=>state.value?.lastOperation,operation=>{
     <div class="dictionary-foot"><div><p>词库仅保存在本机，支持导入和导出 TSV 文件。</p><details><summary>查看文件格式</summary><p>每行四列：language、code、word、frequency，以制表符分隔。导入会校验整批词条，最多保存 300 条。</p></details></div><button class="button danger small" type="button" :disabled="locked||!entries.length" @click="operationError='';clearOpen=true">清空词库</button></div>
 
     <BaseModal :open="editing" :title="draft.id?'编辑词语':'添加个人词语'" @close="editing=false">
-      <form id="native-word-form" class="dictionary-form" @submit.prevent="save"><label class="field"><span class="field-label">词语</span><input v-model="draft.word" class="text-input" maxlength="200" required placeholder="如：蓝心输入法" :disabled="!!pending" autocomplete="off"><small>最多 100 个字。</small></label><label class="field"><span class="field-label">{{ draft.language==='zh'?'拼音编码':'匹配编码（可选）' }}</span><input v-model="draft.code" class="text-input" maxlength="200" :required="draft.language==='zh'" :placeholder="draft.language==='zh'?'如：lanxinshurufa':'留空时按英文词语匹配'" :disabled="!!pending" autocomplete="off" autocapitalize="none" spellcheck="false"><small>支持字母、数字、空格、单引号和连字符。</small></label><div class="dictionary-form-two"><label class="field"><span class="field-label">语言</span><select v-model="draft.language" class="text-input" :disabled="!!pending"><option value="zh">中文</option><option value="en">英文</option></select></label><label class="field"><span class="field-label">词频权重</span><input v-model.number="draft.frequency" class="text-input" type="number" min="1" max="9999" step="1" required :disabled="!!pending" inputmode="numeric"><small>1–9999，数值越高越优先。</small></label></div><p v-if="error" class="settings-error" role="alert">{{ error }}</p></form>
+      <form novalidate id="native-word-form" class="dictionary-form" @submit.prevent="save"><label class="field"><span class="field-label">词语</span><input v-model="draft.word" class="text-input" maxlength="200" required placeholder="如：蓝心输入法" :disabled="!!pending" autocomplete="off"><small>最多 100 个字。</small></label><label class="field"><span class="field-label">{{ draft.language==='zh'?'拼音编码':'匹配编码（可选）' }}</span><input v-model="draft.code" class="text-input" maxlength="200" :required="draft.language==='zh'" :placeholder="draft.language==='zh'?'如：lanxinshurufa':'留空时按英文词语匹配'" :disabled="!!pending" autocomplete="off" autocapitalize="none" spellcheck="false"><small>支持字母、数字、空格、单引号和连字符。</small></label><div class="dictionary-form-two"><label class="field"><span class="field-label">语言</span><InlineSelect id="word-language" :model-value="draft.language" label="语言" :options="[['zh','中文'],['en','英文']]" :disabled="!!pending" @update:model-value="setLanguage"/></label><label class="field"><span class="field-label">词频权重</span><input v-model.number="draft.frequency" class="text-input" type="number" min="1" max="9999" step="1" required :disabled="!!pending" inputmode="numeric"><small>1–9999，数值越高越优先。</small></label></div><p v-if="error" class="settings-error" role="alert">{{ error }}</p></form>
       <template #footer><div class="dictionary-modal-actions"><button class="button secondary" type="button" :disabled="!!pending" @click="editing=false">取消</button><button class="button primary" type="submit" form="native-word-form" :disabled="locked">{{ pending==='saveWord'?'保存中…':'保存词语' }}</button></div></template>
     </BaseModal>
     <BaseModal :open="!!removeTarget" title="删除这条词语？" @close="removeTarget=null"><p class="dictionary-delete-word">{{ removeTarget?.word }}</p><p class="dictionary-dialog-note">仅删除这条手动保存的个人词语。</p><p v-if="operationError" class="settings-error" role="alert">{{ operationError }}</p><template #footer><div class="dictionary-modal-actions"><button class="button secondary" type="button" :disabled="!!pending" @click="removeTarget=null">保留</button><button class="button danger" type="button" :disabled="locked" @click="dispatch('removeWord',{id:removeTarget?.id})">{{ pending==='removeWord'?'删除中…':'删除词语' }}</button></div></template></BaseModal>

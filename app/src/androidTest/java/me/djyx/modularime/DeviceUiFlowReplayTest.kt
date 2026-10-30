@@ -122,12 +122,35 @@ class DeviceUiFlowReplayTest {
         }
         return shown
     }
+    private fun activeDemoGeometry(scenario:ActivityScenario<MainActivity>,normalKeyboardHeight:Int):JSONObject {
+        if(Build.VERSION.SDK_INT<29)return JSONObject().put("supported",false)
+        var geometry=JSONObject()
+        waitFor("the active demo's real keyboard and wrapper have completed layout",10000){
+            var ready=false
+            scenario.onActivity {activity->
+                val keyboard=WindowInspector.getGlobalWindowViews().asSequence().flatMap(::descendants)
+                    .filterIsInstance<KeyboardRoot>().singleOrNull {it.isAttachedToWindow&&it.isShown&&it.width>0&&it.height>0}
+                val frame=keyboard?.parent as? View
+                val nav=ViewCompat.getRootWindowInsets(activity.window.decorView)?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom?:0
+                if(keyboard!=null&&frame!=null){
+                    geometry=JSONObject().put("supported",true).put("keyboardHeight",keyboard.height).put("frameHeight",frame.height)
+                        .put("normalKeyboardHeight",normalKeyboardHeight).put("navigationInset",nav)
+                    ready=!keyboard.isLayoutRequested&&!frame.isLayoutRequested&&frame.height>0
+                }
+            };ready
+        }
+        assertTrue("Geometry was measured after playback had already ended",nativeTour(scenario).optBoolean("active"))
+        assertEquals("The pointer wrapper added height beyond its real keyboard",geometry.getInt("keyboardHeight"),geometry.getInt("frameHeight"))
+        assertTrue("Active playback exceeded the normal keyboard plus real navigation inset",geometry.getInt("frameHeight")<=normalKeyboardHeight+geometry.getInt("navigationInset")+1)
+        return geometry
+    }
     private fun page(scenario:ActivityScenario<MainActivity>,name:String){
         dom(scenario,".setup-flow[data-setup-page='$name']")
         waitFor("only the active setup page remains after transition"){
             boolean(scenario,"document.querySelector(\".setup-flow[data-setup-page='$name']\")?.querySelectorAll('.setup-stage>.setup-page').length===1")
         }
         assertTrue("The setup page overflowed horizontally",boolean(scenario,"document.documentElement.scrollWidth<=innerWidth+1"))
+        if(name!="welcome")assertFalse("The guide repeated its first-page logo",boolean(scenario,"!!document.querySelector('.setup-flow .setup-header .brand img,.setup-flow .setup-hero-art img')"))
     }
     private fun next(scenario:ActivityScenario<MainActivity>,name:String){click(scenario,".setup-footer>.button.primary");page(scenario,name)}
     private fun writeEvidence(){File(directory,"summary.json").writeText(evidence.put("screenshots",JSONArray(captures)).toString(2))}
@@ -169,7 +192,7 @@ class DeviceUiFlowReplayTest {
         }catch(failure:AssertionError){evidence.put("unstableNativePreviewGeometry",latest);writeEvidence();throw failure}
         return latest
     }
-    private fun screenshot(scenario:ActivityScenario<MainActivity>,name:String,preview:Boolean=false){
+    private fun screenshot(scenario:ActivityScenario<MainActivity>,name:String,preview:Boolean=false,demoActive:Boolean=false){
         if(InstrumentationRegistry.getArguments().getString("deviceUiScreenshots")!="true")return
         if(preview){
             val geometries=evidence.optJSONObject("stableNativePreviewGeometry")?:JSONObject().also {evidence.put("stableNativePreviewGeometry",it)}
@@ -184,6 +207,7 @@ class DeviceUiFlowReplayTest {
             });view.invalidate()
         }
         assertTrue("The real WebView did not submit a frame",ready.await(10,TimeUnit.SECONDS))
+        if(demoActive){val tour=nativeTour(scenario);assertTrue("The active playback screenshot was captured after completion",tour.optBoolean("active"));evidence.put("nativeTourAtActiveCapture",tour)}
         val bitmap=instrumentation.uiAutomation.takeScreenshot()?:error("No compositor screenshot")
         File(directory,"$name.png").outputStream().use {assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))};bitmap.recycle()
         captures+="$name.png";writeEvidence()
@@ -197,8 +221,46 @@ class DeviceUiFlowReplayTest {
                     ViewCompat.getRootWindowInsets(activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime())==true
             };shown
         }
+        waitFor("appearance keeps only a transparent one-pixel native focus anchor"){
+            var hidden=false
+            scenario.onActivity {activity->
+                val editor=descendants(activity.window.decorView).filterIsInstance<EditText>().singleOrNull {it.visibility==View.VISIBLE}
+                hidden=editor!=null&&editor.alpha==0f&&editor.height in 1..1
+            };hidden
+        }
         assertFalse("A browser keyboard substituted for the selected native IME",boolean(scenario,"document.querySelector('.keyboard-demo,.keyboard-preview,[data-html-keyboard]')!==null"))
-        assertTrue("The real native IME left no usable form viewport",boolean(scenario,"innerHeight>=140"))
+        var viewport=JSONObject()
+        try {
+            // A tall native tool panel may leave its previous IME inset in place
+            // briefly while the normal keyboard returns. The final minimum stays 140.
+            waitFor("the returned native keyboard leaves at least 140 CSS pixels for the form"){
+                viewport=inspect(scenario,"({innerHeight,innerWidth,clientHeight:document.documentElement.clientHeight,visualHeight:visualViewport?.height??innerHeight,devicePixelRatio})")
+                viewport.getDouble("innerHeight")>=140
+            }
+        }catch(failure:AssertionError){
+            runCatching {
+                scenario.onActivity {activity->
+                    val view=web(activity);val webAt=IntArray(2);view.getLocationOnScreen(webAt)
+                    val insets=ViewCompat.getRootWindowInsets(activity.window.decorView)
+                    viewport.put("webTop",webAt[1]).put("webHeight",view.height).put("webPendingLayout",view.isLayoutRequested)
+                        .put("imeVisible",insets?.isVisible(WindowInsetsCompat.Type.ime())==true)
+                        .put("imeInset",insets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom?:0)
+                    if(Build.VERSION.SDK_INT>=29){
+                        val keyboard=WindowInspector.getGlobalWindowViews().asSequence().flatMap(::descendants)
+                            .filterIsInstance<KeyboardRoot>().singleOrNull {it.isAttachedToWindow&&it.isShown}
+                        if(keyboard!=null){val at=IntArray(2);keyboard.getLocationOnScreen(at)
+                            viewport.put("keyboardPanel",keyboard.panel).put("keyboardTop",at[1])
+                                .put("keyboardHeight",keyboard.height).put("keyboardBottom",at[1]+keyboard.height)
+                                .put("keyboardPendingLayout",keyboard.isLayoutRequested||keyboard.rootView.isLayoutRequested)
+                        }
+                    }
+                }
+            }
+            evidence.put("unusableNativePreviewViewport",viewport);writeEvidence()
+            // Preserve the uncropped compositor frame without requiring valid geometry.
+            runCatching {screenshot(scenario,"failure-native-preview-viewport")}
+            throw failure
+        }
     }
     private fun touch(scenario:ActivityScenario<MainActivity>,selector:String){
         run(scenario,"document.querySelector(${JSONObject.quote(selector)})?.scrollIntoView({block:'center'})")
@@ -229,7 +291,7 @@ class DeviceUiFlowReplayTest {
             "private" to false,"learning" to false,"clipboardHistory" to false,"haptic" to false,"sound" to false,"mode" to "ZH26","appTheme" to "light","colorMode" to "custom","theme" to "porcelain",
             "backgroundEnabled" to false,"texture" to "jelly","layout" to "full","fontScale" to 100,"rowHeight" to 52,"keyboardWidth" to 100,"keyboardOffset" to 50,
             "spaceTouchpad" to true,"touchpadLocation" to "space","bottomMode" to "system","bottomActions" to "ime,hide",
-            "touchpadEdgeRepeat" to false,"aiApps" to "","excludedApps" to "","aiScenarios" to "{}","model" to "deepseek-flash",
+            "touchpadMode" to "follow","touchpadEdgeRepeat" to false,"aiApps" to "","excludedApps" to "","aiScenarios" to "{}","model" to "","apiBase" to "",
         ).apply {putAll(HardwareCandidates.strings);HardwareCandidates.ranges.forEach {(key,value)->put(key,value.third)}}
         val owned=fixture.keys+setOf("settingsAppearancePreview","settingsThemePreview","settingsPreviewWidthPx","settingsPreviewHeightPx","settingsPreviewTour","settingsTourGeneration","settingsTourFeature")
         val before=owned.associateWith {prefs.raw.all[it]}
@@ -244,8 +306,8 @@ class DeviceUiFlowReplayTest {
             page(active,"welcome")
             assertTrue("Hero navigation is missing",boolean(active,"!!document.querySelector('.setup-hero-cta')&&!document.querySelector('.setup-footer')"))
             click(active,".setup-hero-cta");dom(active,"dialog[open] .privacy-consent input")
-            assertTrue("Privacy acceptance must require the checkbox",boolean(active,"document.querySelector('dialog[open] .modal-footer>.button.primary').disabled"))
-            click(active,"dialog[open] .privacy-consent input");click(active,"dialog[open] .modal-footer>.button.primary");page(active,"resources")
+            assertTrue("Privacy acceptance must require the checkbox",boolean(active,"document.querySelector('dialog[open] .modal-footer .button.primary').disabled"))
+            click(active,"dialog[open] .privacy-consent input");click(active,"dialog[open] .modal-footer .button.primary");page(active,"resources")
             // A known real percentage has exactly one bar. Local checks and preparation
             // have no invented percentage or synthetic 99% completion to assert against.
             var resources=JSONObject()
@@ -279,24 +341,40 @@ class DeviceUiFlowReplayTest {
                 // input-method status entry must no longer restart the guide.
                 click(active,".bottom-nav>button:nth-child(3)");dom(active,"[data-settings-page=root]")
                 row(active,"隐私与通用");dom(active,"[data-settings-page=privacy]");row(active,"重新查看引导");page(active,"welcome")
-                click(active,".setup-hero-cta");click(active,"dialog[open] .privacy-consent input");click(active,"dialog[open] .modal-footer>.button.primary");page(active,"resources")
+                click(active,".setup-hero-cta");click(active,"dialog[open] .privacy-consent input");click(active,"dialog[open] .modal-footer .button.primary");page(active,"resources")
                 next(active,"activate")
             }else next(active,"activate")
             click(active,".setup-hero-cta");page(active,"enable");next(active,"select");next(active,"ai-intro")
             click(active,".setup-hero-cta");page(active,"api-question")
             click(active,".setup-api-question>.setup-choice:nth-child(2)");page(active,"appearance-intro")
             assertFalse("Skipping API enabled cloud access",prefs.flag("aiConsent"))
-            click(active,".setup-hero-cta");page(active,"size");nativePreview(active,prefs)
+            click(active,".setup-hero-cta");page(active,"textures");nativePreview(active,prefs)
+            val textureBounds="(()=>[...document.querySelectorAll('.setup-flow .texture-choice')].every(card=>{const mini=card.querySelector('.texture-mini-viewport').getBoundingClientRect(),inside=card.getBoundingClientRect();return [...card.querySelectorAll('.texture-choice-title,.texture-choice-copy>small')].every(label=>{const r=label.getBoundingClientRect();return r.bottom<=mini.top||r.top>=mini.bottom||r.right<=mini.left||r.left>=mini.right})&&mini.right<=inside.right&&mini.top>=inside.top&&mini.bottom<=inside.bottom}))()"
+            assertTrue("Texture labels and miniatures overlap",boolean(active,textureBounds))
+            click(active,".texture-choice-material");waitFor("real Material selection"){prefs.text("texture")=="material"}
+            assertTrue("Changing texture moved its label into the miniature",boolean(active,textureBounds))
+            click(active,".texture-choice-glass");waitFor("real native texture preference"){prefs.text("texture")=="glass"}
+            screenshot(active,"02a-textures-native-preview",preview=true)
+            next(active,"colors");nativePreview(active,prefs)
+            assertEquals("Small-screen palette groups are missing","2",evaluate(active,"document.querySelectorAll('.theme-group').length"))
+            val normalKeyboardGeometry=stableNativePreview(active)
+            screenshot(active,"03-colors-native-preview",preview=true)
+            next(active,"size");click(active,".setup-back-button");page(active,"colors");next(active,"size");nativePreview(active,prefs)
             run(active,"const range=document.querySelector('#pref-fontScale');range.value='101';range.dispatchEvent(new Event('input',{bubbles:true}))")
             waitFor("the real native preference acknowledgement"){prefs.number("fontScale",100)==101}
             screenshot(active,"02-size-native-preview",preview=true);next(active,"bottom");nativePreview(active,prefs)
             next(active,"keys");nativePreview(active,prefs);dom(active,".touchpad-settings")
+            assertTrue("Follow mode omitted its optional outer-zone switch",boolean(active,"!!document.getElementById('pref-touchpadEdgeRepeat')"))
+            choice(active,"touchpadMode",1)
+            waitFor("joystick mode hides the follow-only outer-zone setting"){
+                prefs.text("touchpadMode")=="joystick"&&boolean(active,"!document.getElementById('pref-touchpadEdgeRepeat')")
+            }
+            choice(active,"touchpadMode",0)
+            waitFor("follow mode restores its own outer-zone setting"){
+                prefs.text("touchpadMode")=="follow"&&boolean(active,"!!document.getElementById('pref-touchpadEdgeRepeat')")
+            }
             next(active,"feedback");assertFalse("A phone entered the large-screen-only layout page",boolean(active,"!!document.querySelector('.setup-flow[data-setup-page=layout]')"))
-            nativePreview(active,prefs);next(active,"textures");click(active,".texture-choice-glass")
-            waitFor("real native texture preference"){prefs.text("texture")=="glass"}
-            next(active,"colors");nativePreview(active,prefs)
-            assertEquals("Small-screen palette groups are missing","2",evaluate(active,"document.querySelectorAll('.theme-group').length"))
-            screenshot(active,"03-colors-native-preview",preview=true)
+            nativePreview(active,prefs);next(active,"complete")
             // Do not mark unavailable resources as installed or call finishOnboarding.
             if(prefs.number("onboardingVersion",0)>=2)click(active,".setup-header button[aria-label='关闭引导']")
             else instrumentation.runOnMainSync {prefs.put("onboardingVersion",2)}
@@ -321,9 +399,11 @@ class DeviceUiFlowReplayTest {
             assertFalse("A pressed state latched after finger release",boolean(active,"document.querySelector('button:active')!==null"))
             screenshot(active,"04-settings-ai")
             row(active,"输入补全");dom(active,"[data-settings-page=completion]")
-            click(active,"#ai-feature-ghost .feature-help-trigger");dom(active,"dialog[open] .tour-real>.button.secondary")
-            assertTrue("The automated example lost its explicit scope label",boolean(active,"document.querySelector('dialog[open] .tour-example-label').textContent.includes('预设演示')&&document.querySelector('dialog[open] .tour-example-label').textContent.includes('不联网')"))
-            click(active,"dialog[open] .tour-real>.button.secondary")
+            click(active,"#ai-feature-ghost .feature-help-trigger");dom(active,"dialog[open] .modal-footer [data-demo-play]")
+            assertTrue("The automated example lost its explicit scope label",boolean(active,"document.querySelector('dialog[open] .tour-scope').textContent.includes('预设演示')&&document.querySelector('dialog[open] .tour-scope').textContent.includes('不联网')"))
+            assertTrue("The help modal lost its compact steps or fixed footer controls",boolean(active,"document.querySelectorAll('dialog[open] .tour-steps>li').length===3&&!!document.querySelector('dialog[open] .tour-intro')&&!document.querySelector('dialog[open] .modal-body [data-demo-play]')&&document.querySelectorAll('dialog[open] .demo-modal-actions>.button').length===2"))
+            assertFalse("Every completion parameter gained its own repeated question mark",boolean(active,"!!document.querySelector('#ai-feature-ghost .setting-field .feature-help')"))
+            click(active,"dialog[open] .modal-footer [data-demo-play]")
             waitFor("the actual native completion playback starts"){
                 val tour=nativeTour(active);tour.optString("feature")=="completion"&&tour.optBoolean("active")&&tour.optInt("stepCount")>0
             }
@@ -331,6 +411,8 @@ class DeviceUiFlowReplayTest {
                 val editor=descendants(activity.window.decorView).filterIsInstance<EditText>().single {it.visibility==View.VISIBLE}
                 assertEquals("Playback escaped the dedicated editor",NativeDemoScope.EDITOR_OPTIONS,editor.privateImeOptions)
             }
+            evidence.put("activeNativePlaybackGeometry",activeDemoGeometry(active,if(Build.VERSION.SDK_INT>=29)normalKeyboardGeometry.getInt("keyboardHeight")else 0))
+            screenshot(active,"05a-native-auto-tour-active",preview=true,demoActive=true)
             var completedTour=JSONObject()
             waitFor("one-click native playback completes without manual step buttons",45000){
                 val tour=nativeTour(active)
@@ -344,7 +426,7 @@ class DeviceUiFlowReplayTest {
             evidence.put("nativeAutomaticCompletionTour",completedTour)
             run(active,"const pane=document.querySelector('dialog[open] .modal-body');pane.scrollTop=pane.scrollHeight")
             screenshot(active,"05-native-auto-tour",preview=true)
-            click(active,"dialog[open] .modal-footer>.button.primary")
+            click(active,"dialog[open] .modal-footer .button.primary")
             waitFor("closing playback releases its native editor"){!prefs.flag("settingsAppearancePreview")}
             click(active,".settings-back");dom(active,"[data-settings-page=ai]");click(active,".settings-back");dom(active,"[data-settings-page=root]")
 
@@ -380,7 +462,18 @@ class DeviceUiFlowReplayTest {
 
             click(active,".bottom-nav>button:nth-child(2)");dom(active,".appearance-studio");nativePreview(active,prefs)
             assertFalse("The texture picker restored redundant current-state prose",boolean(active,"document.querySelector('.texture-current')!==null"))
-            click(active,".studio-tabs>button:nth-child(2)");click(active,".create-theme-actions>.button:nth-child(2)");dom(active,".theme-idea-stage")
+            click(active,".studio-tabs>button:nth-child(2)")
+            assertTrue("The system color switch is misaligned",boolean(active,"(()=>{const button=document.querySelector('.studio-theme-system .toggle-row-main'),copy=button.querySelector('.row-text').getBoundingClientRect(),switcher=button.querySelector('.square-switch').getBoundingClientRect(),bounds=button.getBoundingClientRect();return copy.right<=switcher.left&&Math.abs((switcher.top+switcher.bottom-bounds.top-bounds.bottom)/2)<=2})()"))
+            assertTrue("The two theme creation entries are not distinct aligned actions",boolean(active,"(()=>{const buttons=[...document.querySelectorAll('.create-theme-actions>.button')],r=buttons.map(b=>b.getBoundingClientRect());return buttons.length===2&&Math.abs(r[0].top-r[1].top)<=1&&r[0].right<=r[1].left})()"))
+            click(active,".create-theme-actions>.button:first-child");dom(active,".theme-refine-fields")
+            assertEquals("The custom editor must use eight self-drawn color controls","8",evaluate(active,"document.querySelectorAll('.eight-colors [data-color-control]').length"))
+            click(active,".eight-colors [data-color-control]");dom(active,"dialog[open] [data-color-dialog]")
+            run(active,"window.onNativeBack?.()")
+            waitFor("Back closes the top color picker while retaining the theme editor"){
+                boolean(active,"!!document.querySelector('.theme-refine-fields')&&![...document.querySelectorAll('dialog[open]')].some(d=>d.querySelector('[data-color-dialog]'))")
+            }
+            click(active,".theme-studio .settings-back");dom(active,".studio-tabs")
+            click(active,".create-theme-actions>.button:nth-child(2)");dom(active,".theme-idea-stage")
             assertEquals("The theme journey must expose intention, generation and preview","3",evaluate(active,"document.querySelectorAll('.theme-journey>li').length"))
             assertTrue("The theme journey skipped its intention stage",boolean(active,"document.querySelector('.theme-journey>li:first-child').getAttribute('aria-current')==='step'&&!document.querySelector('.theme-refine-fields')&&!document.querySelector('.theme-generating-stage')"))
             run(active,"const text=document.getElementById('theme-intention');text.value='雨后森林';text.dispatchEvent(new Event('input',{bubbles:true}))")
@@ -394,10 +487,19 @@ class DeviceUiFlowReplayTest {
             click(active,".home-state-list>button:first-child");dom(active,"[data-settings-page=input-method]")
             assertFalse("Input-method status unexpectedly restarted onboarding",boolean(active,"!!document.querySelector('.setup-flow')"))
             assertTrue("The status page omitted its real system actions",boolean(active,"document.querySelectorAll('[data-settings-page=input-method] .setting-field>.button').length===2"))
+            assertTrue("Input-method status actions stacked instead of sitting side by side",boolean(active,"(()=>{const r=[...document.querySelectorAll('[data-settings-page=input-method] .setting-field>.button')].map(b=>b.getBoundingClientRect());return r.length===2&&Math.abs(r[0].top-r[1].top)<=1&&r[0].right<=r[1].left&&r[1].right<=innerWidth})()"))
             horizontalFit(active,"Input-method status");screenshot(active,"09-input-method-status")
             click(active,".settings-back");dom(active,"[data-settings-page=root]")
             row(active,"应用授权");dom(active,"[data-app-preference=aiApps]")
+            waitFor("installed application rows are ready"){boolean(active,"document.querySelectorAll('[data-app-preference=aiApps] .app-picker-row').length>0")}
+            val internalScroll=inspect(active,"(()=>{const list=document.querySelector('[data-app-preference=aiApps] .app-picker-list'),outer=document.querySelector('.settings-scroll'),before=outer.scrollTop;list.scrollTop=200;return {height:list.clientHeight,maxHeight:innerHeight*.55,overflow:getComputedStyle(list).overflowY,scroll:list.scrollTop,outerBefore:before,outerAfter:outer.scrollTop,contentHeight:list.scrollHeight}})()")
+            assertEquals("auto",internalScroll.getString("overflow"))
+            assertTrue("Application list is not bounded inside its component",internalScroll.getDouble("height")<=internalScroll.getDouble("maxHeight")+1)
+            assertEquals(internalScroll.getDouble("outerBefore"),internalScroll.getDouble("outerAfter"),1.0)
+            if(internalScroll.getDouble("contentHeight")>internalScroll.getDouble("height"))assertTrue("Long application list did not scroll internally",internalScroll.getDouble("scroll")>0)
+            evidence.put("applicationListInternalScroll",internalScroll)
             val ownPackage=context.packageName
+            run(active,"const query=document.querySelector('[data-app-preference=aiApps] .app-picker-search input');query.value=${JSONObject.quote(ownPackage)};query.dispatchEvent(new Event('input',{bubbles:true}))")
             val ownAuth="[data-app-preference=aiApps] .app-picker-choice input[type=checkbox][id$='-$ownPackage']"
             dom(active,ownAuth)
             run(active,"document.querySelector(${JSONObject.quote(ownAuth)}).closest('.app-picker-row').scrollIntoView({block:'center'})")
@@ -412,10 +514,19 @@ class DeviceUiFlowReplayTest {
             assertFalse("Application grants restored a package-name textarea",boolean(active,"!!document.querySelector('[data-app-preference=aiApps] textarea')"))
             click(active,ownAuth)
             waitFor("only this application's explicit AI grant is saved"){prefs.text("aiApps").lineSequence().filter {it.isNotBlank()}.toList()==listOf(ownPackage)}
-            run(active,"const choice=document.querySelector(${JSONObject.quote(ownAuth)}).closest('.app-picker-row').querySelector('select');choice.value='proofread';choice.dispatchEvent(new Event('change',{bubbles:true}))")
+            val pickerPosition=inspect(active,"(()=>{const row=document.querySelector(${JSONObject.quote(ownAuth)}).closest('.app-picker-row'),choice=row.querySelector('.app-picker-choice'),scene=row.querySelector('.app-picker-scenario');return {top:document.querySelector('.settings-scroll').scrollTop,left:scene.getBoundingClientRect().left,expected:choice.getBoundingClientRect().left+parseFloat(getComputedStyle(choice).paddingLeft)}})()")
+            assertTrue("The selected application's scene footer remains indented",kotlin.math.abs(pickerPosition.getDouble("left")-pickerPosition.getDouble("expected"))<=1)
+            val pickerScrollTop=pickerPosition.getDouble("top")
+            click(active,"[data-app-preference=aiApps] .app-picker-scenario [data-inline-select]");dom(active,"dialog[open] [role=option][data-option=proofread]")
+            assertFalse("The custom scene picker contains a browser select",boolean(active,"!!document.querySelector('select')"))
+            click(active,"dialog[open] [role=option][data-option=proofread]")
             waitFor("the selected application's independent scene is acknowledged"){JSONObject(prefs.text("aiScenarios","{}")).optString(ownPackage)=="proofread"}
+            waitFor("closing the custom scene picker preserves the application-list scroll"){
+                boolean(active,"![...document.querySelectorAll('dialog[open]')].some(d=>d.querySelector('[data-inline-select-dialog]'))&&Math.abs(document.querySelector('.settings-scroll').scrollTop-$pickerScrollTop)<=2")
+            }
             horizontalFit(active,"Installed application authorization");screenshot(active,"10-app-authorization")
             click(active,".settings-back");dom(active,"[data-settings-page=root]");row(active,"隐私与通用");dom(active,"[data-app-preference=excludedApps]")
+            run(active,"const query=document.querySelector('[data-app-preference=excludedApps] .app-picker-search input');query.value=${JSONObject.quote(ownPackage)};query.dispatchEvent(new Event('input',{bubbles:true}))")
             val ownExcluded="[data-app-preference=excludedApps] .app-picker-choice input[type=checkbox][id$='-$ownPackage']"
             dom(active,ownExcluded);click(active,ownExcluded)
             waitFor("the same real application picker saves this application's privacy exclusion"){prefs.text("excludedApps").lineSequence().filter {it.isNotBlank()}.toList()==listOf(ownPackage)}
@@ -428,8 +539,12 @@ class DeviceUiFlowReplayTest {
             }
             click(active,".settings-back");dom(active,"[data-settings-page=root]");row(active,"个人词库与常用语");dom(active,".dictionary-manager")
             assertEquals("The personal dictionary action row lost import, export or add","3",evaluate(active,"document.querySelectorAll('.dictionary-tools>.button').length"))
+            run(active,"document.querySelector('.settings-scroll').scrollTop=0")
+            assertTrue("The compact dictionary first screen clips its tools or search",boolean(active,"(()=>{const limit=document.querySelector('.bottom-nav')?.getBoundingClientRect().top??innerHeight;return [...document.querySelectorAll('.dictionary-tools>.button,.dictionary-search')].every(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=limit+1})})()"))
+            assertTrue("The dictionary restored browser validation bubbles",boolean(active,"document.getElementById('native-word-form').noValidate"))
             horizontalFit(active,"Personal dictionary management");screenshot(active,"12-personal-dictionary")
             click(active,".settings-back");dom(active,"[data-settings-page=root]");row(active,"大模型服务");dom(active,"#pref-model")
+            assertTrue("Fresh model and service fields were prefilled",boolean(active,"document.getElementById('pref-model').value===''&&document.getElementById('pref-apiBase').value===''"))
             run(active,"const model=document.getElementById('pref-model');if(model.readOnly)throw Error('model remains read-only');model.value='vendor/demo-model:fast';model.dispatchEvent(new Event('input',{bubbles:true}));model.dispatchEvent(new Event('change',{bubbles:true}))")
             waitFor("a custom provider model ID persists through the real native preference bridge"){
                 prefs.text("model")=="vendor/demo-model:fast"&&nativeSnapshot(active).getJSONObject("prefs").getString("model")=="vendor/demo-model:fast"
@@ -443,21 +558,21 @@ class DeviceUiFlowReplayTest {
             assertEquals("The demo directory lost an agreed native or local preset entry","25",evaluate(active,"document.querySelectorAll('.demo-catalog [data-demo-entry]').length"))
             val keywordsBefore=prefs.text("aiKeywords");val customThemesBefore=prefs.text("customThemes","[]");val themeBefore=prefs.text("theme")
             click(active,"[data-demo-entry=domain_keywords]");dom(active,"dialog[open] [data-app-demo=domain_keywords]")
-            click(active,"dialog[open] .app-demo-playback>.button")
+            click(active,"dialog[open] .modal-footer [data-demo-play]")
             waitFor("the local preset actually adopts and edits its isolated keyword field"){
                 boolean(active,"document.querySelector('dialog[open] [data-app-demo-control=keywords]')?.value==='产品设计，Rime 输入方案，离线语音，专业术语'&&document.querySelector('dialog[open] [data-app-demo=domain_keywords]').getAttribute('aria-busy')==='false'")
             }
             assertEquals("The local keyword example changed the real saved keywords",keywordsBefore,prefs.text("aiKeywords"))
             horizontalFit(active,"Local keyword preset flow");screenshot(active,"14-keyword-local-preset")
-            click(active,"dialog[open] .modal-footer>.button");click(active,"[data-demo-entry=theme_generate]");dom(active,"dialog[open] [data-app-demo=theme_generate]")
-            click(active,"dialog[open] .app-demo-playback>.button")
+            click(active,"dialog[open] .modal-footer .button.primary");click(active,"[data-demo-entry=theme_generate]");dom(active,"dialog[open] [data-app-demo=theme_generate]")
+            click(active,"dialog[open] .modal-footer [data-demo-play]")
             waitFor("the local theme preset actually refines and applies only its own preview"){
-                boolean(active,"!!document.querySelector('dialog[open] .app-demo-palette.is-applied')&&document.querySelector('dialog[open] [data-app-demo-control=accent]').value.toLowerCase()==='#426b88'&&document.querySelector('dialog[open] [data-app-demo=theme_generate]').getAttribute('aria-busy')==='false'")
+                boolean(active,"!!document.querySelector('dialog[open] .app-demo-palette.is-applied')&&getComputedStyle(document.querySelector('dialog[open] .app-demo-palette')).getPropertyValue('--demo-accent').trim().toLowerCase()==='#426b88'&&document.querySelector('dialog[open] [data-app-demo=theme_generate]').getAttribute('aria-busy')==='false'")
             }
             assertEquals(customThemesBefore,prefs.text("customThemes","[]"));assertEquals(themeBefore,prefs.text("theme"))
             assertFalse("Local preset teaching enabled cloud AI",prefs.flag("aiConsent"))
             horizontalFit(active,"Local theme preset flow");screenshot(active,"15-theme-local-preset")
-            click(active,"dialog[open] .modal-footer>.button")
+            click(active,"dialog[open] .modal-footer .button.primary")
             evidence.put("inputMethodStatusIsIndependent",true).put("installedAppNameAndLocalIcon",true).put("appPickersPreserveIndependentConsent",true).put("personalDictionaryLayoutOnly",true).put("customModelPersistsViaNativeSnapshot",true)
                 .put("localPresetTeachingPreservesRealKeywordsAndThemes",true)
             evidence.put("touchClearedHover",true).put("nativePreviewPages",JSONArray(listOf("size","bottom","keys","feedback","textures","colors")))

@@ -50,7 +50,7 @@ export const settingDemos: Readonly<Record<string,DemoId>> = {
  aiProofread:'spell',aiSpellDelay:'spell',aiInline:'inline',aiInlineDelay:'inline',
  aiWriteVariants:'write',aiThinking:'write',aiVariants:'reply',aiWake:'text_keyword',aiWakeRules:'text_keyword',
  aiKeywords:'domain_keywords',aiKeywordReview:'domain_keywords',backgroundPaletteEnabled:'theme_generate',
- spaceTouchpad:'gestures',touchpadLocation:'gestures',touchpadEdgeRepeat:'edge_repeat',
+ spaceTouchpad:'gestures',touchpadLocation:'gestures',touchpadMode:'gestures',touchpadEdgeRepeat:'edge_repeat',
  spaceDoubleSwipeSelect:'space_select',editTouchpad:'gestures',spaceHoldVoice:'space_voice',
  swipeDeletePreedit:'delete_preedit',doubleSwipeDeleteAll:'delete_all',globalHandwriting:'handwriting',
  flick:'flick',flickDp:'flick',flickMap:'flick',longPressHints:'flick',
