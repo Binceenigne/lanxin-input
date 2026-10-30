@@ -173,6 +173,7 @@ open class ModularImeService:InputMethodService() {
         "backgroundEnabled","backgroundRevision","backgroundPaletteEnabled","backgroundAverage","backgroundBottomAverage","backgroundTextColor","backgroundBarColor","imageOpacity","imageBlur",
         "keyWidthPercent","keyHeightPercent","fontScale","keyFontSize","rowHeight","layout","splitGap","oneHandWidth","oneHandSide","editTouchpad","spaceTouchpad","touchpadLocation","bottomMode","bottomActions","bottomHeight","bottomIconSize","bottomMargin","toolbar","imageScale","imageOffsetX","imageOffsetY")
     private val preferenceListener=android.content.SharedPreferences.OnSharedPreferenceChangeListener {_,key->
+        if(!serviceDestroyed&&(key==null||key in setOf("private","clipboardHistory","excludedApps")))refreshClipboardPolicy()
         if(key!=null&&!serviceDestroyed){
             when {
                 key in setOf("floatX","floatY","floatWidth","floatHeight")->root?.refreshLayoutGeometry()
@@ -597,6 +598,7 @@ open class ModularImeService:InputMethodService() {
         view.keyboard(mode,shift,enterLabel());view.frame(frame);return view
     }
     override fun onStartInput(attribute:EditorInfo?,restarting:Boolean){super.onStartInput(attribute,restarting)
+        refreshClipboardPolicy()
         hardwareActive=false;hardwareConsumed.clear();root?.hardwareMode=false
         clipboardPolicyRevision++;active=true;cancelAsync();aiDismissedAnchor=null;lastInputWasInk=false;gate.newSession();writer.forget();writer.selectionChanged(attribute?.initialSelStart?:-1,attribute?.initialSelEnd?:-1);frame=EngineFrame();en="";selecting=false;toolOriginInk=false;shift=false;lastEngineError=""
         val cls=(attribute?.inputType?:0) and InputType.TYPE_MASK_CLASS
@@ -1419,8 +1421,12 @@ open class ModularImeService:InputMethodService() {
     private var clipboardSelecting=false
     private val clipboardSelected=linkedSetOf<String>()
     @Volatile private var clipboardPolicyRevision=0L
+    private var clipboardDenied:Boolean?=null
     private data class ClipboardTile(val key:String,val preview:String,val pinned:Boolean=false)
-    private val clipboardChanged=ClipboardManager.OnPrimaryClipChangedListener {main.post {recordClipboard(fromChange=true)}}
+    private val clipboardChanged=ClipboardManager.OnPrimaryClipChangedListener {
+        if(Looper.myLooper()==main.looper)recordClipboard(fromChange=true)
+        else main.post {recordClipboard(fromChange=true)}
+    }
     private fun clipboardReadAllowed():Boolean {
         if(serviceDestroyed||!prefs.flag("clipboardHistory",true)||prefs.flag("private"))return false
         if(getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked)return false
@@ -1428,18 +1434,29 @@ open class ModularImeService:InputMethodService() {
         val component=ComponentName.unflattenFromString(android.provider.Settings.Secure.getString(contentResolver,android.provider.Settings.Secure.DEFAULT_INPUT_METHOD).orEmpty())
         return component?.packageName==packageName
     }
+    /** Only metadata crosses a denied -> allowed boundary, even if Binder notifications are late. */
+    private fun suppressCurrentClipboardToken(){
+        runCatching {getSystemService(ClipboardManager::class.java).primaryClipDescription?.timestamp}.getOrNull()?.let {
+            prefs.raw.edit().putLong("clipboardSuppressedToken",it).apply()
+        }
+    }
+    private fun refreshClipboardPolicy(allowed:Boolean=clipboardReadAllowed(),fromChange:Boolean=false){
+        val denied=!allowed
+        if((denied&&(clipboardDenied!=true||fromChange))||(!denied&&clipboardDenied==true))suppressCurrentClipboardToken()
+        if(clipboardDenied!=denied){clipboardDenied=denied;clipboardPolicyRevision++}
+    }
     /** The default IME exception can receive new copies even while its view is hidden. */
     private fun recordClipboard(refresh:Boolean=true,fromChange:Boolean=false){
         val clipboard=getSystemService(ClipboardManager::class.java)
-        if(!clipboardReadAllowed()){
-            // Retain only the system event timestamp, never its contents. A denied
-            // private-field copy must not be imported later from a normal field.
-            if(fromChange)runCatching {clipboard.primaryClipDescription?.timestamp}.getOrNull()?.let {
-                prefs.raw.edit().putLong("clipboardSuppressedToken",it).apply()
-            }
-            return
-        }
+        val allowed=clipboardReadAllowed()
+        refreshClipboardPolicy(allowed,fromChange)
+        if(!allowed)return
+        // Check denied/sensitive event metadata before requesting any clipboard payload.
+        val description=runCatching {clipboard.primaryClipDescription}.getOrNull()?:return
+        if(description.timestamp==prefs.raw.getLong("clipboardSuppressedToken",-1)||
+            description.extras?.getBoolean("android.content.extra.IS_SENSITIVE",false)==true)return
         val clip=runCatching {clipboard.primaryClip}.getOrNull()?:return
+        if(clip.description.timestamp!=description.timestamp)return
         if(clip.description.timestamp==prefs.raw.getLong("clipboardSuppressedToken",-1))return
         val sensitive=clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE",false)==true
         if(sensitive)return

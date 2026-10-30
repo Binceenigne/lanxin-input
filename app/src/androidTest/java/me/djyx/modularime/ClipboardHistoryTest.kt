@@ -7,6 +7,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import me.djyx.modularime.data.*
 import me.djyx.modularime.ime.ModularImeService
+import me.djyx.modularime.engine.RimeEngine
+import me.djyx.modularime.speech.OfflineSpeech
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -81,11 +83,18 @@ class ClipboardHistoryTest {
             val until=SystemClock.uptimeMillis()+5000
             while(SystemClock.uptimeMillis()<until&&ClipboardHistory(context).entries().isEmpty())SystemClock.sleep(20)
             val store=ClipboardHistory(context);assertEquals("键盘收起后复制的测试条目",store.text(store.entries().single().id))
+            var privateToken=-1L
             instrumentation.runOnMainSync {
                 service.fieldType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
                 prefs.put("clipboardHistory",false)
                 manager.setPrimaryClip(ClipData.newPlainText("fixture","密码字段中不应记录"))
+                privateToken=manager.primaryClipDescription?.timestamp?:throw AssertionError("The private fixture copy has no system event timestamp")
             }
+            // ClipboardManager delivers a Binder notification before our listener posts its
+            // main-thread work. Main-loop idle alone does not prove either delivery happened.
+            val suppressionDeadline=SystemClock.uptimeMillis()+5000
+            while(SystemClock.uptimeMillis()<suppressionDeadline&&prefs.raw.getLong("clipboardSuppressedToken",-1L)!=privateToken)SystemClock.sleep(10)
+            assertEquals("The denied copy callback was not processed while the protected field was active",privateToken,prefs.raw.getLong("clipboardSuppressedToken",-1L))
             instrumentation.waitForIdleSync();worker.submit {}.get(3,TimeUnit.SECONDS)
             assertEquals(1,store.entries().size)
             instrumentation.runOnMainSync {
@@ -107,6 +116,87 @@ class ClipboardHistoryTest {
             instrumentation.runOnMainSync {field("serviceDestroyed").set(service,true);(field("main").get(service) as android.os.Handler).removeCallbacksAndMessages(null);manager.removePrimaryClipChangedListener(listener);previous?.let(manager::setPrimaryClip)?:manager.clearPrimaryClip()}
             worker.shutdown();assertTrue(worker.awaitTermination(3,TimeUnit.SECONDS))
             // This fixture never starts native/model services, so dispose only constructor-owned clients.
+            for(name in listOf("completion","inlineCompletion"))(field(name).get(service) as me.djyx.modularime.ai.CompletionClient).close()
+            @Suppress("UNCHECKED_CAST")
+            (field("workClients").get(service) as List<me.djyx.modularime.ai.CompletionClient>).forEach {it.close()}
+            (field("auxiliary").get(service) as me.djyx.modularime.engine.AuxiliaryLookup).close()
+        }
+    }
+    @Test fun lateClipboardNotificationCannotImportCopiesAcrossPrivacyOrHistoryTransitions()=isolated {context->
+        val selected=android.provider.Settings.Secure.getString(context.contentResolver,android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)
+        org.junit.Assume.assumeTrue(ComponentName.unflattenFromString(selected.orEmpty())?.packageName==context.packageName)
+        val manager=context.getSystemService(ClipboardManager::class.java);var previous:ClipData?=null
+        val service=object:ModularImeService(){
+            var editor=EditorInfo().apply {inputType=android.text.InputType.TYPE_CLASS_TEXT;packageName=context.packageName}
+            override fun getCurrentInputEditorInfo()=editor
+        }
+        fun field(name:String)=ModularImeService::class.java.getDeclaredField(name).apply {isAccessible=true}
+        val prefs=AppPrefs(context);val engine=RimeEngine(context);val speech=OfflineSpeech(context)
+        lateinit var listener:ClipboardManager.OnPrimaryClipChangedListener
+        var preferenceListener:SharedPreferences.OnSharedPreferenceChangeListener?=null
+        val worker=field("localWorker").get(service) as ExecutorService
+        val store=ClipboardHistory(context)
+        var deniedToken=-1L
+        fun currentToken()=manager.primaryClipDescription?.timestamp?:throw AssertionError("No system clipboard event timestamp")
+        fun assertSuppressed(label:String){
+            assertEquals(label,deniedToken,prefs.raw.getLong("clipboardSuppressedToken",-1L))
+            listener.onPrimaryClipChanged() // Intentionally deliver only after the real state transition.
+        }
+        try {
+            instrumentation.runOnMainSync {
+                ContextWrapper::class.java.getDeclaredMethod("attachBaseContext",Context::class.java).apply {isAccessible=true}.invoke(service,context)
+                prefs.raw.edit().putString("mode","EN26").putBoolean("clipboardHistory",true).putBoolean("private",false).apply()
+                field("prefs").set(service,prefs);field("engine").set(service,engine);field("speech").set(service,speech)
+                listener=field("clipboardChanged").get(service) as ClipboardManager.OnPrimaryClipChangedListener
+                preferenceListener=(field("preferenceListener").get(service) as SharedPreferences.OnSharedPreferenceChangeListener)
+                    .also {prefs.raw.registerOnSharedPreferenceChangeListener(it)}
+                previous=manager.primaryClip
+                service.onStartInput(service.editor,false)
+                // Do not register the clip listener: this deterministically withholds its Binder
+                // notification while real InputMethodService/preference transitions run.
+                service.editor=EditorInfo().apply {inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD;packageName=context.packageName}
+                service.onStartInput(service.editor,false)
+                manager.setPrimaryClip(ClipData.newPlainText("fixture","延后通知的密码字段复制"));deniedToken=currentToken()
+                service.editor=EditorInfo().apply {inputType=android.text.InputType.TYPE_CLASS_TEXT;packageName=context.packageName}
+                service.onStartInput(service.editor,false)
+                assertSuppressed("Leaving the actual password input lifecycle did not suppress its current event")
+            }
+            worker.submit {}.get(3,TimeUnit.SECONDS);assertTrue("A delayed password copy entered history",store.entries().isEmpty())
+            instrumentation.runOnMainSync {
+                prefs.put("clipboardHistory",false)
+                manager.setPrimaryClip(ClipData.newPlainText("fixture","关闭历史期间的延后通知"));deniedToken=currentToken()
+                prefs.put("clipboardHistory",true)
+                assertSuppressed("Re-enabling history did not suppress the event copied while disabled")
+            }
+            worker.submit {}.get(3,TimeUnit.SECONDS);assertTrue("Re-enabling history imported a denied event",store.entries().isEmpty())
+            instrumentation.runOnMainSync {
+                prefs.put("private",true)
+                manager.setPrimaryClip(ClipData.newPlainText("fixture","私密开关期间的延后通知"));deniedToken=currentToken()
+                prefs.put("private",false)
+                assertSuppressed("Leaving private mode did not suppress its unnotified current event")
+            }
+            worker.submit {}.get(3,TimeUnit.SECONDS);assertTrue("Leaving private mode imported a denied event",store.entries().isEmpty())
+            // Ensure the positive case is a different system copy event, not a timestamp collision.
+            val until=SystemClock.uptimeMillis()+3000
+            while(SystemClock.uptimeMillis()<until&&System.currentTimeMillis()<=deniedToken)SystemClock.sleep(1)
+            instrumentation.runOnMainSync {
+                assertFalse(field("viewVisible").getBoolean(service))
+                manager.setPrimaryClip(ClipData.newPlainText("fixture","普通字段收起键盘后的新复制"))
+                assertTrue("The positive copy reused the denied system timestamp",currentToken()!=deniedToken)
+                listener.onPrimaryClipChanged()
+            }
+            worker.submit {}.get(3,TimeUnit.SECONDS)
+            assertEquals("普通字段收起键盘后的新复制",store.text(store.entries().single().id))
+        }finally {
+            instrumentation.runOnMainSync {
+                field("serviceDestroyed").set(service,true)
+                preferenceListener?.let {prefs.raw.unregisterOnSharedPreferenceChangeListener(it)}
+                service.onFinishInput()
+                (field("main").get(service) as android.os.Handler).removeCallbacksAndMessages(null)
+                previous?.let(manager::setPrimaryClip)?:manager.clearPrimaryClip()
+                (field("ink").get(service) as me.djyx.modularime.handwriting.InkProvider).close()
+            }
+            engine.close();speech.dispose();worker.shutdown();assertTrue(worker.awaitTermination(3,TimeUnit.SECONDS))
             for(name in listOf("completion","inlineCompletion"))(field(name).get(service) as me.djyx.modularime.ai.CompletionClient).close()
             @Suppress("UNCHECKED_CAST")
             (field("workClients").get(service) as List<me.djyx.modularime.ai.CompletionClient>).forEach {it.close()}

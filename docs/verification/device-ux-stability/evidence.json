@@ -1,0 +1,86 @@
+{
+  "baseline": "570275d",
+  "branch": "codex/device-ux-stability",
+  "checkpoints": [
+    "3a88642",
+    "74516f8"
+  ],
+  "coreJUnit": 101,
+  "appJvm": 56,
+  "static": 262,
+  "frontendTests": 26,
+  "browserLayoutFixtures": 37,
+  "lint": {
+    "errors": 0,
+    "warnings": 132
+  },
+  "emulator": {
+    "passed": 242,
+    "failed": 0,
+    "skipped": 13,
+    "seconds": 153.547
+  },
+  "phoneBatch": {
+    "passed": 85,
+    "failed": 1,
+    "skipped": 1,
+    "seconds": 30.326
+  },
+  "phoneUiRerun": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 7.388
+  },
+  "phoneFixtureRestorationRerun": {
+    "passed": 6,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 0.348
+  },
+  "phoneDistinctFinal": {
+    "passed": 86,
+    "skipped": 1,
+    "note": "UI first injection was rejected as not targeting this app; full UI rerun passed. Not one uninterrupted all-pass batch."
+  },
+  "capture": {
+    "physicalPermissionAndCapture": true,
+    "realProviderRequest": true,
+    "providerHttpStatus": 401,
+    "generatedReplyVerified": false
+  },
+  "build": {
+    "androidAndNativeTasks": true,
+    "unchangedTargetsReusedCache": true,
+    "v2Signature": true,
+    "zipAlignment16KB": true
+  },
+  "nativeProof": {
+    "apkSha256": "529117c020a13e8353acba0e008ed8be74b346366922136e6ceb5b8d3efd1214",
+    "sizeBytes": 101721334,
+    "native": {
+      "arm64-v8a": {
+        "compiledSha256": "64c83fcace70bcb260da7bc70d37d343fe63cee3b0cbcfe7b052f24f04f86b76",
+        "apkSha256": "515b815b96f7927596193384810c6d33e5b9c0e860361572b9edd751c65c9245",
+        "compiledMergedIdentical": true,
+        "reproducedStripApkIdentical": true,
+        "speechAarIdentical": true,
+        "speechLibraries": 1
+      },
+      "x86_64": {
+        "compiledSha256": "de8ca9e9baa1ea2949ad47f606746dfce883f50b0ed8a2ac2127bf16e15be328",
+        "apkSha256": "70039230a9b072df98bcbb8f282ffea178a36c9de05f519f703604a7993b00cb",
+        "compiledMergedIdentical": true,
+        "reproducedStripApkIdentical": true,
+        "speechAarIdentical": true,
+        "speechLibraries": 1
+      }
+    }
+  },
+  "limitations": [
+    "No claim of reproducing every app crash",
+    "No new high-refresh-rate or human recognition accuracy proof",
+    "No new mainland throughput or large-device hardware proof",
+    "Windows host C++ smoke did not run; Android NDK and real Rime device checks were independent"
+  ]
+}

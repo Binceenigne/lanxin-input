@@ -39,7 +39,7 @@ class AiPanelContractTest {
     @Test fun customizableAiInputToolReflectsPersistedToggle(){
         val i=InstrumentationRegistry.getInstrumentation()
         i.runOnMainSync {
-            val prefs=AppPrefs(i.targetContext);val savedToolbar=prefs.text("toolbar");val savedMode=prefs.flag("aiInputMode");val feedback=Feedback(i.targetContext,prefs);val actions=mutableListOf<String>();val root=KeyboardRoot(i.targetContext,prefs,feedback){actions.add(it)}
+            val prefs=AppPrefs(i.targetContext);val savedToolbar=prefs.raw.getString("toolbar",null);val hadMode=prefs.raw.contains("aiInputMode");val savedMode=prefs.flag("aiInputMode");val feedback=Feedback(i.targetContext,prefs);val actions=mutableListOf<String>();val root=KeyboardRoot(i.targetContext,prefs,feedback){actions.add(it)}
             try {
                 prefs.put("toolbar","ai_mode,menu")
                 for(enabled in listOf(false,true)){
@@ -47,7 +47,7 @@ class AiPanelContractTest {
                     val key=keys(root.getChildAt(1)).first {it.spec.action=="ai_mode"}
                     assertEquals(enabled,key.isSelected);key.performClick();assertEquals("ai_mode",actions.last())
                 }
-            }finally{prefs.put("toolbar",savedToolbar);prefs.put("aiInputMode",savedMode);root.dispose();feedback.close()}
+            }finally{val restore=prefs.raw.edit();if(savedToolbar==null)restore.remove("toolbar")else restore.putString("toolbar",savedToolbar);if(hadMode)restore.putBoolean("aiInputMode",savedMode)else restore.remove("aiInputMode");restore.commit();root.dispose();feedback.close()}
         }
     }
     @Test fun emptySceneCentersItsWholeGroupAndFooterUsesCompactTextTargets(){

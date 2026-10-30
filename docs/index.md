@@ -4,9 +4,9 @@
 
 会议App重构：提供的v1.4.1 Vue工作区已接入原生AgentWeb，三导航、四步引导、六项外观与独立AI设置使用真实桥接状态。外观的预览是原生EditText呼出的本IME；主题、图片裁剪、底栏调节、个人词库通过原生白名单保存。见[Vue映射](verification/meeting-vue-app.md)、[原生外观](verification/meeting-appearance.md)。
 
-资源下载：`resources/ResourceCatalog`提供固定文件、字节、SHA与镜像清单；`VerifiedDownloader`负责断点/切源/原子安装，`ResourceDownloadService`维持用户发起的后台任务，`ResourceNetworkPolicy`落实仅Wi-Fi与切网暂停。词库先就绪，语法/语音/手写分别报告真实状态；`RimeResources`在安全边界部署并重载。主APK不包含大词库/grammar/ONNX，保留runtime/小型索引/许可。详见[来源校验与限制](verification/meeting-resources.md)。
+资源下载：`resources/ResourceCatalog`提供固定文件、字节、SHA与镜像清单；`VerifiedDownloader`负责断点/切源/原子安装，`ResourceDownloadService`维持用户发起的后台任务，底层 `ResourceNetworkPolicy` 保留旧偏好兼容，新下载统一取消 Wi-Fi 限制与模型子集选择。词库先就绪，语法/语音/手写分别报告真实状态；`RimeResources`在安全边界部署并重载。主APK不包含大词库/grammar/ONNX，保留runtime/小型索引/许可。详见[来源校验与限制](verification/meeting-resources.md)。
 
-快捷手势与外设：`KeyGestureRouter`区分静止一秒录音、移动光标、双击滑动选择和删除手势；`GlobalInkArea`只从字母起笔接管临时手写，`CursorTouchpad`是编辑盘的可选模式。`ModularImeService`负责真实物理键事件、第二位AI建议及Tab采用，并由`CommitController`统一上屏；现有文本关键词仍为候选点按入口。当前构建与设备验收以[总验收记录](verification/meeting-acceptance.md)为准。
+快捷手势与外设：`KeyGestureRouter`区分静止 400ms 录音、移动光标、双击滑动选择和删除手势；`GlobalInkArea`只从字母起笔接管临时手写，`CursorTouchpad`是编辑盘的可选模式。`ModularImeService`负责真实物理键事件、第二位AI建议及Tab采用，并由`CommitController`统一上屏；现有文本关键词仍为候选点按入口。alpha03 会议范围见[总验收记录](verification/meeting-acceptance.md)，本轮 alpha04 以[无线实机修订](verification/device-ux-stability.md)为准。
 
 按住语音：`speech/HoldSpeechSegments`约8秒封段、FIFO累计与当前段修订，最多两个等待段、一个推理及当前采集；`OfflineSpeech.startHeld`独立采集、合并UI最新revision并在松手时完成。取消清音频，饱和明确提示且保留已接收段，普通语音静默结束不变。见[边界、13项单元与35秒实际通道验证](verification/meeting-voice-hold.md)。
 
@@ -115,3 +115,7 @@ alpha02 主控实现与设备结果见 [实机记录](verification/alpha02/READM
 `tools/emulator.ps1` 启动D盘独立Android 15虚拟机；`tools/emulator_test.py` 仅接受显式模拟器序列号，检查虚拟设备属性后安装和运行真实Android测试。环境与截图结果见[验收记录](verification/alpha02/README.md)。
 
 新增宿主写入必须进入 CommitController。新增联网必须进入隐私与授权门禁。不得复用当前真实输入作为默认连接测试内容。新增工具必须有实际动作；未接通 Provider 用状态说明，不用随机结果冒充成功。
+
+### alpha04 原生补充
+
+`ui/DefaultScenarioPanel.kt` 管理按应用默认动作卡片；`ui/AiConsentPanel.kt` 管理逐应用授权；`core/TouchpadJoystick.kt` 管理相对偏移持续移动与迟滞。`ScreenCaptureBroker.readyForLayout` 防止授权窗口抢焦点期间误取消。`CommitController` 区分经过内容证明的宿主 ACK 与真实光标移动；AI 仍严格按 revision 失效。

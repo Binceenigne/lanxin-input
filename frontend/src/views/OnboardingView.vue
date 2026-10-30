@@ -48,18 +48,21 @@ const info=computed(()=>copy[page.value]),appearance=computed(()=>chapter.value=
 const canFinish=computed(()=>onboardingCanFinish(allResourcesReady.value,!!state.value?.enabled,!!state.value?.selected))
 const nextDisabled=computed(()=>!native.value||(page.value==='api-config'&&!tested.value)||(page.value==='resources'&&!state.value?.resources.consented&&!allResourcesReady.value)||(page.value==='complete'&&!canFinish.value))
 const stage=ref<HTMLElement|null>(null)
+const resourceReturn=ref<SetupPage|null>(null)
 let apiAdvance:ReturnType<typeof setTimeout>|undefined
 let handledTestRevision=-1
 function cancelApiAdvance(){clearTimeout(apiAdvance);apiAdvance=undefined}
-function go(value:SetupPage){if(value===page.value)return;cancelApiAdvance();direction.value=setupPages.indexOf(value)<setupPages.indexOf(page.value)?'back':'forward';page.value=value;ui.onboardingStep=chapterFor(value);furthest.value=Math.max(furthest.value,chapterFor(value));if(stage.value)stage.value.scrollTop=0}
+function go(value:SetupPage){if(value===page.value)return;cancelApiAdvance();direction.value=setupPages.indexOf(value)<setupPages.indexOf(page.value)?'back':'forward';if(page.value==='resources')resourceReturn.value=null;page.value=value;ui.onboardingStep=chapterFor(value);furthest.value=Math.max(furthest.value,chapterFor(value));if(stage.value)stage.value.scrollTop=0}
+function showResourceProgress(){resourceReturn.value=page.value;go('resources')}
 function next(){
  if(page.value==='welcome'){privacyOpen.value=true;return}
+ if(page.value==='resources'&&resourceReturn.value){go(resourceReturn.value);return}
  if(page.value==='enable'&&!state.value?.enabled){send('enable');return}
  if(page.value==='select'&&!state.value?.selected){send('select');return}
  if(page.value==='complete'){if(state.value?.onboarded){ui.onboardingOpen=false;navigate('home');ui.completionReveal++}else send('finishOnboarding');return}
  go(adjacentSetupPage(page.value,1,largeScreen.value))
 }
-function back(){if(closeActiveModal())return;if(page.value==='welcome'){if(state.value?.onboarded)ui.onboardingOpen=false;else send('close');return}go(adjacentSetupPage(page.value,-1,largeScreen.value))}
+function back(){if(closeActiveModal())return;if(page.value==='resources'&&resourceReturn.value){go(resourceReturn.value);return}if(page.value==='welcome'){if(state.value?.onboarded)ui.onboardingOpen=false;else send('close');return}go(adjacentSetupPage(page.value,-1,largeScreen.value))}
 function agree(){privacyOpen.value=false;go('resources')}
 function testApi(){cancelApiAdvance();testRevision.value=state.value?.apiTest?.revision??-1;tested.value=false;testRequested.value=true;if(send('saveAndTestApi',{key:apiKey.value,base:apiBase.value})){apiKey.value='';showKey.value=false}}
 let touchY=0,touchX=0
@@ -108,11 +111,11 @@ onBeforeUnmount(()=>{cancelApiAdvance();if(window.onNativeBack===back)window.onN
      <FeedbackPanel v-else-if="page==='feedback'"/>
      <TexturePicker v-else-if="page==='textures'" @continue="next"/>
      <template v-else-if="page==='colors'"><ThemePicker compact/><div class="card settings-list"><Control name="colorMode" label="明暗切换" kind="choice" :options="[['custom','固定所选配色'],['system','跟随系统']]"/></div></template>
-     <template v-else-if="page==='complete'"><div class="setup-complete"><UiIcon :name="canFinish?'check-circle':'download'" :size="48"/><h2>{{ canFinish?'蓝心，已经准备好了。':'最后，再等资源准备好。' }}</h2><p>{{ canFinish?'从下一句话开始，让表达自然发生。':'所有模型均为必需资源。下载与校验完成后，就可以开启蓝心。' }}</p><ResourceOverview v-if="!allResourcesReady" onboarding/><button v-if="!state?.enabled||!state?.selected" class="button secondary" @click="go(!state?.enabled?'enable':'select')">完成系统启用<UiIcon name="arrow-right" :size="17"/></button></div></template>
+     <template v-else-if="page==='complete'"><div class="setup-complete"><UiIcon :name="canFinish?'check-circle':'download'" :size="48"/><h2>{{ canFinish?'蓝心，已经准备好了。':'最后，再等资源准备好。' }}</h2><p>{{ canFinish?'从下一句话开始，让表达自然发生。':'所有模型均为必需资源。下载与校验完成后，就可以开启蓝心。' }}</p><button v-if="!allResourcesReady" class="button secondary" @click="showResourceProgress">查看全部资源准备进度<UiIcon name="arrow-right" :size="17"/></button><button v-if="!state?.enabled||!state?.selected" class="button secondary" @click="go(!state?.enabled?'enable':'select')">完成系统启用<UiIcon name="arrow-right" :size="17"/></button></div></template>
     </div>
    </section>
   </Transition></main>
-  <footer v-if="!hero" class="setup-footer"><button class="setup-back-button" :disabled="!native" aria-label="上一步" @click="back"><UiIcon name="arrow-left" :size="18"/><span>上一步</span></button><span class="setup-footer-note">{{ appearance?'变化实时显示在真实键盘上':'默认离线 · 云端按需授权' }}</span><button class="button primary" :disabled="nextDisabled" @click="next">{{ (page==='enable'&&state?.enabled)||(page==='select'&&state?.selected)?'下一步':info[4] }}<UiIcon name="arrow-right" :size="17"/></button></footer>
+  <footer v-if="!hero" class="setup-footer"><button class="setup-back-button" :disabled="!native" aria-label="上一步" @click="back"><UiIcon name="arrow-left" :size="18"/><span>上一步</span></button><span class="setup-footer-note">{{ appearance?'变化实时显示在真实键盘上':'默认离线 · 云端按需授权' }}</span><button class="button primary" :disabled="nextDisabled" @click="next">{{ (page==='enable'&&state?.enabled)||(page==='select'&&state?.selected)?'下一步':page==='resources'&&resourceReturn?'返回完成设置':info[4] }}<UiIcon name="arrow-right" :size="17"/></button></footer>
   <BaseModal :open="privacyOpen" title="先了解，再开始。" @close="privacyOpen=false"><p>基础输入在本机进行。接下来的一次下载会准备全部词库、语音及中英手写模型，文件保存在应用私有目录。锁定文件校验 SHA-256；手写 SDK 没有字节进度时会如实显示等待状态。</p><p>云端 AI 默认关闭，仍需你单独授权应用。密码、验证码、私密和禁止学习字段不发送；没有输入、按键或音频日志。</p><label class="privacy-consent"><input v-model="consent" type="checkbox">我已了解资源下载与隐私边界</label><template #footer><button class="button primary" :disabled="!consent" @click="agree">继续<UiIcon name="arrow-right" :size="17"/></button></template></BaseModal>
  </div>
 </template>
