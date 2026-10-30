@@ -1,0 +1,86 @@
+{
+  "date": "2026-10-31",
+  "baseline": "1c8a832",
+  "codeCheckpoint": "63143d6",
+  "device": {
+    "id": "emulator-5554",
+    "android": 15,
+    "abi": "x86_64",
+    "physicalExternalKeyboardTested": false,
+    "neteaseUuRemoteSessionTested": false
+  },
+  "checks": {
+    "staticPassed": 277,
+    "coreJvmPassed": 115,
+    "appJvmPassed": 71,
+    "lintErrors": 0,
+    "lintWarnings": 144,
+    "androidMainAndTestApksBuilt": true,
+    "nativeSourcesChanged": false,
+    "nativeBuildTasks": [
+      "arm64-v8a",
+      "x86_64"
+    ],
+    "nativeCacheReused": true
+  },
+  "runs": {
+    "oldApkNewRegression": {
+      "passed": 0,
+      "failed": 2,
+      "skipped": 0
+    },
+    "intermediate105": {
+      "passed": 103,
+      "failed": 1,
+      "skipped": 1
+    },
+    "intermediate107": {
+      "passed": 105,
+      "failed": 1,
+      "skipped": 1
+    },
+    "correctedSystemWindow": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    "finalRelevantRegression": {
+      "passed": 33,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "artifact": {
+    "file": "dist/lanxin-ime-beta-1.0.0-beta1-editor-routing-debug.apk",
+    "version": "1.0.0-beta1",
+    "versionCode": 10001,
+    "bytes": 102333654,
+    "sha256": "4b3207a05e667ce1f30dd8e6960161619fc29259e965fe61c6f8714439b605d6",
+    "v2SignatureVerified": true,
+    "zipAlignment16KBVerified": true
+  },
+  "native": {
+    "arm64-v8a": {
+      "compiledSha256": "8a2604e12aeec455cc51a904793be5fb1beb5023c7074e28e5df3a21c5e8790f",
+      "apkSha256": "8de8b09f95bbc5447c45bd5d3fa849a7bba672149b137bc606275e67a8b1c595",
+      "compiledMergedIdentical": true,
+      "reproducedStripApkIdentical": true,
+      "speechAarIdentical": true,
+      "speechLibraries": 1
+    },
+    "x86_64": {
+      "compiledSha256": "34bdd91fd73f471107a1c51c1f5423f6435d6280beec5618241d571d7220d73e",
+      "apkSha256": "10257eecff7a7136f7bd7890fbbe9895578d69bc634d7ab26bad07486588defe",
+      "compiledMergedIdentical": true,
+      "reproducedStripApkIdentical": true,
+      "speechAarIdentical": true,
+      "speechLibraries": 1
+    }
+  },
+  "limits": [
+    "No physical keyboard, phone or actual Netease Uu remote session was tested.",
+    "Earlier 105/107-case runs each had a failed system-injection case; after the injection test adjustment the final relevant 33-case run passed. A final full-suite success is not claimed.",
+    "System window injection uses unmodified character keys; Shift/case is covered by separate service event tests.",
+    "No user input/key/audio logs or API keys are included."
+  ]
+}

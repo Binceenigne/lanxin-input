@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+外设目标边界修订：`ModularImeService.hasPhysicalEditor/onKeyDown/physicalKey` 仅在缺少编辑器连接或 TYPE_NULL 时绕开输入法。普通文本框中的英文直输、退格、回车经 CommitController；物理 Shift/Caps 大小写及中文有序组词保留。`MeetingInteractionTest` 覆盖旧包会失败的英文连接写入和空连接透传；`PeripheralRepairWindowTest` 增加实际 Android 物理事件进入只支持 InputConnection 编辑的宿主验证。见[修复记录](verification/physical-editor-routing.md)。
+
 四项输入修复：`rime_jni.cpp/commit_selected_prefix`在真实Rime选择后，经原生提交通知完成已确认前缀并重建未处理后缀；原生写入仍走CommitController。`ModularImeService`区分原始按键目标、英文直输与中文组词，配对透传原按键，原生候选加载依据会话/音节而非AI严格revision；自身组合区清除ACK不再清掉下一段拼写。
 
 `HardwareKeyboardSettings`经`hardwarePreview`挂载专用原生输入框，自动用真实Rime准备预览，支持两套参数实时更新、重新显示与退出清理；预览禁止AI和学习。卡片菜单的屏幕键盘按钮及条形菜单长按中/英可退出外设展示。`AccessibilityCaptureService`和未导出的`AccessibilityCaptureRelayService`位于`:capture`，`AccessibilityCaptureClient`通过同UID Messenger接收连接状态和单次JPEG；`ScreenCaptureBroker`仍控制宿主、布局和取消门禁。见[四项修复与真实验证边界](verification/input-peripheral-repair.md)。
