@@ -1,0 +1,22 @@
+{
+  "apkSha256": "b24a279c0cb6b3f90cd1a02f7e4457311e39bfbb4770789d39ea233ffd67ba46",
+  "sizeBytes": 102735789,
+  "native": {
+    "arm64-v8a": {
+      "compiledSha256": "f432802ebee8d756e23d6fcac44662905a217cc8ee613cf23668726f82afffb1",
+      "apkSha256": "1697586b880a6a5d2810f785a359881a02e4184c3cd39660aa71de836c35138c",
+      "compiledMergedIdentical": true,
+      "reproducedStripApkIdentical": true,
+      "speechAarIdentical": true,
+      "speechLibraries": 1
+    },
+    "x86_64": {
+      "compiledSha256": "a182226db43ccbd5e20768b20a325fe3de32e2a6f9f66a155cb481d58a4aae8e",
+      "apkSha256": "39fbbba5ee6fa68d65a8d03d56bafcdd8ffdbe3da046139754be0fba0940d66e",
+      "compiledMergedIdentical": true,
+      "reproducedStripApkIdentical": true,
+      "speechAarIdentical": true,
+      "speechLibraries": 1
+    }
+  }
+}

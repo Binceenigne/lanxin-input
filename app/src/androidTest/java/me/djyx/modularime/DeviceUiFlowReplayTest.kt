@@ -383,6 +383,12 @@ class DeviceUiFlowReplayTest {
             // Do not mark unavailable resources as installed or call finishOnboarding.
             if(prefs.number("onboardingVersion",0)>=2)click(active,".setup-header button[aria-label='关闭引导']")
             else instrumentation.runOnMainSync {prefs.put("onboardingVersion",2)}
+            if(blocked){
+                // Optional replays return to the settings page which opened them.
+                // The no-download emulator branch entered from privacy above.
+                dom(active,"[data-settings-page=privacy]")
+                click(active,".bottom-nav>button:first-child")
+            }
             dom(active,".home-dashboard");evidence.put("finishOnboardingAttempted",false)
             waitFor("the onboarding preview to release"){!prefs.flag("settingsAppearancePreview")}
             dom(active,".bottom-nav>button:nth-child(3)")
@@ -569,6 +575,8 @@ class DeviceUiFlowReplayTest {
             horizontalFit(active,"Personal dictionary management");screenshot(active,"12-personal-dictionary")
             click(active,"[data-settings-page=vocabulary]>.inline-actions>.button");dom(active,".bundle-actions")
             assertTrue("Local dictionary backup and restore actions should stay side by side",boolean(active,"(()=>{const buttons=[...document.querySelectorAll('.bundle-actions>.button')],a=buttons[0].getBoundingClientRect(),b=buttons[1].getBoundingClientRect();return Math.abs(a.top-b.top)<1&&a.right+4<=b.left&&buttons.every(el=>el.scrollWidth<=el.clientWidth+1)})()"))
+            run(active,"document.querySelector('.bundle-actions').scrollIntoView({block:'center',behavior:'instant'})")
+            assertTrue("Both backup actions must be visible above the navigation",boolean(active,"(()=>{const bottom=document.querySelector('.bottom-nav').getBoundingClientRect().top;return [...document.querySelectorAll('.bundle-actions>.button')].every(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=bottom+1})})()"))
             horizontalFit(active,"Local dictionary backup actions");screenshot(active,"12a-local-dictionary-backup")
             click(active,".settings-back");dom(active,"[data-settings-page=root]");row(active,"大模型服务");dom(active,"#pref-model")
             assertTrue("Fresh model and service fields were prefilled",boolean(active,"document.getElementById('pref-model').value===''&&document.getElementById('pref-apiBase').value===''"))

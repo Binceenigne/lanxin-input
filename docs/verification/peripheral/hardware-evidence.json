@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "syntheticInput": true,
+  "realRime": true,
+  "captureType": "native-view-render",
+  "images": [
+    {
+      "file": "hardware-strip.png",
+      "width": 1890,
+      "height": 1050,
+      "style": "strip",
+      "hostPreedit": true,
+      "candidateCount": 7,
+      "neededPreDrawScroll": true,
+      "capturePasses": 1,
+      "selectedGlyphPixels": 837,
+      "ordinaryGlyphPixels": 813
+    },
+    {
+      "file": "hardware-card.png",
+      "width": 1890,
+      "height": 1050,
+      "style": "card",
+      "hostPreedit": false,
+      "candidateCount": 5,
+      "neededPreDrawScroll": true,
+      "capturePasses": 1,
+      "selectedGlyphPixels": 1146,
+      "ordinaryGlyphPixels": 1052
+    }
+  ]
+}

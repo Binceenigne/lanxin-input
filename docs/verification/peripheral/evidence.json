@@ -1,0 +1,82 @@
+{
+  "baseline": "db1b065",
+  "productionSource": "a0fa4a6",
+  "platforms": {
+    "emulator": "Android 15 x86_64, 1080x2400 @420dpi",
+    "phone": "vivo V2509A arm64,1216x2640 @560dpi"
+  },
+  "checks": {
+    "coreJvm": 113,
+    "appJvm": 71,
+    "frontend": 49,
+    "static": 268,
+    "lintErrors": 0,
+    "lintWarnings": 137,
+    "fullAndroidBuild": true,
+    "signatureV2": true,
+    "zipAlignment16KiB": true
+  },
+  "runs": {
+    "full12": {
+      "passed": 291,
+      "failed": 0,
+      "skipped": 16,
+      "seconds": 428.662,
+      "completed": true
+    },
+    "focused14": {
+      "passed": 58,
+      "failed": 0,
+      "skipped": 1,
+      "seconds": 66.626,
+      "completed": true
+    },
+    "phone14": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 58.704,
+      "completed": true
+    },
+    "allapp12": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 189.714,
+      "completed": true
+    },
+    "allapp14": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 259.289,
+      "completed": true
+    },
+    "voice14": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 0.486,
+      "completed": true
+    },
+    "phone16-emulator": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 89.085,
+      "completed": true
+    }
+  },
+  "artifact": {
+    "sha256": "b24a279c0cb6b3f90cd1a02f7e4457311e39bfbb4770789d39ea233ffd67ba46",
+    "sizeBytes": 102735789
+  },
+  "pending": [],
+  "limitations": [
+    "No physical USB/Bluetooth keyboard attached",
+    "No ASR word-error-rate or new model accuracy evaluation",
+    "AI examples are explicit isolated presets; no cloud requests",
+    "No new domestic download throughput or high-refresh-rate proof"
+  ],
+  "validationSequence": "Full suite on 3b16536; final a0fa4a6 only changes 1.8s teaching pace and compact Vue onboarding/dictionary layout, followed by focused regression, complete phone demo and phone/emulator UI replay. Last two changes are test-only navigation/screenshot fixture fixes."
+}
