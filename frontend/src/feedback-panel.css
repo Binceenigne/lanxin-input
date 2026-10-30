@@ -25,7 +25,7 @@
 .feedback-actions { display:flex; align-items:center; gap:11px; border-top:1px solid var(--line); padding:11px 17px; }
 .feedback-actions span { flex:1; font-size:10px; color:var(--muted); line-height:1.5; }
 .feedback-test-button { flex:none; display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:8px 11px; min-height:34px; border:1px solid var(--line); color:var(--accent); background:var(--tint); font-size:11px; font-weight:600; }
-.feedback-test-button:hover { border-color:var(--accent); }
+.feedback-test-button:hover:where(html[data-hover="true"] *) { border-color:var(--accent); }
 .feedback-test-button:active { transform:scale(.96); }
 .feedback-sound-body { padding:11px 14px 13px; }
 .feedback-control-label { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:11px; font-weight:600; margin-bottom:9px; }
@@ -33,7 +33,7 @@
 .feedback-sounds { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
 .feedback-sound-card { position:relative; display:flex; flex-direction:column; justify-content:center; align-items:center; min-height:95px; gap:4px; padding:8px 3px; border:1px solid var(--line); background:var(--bg); text-align:center; overflow:hidden; }
 .feedback-sound-card.selected { border-color:var(--accent); background:var(--tint); box-shadow: inset 0 -2px var(--accent); }
-.feedback-sound-card:hover { border-color:var(--accent); }
+.feedback-sound-card:hover:where(html[data-hover="true"] *) { border-color:var(--accent); }
 .feedback-sound-card strong { font-size:11px; font-weight:600; }
 .feedback-sound-card small { color:var(--muted); font-size:9px; }
 .feedback-sound-graph { height:25px; display:flex; align-items:center; gap:3px; }
@@ -52,7 +52,7 @@
 .feedback-custom-info small { color:var(--muted); font-size:9px; line-height:1.5; }
 .feedback-custom-actions { display:flex; flex:none; gap:3px; }
 .feedback-mini-button { display:flex; align-items:center; justify-content:center; gap:3px; min-height:30px; padding:4px 8px; color:var(--accent); font-size:10px; border:1px solid var(--line); }
-.feedback-mini-button:hover,.feedback-mini-button[aria-pressed="true"] { background:var(--tint); border-color:var(--accent); }
+.feedback-mini-button:hover:where(html[data-hover="true"] *),.feedback-mini-button[aria-pressed="true"] { background:var(--tint); border-color:var(--accent); }
 .feedback-volume-row { display:flex; align-items:flex-end; gap:13px; }
 .feedback-volume-row .range-field { flex:1; min-width:0; padding-top:13px; }
 .feedback-volume-row .feedback-test-button { margin-bottom:24px; }

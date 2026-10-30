@@ -1,22 +1,22 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { state, send, native, speechReady, handwritingReady } from '../state'
+import { allResourcesReady, native, send, state } from '../state'
 import UiIcon from './UiIcon.vue'
-import Control from './SettingControl.vue'
 defineProps<{onboarding?:boolean}>()
 const resources=computed(()=>state.value?.resources)
-const tasks=computed(()=>resources.value?.tasks??[])
-const progress=computed(()=>resources.value?.phase==='ink'?-1:resources.value?.percent??-1)
-function formatBytes(value:number){return value>0?`${(value/1024/1024).toFixed(1)} MB`:''}
-function statusLabel(value:string){return ({queued:'等待前序资源',downloading:'正在下载',waiting_wifi:'等待 Wi-Fi',paused:'已暂停',verifying:'正在校验',preparing:'正在部署',missing:'待下载'} as Record<string,string>)[value]??value}
+const progress=computed(()=>allResourcesReady.value?100:resources.value?.percent??-1)
+const waitingForInk=computed(()=>resources.value?.phase==='ink')
+const label=computed(()=>allResourcesReady.value?'全部准备完成':!native.value?'等待本机连接':resources.value?.phase==='error'?'准备遇到问题':waitingForInk.value?'等待手写模型安装确认':resources.value?.running?'正在下载与校验':resources.value?.consented?'下载已暂停':'等待下载许可')
 </script>
 <template>
-  <div class="resource-dashboard card">
-    <div class="settings-model-title"><div class="settings-symbol"><UiIcon name="download" :size="26"/></div><div><h2>把能力，留在本机</h2><p>词库优先，其余模型继续后台准备</p></div><span class="tag">{{ !native?'未连接':resources?.phase==='ready'?'全部就绪':resources?.phase==='waiting_wifi'?'等待 Wi-Fi':resources?.running?'准备中':resources?.consented?'已暂停':'等待下载许可' }}</span></div>
-    <div class="settings-progress-label"><span>{{ resources?.current || (resources?.rime?'基础输入已可使用':'先准备中文词库') }}</span><strong>{{ progress>=0?`${Math.round(progress)}%`:'等待实际进度' }}</strong></div><div class="settings-progress" role="progressbar" :aria-valuenow="progress>=0?progress:undefined" aria-valuemin="0" aria-valuemax="100" aria-label="本机资源下载进度"><span v-if="progress>=0" :style="{transform:`scaleX(${progress/100})`}"></span><span v-else-if="resources?.running" class="indeterminate"></span></div>
-    <div class="resource-task-list"><article v-for="task in tasks" :key="task.id" class="resource-task" :class="{ready:task.ready}"><UiIcon :name="task.ready?'check-circle':task.id.includes('speech')?'mic':task.id.includes('ink')?'pen':'cpu'" :size="22"/><div><h3>{{ task.title }}</h3><p>{{ task.ready?'已校验并就绪':task.error||statusLabel(task.state) }}</p><small v-if="task.source">来源 · {{ task.source }}</small><p v-if="task.bytesTotal>0" class="resource-bytes">{{ formatBytes(task.bytesDownloaded) }} / {{ formatBytes(task.bytesTotal) }}</p></div><strong>{{ task.ready?'就绪':task.percent>=0?`${Math.round(task.percent)}%`:task.indeterminate?'等待引擎回调':'' }}</strong></article><article v-if="!tasks.length" class="resource-task"><UiIcon name="cpu" :size="22"/><p>{{ native?'正在读取本机校验状态…':'在 Android 应用中读取真实资源状态。' }}</p></article></div>
-    <p v-if="resources?.error" class="resource-error" role="alert">{{ resources.error }}</p><div class="inline-actions"><button v-if="resources?.running || resources?.phase==='waiting_wifi'" class="button secondary" :disabled="!native" @click="send('pauseResources')"><UiIcon name="pause" :size="17"/>暂停下载</button><button v-else-if="resources?.phase!=='ready'" class="button primary" :disabled="!native" @click="send('prepare')"><UiIcon name="download" :size="17"/>{{ resources?.consented?'继续 / 重试下载':'同意并开始下载' }}</button></div><p v-if="resources?.pauseNotice" class="settings-footnote">{{ resources.pauseNotice }}</p><p class="settings-footnote">下载许可仅用于本机资源，独立于云端 AI。锁定文件均校验 SHA-256；不提供进度的手写引擎显示实际等待状态。词库就绪后可继续使用，语音与手写准备好后自动可用。</p>
-  </div>
-  <div class="card settings-list"><Control name="downloadWifi" label="仅通过 Wi-Fi 自动下载" :disabled="!!state?.inkDownloading.length" :detail="state?.inkDownloading.length ? '手写模型下载中，SDK 条件无法中途修改；完成后可更改。' : '遵守系统网络状态；切换后 HTTP 下载将保留断点并按新网络条件继续。'"/><div class="setting-row"><div class="row-copy"><strong>离线语音</strong><p>{{ speechReady?'模型已就绪，可从真实键盘使用':'准备完成后自动启用' }}</p></div><span class="tag">{{ speechReady?'就绪':'等待模型' }}</span></div><div class="setting-row"><div class="row-copy"><strong>中文手写</strong><p>{{ handwritingReady?'语言包已就绪，可从真实键盘使用':'下载完成后自动启用' }}</p></div><span class="tag">{{ handwritingReady?'就绪':'等待语言包' }}</span></div></div>
-  <div class="section-heading"><h2>手写语言包</h2></div><div class="card settings-list"><div v-for="[language,label] in [['zh-Hans','中文手写'],['en-US','英文手写']]" :key="language" class="resource-ink-row"><div><strong>{{ label }}</strong><p>{{ state?.ink[language]?'已下载，可在本机识别':state?.inkDownloading.includes(language)?'等待 SDK 下载与安装回调':state?.inkErrors[language]||'尚未就绪' }}</p></div><button v-if="!state?.ink[language]" class="button secondary" :disabled="!native || state?.inkDownloading.includes(language) || !resources?.consented" @click="send('downloadInk',{language})">{{ state?.inkDownloading.includes(language)?'准备中':'下载' }}</button><UiIcon v-else name="check" :size="18"/></div></div>
+ <section class="resource-dashboard card resource-bundle">
+  <div class="resource-bundle-heading"><span class="settings-symbol"><UiIcon :name="allResourcesReady?'check-circle':'download'" :size="27"/></span><h2>一次下载，全部就绪</h2></div>
+  <div class="resource-total"><span>{{ label }}</span><strong>{{ progress>=0?`${Math.round(progress)}%`:'等待实际进度' }}</strong></div>
+  <div class="settings-progress" role="progressbar" :aria-valuenow="progress>=0?progress:undefined" aria-valuemin="0" aria-valuemax="100" aria-label="全部本机资源总进度"><span v-if="progress>=0" :style="{transform:`scaleX(${progress/100})`}"></span><span v-else-if="resources?.running" class="indeterminate"></span></div>
+  <div class="inline-actions"><button v-if="!allResourcesReady" class="button primary" :disabled="!native" @click="send(resources?.running?'pauseResources':'prepare')"><UiIcon :name="resources?.running?'pause':'download'" :size="17"/>{{ resources?.running?'暂停全部下载':resources?.consented?'继续 / 重试全部下载':'同意并下载全部模型' }}</button><span v-else class="resource-ready"><UiIcon name="check" :size="18"/>全部模型已校验就绪</span></div>
+  <p v-if="waitingForInk" class="resource-sdk-note">手写服务不提供字节进度，确认就绪后总进度才会到 100%。</p>
+  <p v-if="resources?.error" class="resource-error" role="alert">{{ resources.error }}</p>
+  <p class="settings-footnote">可后台下载，全部就绪后完成首次设置。</p>
+  <p v-if="resources?.pauseNotice" class="settings-footnote">{{ resources.pauseNotice }}</p>
+ </section>
 </template>

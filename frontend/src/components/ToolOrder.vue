@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { GripVertical, ChevronUp, ChevronDown, X, Plus, Lock } from '@lucide/vue'
 import { native, prefs, setPref, state } from '../state'
 import { maxToolbarMiddle, normalizeToolbar } from '../toolbar'
+import BaseModal from './BaseModal.vue'
 const props = defineProps<{ name: string; label: string }>()
 const fallback = { menu: '更多', clipboard: '剪贴板', emoji: '表情', edit: '文字编辑', voice: '语音', hide: '收起', layout: '输入方式', ink: '手写', ai: 'AI 助手', ai_mode: 'AI 输入', settings: '设置', theme: '主题', private: '私密', ime: '系统输入法', left: '光标左', right: '光标右', phrases: '常用语', resize: '键盘调节', haptics: '音效与振动', toolbar: '定制工具栏', bottom_adjust: '底栏调节', night: '夜间模式' }
 const actions = computed<Record<string, string>>(() => state.value?.actions ?? fallback)
@@ -13,6 +14,7 @@ const dragging = ref('')
 const draggingIndex = ref(-1)
 const original = ref<string[]>([])
 const fromAvailable = ref(false)
+const pendingItems=ref<string[]|null>(null)
 let dragPointer = -1
 let startX = 0, startY = 0, moved = false, suppressAddClick = false
 watch(() => prefs[props.name], value => {
@@ -21,7 +23,15 @@ watch(() => prefs[props.name], value => {
     : String(value).split(',').filter(id => actions.value[id]).slice(0, 6)
 }, { immediate: true })
 const remaining = computed(() => Object.entries(actions.value).filter(([id]) => !fixedEnds.value || ((!items.value.includes(id) || (fromAvailable.value && dragging.value === id)) && id !== 'menu' && id !== 'hide')))
-function save() { setPref(props.name, (fixedEnds.value ? ['menu', ...items.value, 'hide'] : items.value).join(',')) }
+function save() {
+ const next=(fixedEnds.value?['menu',...items.value,'hide']:items.value).join(',')
+ if(next===prefs[props.name])return
+ if(!fixedEnds.value&&items.value.length>2&&prefs.spaceTouchpad&&prefs.touchpadLocation==='bottom'){
+  pendingItems.value=[...items.value];items.value=String(prefs[props.name]).split(',').filter(Boolean);return
+ }
+ setPref(props.name,next)
+}
+function allowCenterTools(){if(!pendingItems.value)return;items.value=pendingItems.value;pendingItems.value=null;setPref(props.name,items.value.join(','),true)}
 function add(id: string) {
   if (suppressAddClick) return
   if (!native.value || !actions.value[id] || (fixedEnds.value && items.value.includes(id)) || items.value.length >= limit.value || (fixedEnds.value && (id === 'menu' || id === 'hide'))) return
@@ -96,15 +106,16 @@ onBeforeUnmount(cancelDrag)
       <button class="icon-button" :disabled="!native || index === items.length - 1" :aria-label="`下移${actions[id]}`" @click="move(index, 1)"><ChevronDown/></button>
       <button class="icon-button" :disabled="!native || (!fixedEnds && items.length === 1)" :aria-label="`移除${actions[id]}`" @click="remove(index)"><X/></button>
     </div>
-    <p v-if="items.length === 0" class="empty-middle">可从下方拖入或点按添加工具</p>
+    <p v-if="items.length === 0" class="empty-middle">可从下方点按添加工具</p>
     <div v-if="fixedEnds" class="order-row fixed-tool" role="listitem"><Lock aria-hidden="true"/><span class="order-label">{{ actions.hide }}</span><span>固定右侧</span></div>
   </div>
   <p class="footnote compact-note">{{ fixedEnds ? '中间' : '' }} {{ items.length }} / {{ limit }} 项 · 拖动把手排序，也可使用上下按钮。{{ fixedEnds ? '更多与收起固定在两端。' : '底部允许重复添加同一功能，全部工具仍只列一项。' }}</p>
   <div class="available-tools" :aria-label="`可加入${label}的工具`">
-    <button v-for="[id, title] of remaining" :key="id" class="available-tool" :disabled="!native || items.length >= limit" :aria-label="`添加${title}，也可拖入上方列表`" @pointerdown="start($event, id, true)" @click="add(id)"><Plus aria-hidden="true"/>{{ title }}</button>
+    <button v-for="[id, title] of remaining" :key="id" class="available-tool" :disabled="!native || items.length >= limit" :aria-label="`添加${title}`" @click="add(id)"><Plus aria-hidden="true"/>{{ title }}</button>
   </div>
+  <BaseModal :open="!!pendingItems" title="添加中间工具并关闭底栏触摸板？" @close="pendingItems=null"><p>中间工具与底栏触摸板使用同一片区域。继续会关闭光标触摸板，并保存你刚刚选择的工具排列。可以之后在触摸板设置中重新选择位置。</p><template #footer><button class="button secondary" @click="pendingItems=null">取消</button><button class="button primary" :disabled="!native" @click="allowCenterTools">关闭触摸板并添加</button></template></BaseModal>
 </template>
 
 <style scoped>
-.fixed-tool{padding-inline:18px;gap:14px;color:var(--muted)}.fixed-tool>svg{width:16px;height:16px}.fixed-tool>span:last-child{font-size:10px}.empty-middle{padding:20px 18px;font-size:12px;color:var(--muted);text-align:center}.available-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 18px 18px}.available-tool{display:flex;align-items:center;justify-content:center;gap:5px;min-height:42px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:11px;touch-action:none}.available-tool>svg{width:13px;height:13px;flex-shrink:0}.available-tool:not(:disabled):hover{border-color:var(--accent);color:var(--accent)}
+.fixed-tool{padding-inline:18px;gap:14px;color:var(--muted)}.fixed-tool>svg{width:16px;height:16px}.fixed-tool>span:last-child{font-size:10px}.empty-middle{padding:20px 18px;font-size:12px;color:var(--muted);text-align:center}.available-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 18px 18px}.available-tool{display:flex;align-items:center;justify-content:center;gap:5px;min-height:42px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:11px;touch-action:pan-y}.available-tool>svg{width:13px;height:13px;flex-shrink:0}.available-tool:not(:disabled):hover:where(html[data-hover="true"] *){border-color:var(--accent);color:var(--accent)}
 </style>

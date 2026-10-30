@@ -59,7 +59,7 @@ export function wakeRules(value: unknown): WakeRule[] {
     return JSON.parse(serializeWakeRules(rules)) as WakeRule[]
   } catch { return defaultWakeRules.map(rule => ({ ...rule })) }
 }
-export const aiFeatureOptions = [['ghost', '灰色补全'], ['inline', '短语预测'], ['spell', '拼写联想'], ['write', '写作'], ['reply', '回复'], ['proofread', '润色'], ['translate', '翻译'], ['wake', '关键词唤醒'], ['keywords', '领域关键词']] as const
+export const aiFeatureOptions = [['ghost', '输入补全'], ['inline', '智能联想'], ['spell', '拼写建议'], ['write', '写作'], ['reply', '回复'], ['proofread', '润色'], ['translate', '翻译'], ['wake', '关键词唤醒'], ['keywords', '领域关键词']] as const
 export function validKeywords(value: string): boolean {
   return value.length <= 512 && !/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/u.test(value)
 }

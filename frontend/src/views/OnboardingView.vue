@@ -1,42 +1,118 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import orchid from '../brand.svg'
-import { state as ui, navigate } from '../workspace'
-import { basicInputReady, native, prefs, send, state } from '../state'
+import { state as ui, navigate, closeActiveModal } from '../workspace'
+import { allResourcesReady, native, prefs, send, state } from '../state'
+import { adjacentSetupPage, chapterFor, onboardingCanFinish, setupPages, type SetupPage } from '../onboarding'
 import UiIcon from '../components/UiIcon.vue'
 import BaseModal from '../components/BaseModal.vue'
 import ResourceOverview from '../components/ResourceOverview.vue'
 import ThemePicker from '../components/ThemePicker.vue'
-import AiSettings from '../components/AiSettings.vue'
+import TexturePicker from '../components/TexturePicker.vue'
+import FeedbackPanel from '../components/FeedbackPanel.vue'
+import FeatureTour from '../components/FeatureTour.vue'
+import TouchpadSettings from '../components/TouchpadSettings.vue'
 import Control from '../components/SettingControl.vue'
+import HelpTip from '../components/HelpTip.vue'
 import '../onboarding.css'
-const phase=ref('intro'),privacyOpen=ref(false),consent=ref(false),furthest=ref(ui.onboardingStep)
-const steps=['初见蓝心','启用输入法','连接 AI','选择配色']
-const chapter=computed(()=>[
- phase.value==='intro'?['让表达，','自然发生。','落笔有意，字字知心。遇见更懂你的蓝心。']:['一点准备，','更多可能。','词库优先准备，其余模型在后台继续。'],
- ['从此，','指尖有蓝心。','先启用，再选择。两步，让蓝心来到指尖。'],
- ['懂你的话，','也懂你的想法。','云端 AI 默认关闭，可以稍后配置。'],
- ['把喜欢的颜色，','留在指尖。','四浅四深，都有你的风格。'],
-][ui.onboardingStep])
-function go(index:number){ui.onboardingStep=index;furthest.value=Math.max(furthest.value,index)}
-function next(){
- if(ui.onboardingStep===0){if(phase.value==='intro')privacyOpen.value=true;else{send('prepare');go(1)};return}
- if(ui.onboardingStep===1){if(!state.value?.enabled){send('enable');return}if(!state.value?.selected){send('select');return}}
- if(ui.onboardingStep<3){go(ui.onboardingStep+1);return}
- if(state.value?.onboarded){ui.onboardingOpen=false;navigate('home')}else send('finishOnboarding')
+const page=ref<SetupPage>(ui.onboardingStep===1?'activate':'welcome'),direction=ref('forward'),privacyOpen=ref(false),consent=ref(false),apiKey=ref(''),apiBase=ref(String(prefs.apiBase)),showKey=ref(false),testRevision=ref(-1),tested=ref(false),testRequested=ref(false)
+const largeScreen=computed(()=>state.value?.largeScreen??window.matchMedia('(min-width: 840px)').matches)
+const chapter=computed(()=>chapterFor(page.value)),hero=computed(()=>['welcome','activate','ai-intro','appearance-intro'].includes(page.value))
+const chapters=['初见蓝心','启用输入法','连接 AI','你的键盘'],chaptersStart:SetupPage[]=['welcome','activate','ai-intro','appearance-intro'],furthest=ref(ui.onboardingStep)
+const copy:Record<SetupPage,[string,string,string,string,string,string]>={
+ welcome:['A LITTLE UNDERSTANDING.','让表达，','自然发生。','一字一句，皆是心意。遇见属于你的蓝心。','认识蓝心','flower'],
+ resources:['01 / KEEP IT LOCAL','先把能力','留在本机。','一次准备全部词库、语音与中英手写模型。','下一步','download'],
+ activate:['02 / AT YOUR FINGERTIPS','从此，','指尖有蓝心。','接下来，启用蓝心，再把它选为当前输入法。','开始启用','keyboard'],
+ enable:['ANDROID / ENABLE','启用','蓝心输入法','将蓝心添加到 Android 可用输入法列表。','前往系统启用','keyboard'],
+ select:['ANDROID / SELECT','把键盘','切换到蓝心','在系统输入法选择器中选择蓝心。返回后会自动继续。','选择蓝心输入法','hand'],
+ 'ai-intro':['03 / A LITTLE MORE POSSIBILITY','懂你的话，','也懂你的想法。','云端 AI 由你选择。先连接服务，再了解每项能力。','了解 AI 选项','sparkles'],
+ 'api-question':['AI / YOUR CHOICE','你有可用的','API Key 吗？','API Key 是模型服务商提供的密钥。现在没有，也可以先使用完整的本机输入。','我有，开始配置','key'],
+ 'api-config':['AI / CONNECT','连接你的','模型服务','加密保存后，发送一条固定测试句验证连接。','连接成功，下一步','globe'],
+ 'ai-enable':['AI / PERMISSION','接下来，','由你开启 AI','连接测试已完成。总授权和每个应用的许可仍由你掌握。','了解具体功能','shield'],
+ completion:['AI / COMPLETION','顺着思路，','输入补全。','已有文字后的续写建议，可以采用、刷新或舍弃。','下一项：拼写建议','pen'],
+ spelling:['AI / SPELLING','停顿一下，','看看拼写建议。','拼音与手写的云端建议，和本地候选各有自己的位置。','下一项：智能联想','sparkles'],
+ prediction:['AI / PREDICTION','写完这句，','接住下一句。','文字真正上屏后，智能联想可以给出下一小段表达。','认识 AI 键','text'],
+ assistant:['AI / THE AI KEY','主动叫出，','你的 AI 助手。','从键盘 AI 键进入回复、写作、润色与翻译。','了解截图选项','wand'],
+ accessibility:['AI / OPTIONAL CAPTURE','主动截图，','少一步确认。','可选开启无障碍截图；也可以保留 Android 的逐次确认。','继续外观设置','scan'],
+ 'appearance-intro':['04 / MAKE IT YOURS','把喜欢，','留在指尖。','用真实键盘，一步步找到顺手的尺寸、反馈、质感与配色。','开始调整','palette'],
+ size:['APPEARANCE / SIZE','先找到，','顺手的尺度。','下面显示的是蓝心真实键盘。拖动调节层里的边缘即可改变大小。','下一步：底栏','resize'],
+ bottom:['APPEARANCE / BOTTOM BAR','给拇指，','刚好的距离。','调整底栏高度、图标与底部留白。','下一步：按键与触摸板','sliders'],
+ keys:['APPEARANCE / KEYS','按键与光标，','都要顺手。','调整键帽比例，选择触摸板的位置。','下一步','hand'],
+ layout:['APPEARANCE / LARGE SCREEN','大一些，','也更好触达。','针对平板和大屏，选择适合持握方式的排列。','下一步：反馈','keyboard'],
+ feedback:['APPEARANCE / FEEDBACK','每一次按下，','都有回应。','声音、振动与动态效果，按你的习惯调整。','下一步：质感','hand'],
+ textures:['APPEARANCE / TEXTURE','四种质感，','各有表达。','选择后，直接看真实键盘的变化。','下一步：配色','fingerprint'],
+ colors:['APPEARANCE / COLOR','选一抹颜色，','留一份心意。','浅色与深色各四套，也可以随系统明暗自动切换。','完成外观设置','palette'],
+ complete:['READY / LANXIN','一切就绪，','开始表达。','你的偏好已保存在本机，之后随时可以在设置中调整。','开始使用蓝心','check-circle'],
 }
-const label=computed(()=>ui.onboardingStep===0?(phase.value==='intro'?'开启新的输入体验':'同意下载并继续'):ui.onboardingStep===1?(!state.value?.enabled?'前往启用':!state.value?.selected?'选择蓝心输入法':'下一步'):ui.onboardingStep===2?'继续，稍后也可设置 AI':'开始使用蓝心')
+const info=computed(()=>copy[page.value]),appearance=computed(()=>chapter.value===3&&!hero.value&&page.value!=='complete'),tourKind=computed(()=>['completion','spelling','prediction','assistant'].includes(page.value)?page.value:'')
+const canFinish=computed(()=>onboardingCanFinish(allResourcesReady.value,!!state.value?.enabled,!!state.value?.selected))
+const nextDisabled=computed(()=>!native.value||(page.value==='api-config'&&!tested.value)||(page.value==='resources'&&!state.value?.resources.consented&&!allResourcesReady.value)||(page.value==='complete'&&!canFinish.value))
+const stage=ref<HTMLElement|null>(null)
+let apiAdvance:ReturnType<typeof setTimeout>|undefined
+let handledTestRevision=-1
+function cancelApiAdvance(){clearTimeout(apiAdvance);apiAdvance=undefined}
+function go(value:SetupPage){if(value===page.value)return;cancelApiAdvance();direction.value=setupPages.indexOf(value)<setupPages.indexOf(page.value)?'back':'forward';page.value=value;ui.onboardingStep=chapterFor(value);furthest.value=Math.max(furthest.value,chapterFor(value));if(stage.value)stage.value.scrollTop=0}
+function next(){
+ if(page.value==='welcome'){privacyOpen.value=true;return}
+ if(page.value==='enable'&&!state.value?.enabled){send('enable');return}
+ if(page.value==='select'&&!state.value?.selected){send('select');return}
+ if(page.value==='complete'){if(state.value?.onboarded){ui.onboardingOpen=false;navigate('home');ui.completionReveal++}else send('finishOnboarding');return}
+ go(adjacentSetupPage(page.value,1,largeScreen.value))
+}
+function back(){if(closeActiveModal())return;if(page.value==='welcome'){if(state.value?.onboarded)ui.onboardingOpen=false;else send('close');return}go(adjacentSetupPage(page.value,-1,largeScreen.value))}
+function agree(){privacyOpen.value=false;go('resources')}
+function testApi(){cancelApiAdvance();testRevision.value=state.value?.apiTest?.revision??-1;tested.value=false;testRequested.value=true;if(send('saveAndTestApi',{key:apiKey.value,base:apiBase.value})){apiKey.value='';showKey.value=false}}
+let touchY=0,touchX=0
+function swipeStart(event:TouchEvent){const touch=event.changedTouches[0];if(touch){touchY=touch.clientY;touchX=touch.clientX}}
+function swipeEnd(event:TouchEvent){if(!hero.value)return;const touch=event.changedTouches[0];if(!touch)return;const y=touch.clientY-touchY,x=touch.clientX-touchX;if(Math.abs(y)>64&&Math.abs(y)>Math.abs(x)*1.5){if(y<0)next();else back()}}
+watch(()=>state.value?.enabled,value=>{if(value&&page.value==='enable')go('select')})
+watch(()=>state.value?.selected,value=>{if(value&&page.value==='select')go('ai-intro')})
+watch(()=>state.value?.apiTest,test=>{
+ if(apiAdvance&&(!test||test.revision!==handledTestRevision||test.busy||!test.success))cancelApiAdvance()
+ if(!testRequested.value||!test||test.revision<=testRevision.value||test.busy)return
+ tested.value=test.success
+ if(!test.success||test.revision===handledTestRevision)return
+ handledTestRevision=test.revision
+ if(page.value!=='api-config')return
+ const revision=test.revision
+ apiAdvance=setTimeout(()=>{apiAdvance=undefined;const current=state.value?.apiTest;if(page.value==='api-config'&&testRequested.value&&current?.revision===revision&&current.success&&!current.busy)go('ai-enable')},650)
+},{deep:true})
+watch(apiBase,()=>{cancelApiAdvance();tested.value=false;testRequested.value=false})
+watch(apiKey,value=>{if(value.trim()){cancelApiAdvance();tested.value=false;testRequested.value=false}})
+watch(appearance,enabled=>{if(native.value)send('appearancePreview',{enabled})})
+const previousBack=window.onNativeBack
+onMounted(()=>{window.onNativeBack=back})
+onBeforeUnmount(()=>{cancelApiAdvance();if(window.onNativeBack===back)window.onNativeBack=previousBack;if(appearance.value&&native.value)send('appearancePreview',{enabled:false})})
 </script>
 <template>
-  <div class="onboarding onboarding-flow"><header class="ob-header ob-frame"><button class="brand" @click="go(0);phase='intro'"><img :src="orchid" alt="蓝心兰花图标"><span>蓝心<span class="brand-sub">LANXIN</span></span></button><button v-if="state?.onboarded || !native" class="icon-button" aria-label="关闭引导" @click="ui.onboardingOpen=false"><UiIcon name="x"/></button></header>
-  <nav class="ob-progress ob-frame" aria-label="引导步骤"><button v-for="(step,i) in steps" :key="step" class="ob-step" :class="{active:ui.onboardingStep===i,completed:ui.onboardingStep>i}" :disabled="i>furthest" :aria-current="ui.onboardingStep===i?'step':undefined" @click="go(i)"><span class="ob-step-number"><UiIcon v-if="i<ui.onboardingStep" name="check" :size="13"/><template v-else>0{{ i+1 }}</template></span><span class="ob-step-label">{{ step }}</span><span class="ob-step-rule"></span></button></nav>
-  <div class="ob-title-band ob-frame"><span class="ob-eyebrow">{{ ['A LITTLE UNDERSTANDING. A LOT OF POSSIBILITY.','01 / MAKE IT YOURS','02 / A LITTLE MORE POSSIBILITY','03 / YOUR OWN SHADE'][ui.onboardingStep] }}</span><h1 class="ob-title"><span>{{ chapter[0] }}</span><span class="ob-title-accent">{{ chapter[1] }}</span></h1><p class="ob-description">{{ chapter[2] }}</p></div><nav class="ob-node-nav ob-frame"><span class="ob-section-caption"><UiIcon :name="ui.onboardingStep===3?'palette':ui.onboardingStep===1?'keyboard':'shield'" :size="15"/>{{ steps[ui.onboardingStep] }}</span><span class="ob-node-nav-line"></span><span class="ob-page-count">0{{ ui.onboardingStep+1 }} / 04</span></nav>
-  <main id="main-content" class="ob-scroll ob-frame" tabindex="-1"><section v-if="ui.onboardingStep===0&&phase==='intro'" class="ob-page ob-welcome"><div class="ob-art"><span class="ob-art-number">LANXIN / 01</span><span class="ob-art-caption">为每一种表达，留一方天地。</span><span class="ob-art-word" aria-hidden="true">心</span><span class="ob-art-orbit"></span><img :src="orchid" class="ob-orchid" alt="蓝色手势捧着兰花"><div class="ob-art-bottom"><span>THE ART OF EXPRESSION</span><span>蓝心输入法</span></div></div><div class="ob-capabilities"><span><UiIcon name="keyboard" :size="17"/>自在输入</span><span><UiIcon name="sparkles" :size="17"/>恰到好处的 AI</span><span><UiIcon name="shield" :size="17"/>由你掌握</span></div></section>
-  <section v-else-if="ui.onboardingStep===0" class="ob-page ob-download-page"><ResourceOverview onboarding/></section>
-  <section v-else-if="ui.onboardingStep===1" class="ob-page ob-nodes-page"><article class="ob-system-card" :class="{done:state?.enabled}"><div class="ob-card-topline"><span class="ob-card-ordinal">01 / ENABLE</span><span v-if="state?.enabled" class="tag">已启用</span></div><div class="ob-system-heading"><span class="ob-system-icon"><UiIcon name="keyboard" :size="38"/></span><div><h2>启用蓝心输入法</h2><p>将蓝心添加到系统的可用输入法列表。</p></div></div><button class="button secondary" :disabled="!native" @click="send('enable')">{{ state?.enabled?'查看系统设置':'前往启用' }}<UiIcon name="arrow-up-right" :size="17"/></button></article><article class="ob-system-card" :class="{done:state?.selected}"><div class="ob-card-topline"><span class="ob-card-ordinal">02 / SELECT</span><span v-if="state?.selected" class="tag">已选择</span></div><div class="ob-system-heading"><span class="ob-system-icon"><UiIcon name="hand" :size="38"/></span><div><h2>选择蓝心输入法</h2><p>把当前使用的输入法切换为蓝心。</p></div></div><button class="button secondary" :disabled="!native || !state?.enabled" @click="send('select')">{{ state?.selected?'查看选择状态':'切换输入法' }}<UiIcon name="arrow-up-right" :size="17"/></button></article><p class="ob-node-note"><UiIcon name="shield" :size="16"/>状态来自 Android；启用输入法不会自动开启云端 AI。</p></section>
-  <section v-else-if="ui.onboardingStep===2" class="ob-page"><div class="notice"><UiIcon name="shield" :size="19"/><p>AI 是可选项。配置密钥不会自动授予网络或应用权限；可直接继续下一步。</p></div><div class="native-ai-settings" data-ai-scope="service"><AiSettings feature="service"/></div><div class="card settings-list"><Control name="aiProofread" label="拼写联想" detail="拼音与手写停顿后提供可点选建议。"/><Control name="aiInline" label="短语预测" detail="只在真正上屏后给出下一小段建议。"/><Control name="aiInputMode" label="灰色补全" detail="输入框中预览，按所选预览方式采用。"/></div><div class="card settings-list"><Control name="aiKeywords" label="全局领域关键词（可选）" kind="area" :max-length="512" placeholder="专业领域、产品名、常用术语" detail="填写本身不会联网。"/></div></section>
-  <section v-else class="ob-page"><ThemePicker/><div class="card settings-list"><Control name="colorMode" label="明暗切换" kind="choice" :options="[['custom','固定所选配色'],['system','跟随系统']]"/></div><p v-if="!basicInputReady" class="notice">词库还在准备，请等待真实校验完成后开始使用。其他模型可继续后台下载。</p></section></main>
-  <footer class="ob-footer ob-frame"><button v-if="ui.onboardingStep>0 || phase!=='intro'" class="button secondary" @click="ui.onboardingStep>0?go(ui.onboardingStep-1):phase='intro'"><UiIcon name="arrow-left" :size="17"/>上一步</button><span class="ob-footer-note">默认离线 · 云端按需授权</span><button class="button primary" :disabled="!native || (ui.onboardingStep===3&&(!basicInputReady || !state?.selected || !state?.enabled))" @click="next">{{ label }}<UiIcon name="arrow-right" :size="17"/></button></footer>
-  <BaseModal :open="privacyOpen" title="先了解，再开始。" @close="privacyOpen=false"><p>基础输入在本机进行。下载需要连接已注明来源的词库和模型服务，锁定文件会校验 SHA-256。模型保存在应用私有目录，下载中可继续设置。</p><p>云端 AI 默认关闭，仍需你单独授权应用。密码、验证码、私密和禁止学习字段不发送；没有输入、按键或音频日志。</p><label class="privacy-consent"><input v-model="consent" type="checkbox">我已了解本机资源下载与隐私边界</label><template #footer><button class="button primary" :disabled="!consent" @click="privacyOpen=false;phase='download'">同意并继续<UiIcon name="arrow-right" :size="17"/></button></template></BaseModal>
-  </div>
+ <div class="setup-flow" :class="{'setup-has-preview':appearance,'setup-is-hero':hero}" :data-setup-page="page">
+  <header class="setup-header"><button class="brand" aria-label="返回引导首页" @click="go('welcome')"><img :src="orchid" alt=""><span>蓝心<span class="brand-sub">LANXIN INPUT</span></span></button><span class="setup-section-index">0{{ chapter+1 }} / 04</span><button v-if="state?.onboarded||!native" class="icon-button" aria-label="关闭引导" @click="ui.onboardingOpen=false"><UiIcon name="x" :size="19"/></button></header>
+  <nav class="setup-chapters" aria-label="引导章节"><button v-for="(label,index) in chapters" :key="label" :class="{active:chapter===index,complete:chapter>index}" :disabled="index>furthest" :aria-current="chapter===index?'step':undefined" @click="go(chaptersStart[index]!)"><span>{{ label }}</span><i></i></button></nav>
+  <main id="main-content" ref="stage" class="setup-stage" @touchstart.passive="swipeStart" @touchend.passive="swipeEnd"><Transition :name="direction==='back'?'setup-back':'setup-next'">
+   <section :key="page" class="setup-page" :class="{'setup-hero':hero}">
+    <header class="setup-title"><span class="eyebrow">{{ info[0] }}</span><h1><span>{{ info[1] }}</span><span>{{ info[2] }}</span></h1><p>{{ info[3] }}</p><button v-if="hero" class="setup-hero-cta" :disabled="!native" @click="next">{{ info[4] }}<UiIcon name="arrow-right" :size="17"/></button></header>
+    <div v-if="hero" class="setup-hero-art" :class="`setup-art-${chapter}`" aria-hidden="true"><span class="setup-art-word">{{ ['心','字','想','色'][chapter] }}</span><img :src="orchid" alt=""><span class="setup-art-rule"></span><UiIcon :name="info[5]" :size="35" weight="thin"/></div>
+    <p v-if="hero" class="setup-swipe-hint"><span></span>向上轻扫，继续这一章<UiIcon name="chevron-down" :size="15"/></p>
+    <div v-else class="setup-content">
+     <ResourceOverview v-if="page==='resources'" onboarding/>
+     <div v-else-if="page==='enable'||page==='select'" class="setup-system"><span class="setup-system-icon"><UiIcon :name="info[5]" :size="42"/></span><span class="tag">{{ page==='enable'?(state?.enabled?'已启用':'等待系统确认'):(state?.selected?'已选择':'等待系统确认') }}</span><p>设置状态直接读取 Android。完成后返回蓝心，这一步会自动向前。</p><button class="button primary" :disabled="!native" @click="next">{{ info[4] }}<UiIcon name="arrow-up-right" :size="17"/></button><p class="footnote">启用输入法不会自动开启云端 AI。</p></div>
+     <div v-else-if="page==='api-question'" class="setup-api-question"><button class="setup-choice" :disabled="!native" @click="go('api-config')"><UiIcon name="key" :size="26"/><span><strong>我有 API Key</strong><small>配置服务地址，保存并测试连接</small></span><UiIcon name="arrow-right" :size="18"/></button><button class="setup-choice" :disabled="!native" @click="go('appearance-intro')"><UiIcon name="keyboard" :size="26"/><span><strong>暂时没有，稍后设置</strong><small>先体验本机输入、语音与手写</small></span><UiIcon name="arrow-right" :size="18"/></button><p class="footnote">之后可在「设置 → 大模型服务」完成配置。</p></div>
+     <template v-else-if="page==='api-config'"><div class="card setup-api-form"><label for="setup-api-base">HTTPS 服务地址<HelpTip title="HTTPS 服务地址" detail="填写兼容 Chat Completions 的 HTTPS Base URL，通常以 /v1 结尾。不在地址中包含账号、查询参数或片段。密钥只交给你选择的服务商。"/></label><input id="setup-api-base" v-model="apiBase" :disabled="!native||state?.apiTest?.busy" type="url" autocomplete="off" spellcheck="false"><label for="setup-api-key">API Key<span class="key-status">{{ state?.apiKeyConfigured?'已加密保存，可直接重测':'等待配置' }}</span></label><div class="key-input"><input id="setup-api-key" v-model="apiKey" :type="showKey?'text':'password'" :disabled="!native||state?.apiTest?.busy" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8192" :placeholder="state?.apiKeyConfigured?'留空使用已保存的密钥':'粘贴服务商提供的密钥'"><button class="text-button" @click="showKey=!showKey">{{ showKey?'隐藏':'显示' }}</button></div><p class="setting-detail">密钥由 Android Keystore 加密，不回传网页，也不进入备份。此按钮只发起你主动选择的固定连接测试，总授权在下一步决定。</p><button class="button primary" :disabled="!native||state?.apiTest?.busy||(!apiKey.trim()&&!state?.apiKeyConfigured)" @click="testApi"><UiIcon :name="tested?'check':'globe'" :size="17"/>{{ state?.apiTest?.busy?'正在真实测试…':tested?'连接成功，重新测试':'保存并测试连接' }}</button><p v-if="state?.apiTest?.status" class="setup-test-result" :class="{success:tested}" role="status">{{ state.apiTest.status }}</p></div><button class="text-button" @click="go('appearance-intro')">暂时跳过 AI 配置<UiIcon name="arrow-right" :size="16"/></button></template>
+     <template v-else-if="page==='ai-enable'"><div class="card settings-list"><Control name="aiConsent" label="允许云端 AI" detail="只在你逐个授权的应用中发送当前输入和有限上下文。"/></div><div class="setup-boundary"><UiIcon name="shield" :size="21"/><p>密码、数字、验证码、私密与禁止学习字段始终拦截。没有输入、按键或音频日志。应用授权可在设置中逐个选择。</p></div></template>
+     <template v-else-if="tourKind"><FeatureTour :kind="tourKind" inline/><div class="card settings-list"><Control v-if="page==='completion'" name="aiInputMode" label="开启输入补全" detail="仍需云端总授权与当前应用许可。"/><Control v-else-if="page==='spelling'" name="aiProofread" label="开启拼写建议" detail="停顿后生成，点按才采用。"/><Control v-else-if="page==='prediction'" name="aiInline" label="开启智能联想" detail="文字上屏后生成，点按才采用。"/><Control v-else name="aiWake" label="允许关键词唤醒" detail="拼音与手写需点带星候选；主动语音以“小蓝/小兰”开头时进入写作。"/></div></template>
+     <template v-else-if="page==='accessibility'"><div class="setup-accessibility card"><UiIcon name="scan" :size="34"/><h2>蓝心 · 主动截图回复</h2><p>在系统无障碍中开启后，点击截屏回复才截取一张画面。服务不读取界面文字节点、不监听按键，也不持续录屏。</p><span class="tag">{{ state?.accessibilityCaptureReady?'服务已连接':'当前使用系统逐次确认' }}</span><button class="button secondary" :disabled="!native||!state?.accessibilityCaptureSupported" @click="send('openAccessibilityCapture')">{{ state?.accessibilityCaptureReady?'管理无障碍截图':'前往系统开启（可选）' }}<UiIcon name="arrow-up-right" :size="17"/></button><p class="footnote">{{ state?.accessibilityCaptureSupported?'不开启也能使用系统截图确认。':'此能力需要 Android 11 或更高版本。' }}</p></div></template>
+     <template v-else-if="page==='size'"><button class="setup-choice" :disabled="!native" @click="send('appearanceAction',{tool:'resize'})"><UiIcon name="resize" :size="26"/><span><strong>调整真实键盘大小</strong><small>打开拖动调节层；上下左右都可调整</small></span><UiIcon name="arrow-right" :size="18"/></button><Control name="fontScale" label="按键字号" kind="range" :min="75" :max="125" unit="%"/></template>
+     <template v-else-if="page==='bottom'"><Control name="bottomMode" label="底栏模式" kind="choice" :options="[['system','系统导航'],['accessory','自定义工具栏']]"/><button class="setup-choice" :disabled="!native" @click="send('appearanceAction',{tool:'bottom_adjust'})"><UiIcon name="sliders" :size="26"/><span><strong>在键盘里拖动底栏参数</strong><small>高度、图标大小与底部留白</small></span><UiIcon name="arrow-right" :size="18"/></button><div class="card"><Control name="bottomHeight" label="底栏高度" kind="range" :min="42" :max="96" unit="dp"/><Control name="bottomIconSize" label="图标大小" kind="range" :min="18" :max="38" unit="dp"/><Control name="bottomMargin" label="底部留白" kind="range" :min="0" :max="64" unit="dp"/></div></template>
+     <template v-else-if="page==='keys'"><div class="card"><Control name="keyHeightPercent" label="键帽高度" kind="range" :min="80" :max="110" unit="%"/><Control name="keyWidthPercent" label="键帽宽度" kind="range" :min="80" :max="110" unit="%"/></div><TouchpadSettings/></template>
+     <template v-else-if="page==='layout'"><div class="card"><Control name="layout" label="大屏布局" kind="choice" :options="[['full','标准'],['split','分离'],['one-handed','单手'],['floating','悬浮']]"/><Control v-if="prefs.layout==='split'" name="splitGap" label="分离间距" kind="range" :min="0" :max="40" unit="%"/><template v-if="prefs.layout==='one-handed'"><Control name="oneHandSide" label="靠边方向" kind="choice" :options="[['left','靠左'],['right','靠右']]"/><Control name="oneHandWidth" label="单手宽度" kind="range" :min="55" :max="90" unit="%"/></template></div></template>
+     <FeedbackPanel v-else-if="page==='feedback'"/>
+     <TexturePicker v-else-if="page==='textures'" @continue="next"/>
+     <template v-else-if="page==='colors'"><ThemePicker compact/><div class="card settings-list"><Control name="colorMode" label="明暗切换" kind="choice" :options="[['custom','固定所选配色'],['system','跟随系统']]"/></div></template>
+     <template v-else-if="page==='complete'"><div class="setup-complete"><UiIcon :name="canFinish?'check-circle':'download'" :size="48"/><h2>{{ canFinish?'蓝心，已经准备好了。':'最后，再等资源准备好。' }}</h2><p>{{ canFinish?'从下一句话开始，让表达自然发生。':'所有模型均为必需资源。下载与校验完成后，就可以开启蓝心。' }}</p><ResourceOverview v-if="!allResourcesReady" onboarding/><button v-if="!state?.enabled||!state?.selected" class="button secondary" @click="go(!state?.enabled?'enable':'select')">完成系统启用<UiIcon name="arrow-right" :size="17"/></button></div></template>
+    </div>
+   </section>
+  </Transition></main>
+  <footer v-if="!hero" class="setup-footer"><button class="setup-back-button" :disabled="!native" aria-label="上一步" @click="back"><UiIcon name="arrow-left" :size="18"/><span>上一步</span></button><span class="setup-footer-note">{{ appearance?'变化实时显示在真实键盘上':'默认离线 · 云端按需授权' }}</span><button class="button primary" :disabled="nextDisabled" @click="next">{{ (page==='enable'&&state?.enabled)||(page==='select'&&state?.selected)?'下一步':info[4] }}<UiIcon name="arrow-right" :size="17"/></button></footer>
+  <BaseModal :open="privacyOpen" title="先了解，再开始。" @close="privacyOpen=false"><p>基础输入在本机进行。接下来的一次下载会准备全部词库、语音及中英手写模型，文件保存在应用私有目录。锁定文件校验 SHA-256；手写 SDK 没有字节进度时会如实显示等待状态。</p><p>云端 AI 默认关闭，仍需你单独授权应用。密码、验证码、私密和禁止学习字段不发送；没有输入、按键或音频日志。</p><label class="privacy-consent"><input v-model="consent" type="checkbox">我已了解资源下载与隐私边界</label><template #footer><button class="button primary" :disabled="!consent" @click="agree">继续<UiIcon name="arrow-right" :size="17"/></button></template></BaseModal>
+ </div>
 </template>

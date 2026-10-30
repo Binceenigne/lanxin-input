@@ -5,5 +5,6 @@ import './workspace.css'
 import './motion.css'
 import './customization-panels.css'
 import './native-integration.css'
+import './device-flow.css'
 
 createApp(App).mount('#app')

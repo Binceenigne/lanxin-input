@@ -1,10 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { watch } from 'vue'
 
 // A browser-free unit boundary. This file is never imported by the production app.
 globalThis.window = {}
 const { state, prefs, defaults, allResourcesReady, basicInputReady, speechReady, handwritingReady, setPref } = await import('../src/state.ts')
-const base = () => ({ resources: { phase: 'ready', rime: true, speech: true, error: '' }, requiredInk: [], ink: {} })
+const base = () => ({ resources: { phase: 'ready', rime: true, grammar: true, speech: true, error: '' }, requiredInk: ['zh-Hans','en-US'], ink: {'zh-Hans':true,'en-US':true} })
 
 test('aggregate engine readiness only reports genuinely completed resources', () => {
   state.value = null
@@ -13,7 +14,7 @@ test('aggregate engine readiness only reports genuinely completed resources', ()
     state.value = { ...base(), resources: { ...base().resources, phase } }
     assert.equal(allResourcesReady.value, false, phase)
   }
-  for (const missing of ['rime', 'speech']) {
+  for (const missing of ['rime', 'grammar', 'speech']) {
     state.value = { ...base(), resources: { ...base().resources, [missing]: false } }
     assert.equal(allResourcesReady.value, false, missing)
   }
@@ -30,11 +31,12 @@ test('aggregate engine readiness includes every selected handwriting language', 
   state.value.requiredInk = ['zh-Hans']
   assert.equal(allResourcesReady.value, true)
 })
-test('dictionary readiness releases basic input while optional engines stay honestly unavailable', () => {
+test('dictionary readiness releases basic input while the mandatory bundle is unfinished', () => {
   state.value = { ...base(), resources: { phase: 'speech', rime: true, speech: false, error: '' }, ink: { 'zh-Hans': false } }
   assert.equal(basicInputReady.value, true)
   assert.equal(speechReady.value, false)
   assert.equal(handwritingReady.value, false)
+  assert.equal(allResourcesReady.value, false)
   state.value.resources.phase = 'error'
   state.value.resources.error = 'Optional model was not installed'
   assert.equal(basicInputReady.value, true)
@@ -42,6 +44,32 @@ test('dictionary readiness releases basic input while optional engines stay hone
   assert.equal(handwritingReady.value, true)
   state.value.resources.rime = false
   assert.equal(basicInputReady.value, false)
+})
+
+test('mandatory English handwriting cannot be omitted by an empty requested-language list',()=>{
+  state.value={...base(),requiredInk:[],ink:{'zh-Hans':true},resources:{...base().resources,allReady:true}}
+  assert.equal(allResourcesReady.value,false)
+  state.value.ink['en-US']=true
+  assert.equal(allResourcesReady.value,true)
+})
+
+test('native snapshots do not toggle unchanged preferences through defaults',()=>{
+  prefs.aiConsent=true
+  const changes=[]
+  const stop=watch(()=>prefs.aiConsent,value=>changes.push(value),{flush:'sync'})
+  window.onNativeState({...base(),prefs:{aiConsent:true,toolbar:defaults.toolbar}})
+  assert.deepEqual(changes,[])
+  window.onNativeState({...base(),prefs:{aiConsent:false,toolbar:defaults.toolbar}})
+  assert.deepEqual(changes,[false])
+  stop()
+})
+
+test('confirmed touchpad changes retain explicit user confirmation in the native command',()=>{
+  const messages=[]
+  window.Jiayu={postMessage:message=>messages.push(JSON.parse(message))}
+  setPref('touchpadLocation','bottom',true)
+  assert.deepEqual(messages,[{action:'set',key:'touchpadLocation',value:'bottom',confirmed:true}])
+  delete window.Jiayu
 })
 test('offline defaults and native preference contract are preserved', () => {
   assert.equal(defaults.aiConsent, false)

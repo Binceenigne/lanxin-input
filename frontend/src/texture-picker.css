@@ -256,11 +256,11 @@
   }
 }
 @media (hover: hover) {
-  .texture-picker .texture-choice:hover {
+  .texture-picker .texture-choice:hover:where(html[data-hover="true"] *) {
     border-color: color-mix(in srgb, var(--accent) 66%, var(--line));
     background: color-mix(in srgb, var(--tint) 25%, var(--surface));
   }
-  .texture-picker .texture-choice.selected:hover {
+  .texture-picker .texture-choice.selected:hover:where(html[data-hover="true"] *) {
     border-color: var(--accent);
   }
 }

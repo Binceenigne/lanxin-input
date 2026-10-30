@@ -203,14 +203,14 @@ textarea::placeholder {
   border-color: var(--accent);
   color: var(--on-accent);
 }
-.button.primary:hover:not(:disabled) {
+.button.primary:hover:where(html[data-hover="true"] *):not(:disabled) {
   filter: brightness(1.08);
 }
 .button.secondary {
   border-color: var(--line);
   background: var(--surface);
 }
-.button.secondary:hover:not(:disabled) {
+.button.secondary:hover:where(html[data-hover="true"] *):not(:disabled) {
   border-color: var(--accent);
   background: var(--tint);
 }
@@ -219,7 +219,7 @@ textarea::placeholder {
   padding-left: 10px;
   padding-right: 10px;
 }
-.button.ghost:hover:not(:disabled) {
+.button.ghost:hover:where(html[data-hover="true"] *):not(:disabled) {
   background: var(--tint);
 }
 .button.danger {
@@ -246,7 +246,7 @@ textarea::placeholder {
   color: var(--muted);
   transition: background 0.18s;
 }
-.icon-button:hover {
+.icon-button:hover:where(html[data-hover="true"] *) {
   background: var(--tint);
   color: var(--accent);
 }
@@ -387,8 +387,8 @@ textarea::placeholder {
 .toggle-row:last-child {
   border-bottom: 0;
 }
-.setting-row:hover,
-.toggle-row:hover {
+.setting-row:hover:where(html[data-hover="true"] *),
+.toggle-row:hover:where(html[data-hover="true"] *) {
   background: var(--tint);
 }
 .setting-row > svg:last-child {
@@ -1365,7 +1365,7 @@ input[type="range"]::-moz-range-thumb {
     border-color 0.2s,
     transform 0.2s;
 }
-.theme-choice:hover .theme-miniature {
+.theme-choice:hover:where(html[data-hover="true"] *) .theme-miniature {
   transform: translateY(-3px);
   border-color: var(--accent);
 }
@@ -1495,7 +1495,7 @@ input[type="range"]::-moz-range-thumb {
   border-left: 2px solid var(--accent);
   padding-left: 10px;
 }
-.sidebar-nav > button:hover {
+.sidebar-nav > button:hover:where(html[data-hover="true"] *) {
   background: var(--bg);
 }
 .sidebar-bottom {
@@ -1641,7 +1641,7 @@ input[type="range"]::-moz-range-thumb {
 .home-status-grid > button:last-child {
   border-right: 0;
 }
-.home-status-grid > button:hover {
+.home-status-grid > button:hover:where(html[data-hover="true"] *) {
   background: var(--tint);
 }
 .home-status-grid svg {
@@ -1700,7 +1700,7 @@ input[type="range"]::-moz-range-thumb {
   font-size: 11px;
   min-height: 44px;
 }
-.text-link:hover {
+.text-link:hover:where(html[data-hover="true"] *) {
   text-decoration: underline;
   text-underline-offset: 5px;
 }

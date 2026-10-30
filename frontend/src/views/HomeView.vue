@@ -22,7 +22,7 @@ const features = [
     id: "spelling",
     icon: "sparkles",
     title: "帮你选字",
-    text: "拼写联想，让音节找到合适的表达。",
+    text: "拼写建议，让音节找到合适的表达。",
   },
   {
     id: "prediction",

@@ -224,10 +224,10 @@ body,
   background: var(--tint);
 }
 @media (hover: hover) {
-  .workspace-tabs > button:hover {
+  .workspace-tabs > button:hover:where(html[data-hover="true"] *) {
     background: var(--tint);
   }
-  .sidebar-nav > button:hover {
+  .sidebar-nav > button:hover:where(html[data-hover="true"] *) {
     background: var(--bg);
   }
 }
@@ -424,7 +424,7 @@ body,
   font-weight: 400;
   color: var(--muted);
 }
-.home-state-list > button:hover {
+.home-state-list > button:hover:where(html[data-hover="true"] *) {
   background: var(--tint);
 }
 .home-quiet-note {

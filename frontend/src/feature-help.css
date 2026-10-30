@@ -18,7 +18,7 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.feature-help-trigger:hover {
+.feature-help-trigger:hover:where(html[data-hover="true"] *) {
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
@@ -95,7 +95,7 @@
   font: inherit;
   font-size: 11px;
 }
-.feature-help-controls > button:hover {
+.feature-help-controls > button:hover:where(html[data-hover="true"] *) {
   background: var(--tint);
 }
 .feature-help-controls > button:focus-visible {

@@ -22,8 +22,12 @@ export interface NativeState {
   microphoneGranted: boolean
   reduceMotion: boolean
   resources: { phase: string; rime: boolean; speech: boolean; error: string; failedStage?: string;
-    grammar?: boolean; consented?: boolean; running?: boolean; canFinish?: boolean; wifiOnly?: boolean;
+    grammar?: boolean; consented?: boolean; running?: boolean; canFinish?: boolean; allReady?: boolean; wifiOnly?: boolean;
     bytesDownloaded?: number; bytesTotal?: number; percent?: number; source?: string; current?: string; pauseNotice?: string; tasks?: ResourceTask[] }
+  largeScreen?: boolean
+  imeVisible?: boolean
+  apiTest?: {busy:boolean;status:string;success:boolean;revision:number}
+  nativeTour?: {active:boolean;feature:string;status:string}
   ink: Record<string, boolean>
   inkDownloading: string[]
   inkErrors: Record<string, string>
@@ -75,7 +79,7 @@ export const defaults: Record<string, PrefValue> = {
   backgroundTextColor: 'auto', backgroundAverage: '#EFF1F5', imageScale: 100, imageOffsetX: 50, imageOffsetY: 50,
   floatWidth: 70, floatX: 50, floatY: 0, downloadWifi: true,
   swipeDeletePreedit: true, doubleSwipeDeleteAll: false, spaceTouchpad: true, spaceDoubleSwipeSelect: true,
-  spaceHoldVoice: true, globalHandwriting: true, editTouchpad: false, soundPreset: 'system',
+  spaceHoldVoice: true, globalHandwriting: true, editTouchpad: false, soundPreset: 'system', touchpadLocation:'space',
   backgroundEnabled: true, backgroundPaletteEnabled: false, backgroundBarColor: 'auto', backgroundBottomAverage: '#EFF1F5', floatHeight: 100,
 }
 export const prefs = reactive<Record<string, PrefValue>>({ ...defaults })
@@ -98,22 +102,23 @@ export function send(action: string, data: Record<string, unknown> = {}) {
   window.Jiayu.postMessage(JSON.stringify({ action, ...data }))
   return true
 }
-export function setPref(key: string, value: PrefValue) {
-  if (send('set', { key, value })) prefs[key] = value
+export function setPref(key: string, value: PrefValue, confirmed = false) {
+  if (send('set', { key, value, ...(confirmed?{confirmed:true}:{}) })) prefs[key] = value
 }
 export const allResourcesReady = computed(() => {
   const s = state.value
-  return !!s && s.resources.phase === 'ready' && s.resources.rime && s.resources.speech
-    && s.requiredInk.every(language => s.ink[language])
+  return !!s && s.resources.phase === 'ready' && s.resources.rime && s.resources.grammar===true && s.resources.speech
+    && ['zh-Hans','en-US',...s.requiredInk].every(language => s.ink[language])
 })
-// Onboarding only needs the local dictionary. Optional engines continue in the background.
+// A prepared dictionary can type while the complete mandatory resource bundle downloads.
 export const basicInputReady = computed(() => !!state.value?.resources.rime)
 export const speechReady = computed(() => !!state.value?.resources.speech)
 export const handwritingReady = computed(() => !!state.value?.ink['zh-Hans'])
 
 window.onNativeState = next => {
-  Object.assign(prefs, defaults, next.prefs)
-  prefs.toolbar = normalizeToolbar(String(prefs.toolbar)).join(',')
+  const merged = {...defaults,...next.prefs}
+  merged.toolbar = normalizeToolbar(String(merged.toolbar)).join(',')
+  for(const [key,value] of Object.entries(merged))if(prefs[key]!==value)prefs[key]=value
   state.value = next
 }
 window.onNativeNotice = announce

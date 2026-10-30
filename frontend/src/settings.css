@@ -30,7 +30,7 @@
   font-size: 13px;
   cursor: pointer;
 }
-.settings-back:hover {
+.settings-back:hover:where(html[data-hover="true"] *) {
   color: var(--accent);
 }
 .settings-group {
@@ -169,7 +169,7 @@
   color: var(--muted);
   cursor: pointer;
 }
-.settings-view[data-settings-page="root"] .settings-search-clear:hover,
+.settings-view[data-settings-page="root"] .settings-search-clear:hover:where(html[data-hover="true"] *),
 .settings-view[data-settings-page="root"] .settings-search-clear:active {
   transform: none;
   background: var(--tint);
@@ -812,7 +812,7 @@
   cursor: pointer;
   flex: none;
 }
-.settings-icon-button:hover {
+.settings-icon-button:hover:where(html[data-hover="true"] *) {
   color: var(--accent);
   background: var(--soft);
 }
@@ -1142,7 +1142,7 @@
 .settings-feature-link:last-child {
   border-bottom: 0;
 }
-.settings-feature-link:hover,
+.settings-feature-link:hover:where(html[data-hover="true"] *),
 .settings-feature-link:focus-within {
   background: var(--tint);
 }
@@ -1154,7 +1154,7 @@
   padding-right: 5px;
   background: transparent;
 }
-.settings-feature-link > .setting-row:hover {
+.settings-feature-link > .setting-row:hover:where(html[data-hover="true"] *) {
   background: transparent;
 }
 .settings-feature-link > .feature-help {

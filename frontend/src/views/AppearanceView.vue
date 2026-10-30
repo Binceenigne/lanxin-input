@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { native, prefs, send, setPref, state as device } from '../state'
-import { state } from '../workspace'
+import { closeActiveModal, state } from '../workspace'
 import UiIcon from '../components/UiIcon.vue'
 import TexturePicker from '../components/TexturePicker.vue'
 import ThemePicker from '../components/ThemePicker.vue'
@@ -16,7 +16,7 @@ const tabs=[{label:'质感',icon:'fingerprint'},{label:'配色',icon:'palette'},
 const layouts=[{id:'full',label:'标准',hint:'熟悉的全宽排列'},{id:'split',label:'分离',hint:'双手持握更轻松'},{id:'one-handed',label:'单手',hint:'靠边，方便触达'},{id:'floating',label:'悬浮',hint:'自由拖动与缩放'}]
 watch(active,v=>{state.appearanceTab=v;editor.value=null})
 watch(()=>state.appearanceTab,v=>{if(active.value!==v)select(v)})
-function appearanceBack(){if(editor.value)editor.value=null;else previousBack?.()}
+function appearanceBack(){if(closeActiveModal())return;if(editor.value)editor.value=null;else previousBack?.()}
 onMounted(()=>{window.onNativeBack=appearanceBack;if(native.value)send('appearancePreview',{enabled:true})})
 onBeforeUnmount(()=>{if(window.onNativeBack===appearanceBack)window.onNativeBack=previousBack;if(native.value)send('appearancePreview',{enabled:false})})
 const backgroundText=computed({get:()=>String(prefs.backgroundTextColor)==='auto'?'#FFFFFF':String(prefs.backgroundTextColor),set:v=>setPref('backgroundTextColor',v)})
@@ -27,7 +27,7 @@ function nativeTool(tool:string){send('appearanceAction',{tool})}
 </script>
 <template>
   <div class="appearance-studio native-appearance">
-    <section class="studio-editor" aria-label="外观调节"><header class="studio-heading"><h1>调成，你的样子。</h1><span><i></i>{{ native?'原生实时预览':'等待本机连接' }}</span></header>
+    <section class="studio-editor" aria-label="外观调节"><header class="studio-heading"><h1>调成，你的样子。</h1><span><i></i>{{ native?'实时预览':'连接后预览' }}</span></header>
     <nav class="workspace-tabs studio-tabs" aria-label="外观调节分类"><button v-for="(item,i) in tabs" :key="item.label" :class="{active:active===i}" :aria-pressed="active===i" @click="select(i)"><UiIcon :name="item.icon" :size="17"/>{{ item.label }}</button></nav>
     <ThemeEditor v-if="editor" :ai="editor!=='manual'" :from-background="editor==='background-ai'" @close="editor=null"/>
     <div v-show="!editor" ref="viewport" class="snap-viewport studio-snap" @scroll.passive="onScroll">

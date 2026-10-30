@@ -72,7 +72,7 @@ function toggle() {
 .toggle-row.toggle-row.is-selected {
   background: color-mix(in srgb, var(--tint) 55%, var(--surface));
 }
-.toggle-row.toggle-row:not(.is-disabled):hover,
+.toggle-row.toggle-row:not(.is-disabled):hover:where(html[data-hover="true"] *),
 .toggle-row.toggle-row:focus-within {
   background: var(--tint);
 }
@@ -94,7 +94,7 @@ function toggle() {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.toggle-row-main:hover,
+.toggle-row-main:hover:where(html[data-hover="true"] *),
 .toggle-row-main:active {
   background: transparent;
 }

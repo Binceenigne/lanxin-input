@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+无线实机修订：`frontend/onboarding.ts` 和 `OnboardingView` 管理紧凑分步，`ResourceOverview` 只呈现全资源总任务；`FeatureTour/HelpTip` 提供显式示例及真实编辑器练习。`SettingsWebContainer.imeVisible` 驱动导航隐藏，顶部返回与 `workspace` 滚动记忆配合；`TouchpadSettings` 通过原生原子确认处理冲突。`SettingsPublicationTest`、`DeviceUiFlowReplayTest`、候选生命周期及手势专项记录真实运行结果，见[无线验收记录](verification/device-ux-stability.md)。
+
 会议App重构：提供的v1.4.1 Vue工作区已接入原生AgentWeb，三导航、四步引导、六项外观与独立AI设置使用真实桥接状态。外观的预览是原生EditText呼出的本IME；主题、图片裁剪、底栏调节、个人词库通过原生白名单保存。见[Vue映射](verification/meeting-vue-app.md)、[原生外观](verification/meeting-appearance.md)。
 
 资源下载：`resources/ResourceCatalog`提供固定文件、字节、SHA与镜像清单；`VerifiedDownloader`负责断点/切源/原子安装，`ResourceDownloadService`维持用户发起的后台任务，`ResourceNetworkPolicy`落实仅Wi-Fi与切网暂停。词库先就绪，语法/语音/手写分别报告真实状态；`RimeResources`在安全边界部署并重载。主APK不包含大词库/grammar/ONNX，保留runtime/小型索引/许可。详见[来源校验与限制](verification/meeting-resources.md)。

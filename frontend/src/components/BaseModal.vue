@@ -15,7 +15,7 @@ watch(
       dialog.value.showModal();
     } else if (!value && dialog.value?.open) {
       dialog.value.close();
-      previousFocus?.focus?.();
+      previousFocus?.focus?.({ preventScroll: true });
     }
   },
   { immediate: true },
