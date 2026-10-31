@@ -60,6 +60,17 @@ class AiWordMemoryTest {
         LocalStore(context).clearEnglish();PreferenceBundle.restore(context,PreferenceBundle.read(bytes.inputStream()),setOf("dictionaries"))
         assertEquals(before,memory.snapshot().toString());assertEquals(listOf("金渐层"),memory.pinyin("jinjianceng",readings,true));assertEquals(listOf("hello there"),memory.english("hel",true))
     }
+    @Test fun confirmedEmojiAndOrdinaryAssociationsSurviveDictionaryBackupWithoutAiCounterInflation()=isolated {context->
+        val memory=AiWordMemory(context,now={0})
+        assertFalse(memory.learn("😁",false,true));assertTrue(memory.learn("😁",true,true))
+        assertTrue(memory.learnAssociation("今天","散步",true,true))
+        val before=memory.snapshot().toString();assertFalse(before.contains("今天"))
+        val bytes=encoded(PreferenceBundle.snapshot(context,setOf("dictionaries")))
+        LocalStore(context).clearEnglish();PreferenceBundle.restore(context,PreferenceBundle.read(bytes.inputStream()),setOf("dictionaries"))
+        assertEquals(before,memory.snapshot().toString());assertTrue(memory.weights(true).getValue("😁")>0)
+        assertTrue(memory.contains("散步"));assertTrue(memory.weights(false).isEmpty())
+        assertEquals(AiWordHistory.Counter(),memory.counter(AiWordHistory.Kind.SPELL));assertEquals(AiWordHistory.Counter(),memory.counter(AiWordHistory.Kind.INLINE))
+    }
     @Test fun olderDictionaryBackupsRemainValidAndDoNotInventAdoptionHistory()=isolated {context->
         val memory=AiWordMemory(context);adopt(memory,"金渐层")
         val old=PreferenceBundle.Contents(mapOf("dictionaries" to JSONObject().put("englishCounts",JSONObject().put("hello",4))))

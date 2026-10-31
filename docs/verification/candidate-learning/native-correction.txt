@@ -1,0 +1,9 @@
+
+me.djyx.modularime.CorrectionWeightsTest:fixed correction fixture fongqi: target ranks=2/0; before=[从其, 定期, 容器, 同期], weighted=[容器, 定期, 同期, 从其, 工期]
+fixed correction fixture fong: target ranks=-1/-1; before=[从, 同, 懂, 共, 定], weighted=[从, 同, 懂, 共, 融]
+fixed correction fixture hing: target ranks=3/1; before=[并, 共, 应, 病, 经], weighted=[并, 病, 兵, 冰, 饼]
+.
+
+Time: 0.742
+
+OK (1 test)

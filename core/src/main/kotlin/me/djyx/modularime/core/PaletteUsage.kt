@@ -34,6 +34,7 @@ class PaletteUsage(serialized:String="",private val capacity:Int=512,private val
     private fun heat(s:Stat,time:Long)=s.heat*0.5.pow((time-s.bucket).coerceAtLeast(0)/12.0)
     private fun score(s:Stat,time:Long)=ln(1.0+s.count.toDouble())+maxOf(2.0*heat(s,time),s.permanent)
     fun weight(value:String)=stats[value]?.let {score(it,bucket())}?:0.0
+    fun weights():Map<String,Double> {val time=bucket();return stats.mapValues {score(it.value,time)}}
     fun isPermanent(value:String)=(stats[value]?.permanent?:0.0)>0
     fun record(value:String,allowed:Boolean):Boolean {
         if(!allowed || !valid(value))return false

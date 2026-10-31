@@ -79,15 +79,18 @@ open class ModularImeService:InputMethodService() {
         if(anchor.isEmpty() || anchor.last() !in '㐀'..'鿿' && aiWords.associations(anchor,personalLearning()).isEmpty()){if(ui.panel=="ink")ui.inkToolbar()else ui.frame(frame);return}
         ui.pendingCandidates()
         val ticket=++associationRequest;val session=gate.stamp()
-        associationEngine.suggest(anchor){result->
-            if(active&&viewVisible&&!voiceOwnsEditor()&&gate.sameEditor(session)&&ticket==associationRequest&&!privacy().sensitive&&frame.raw.isEmpty()&&en.isEmpty()&&ui.panel in listOf("","ink")&&writer.context(24)==anchor){
-                associationItems=(aiWords.associations(anchor,personalLearning())+result.getOrDefault(emptyList())).distinct().take(12);associationAnchor=anchor;refreshRightAi()
+        val learn=personalLearning();val reset=prefs.number("resetLearning",0)
+        associationEngine.suggest(anchor,aiWords.weights(learn)){result->
+            if(active&&viewVisible&&!voiceOwnsEditor()&&gate.sameEditor(session)&&ticket==associationRequest&&!privacy().sensitive&&personalLearning()==learn&&prefs.number("resetLearning",0)==reset&&frame.raw.isEmpty()&&en.isEmpty()&&ui.panel in listOf("","ink")&&writer.context(24)==anchor){
+                val choices=(aiWords.associations(anchor,personalLearning())+result.getOrDefault(emptyList())).distinct()
+                val weights=aiWords.weights(personalLearning())
+                associationItems=choices.sortedByDescending {weights[it]?:0.0}.take(12);associationAnchor=anchor;refreshRightAi()
                 if(associationItems.isNotEmpty())ui.candidateOnly(associationItems,true){word->
                     if(word in associationItems && writer.context(24)==associationAnchor){
                         clearAssociations();changed()
                         val accepted=writer.commitObserved(word)
                         if(accepted.submitted){
-                            if(accepted.verified)aiWords.reuseAssociation(anchor,word,personalLearning());markCommitted(CommitOrigin.LOCAL_ASSOCIATION);showAssociations()
+                            if(accepted.verified)rememberChoice(word,anchor);markCommitted(CommitOrigin.LOCAL_ASSOCIATION);showAssociations()
                         }else ui.notice("编辑器未接收联想，请检查输入框")
                     }
                 }else if(ui.panel=="ink")ui.inkToolbar()else ui.frame(frame)
@@ -112,7 +115,7 @@ open class ModularImeService:InputMethodService() {
             result.onSuccess {batch->
                 val existing=frame.candidates
                 val added=batch.candidates.filter {item->existing.none {it.source==CandidateSource.NATIVE&&it.index==item.index}}
-                publishFrame(frame.copy(candidates=existing+added,hasNext=batch.hasNext&&batch.candidates.isNotEmpty()),stamp)
+                publishFrame(frame.copy(candidates=rankLearnedChoices(existing+added),hasNext=batch.hasNext&&batch.candidates.isNotEmpty()),stamp)
             }.onFailure {root?.notice("更多候选暂未加载，滑动可重试")}
         }
     }
@@ -200,11 +203,14 @@ open class ModularImeService:InputMethodService() {
         if(hardwareActive)updateHardwareCandidates()
     }
     private fun publishCandidateBoard(value:EngineFrame,stamp:SessionStamp){
-        val displayed=value.copy(candidateVersion=++candidateVersion)
+        val displayed=value.copy(candidates=if(chinese())rankLearnedChoices(value.candidates)else value.candidates,candidateVersion=++candidateVersion)
         expandedFrame=displayed
         expandedSnapshot=CandidateSnapshot(displayed.candidateVersion,stamp,mode,displayed.raw,displayed.candidates,true)
         root?.candidateBoard(displayed)
     }
+    /** Explicit iterator loads only; source indices and the two local slots remain untouched. */
+    private fun rankLearnedChoices(items:List<Candidate>):List<Candidate> = CandidateWeights.rank(
+        items,aiWords.weights(personalLearning()),items.indexOfLast {it.source==CandidateSource.NATIVE&&it.index in 0..1}+1)
     private var en=""
     private var engineAvailable=false
     private var nativePending=0
@@ -273,7 +279,10 @@ open class ModularImeService:InputMethodService() {
             if(!hardwareActive||!gate.sameEditor(stamp)||frame.raw!=raw||frame.rawCaret!=caret||mode!=queryMode||nativePending>0)return
             if(value.candidates.isEmpty()&&target>0)return
             hardwareOffset=target;hardwareSelected=selected.coerceIn(0,(value.candidates.size.coerceAtMost(count)-1).coerceAtLeast(0))
-            val page=value.copy(raw=frame.raw,preedit=frame.preedit,candidates=value.candidates.take(count),hasNext=value.hasNext||value.candidates.size>count,candidateVersion=++candidateVersion)
+            // Rank within this page, not the entire returned batch: otherwise arrow paging
+            // could repeat a promoted native candidate from a later absolute slice.
+            val visible=value.candidates.take(count)
+            val page=value.copy(raw=frame.raw,preedit=frame.preedit,candidates=if(chinese())rankLearnedChoices(visible)else visible,hasNext=value.hasNext||value.candidates.size>count,candidateVersion=++candidateVersion)
             hardwareFrame=page;hardwareSnapshot=CandidateSnapshot(page.candidateVersion,gate.stamp(),mode,raw,page.candidates,absolute)
             root?.hardwareCandidates(page,hardwareSelected,target>0,page.hasNext)
             val navigation=hardwareNavigation.toList();hardwareNavigation.clear()
@@ -1245,8 +1254,18 @@ open class ModularImeService:InputMethodService() {
         prefs.flag("private") || prefs.excluded(pkg()) || (pkg()==packageName&&currentInputEditorInfo?.privateImeOptions==NativeDemoScope.EDITOR_OPTIONS),prefs.flag("aiConsent"),prefs.allowed(pkg()))
         .let {if(hardwarePreviewTarget())it.copy(network=false,learn=false)else it}
     private fun personalLearning()=!hasLocalDraft() && privacy().learn && prefs.flag("learning",true)
-    private fun rememberAiWord(exposure:AiWordHistory.Exposure?,word:String){
-        if(aiWords.accept(exposure,word,true,personalLearning()))AiWordHistory.canonicalWord(word)?.let {local.learnEnglish(it)}
+    private fun rememberChoice(word:String,association:String?=null){
+        val learn=personalLearning()
+        if(association==null)aiWords.learn(word,true,learn)else aiWords.learnAssociation(association,word,true,learn)
+        if(learn){rememberExpression(word);local.learnEnglish(word)}
+    }
+    private fun rememberAiWord(exposure:AiWordHistory.Exposure?,word:String,rawSpelling:String?=null){
+        if(aiWords.accept(exposure,word,true,personalLearning())){
+            AiWordHistory.canonicalWord(word)?.let {local.learnEnglish(it);rememberExpression(it)}
+            val rule=rawSpelling?.let {readings?.singleKeyRepairRule(it,word)}
+            if(rule!=null&&correctionMemory.record(listOf(rule),personalLearning()))
+                engine.updateCorrectionWeights(gate.stamp(),correctionMemory.nativeWeights(true))
+        }
     }
     private fun chinese()=mode==InputMode.ZH26 || mode==InputMode.ZH9
     private fun beginEngine() {
@@ -1310,9 +1329,13 @@ open class ModularImeService:InputMethodService() {
         val learn=mode==InputMode.ZH26&&personalLearning()
         val rules=if(learn)correctionSession.advance(stamp.epoch,intent,value)else {correctionSession.clear();emptyList()}
         if(value.commit.isNotEmpty()){
-            if(rules.isEmpty())writer.commit(value.commit)
+            val reuse=personalLearning()&&aiWords.contains(value.commit)
+            if(rules.isEmpty()&&!reuse)writer.commit(value.commit)
             else {
                 val accepted=writer.commitObserved(value.commit)
+                if(accepted.verified){
+                    if(reuse)aiWords.reuse(value.commit,personalLearning())else if(rules.isNotEmpty())rememberChoice(value.commit)
+                }
                 if(accepted.verified&&personalLearning()&&correctionMemory.record(rules,true))
                     engine.updateCorrectionWeights(gate.stamp(),correctionMemory.nativeWeights(true))
             }
@@ -1343,23 +1366,27 @@ open class ModularImeService:InputMethodService() {
         if(!active||!viewVisible||voiceOwnsEditor()||inkOwnsEditor()||!gate.accepts(stamp)||value.raw.isBlank()||privacy().sensitive)return
         val lookupMode=mode;val learn=personalLearning();val version=frame.candidateVersion
         val words=english;val icons=emojis;val pinyin=readings
+        val learningReset=prefs.number("resetLearning",0)
+        val expressions=if(learn&&prefs.number("paletteLearningReset",0)==learningReset)prefs.text("expressionUsage")else ""
         val personal=if(learn)personalLexicon.suggest(value.raw,if(lookupMode==InputMode.EN26)"en"else"zh")else emptyList()
         // Capture all editor-dependent decisions and engine references before leaving main.
         auxiliary.submit({
+            val weights=CandidateWeights.merge(aiWords.weights(learn),PaletteUsage(expressions).weights())
             if(lookupMode==InputMode.EN26){
                 val suggestions=words.suggest(value.raw,if(learn)local.englishCounts()else emptyMap())
                 val remembered=aiWords.english(value.raw,learn)
                 val englishItems=(suggestions.take(1)+remembered+suggestions.drop(1)).distinct().take(6).map {text->
                     Candidate(text,source=if(text==value.raw)CandidateSource.RAW else if(text in remembered)CandidateSource.MEMORY else CandidateSource.ENGLISH)
                 }
-                (personal.map {Candidate(it.word,"个人词库",source=CandidateSource.MEMORY)}+englishItems+icons.search(value.raw,4).map {Candidate(it,source=CandidateSource.EMOJI)}).distinctBy {it.text}.mapIndexed {index,candidate->candidate.copy(index=index)}
+                val items=(personal.map {Candidate(it.word,"个人词库",source=CandidateSource.MEMORY)}+englishItems+icons.search(value.raw,4,weights).map {Candidate(it,source=CandidateSource.EMOJI)})
+                CandidateWeights.rank(items.distinctBy {it.text},weights,1).mapIndexed {index,candidate->candidate.copy(index=index)}
             }else {
-                val items=mixedCandidates(value,lookupMode,learn,words,icons,pinyin)
+                val items=mixedCandidates(value,lookupMode,learn,words,icons,pinyin,weights)
                 val extra=personal.mapIndexed {index,item->Candidate(item.word,"个人词库",-1000-index,CandidateSource.MEMORY)}
                 (extra+items).distinctBy {it.text}
             }
         }){result->
-            if(!active||!viewVisible||voiceOwnsEditor()||inkOwnsEditor()||!gate.accepts(stamp)||mode!=lookupMode||privacy().sensitive||personalLearning()!=learn||frame.candidateVersion!=version||frame.raw!=value.raw)return@submit
+            if(!active||!viewVisible||voiceOwnsEditor()||inkOwnsEditor()||!gate.accepts(stamp)||mode!=lookupMode||privacy().sensitive||personalLearning()!=learn||prefs.number("resetLearning",0)!=learningReset||frame.candidateVersion!=version||frame.raw!=value.raw)return@submit
             result.onSuccess {publishAuxiliaryResult(value.copy(candidates=it),stamp)}
         }
     }
@@ -1374,16 +1401,16 @@ open class ModularImeService:InputMethodService() {
         refreshRightAi()
     }
     /** Runs only on the auxiliary worker; no editor or UI state is read here. */
-    private fun mixedCandidates(value:EngineFrame,lookupMode:InputMode,learn:Boolean,wordsEngine:EnglishEngine,icons:EmojiLexicon,pinyin:PinyinReadingValidator?):List<Candidate>{
+    private fun mixedCandidates(value:EngineFrame,lookupMode:InputMode,learn:Boolean,wordsEngine:EnglishEngine,icons:EmojiLexicon,pinyin:PinyinReadingValidator?,weights:Map<String,Double> = emptyMap()):List<Candidate>{
         val native=value.candidates.filter {it.source==CandidateSource.NATIVE}
         val query=value.raw.replace("'","")
         val words=if(lookupMode==InputMode.ZH26)wordsEngine.suggest(query).take(3).map {Candidate(it,"English",source=CandidateSource.ENGLISH)}else emptyList()
-        val emoji=icons.search(query,3).map {Candidate(it,"Emoji",source=CandidateSource.EMOJI)}
+        val emoji=icons.search(query,3,weights).map {Candidate(it,"Emoji",source=CandidateSource.EMOJI)}
         val remembered=if(lookupMode==InputMode.ZH26)aiWords.pinyin(value.raw,pinyin,learn)
             .filter {word->native.none {it.text==word}}.map {Candidate(it,"记忆",source=CandidateSource.MEMORY)}else emptyList()
         val extras=(remembered+words.take(1)+emoji.take(2)+words.drop(1)+emoji.drop(2))
             .distinctBy {it.text}.mapIndexed {index,candidate->candidate.copy(index=-1-index)}
-        return (native.take(2)+extras+native.drop(2)).distinctBy {it.text}
+        return CandidateWeights.rank(native.take(2)+extras+native.drop(2),weights,minOf(2,native.size))
     }
     private fun updateEnglish(){
         writer.compose(en)
@@ -1391,7 +1418,7 @@ open class ModularImeService:InputMethodService() {
         publishFrame(EngineFrame(raw=en,preedit="",preview=en,candidates=if(en.isBlank()||privacy().sensitive)emptyList()else listOf(Candidate(en,source=CandidateSource.RAW))),stamp)
         requestAuxiliary(frame,stamp);scheduleAi();renderDraft()
     }
-    private fun commitEnglish(text:String=en){if(text.isNotEmpty()){writer.commit(text);rememberExpression(text);if(personalLearning())local.learnEnglish(text)};en="";frame=EngineFrame();root?.frame(frame);if(text.isNotEmpty())markCommitted()}
+    private fun commitEnglish(text:String=en){if(text.isNotEmpty()){val accepted=writer.commitObserved(text);if(accepted.verified)rememberChoice(text)};en="";frame=EngineFrame();root?.frame(frame);if(text.isNotEmpty())markCommitted()}
     private fun flushThen(callback:(String)->Unit) {
         if(chinese()) {
             if(!engineAvailable && !engine.busy){if(frame.raw.isEmpty()&&nativePending==0)callback("")else root?.notice(lastEngineError.ifEmpty {"中文引擎尚未就绪"});return}
@@ -1587,6 +1614,7 @@ open class ModularImeService:InputMethodService() {
         val q=aiQuery?:return
         if(!aiProofreading||!aiReady||!gate.accepts(q.stamp)||!aiCanRun()||nativePending>0||aiContext()!=q.context)return
         val text=aiConfirmedPrefix+aiText;val adoptedWord=aiText;val exposure=aiExposure
+        val adoptedRaw=if(root?.panel=="ink")null else AiSpelling.evidence(frame)?.raw
         if(root?.panel=="ink"&&inkSpelling.isNotEmpty()){
             cancelAi()
             val accepted=inkInput?.choose(text)
@@ -1606,7 +1634,7 @@ open class ModularImeService:InputMethodService() {
                 if(unchanged && gate.accepts(s) && aiContext()==q.context){
                     val accepted=writer.commitObserved(text)
                     if(accepted.submitted){
-                        if(accepted.verified)rememberAiWord(exposure,adoptedWord);markCommitted(CommitOrigin.AI_SPELL);showAssociations()
+                        if(accepted.verified)rememberAiWord(exposure,adoptedWord,adoptedRaw);markCommitted(CommitOrigin.AI_SPELL);showAssociations()
                     }else root?.notice("编辑器未接收建议，请检查输入框")
                 }
             }
@@ -1723,11 +1751,11 @@ open class ModularImeService:InputMethodService() {
                                 if(gate.sameEditor(before)&&active&&viewVisible&&currentInputConnection===owner){
                                     val accepted=writer.commitObserved(selected.text)
                                     if(accepted.submitted){
-                                        if(accepted.verified){if(personal!=null)personalLexicon.recordUse(personal.id,personalLearning())else aiWords.reuse(selected.text,personalLearning())};backPanel();markCommitted();showAssociations()
+                                        if(accepted.verified){if(personal!=null)personalLexicon.recordUse(personal.id,personalLearning())else rememberChoice(selected.text)};backPanel();markCommitted();showAssociations()
                                     }else ui.notice("编辑器未接收候选，请检查输入框")
                                 }
                             }
-                        }else command(4){writer.commit(selected.text);rememberExpression(selected.text);backPanel();scheduleAi()}
+                        }else command(4){val accepted=writer.commitObserved(selected.text);if(accepted.verified)rememberChoice(selected.text);backPanel();scheduleAi()}
                     }else command(if(snapshot.expanded||selected.nativeAbsolute)11 else 2,selected.index){
                         if(ui.panel=="candidates"){if(it.raw.isEmpty())backPanel()else expandedCandidates(true)}
                         }
@@ -2036,11 +2064,14 @@ open class ModularImeService:InputMethodService() {
     private fun showEmoji(){val ui=root?:return;cancelAi()
         if(!lexicalReady){ui.panel("表情","emoji").addView(ui.label(if(lexicalFailed)"表情词库暂时不可用"else"正在载入表情词库…",14f));return}
         val all=emojiItems
+        val learn=personalLearning()
+        val usage=(if(learn)paletteUsage("expressionUsage")else PaletteUsage()).apply {retainKeys(expressionValues)}
+        val weights=CandidateWeights.merge(aiWords.weights(learn),if(learn)usage.weights()else emptyMap())
         val items=when(emojiCategory){
             // Filter old tone variants before the top-N limit, so they cannot crowd
             // valid default Emoji or kaomoji out of the frequently-used page.
-            "常用"->paletteUsage("expressionUsage").apply {retainKeys(expressionValues)}
-                .ranked(listOf("😊","😂","🤣","🥰","😍","👍","❤️","🎉","🙏"))
+            "常用"->(usage.ranked(listOf("😊","😂","🤣","🥰","😍","👍","❤️","🎉","🙏"))+weights.keys.filter {it in expressionValues})
+                .distinct().sortedByDescending {weights[it]?:0.0}.take(60)
             "花样"->all.filter {it.contains("\u200d")}
             "手势"->all.filter {it.codePointAt(0) in 0x1f440..0x1f450 || it.codePointAt(0) in 0x1f590..0x1f596 || it.codePointAt(0) in 0x1f90c..0x1f90f || it.codePointAt(0) in 0x1faf0..0x1faff}
             "心形"->all.filter {it.codePointAt(0) in 0x1f493..0x1f49f || it.codePointAt(0) in listOf(0x2764,0x2763,0x1f90d,0x1f90e,0x1f9e1,0x1fa75,0x1fa76,0x1fa77)}
@@ -2057,9 +2088,9 @@ open class ModularImeService:InputMethodService() {
         }
         val displayItems=kaomojiGroups[emojiCategory]?:items
         ui.emojiBoard(emojiCategory,listOf("常用","花样","黄脸","动物","手势","心形","运动","交通","美食","植物","物品","符号","旗帜","全部")+kaomojiGroups.keys,displayItems,kaomojiGroups.values.flatten().toSet(),{value->
-            flushThen {writer.commit(value);rememberExpression(value);scheduleAi()}
+            flushThen {val accepted=writer.commitObserved(value);if(accepted.verified)rememberChoice(value);scheduleAi()}
         },{emojiCategory=it;showEmoji()},search={query->
-            (emojis.search(query,500)+kaomojiGroups.filterKeys {it.contains(query,true)||("happy".contains(query,true)&&it.contains("开心"))||("love".contains(query,true)&&it.contains("喜欢"))||("sad".contains(query,true)&&it.contains("难过"))}.values.flatten()).distinct()
+            (emojis.search(query,500,weights)+kaomojiGroups.filterKeys {it.contains(query,true)||("happy".contains(query,true)&&it.contains("开心"))||("love".contains(query,true)&&it.contains("喜欢"))||("sad".contains(query,true)&&it.contains("难过"))}.values.flatten()).distinct().sortedByDescending {weights[it]?:0.0}
         }
         )
     }
@@ -2074,7 +2105,7 @@ open class ModularImeService:InputMethodService() {
     private fun rememberSymbol(value:String)=rememberPalette("symbolUsage",value)
     private fun rememberPalette(key:String,value:String){
         val usage=paletteUsage(key)
-        if(usage.record(value,privacy().learn && prefs.flag("learning",true)))prefs.put(key,usage.serialize())
+        if(usage.record(value,personalLearning()))prefs.put(key,usage.serialize())
     }
     private fun showSymbols(){val ui=root?:return;cancelAi()
         val symbols=when(symbolCategory){

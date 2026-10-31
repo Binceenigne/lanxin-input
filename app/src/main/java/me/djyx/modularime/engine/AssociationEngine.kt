@@ -13,7 +13,7 @@ class AssociationEngine(private val context:Context) {
     private val main=Handler(Looper.getMainLooper())
     private var lexicon:AssociationLexicon?=null
     @Volatile private var closed=false
-    fun suggest(prefix:String,result:(Result<List<String>>)->Unit){worker.execute {
+    fun suggest(prefix:String,weights:Map<String,Double> = emptyMap(),result:(Result<List<String>>)->Unit){worker.execute {
         val answer=runCatching {
             val dictionary=lexicon?:run {
                 val bytes=context.assets.open("associations.tsv").use {it.readBytes()}
@@ -21,7 +21,7 @@ class AssociationEngine(private val context:Context) {
                 check(MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it)}==expected)
                 AssociationLexicon(bytes.toString(Charsets.UTF_8).lineSequence()).also {lexicon=it}
             }
-            dictionary.suggest(prefix)
+            dictionary.suggest(prefix,weights=weights)
         };main.post {if(!closed)result(answer)}
     }}
     fun close(){closed=true;worker.shutdown();main.removeCallbacksAndMessages(null)}

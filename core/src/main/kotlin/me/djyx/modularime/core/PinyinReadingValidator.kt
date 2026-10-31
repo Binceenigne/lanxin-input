@@ -64,6 +64,25 @@ class PinyinReadingValidator(readings: Map<String, List<String>>) {
         return false
     }
 
+    /** An unambiguous adopted repair can strengthen an aggregate physical-error class. */
+    fun singleKeyRepairRule(rawSpelling:String,candidate:String):String? {
+        if(rawSpelling.length>2048||candidate.length>512||matches(rawSpelling,candidate))return null
+        val raw=normalizeRaw(rawSpelling)?:return null
+        if(raw.length !in 4..48||candidate.codePointCount(0,candidate.length) !in 2..16||raw.none {it in "aeiouv"})return null
+        val rules=linkedSetOf<String>()
+        for(index in raw.indices){
+            val typed=raw[index];if(typed=='\'')continue
+            for(nearby in typingNeighbors[typed].orEmpty()){
+                if(matches(raw.substring(0,index)+nearby+raw.substring(index+1),candidate))rules+="s$typed$nearby"
+                if(rules.size>1)return null
+            }
+            if(index+1<raw.length&&raw[index+1]!='\''&&raw[index+1]!=typed&&
+                matches(raw.substring(0,index)+raw[index+1]+typed+raw.substring(index+2),candidate))rules+="t$typed${raw[index+1]}"
+            if(rules.size>1)return null
+        }
+        return rules.singleOrNull()
+    }
+
     companion object {
         private val typingNeighbors: Map<Char, List<Char>> = run {
             val positions = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm").flatMapIndexed { row, keys ->

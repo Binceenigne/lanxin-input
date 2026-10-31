@@ -371,6 +371,118 @@ class MeetingInteractionTest {
         assertTrue("Native queue did not reach the test barrier",entered.await(5,TimeUnit.SECONDS))
         try {block()}finally {release.countDown()}
     }
+    @Test fun selectedEmojiLearnsAndReordersItsCachedPinyinAliases()=fixture(InputMode.ZH26){f->
+        val icons=EmojiLexicon(f.context.assets.open("emoji.tsv").bufferedReader().use {it.readLines()})
+        main {f.prefs.put("learning",true);put(f.service,"emojis",icons);put(f.service,"expressionValues",icons.all().toSet())}
+        startRime(f);main {"xiaolian".forEach {f.action(it.toString())}}
+        waitFor("Bundled Emoji aliases did not appear"){f.frame.raw=="xiaolian"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.count {it.source==CandidateSource.EMOJI}>=2}
+        val before=main {f.frame.candidates.filter {it.source==CandidateSource.EMOJI}}
+        val chosen=before.last();assertNotEquals(before.first().text,chosen.text)
+        main {f.action("candidate:${f.frame.candidateVersion}:${chosen.index}")}
+        waitFor("Emoji was not committed"){f.editor.text.toString()==chosen.text&&field<Int>(f.service,"nativePending")==0}
+        main {f.clearHost();"xiaolian".forEach {f.action(it.toString())}}
+        waitFor("Emoji aliases did not reload"){f.frame.raw=="xiaolian"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.any {it.source==CandidateSource.EMOJI}}
+        main {
+            assertEquals("The selected Emoji did not rise in the cached alias results",chosen.text,f.frame.candidates.first {it.source==CandidateSource.EMOJI}.text)
+            val memory=field<AiWordMemory>(f.service,"aiWords")
+            assertTrue(memory.weights(true).getValue(chosen.text)>0)
+            assertTrue(f.prefs.text("expressionUsage").contains(chosen.text))
+            assertEquals(AiWordHistory.Counter(),memory.counter(AiWordHistory.Kind.INLINE))
+            assertEquals(AiWordHistory.Counter(),memory.counter(AiWordHistory.Kind.SPELL))
+        }
+    }
+    @Test fun ordinaryAssociationAcceptanceChangesItsNextRealDictionaryOrder()=fixture {f->
+        main {f.prefs.put("learning",true)}
+        fun show(){main {
+            invoke(f.service,"clearAssociations");f.clearHost();f.editor.setText("今天");f.editor.setSelection(f.editor.length())
+            f.writer.selectionChanged(f.editor.selectionStart,f.editor.selectionEnd);f.gate.edit()
+            invoke(f.service,"markCommitted",arrayOf(CommitOrigin::class.java),CommitOrigin.KEYBOARD)
+            invoke(f.service,"showAssociations")
+        }}
+        show();waitFor("Initial real associations"){field<List<String>>(f.service,"associationItems").size>=2}
+        val choices=main {field<List<String>>(f.service,"associationItems").toList()}
+        val target=choices.last()
+        main {views(candidateSlot(f.root)).filterIsInstance<android.widget.TextView>().single {it.text.toString()==target&&it.visibility==View.VISIBLE}.performClick()}
+        waitFor("Association did not reach the editor"){f.editor.text.toString()=="今天"+target}
+        show();waitFor("Repeated real associations"){field<List<String>>(f.service,"associationItems").isNotEmpty()}
+        main {
+            assertEquals("An ordinary learned association kept its old dictionary rank",target,field<List<String>>(f.service,"associationItems").first())
+            val memory=field<AiWordMemory>(f.service,"aiWords")
+            assertTrue(memory.contains(target));assertEquals(AiWordHistory.Counter(),memory.counter(AiWordHistory.Kind.INLINE))
+        }
+    }
+    @Test fun verifiedAiChoicesTeachWordsNativeDuplicatesAndAggregateCorrectionRules()=fixture(InputMode.ZH26){f->
+        main {f.prefs.put("learning",true)};startRime(f)
+        val memory=field<AiWordMemory>(f.service,"aiWords")
+        fun adopt(text:String,kind:AiWordHistory.Kind,raw:String?=null){main {
+            val exposure=memory.exposure(kind);assertTrue(memory.shown(exposure,true))
+            assertTrue(f.writer.commitObserved(text).verified)
+            invoke(f.service,"rememberAiWord",arrayOf(AiWordHistory.Exposure::class.java,String::class.java,String::class.java),exposure,text,raw)
+        }}
+        main {"nihao".forEach {f.action(it.toString())}}
+        waitFor("Real native candidates for memory reuse"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.size>=4}
+        val original=main {f.frame.candidates.filter {it.source==CandidateSource.NATIVE}}
+        val wanted=original[3];adopt(wanted.text,AiWordHistory.Kind.SPELL)
+        main {f.action("clear")};waitFor("Native composition did not clear"){f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
+        main {f.clearHost();"nihao".forEach {f.action(it.toString())}}
+        waitFor("Native duplicate did not receive its learned weight"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.indexOfFirst {it.text==wanted.text}==2}
+        val weight=main {memory.weights(true).getValue(wanted.text)}
+        main {val candidate=f.frame.candidates.single {it.text==wanted.text};assertEquals(wanted.index,candidate.index);assertEquals(CandidateSource.NATIVE,candidate.source);f.action("candidate:${f.frame.candidateVersion}:${candidate.index}")}
+        waitFor("Weighted real candidate could not commit"){f.editor.text.toString()==wanted.text&&field<Int>(f.service,"nativePending")==0}
+        main {assertTrue(memory.weights(true).getValue(wanted.text)>weight);assertEquals(1L,memory.counter(AiWordHistory.Kind.SPELL).accepted)}
+        main {put(f.service,"readings",PinyinReadingValidator(mapOf("生" to listOf("sheng1"),"气" to listOf("qi4"))))}
+        adopt("生气",AiWordHistory.Kind.SPELL,"shebgqi")
+        adopt("去公园散步。",AiWordHistory.Kind.INLINE)
+        main {
+            assertTrue(memory.contains("去公园散步"));assertEquals(1L,memory.counter(AiWordHistory.Kind.INLINE).accepted)
+            assertTrue(CorrectionMemory(f.context).snapshot().contains("sbn"))
+            val before=memory.snapshot().toString();f.editorOptions=EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+            invoke(f.service,"rememberChoice",arrayOf(String::class.java,String::class.java),"🎉",null)
+            assertEquals(before,memory.snapshot().toString())
+        }
+    }
+
+    /** Fixed decoded-commit boundary, with the actual editor/CommitController readback. */
+    @Test fun confirmedNativeRepairLearnsItsWordButARejectedCommitDoesNot()=fixture(InputMode.ZH26){f->main {
+        f.prefs.put("learning",true)
+        val memory=field<AiWordMemory>(f.service,"aiWords")
+        val intents=field<MutableMap<SessionStamp,CorrectionEvidence.Intent>>(f.service,"correctionIntents")
+        val stamp=f.gate.stamp();intents[stamp]=CorrectionEvidence.Intent("生气",listOf("sbn"))
+        invoke(f.service,"applyFrame",arrayOf(EngineFrame::class.java,SessionStamp::class.java),EngineFrame(commit="生气"),stamp)
+        assertEquals("生气",f.editor.text.toString());assertTrue(memory.contains("生气"))
+        assertEquals(AiWordHistory.Counter(),memory.counter(AiWordHistory.Kind.SPELL))
+        val before=memory.snapshot().toString();val habits=CorrectionMemory(f.context).snapshot()
+        f.connection=object:InputConnectionWrapper(f.ordinary,false){override fun commitText(text:CharSequence?,newCursorPosition:Int)=false}
+        val rejected=f.gate.stamp();intents[rejected]=CorrectionEvidence.Intent("怎么了",listOf("tne"))
+        invoke(f.service,"applyFrame",arrayOf(EngineFrame::class.java,SessionStamp::class.java),EngineFrame(commit="怎么了"),rejected)
+        assertEquals(before,memory.snapshot().toString());assertEquals(habits,CorrectionMemory(f.context).snapshot())
+    }}
+
+    @Test fun learnedNativeChoicesKeepTheirWeightAndAbsoluteIndexInExpandedAndPeripheralPages()=fixture(InputMode.ZH26){f->
+        main {f.prefs.put("learning",true)};startRime(f)
+        main {"nihao".forEach {f.action(it.toString())}}
+        waitFor("Initial local choices"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.count {it.source==CandidateSource.NATIVE}>=4}
+        val wanted=main {f.frame.candidates.filter {it.source==CandidateSource.NATIVE}[3]}
+        main {
+            assertTrue(f.writer.commitObserved(wanted.text).verified)
+            invoke(f.service,"rememberChoice",arrayOf(String::class.java,String::class.java),wanted.text,null)
+            f.action("clear")
+        }
+        waitFor("Prior local composition cleared"){f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
+        main {f.clearHost();"nihao".forEach {f.action(it.toString())}}
+        waitFor("Recalled local choice"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.indexOfFirst {it.text==wanted.text}==2}
+        main {f.action("candidates")}
+        waitFor("Weighted real expanded page"){field<EngineFrame?>(f.service,"expandedFrame")?.candidates?.getOrNull(2)?.text==wanted.text}
+        main {
+            val displayed=field<EngineFrame>(f.service,"expandedFrame").candidates[2]
+            assertEquals(wanted.index,displayed.index);assertTrue(displayed.nativeAbsolute)
+            f.action("back_panel");f.press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        }
+        waitFor("Weighted peripheral slice"){!field<Boolean>(f.service,"hardwareLoading")&&field<EngineFrame?>(f.service,"hardwareFrame")?.candidates?.getOrNull(2)?.text==wanted.text}
+        main {f.press(KeyEvent.KEYCODE_3)}
+        waitFor("Weighted peripheral candidate commits its real native word"){f.editor.text.toString()==wanted.text&&f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
+    }
+
     private fun candidateSlot(root:KeyboardRoot)=KeyboardRoot::class.java.getDeclaredField("slot").apply {isAccessible=true}.get(root) as ViewGroup
     private fun renderProof(root:KeyboardRoot,name:String){
         layout(root);val slot=candidateSlot(root)

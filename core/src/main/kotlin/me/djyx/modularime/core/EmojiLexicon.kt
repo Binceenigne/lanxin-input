@@ -32,11 +32,11 @@ class EmojiLexicon(lines:List<String>) {
         aliases=byAlias.mapValues {it.value.toIntArray()};prefixes=aliases.keys.sorted()
         trigrams=byTrigram.mapValues {it.value.toIntArray()};hanCharacters=byHan.mapValues {it.value.toIntArray()}
     }
-    fun search(raw:String,limit:Int=8):List<String> {
+    fun search(raw:String,limit:Int=8,weights:Map<String,Double> = emptyMap()):List<String> {
         val q=normalize(raw);val han=q.any {it in '\u3400'..'\u9fff'}
         if(q.isEmpty()||q.length<2&&!han)return emptyList()
         require(limit>=0);if(limit==0)return emptyList()
-        cache.get(q)?.let {return it.take(limit)}
+        cache.get(q)?.let {return ranked(it,limit,weights)}
         val scores=HashMap<Int,Int>()
         aliases[q]?.forEach {scores[it]=0}
         var low=0;var high=prefixes.size
@@ -54,7 +54,13 @@ class EmojiLexicon(lines:List<String>) {
         val result=scores.keys.sortedWith(compareBy<Int>{scores.getValue(it)}.thenBy {if(entries[it].emoji=="😊")0 else 1}.thenBy {it})
             .map {entries[it].emoji}.distinctBy {it.replace("\uFE0F","")}
         cache.put(q,result)
-        return result.take(limit)
+        return ranked(result,limit,weights)
+    }
+    private fun ranked(matches:List<String>,limit:Int,weights:Map<String,Double>):List<String> {
+        if(weights.isEmpty())return matches.take(limit)
+        val scores=linkedMapOf<String,Double>()
+        weights.forEach {(text,weight)->if(weight.isFinite()&&weight>0){val key=text.replace("\uFE0F","");scores[key]=maxOf(scores[key]?:0.0,weight)}}
+        return matches.sortedByDescending {scores[it.replace("\uFE0F","")]?:0.0}.take(limit)
     }
     fun all()=entries.map {it.emoji}
     companion object {

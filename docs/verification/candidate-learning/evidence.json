@@ -1,0 +1,93 @@
+{
+  "date": "2026-11-01",
+  "baseline": "a76218001a3757b2b6d31e592d16892cdafba963",
+  "branch": "codex/candidate-learning",
+  "units": {
+    "core": {
+      "tests": 148,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 132,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "staticAssertions": 284,
+  "android": {
+    "api": 35,
+    "abi": "x86_64",
+    "passed": 74,
+    "failed": 0,
+    "skipped": 0
+  },
+  "expectedBaselineFailures": 2,
+  "performance": [
+    {
+      "fixture": "initials",
+      "round": 0,
+      "widgetP95Ms": 6.312244,
+      "dispatchP95Ms": 2.641293,
+      "lastNativeMs": 177.863953
+    },
+    {
+      "fixture": "initials",
+      "round": 1,
+      "widgetP95Ms": 5.945541,
+      "dispatchP95Ms": 2.539022,
+      "lastNativeMs": 221.274948
+    },
+    {
+      "fixture": "natural",
+      "round": 0,
+      "widgetP95Ms": 6.080224,
+      "dispatchP95Ms": 2.758007,
+      "lastNativeMs": 33.853831
+    },
+    {
+      "fixture": "natural",
+      "round": 1,
+      "widgetP95Ms": 6.134975,
+      "dispatchP95Ms": 3.034373,
+      "lastNativeMs": 27.299628
+    }
+  ],
+  "nativeAndApk": {
+    "apkSha256": "a270d952b33d18b9b9889d4339df76e561300cf2ae05f5f2d0d0a1e393d7a0d6",
+    "sizeBytes": 107748434,
+    "native": {
+      "arm64-v8a": {
+        "compiledSha256": "9974cec4a536d05ed8a4a0f16f4a494be393a4641e46ce75e496334024c954e7",
+        "apkSha256": "0b0e68f00e4d0bc6ea1950bb86f3faabc9fa8a4457678f760f4875de99ef8b1f",
+        "compiledMergedIdentical": true,
+        "reproducedStripApkIdentical": true,
+        "speechAarIdentical": true,
+        "speechLibraries": 1
+      },
+      "x86_64": {
+        "compiledSha256": "27e7569a3be1ef9e46e918de23c6d950e9f1d2f759eefd21f75db087ce419b39",
+        "apkSha256": "439a55e776d9f5ad744d9ac1930cb6c6a2f98eaaa5cd1aa526eaebe86b1fda87",
+        "compiledMergedIdentical": true,
+        "reproducedStripApkIdentical": true,
+        "speechAarIdentical": true,
+        "speechLibraries": 1
+      }
+    }
+  },
+  "installedApkSha256": "a270d952b33d18b9b9889d4339df76e561300cf2ae05f5f2d0d0a1e393d7a0d6",
+  "v2Signature": true,
+  "zip16KAligned": true,
+  "lint": {
+    "errors": 0,
+    "warnings": 150
+  },
+  "limitations": [
+    "Fixed adoption fixtures test verified AI acceptance, not live provider output or quality",
+    "No new ARM phone acceptance or full App/UI sweep",
+    "Performance uses fixed synthetic input with learning disabled; no compositor FPS or 512-word memory bound claimed",
+    "Native sources unchanged; both ABI build tasks reuse existing compiled outputs"
+  ]
+}
