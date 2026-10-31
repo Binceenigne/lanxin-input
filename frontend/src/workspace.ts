@@ -26,11 +26,16 @@ export const state = reactive({
   get cloudEnabled() { return !!prefs.aiConsent },
   get toast() { return '' },
 })
-const pages = new Set(['root','input-method','models','speech','ai','completion','prediction','spelling','assistant','keywords','authorization','service','privacy','about','hardware','enhancement','vocabulary','backup','licenses','demos'])
+const pages = new Set(['root','input-method','models','speech','ai','completion','prediction','spelling','assistant','reply','write','proofread','translate','keywords','authorization','service','privacy','about','hardware','enhancement','vocabulary','backup','licenses','demos'])
 export function openNativeToolbar(){if(send('appearanceAction',{tool:'toolbar'}))state.nativeToolbarOpen=true}
 export function closeNativeToolbar(){if(state.nativeToolbarOpen){state.nativeToolbarOpen=false;send('appearancePreview',{enabled:false})}}
 export const routeScroll = new Map<string, number>()
 export const closeActiveModal=closeTopModal
+export function settingsParent(page:string):string {
+  if(['reply','write','proofread','translate'].includes(page))return 'assistant'
+  if(['completion','prediction','spelling','assistant','keywords'].includes(page))return 'ai'
+  return page==='licenses'?'about':'root'
+}
 export function navigate(page: string, section = 'root') {
   // A completed user's explicit destination exits an optional guide replay.
   // First-run setup stays mounted until Android verifies the complete model bundle.

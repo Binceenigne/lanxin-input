@@ -81,6 +81,7 @@ export const defaults: Record<string, PrefValue> = {
   aiInlineDelay: 500, aiSpellDelay: 1000, aiWriteVariants: 1, aiKeywords: '', aiKeywordReview: false,
   aiWakeRules: '[{"word":"小蓝","action":"panel","enabled":true},{"word":"小兰","action":"panel","enabled":true},{"word":"写作","action":"write","enabled":true},{"word":"回复","action":"reply","enabled":true}]',
   aiLength: 60, aiVariants: 3, aiThinking: 'low', aiScenarios: '{}',
+  aiReplyProfiles:'',aiPolishScenes:'',aiWriteThinking:'low',aiWriteOutput:'host',aiPolishOutput:'preview',aiTranslateOutput:'preview',aiTranslateThinking:'low',aiTranslateLanguage:'en',
   learning: true,
   layout: 'full', splitGap: 18, oneHandSide: 'right', oneHandWidth: 75,
   keyWidthPercent: 100, keyHeightPercent: 100, fontScale: 100,

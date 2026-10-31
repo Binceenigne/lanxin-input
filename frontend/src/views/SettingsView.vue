@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import brand from '../brand.svg'
 import { native, prefs, send, state, speechReady, handwritingReady } from '../state'
-import { navigate, restartOnboarding, state as workspace, openNativeToolbar } from '../workspace'
+import { navigate, restartOnboarding, state as workspace, openNativeToolbar, settingsParent } from '../workspace'
 import UiIcon from '../components/UiIcon.vue'
 import SettingRow from '../components/SettingRow.vue'
 import SettingsEntry from '../components/SettingsEntry.vue'
@@ -10,6 +10,8 @@ import { entryDemos,entryDetails,entrySteps } from '../settings-help'
 import Control from '../components/SettingControl.vue'
 import ResourceOverview from '../components/ResourceOverview.vue'
 import AiSettings from '../components/AiSettings.vue'
+import AssistantSettings from '../components/AssistantSettings.vue'
+import {assistantEntries} from '../assistant'
 import BackupSettings from '../components/BackupSettings.vue'
 import PhraseSettings from '../components/PhraseSettings.vue'
 import VocabularyManager from '../components/VocabularyManager.vue'
@@ -45,7 +47,7 @@ const entries=[
  {id:'assistant',label:'主动 AI 助手',description:'回复、写作、润色与翻译',icon:'wand',group:'AI 功能',words:'思考 候选 数量 截图 无障碍'},
  {id:'keywords',label:'关键词',description:'唤醒规则与领域用词',icon:'key',group:'AI 功能',words:'小蓝 小兰 整理 七天'}]
 const results=computed(()=>entries.filter(e=>`${e.label} ${e.description} ${e.words}`.toLowerCase().includes(search.value.trim().toLowerCase())))
-const current=computed(()=>entries.find(e=>e.id===props.page))
+const current=computed(()=>entries.find(e=>e.id===props.page)??assistantEntries.find(e=>e.id===props.page))
 const aiPage=computed(()=>({completion:'ghost',prediction:'inline',spelling:'spell',assistant:'assistant',keywords:'keywords',service:'service',authorization:'authorization'} as Record<string,string>)[props.page])
 const aiFeatures=computed(()=>entries.filter(e=>e.group==='AI 功能'))
 function go(page:string){if(page==='toolbar')openNativeToolbar();else navigate('settings',page)}
@@ -53,7 +55,7 @@ function aiFeature(feature:string){go(({ghost:'completion',inline:'prediction',s
 function confirm(){send(confirmAction.value);confirmAction.value=''}
 </script>
 <template>
-  <section class="settings-view" :data-settings-page="page"><button v-if="page!=='root'" class="settings-back" @click="go(['completion','prediction','spelling','assistant','keywords'].includes(page)?'ai':'root')"><UiIcon name="arrow-left" :size="18"/>{{ ['completion','prediction','spelling','assistant','keywords'].includes(page)?'AI 能力':'全部设置' }}</button>
+  <section class="settings-view" :data-settings-page="page"><button v-if="page!=='root'" class="settings-back" @click="go(settingsParent(page))"><UiIcon name="arrow-left" :size="18"/>{{ ['reply','write','proofread','translate'].includes(page)?'主动 AI 助手':['completion','prediction','spelling','assistant','keywords'].includes(page)?'AI 能力':'全部设置' }}</button>
   <template v-if="page==='root'"><div class="settings-index-layout"><aside class="settings-index-intro"><header class="settings-header"><p class="eyebrow">MAKE IT YOURS</p><h1 class="page-heading">偏好，刚刚好。</h1><p class="page-description">把输入调整成你喜欢的样子。</p></header><div class="settings-search" role="search" aria-label="搜索设置"><UiIcon name="search" :size="19"/><input v-model="search" class="settings-search-query" type="search" aria-label="搜索设置" placeholder="搜索补全、手写、权限…" autocomplete="off"><button v-if="search" class="settings-search-clear" aria-label="清除搜索" @click="search=''"><UiIcon name="x" :size="17"/></button></div></aside><div class="settings-index-content"><section v-if="search.trim()" class="settings-search-results"><div class="settings-results-heading"><h2 class="section-heading">搜索结果</h2><p class="settings-results-count" role="status">找到 {{ results.length }} 项设置</p></div><div v-if="results.length" class="card settings-list"><SettingsEntry v-for="entry in results" :key="entry.id" :label="entry.label" :description="entry.description" :icon="entry.icon" :help="entryDemos[entry.id]" :help-detail="entryDetails[entry.id]" :help-steps="entrySteps[entry.id]" @click="go(entry.id)"/></div><div v-else class="card settings-search-empty"><UiIcon name="search" :size="26"/><h3>没有找到相关设置</h3><p>换一个关键词，或查看全部设置。</p><button class="button secondary" @click="search=''">清除搜索</button></div></section><div v-else class="settings-index-groups"><section v-for="group in ['日常输入','智能与服务','关于蓝心']" :key="group" class="settings-group"><h2 class="section-heading">{{ group }}</h2><div class="card settings-list"><SettingsEntry v-for="entry in entries.filter(e=>e.group===group)" :key="entry.id" :label="entry.label" :description="entry.description" :icon="entry.icon" :help="entryDemos[entry.id]" :help-detail="entryDetails[entry.id]" :help-steps="entrySteps[entry.id]" @click="go(entry.id)"/></div></section></div></div></div></template>
   <template v-else><header class="settings-header"><p class="eyebrow">LANXIN / SETTINGS</p><h1 class="page-heading">{{ current?.label || '开源许可' }}</h1><p class="page-description">{{ current?.description }}</p></header>
     <div v-if="page==='input-method'" class="card settings-list"><div class="setting-row"><div class="row-copy"><span class="setting-label">系统已启用</span><span class="setting-detail">{{ state?.enabled?'蓝心已在系统可用输入法列表中。':'先在 Android 系统中启用蓝心。' }}</span></div><span class="tag">{{ state?.enabled?'已启用':'尚未启用' }}</span></div><div class="setting-row"><div class="row-copy"><span class="setting-label">当前输入法</span><span class="setting-detail">{{ state?.selected?'当前已选择蓝心输入法。':'选择蓝心后，即可在文字输入框中使用。' }}</span></div><span class="tag">{{ state?.selected?'蓝心':'其他输入法' }}</span></div><div class="setting-field button-row"><button class="button secondary" :disabled="!native" @click="send('enable')">{{ state?.enabled?'管理系统输入法':'前往系统启用' }}<UiIcon name="keyboard" :size="17"/></button><button class="button primary" :disabled="!native" @click="send('select')">{{ state?.selected?'切换输入法':'选择蓝心输入法' }}<UiIcon name="arrow-right" :size="17"/></button></div></div>
@@ -61,6 +63,8 @@ function confirm(){send(confirmAction.value);confirmAction.value=''}
     <SpeechSettings v-else-if="page==='speech'"/>
     <DemoCatalog v-else-if="page==='demos'"/>
     <template v-else-if="page==='ai'"><div class="notice"><UiIcon name="shield" :size="20"/><p>云端默认关闭。密码、数字、私密和禁止学习字段始终拦截；各项能力还需要当前应用授权。</p></div><div class="card settings-list"><Control name="aiConsent" label="允许云端 AI" detail="先开启总授权，再逐个允许应用。"/></div><div class="card settings-list ai-feature-index"><SettingsEntry v-for="entry in aiFeatures" :key="entry.id" :label="entry.label" :description="entry.description" :icon="entry.icon" :help="entryDemos[entry.id]" @click="go(entry.id)"/></div><div class="card settings-list"><SettingRow label="应用授权" description="查看本机应用与默认场景" icon="app" @click="go('authorization')"/><SettingRow label="大模型服务" description="HTTPS 服务、加密密钥与真实连接测试" icon="globe" @click="go('service')"/></div></template>
+    <div v-else-if="page==='assistant'" class="card settings-list assistant-directory"><SettingsEntry v-for="entry in assistantEntries" :key="entry.id" :label="entry.label" :description="entry.description" :icon="entry.icon" @click="go(entry.id)"/></div>
+    <AssistantSettings v-else-if="['reply','write','proofread','translate'].includes(page)" :feature="page"/>
     <div v-else-if="aiPage" class="native-ai-settings" :data-ai-scope="aiPage"><AiSettings :feature="aiPage==='assistant'?'write':aiPage" :navigation-id="state?.navigation?.id" page-scoped @feature="aiFeature"/></div>
     <HardwareKeyboardSettings v-else-if="page==='hardware'"/><BackupSettings v-else-if="page==='backup'"/>
     <template v-else-if="page==='vocabulary'"><VocabularyManager/><div class="inline-actions"><button class="button secondary" @click="go('backup')"><UiIcon name="download" :size="17"/>备份 / 恢复 Rime 用户词库</button></div><div class="section-heading"><h2>常用语</h2></div><PhraseSettings/></template>

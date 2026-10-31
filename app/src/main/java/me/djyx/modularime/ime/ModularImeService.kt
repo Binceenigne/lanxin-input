@@ -159,8 +159,15 @@ open class ModularImeService:InputMethodService() {
     private val main=Handler(Looper.getMainLooper())
     private val gate=SessionGate()
     private var assistantDraft:AssistantDraft?=null
+    private var assistantDraftFocused=false
+    private var promptEditor:AssistantPromptEditor?=null
+    private var draftKind="write"
+    private var draftThinking="low"
+    private var draftLanguage="en"
+    private var draftStatus=""
+    private var workTarget:CommitController.TextTarget?=null
     private var phraseDraft:PhraseDraftEditor?=null
-    private fun hasLocalDraft()=assistantDraft!=null||phraseDraft!=null
+    private fun hasLocalDraft()=assistantDraftFocused&&assistantDraft!=null||phraseDraft!=null
     private data class DraftHost(val owner:InputConnection,val before:String,val after:String,val selected:String,val start:Int,val end:Int)
     private var draftHost:DraftHost?=null
     private fun readDraftHost():DraftHost? {
@@ -168,7 +175,7 @@ open class ModularImeService:InputMethodService() {
         val value=c.getExtractedText(ExtractedTextRequest(),0)?:return null
         return DraftHost(c,c.getTextBeforeCursor(1000,0)?.toString().orEmpty(),c.getTextAfterCursor(100,0)?.toString().orEmpty(),c.getSelectedText(0)?.toString().orEmpty(),value.startOffset+value.selectionStart,value.startOffset+value.selectionEnd)
     }
-    private val writer=CommitController {phraseDraft?.connection?:assistantDraft?.connection?:currentInputConnection}
+    private val writer=CommitController {phraseDraft?.connection?:(if(assistantDraftFocused)assistantDraft?.connection else null)?:currentInputConnection}
     private val completion=CompletionClient()
     private val inlineCompletion=CompletionClient()
     private var inlineTask:Runnable?=null
@@ -474,16 +481,28 @@ open class ModularImeService:InputMethodService() {
     private fun cancelWork():Boolean {
         val live=workLive
         workLiveTask?.let(main::removeCallbacks);workLiveTask=null;workLiveText="";workLive=false
-        workGeneration++;workClients.forEach {it.cancel()};workStamp=null;workStreaming=false;workResults.clear();workReady.clear();workReplace="";workSelection=""
+        workGeneration++;workClients.forEach {it.cancel()};workStamp=null;workStreaming=false;workResults.clear();workReady.clear();workReplace="";workSelection="";workTarget=null;writer.cancelStreamReplacement()
         return if(writer.hasGhost&&!aiGhostShown)if(live)writer.finishStream()else writer.discardGhost()else true
     }
-    private fun validWork(ticket:Long,stamp:SessionStamp)=active&&viewVisible&&privacy().network&&ticket==workGeneration&&gate.accepts(stamp)&&writer.context(1000)==workAnchor&&writer.selected()==workSelection
+    private fun validWork(ticket:Long,stamp:SessionStamp)=active&&viewVisible&&privacy().network&&ticket==workGeneration&&gate.accepts(stamp)&&
+        (if(workLive&&writer.hasStream)writer.ownsStream()else writer.context(1000)==workAnchor&&writer.selected()==workSelection)
     private fun showAi(scenario:String=aiScenario){
         if(root?.panel=="ink"||toolOriginInk)lastInputWasInk=true
         if(assistantDraft!=null)closeDraft()
         cancelAi();cancelWork();if(writer.hasGhost){root?.notice("编辑器拒绝撤销，请先处理预览文字");return};speechRevision++;closeSpeech();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null;writer.finish()
         aiScenario=scenario.takeIf {it in setOf("reply","write","proofread","translate")}?:"write"
         aiPanel=AiPanel(root?:return,aiScenario,{showAi(it)},::act)
+        if(aiScenario=="proofread"){
+            val scenes=AssistantPreferences.scenes(prefs)
+            aiPanel?.options(scenes.map {it.id to it.name},scenes.first().id,"先选中文字；未选中时润色整个输入框",{processText(it)}){from,to->
+                val items=AssistantPreferences.scenes(prefs).toMutableList()
+                if(from in items.indices&&to in items.indices){items.add(to,items.removeAt(from));prefs.put("aiPolishScenes",AssistantPreferences.encodeScenes(items));showAi("proofread")}
+            }
+        }else if(aiScenario=="translate"){
+            aiPanel?.options(AssistantPreferences.languages.map {it.key to it.value},prefs.text("aiTranslateLanguage","en"),"选择语言处理原文，或点快捷翻译输入新内容",{language->
+                prefs.put("aiTranslateLanguage",language);processText()
+            })
+        }
     }
     private fun aiKey(){withAiConsent {
         val configured=runCatching {org.json.JSONObject(prefs.text("aiScenarios","{}")).optString(pkg())}.getOrDefault("")
@@ -554,86 +573,157 @@ open class ModularImeService:InputMethodService() {
         else if(viewVisible&&pkg()!=packageName)cancelCapture()
         else scheduleCaptureResume(200)
     }
-    private fun beginDraft(){withAiConsent {
-        cancelAi();cancelWork();if(writer.hasGhost){root?.notice("编辑器拒绝撤销，请先处理预览文字");return@withAiConsent};clearAssociations();writer.finish();gate.newSession();engine.finish();frame=EngineFrame();en=""
+    private data class AssistantRunOptions(val target:CommitController.TextTarget?=null,val instruction:String="",val thinking:String?=null,val language:String?=null,val voice:Boolean=false)
+    private fun beginDraft(kind:String=if(aiScenario=="translate")"translate"else"write"){withAiConsent {
+        if(assistantDraft!=null){resumeDraft();return@withAiConsent}
+        cancelAi();cancelWork();if(writer.hasGhost){root?.notice("编辑器拒绝撤销，请先处理预览文字");return@withAiConsent}
+        clearAssociations();writer.finish();gate.newSession();engine.finish();frame=EngineFrame();en=""
         draftHost=readDraftHost()
         if(draftHost==null){beginEngine();root?.notice("此编辑器无法安全保存指令位置");return@withAiConsent}
-        val restoreInk=lastInputWasInk||root?.panel=="ink"||toolOriginInk
-        assistantDraft=AssistantDraft(this);writer.forget();beginEngine()
-        if(restoreInk)showInk()else {root?.keyboard(mode,shift,"生成");root?.frame(frame)}
+        draftKind=if(kind=="translate")kind else"write"
+        draftThinking=prefs.text(if(draftKind=="write")"aiWriteThinking"else"aiTranslateThinking","low")
+        draftLanguage=prefs.text("aiTranslateLanguage","en");draftStatus=""
+        val bar=AssistantPromptEditor(root?:return@withAiConsent,::resumeDraft)
+        promptEditor=bar;assistantDraft=AssistantDraft(this,bar.editor);assistantDraftFocused=true
+        writer.forget();beginEngine();root?.assistantEditor(bar)
+        if(lastInputWasInk||root?.panel=="ink"||toolOriginInk)showInk()else {root?.keyboard(mode,shift,enterLabel());root?.frame(frame)}
         renderDraft()
     }}
-    private fun renderDraft(){assistantDraft?.let {root?.promptControls(TextSafety.tailCodePoints(it.text.toString(),90))}}
+    private fun renderDraft(){
+        if(assistantDraft==null)return
+        promptEditor?.bind(if(draftKind=="translate")AssistantPreferences.languages[draftLanguage]?:"英语"else thinkingTitle(draftThinking),assistantDraftFocused,draftStatus)
+    }
+    private fun thinkingTitle(value:String)=when(value){"disabled"->"不思考";"medium"->"适中";"high"->"深度思考";else->"轻思考"}
+    private fun pauseDraft(restart:Boolean=true){
+        if(!assistantDraftFocused)return
+        gate.newSession();engine.finish();writer.finish();assistantDraftFocused=false;writer.forget();frame=EngineFrame();en=""
+        if(restart)beginEngine();renderDraft()
+    }
+    private fun resumeDraft(){
+        if(assistantDraft==null)return
+        cancelWork();draftStatus=""
+        if(assistantDraftFocused){
+            // The editor itself will move its caret after this touch. Cancel unconfirmed phonetics.
+            cancelAsync(keepDraft=true);writer.finish();writer.forget();gate.newSession();engine.finish();frame=EngineFrame();en=""
+        }else {
+            cancelAi();writer.finish();draftHost=readDraftHost();gate.newSession();engine.finish();frame=EngineFrame();en=""
+            assistantDraftFocused=true;writer.forget()
+        }
+        beginEngine();root?.keyboard(mode,shift,enterLabel());root?.frame(frame);renderDraft()
+    }
     private fun closeDraft(restart:Boolean=true){
         if(assistantDraft==null)return
-        gate.newSession();engine.finish();writer.compose("");writer.finish();assistantDraft=null;draftHost=null;writer.forget();frame=EngineFrame();en="";if(restart)beginEngine()
+        cancelWork();gate.newSession();engine.finish()
+        if(assistantDraftFocused){writer.compose("");writer.finish()}
+        assistantDraftFocused=false;assistantDraft=null;promptEditor=null;draftHost=null;draftStatus=""
+        root?.assistantEditor(null);writer.forget();frame=EngineFrame();en="";if(restart)beginEngine()
     }
-    private fun submitDraft(){
+    private fun clearDraft(){
         if(assistantDraft==null)return
-        if(readDraftHost()!=draftHost){closeDraft();backPanel();root?.notice("原输入位置已变化，指令已取消");return}
+        if(!assistantDraftFocused)resumeDraft()
+        cancelAsync(keepDraft=true);writer.compose("");writer.finish();assistantDraft?.text?.clear();writer.forget();gate.newSession();engine.finish();frame=EngineFrame();en="";beginEngine();root?.keyboard(mode,shift,enterLabel());root?.frame(frame);renderDraft()
+    }
+    private fun draftOptions(){
+        if(assistantDraft==null)return
+        flushThen {
+            val ui=root?:return@flushThen
+            val translating=draftKind=="translate"
+            val options=if(translating)AssistantPreferences.languages else linkedMapOf("disabled" to "不思考","low" to "轻思考","medium" to "适中","high" to "深度思考")
+            val selected=if(translating)draftLanguage else draftThinking
+            val box=ui.panel("","assistant_choice",ui.keyboardHeight()+20)
+            val header=LinearLayout(this);header.addView(ui.label(if(translating)"翻译为"else"思考深度",15f),LinearLayout.LayoutParams(0,-1,1f))
+            header.addView(ui.button("返回"){restoreDraftKeyboard()},LinearLayout.LayoutParams(ui.dp(56),-1));ui.customHeader(header)
+            val list=LinearLayout(this).apply {orientation=LinearLayout.VERTICAL};val scroll=ScrollView(this).apply {addView(list)};box.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+            options.forEach {(id,title)->list.addView(ui.button(title){if(translating)draftLanguage=id else draftThinking=id;restoreDraftKeyboard()}.apply {setTextColor(if(id==selected)ui.theme.accent.toInt()else ui.theme.label.toInt())},LinearLayout.LayoutParams(-1,ui.dp(46)))}
+        }
+    }
+    private fun restoreDraftKeyboard(){root?.keyboard(mode,shift,enterLabel());root?.frame(frame);renderDraft()}
+    private fun submitDraft(){
+        if(assistantDraft==null||!assistantDraftFocused)return
+        if(readDraftHost()!=draftHost){pauseDraft();root?.notice("原输入位置已变化，请点按指令栏继续");return}
         flushForAi {
             val prompt=assistantDraft?.text?.toString().orEmpty().trim()
             if(prompt.isBlank()){root?.notice("先写下你的要求");return@flushForAi}
-            if(prompt.length>4000){root?.notice("指令过长，请缩短后再试");return@flushForAi}
-            closeDraft();showAi("write");startWork(CompletionClient.Task.WRITE,prompt,streamHost=prefs.number("aiWriteVariants",1)==1)
+            if(prompt.codePointCount(0,prompt.length)>4000){root?.notice("指令过长，请缩短后再试");return@flushForAi}
+            val task=if(draftKind=="translate")CompletionClient.Task.TRANSLATE else CompletionClient.Task.WRITE
+            val direct=task==CompletionClient.Task.TRANSLATE||prefs.text("aiWriteOutput","host")=="host"
+            val options=AssistantRunOptions(thinking=draftThinking,language=if(task==CompletionClient.Task.TRANSLATE)AssistantPreferences.languages[draftLanguage]?:"英语"else null)
+            pauseDraft();aiScenario=if(task==CompletionClient.Task.TRANSLATE)"translate"else"write"
+            if(direct){aiPanel=null;root?.keyboard(mode,shift,enterLabel());root?.frame(frame)}
+            else {aiPanel=AiPanel(root?:return@flushForAi,aiScenario,{showAi(it)},::act)}
+            startAssistantWork(task,prompt,streamHost=direct,options=options)
         }
     }
-    private fun processText(){withAiConsent {
+    private fun processText(sceneId:String?=null){withAiConsent {
         flushForAi {
-            val selected=writer.selected();val source=selected.ifBlank {TextSafety.tailCodePoints(writer.context(1000),500)}
-            if(source.isBlank()){aiPanel?.status("先输入或选择需要处理的文字");return@flushForAi}
-            startWork(if(aiScenario=="translate")CompletionClient.Task.TRANSLATE else CompletionClient.Task.PROOFREAD,source,replace=source,replaceSelected=selected.isNotEmpty())
+            val target=writer.textTarget()
+            if(target==null){aiPanel?.status("先输入或选择需要处理的文字");return@flushForAi}
+            if(target.text.codePointCount(0,target.text.length)>AiContracts.MAX_RESULT_CHARS){aiPanel?.status("原文超过本次处理上限，请分段选择后重试");return@flushForAi}
+            val translating=aiScenario=="translate"
+            val scene=AssistantPreferences.scenes(prefs).let {items->items.firstOrNull {it.id==sceneId}?:items.first()}
+            startAssistantWork(if(translating)CompletionClient.Task.TRANSLATE else CompletionClient.Task.PROOFREAD,target.text,
+                streamHost=prefs.text(if(translating)"aiTranslateOutput"else"aiPolishOutput","preview")=="host",
+                options=AssistantRunOptions(target,if(translating)""else scene.instruction,
+                    if(translating)prefs.text("aiTranslateThinking","low")else scene.thinking,
+                    if(translating)AssistantPreferences.languages[prefs.text("aiTranslateLanguage","en")]?:"英语"else null))
         }
     }}
+    /** Compatibility entry used by screenshot and voice paths; liveHost denotes voice writing. */
     private fun startWork(task:CompletionClient.Task,input:String,image:ByteArray?=null,streamHost:Boolean=false,replace:String="",replaceSelected:Boolean=false,liveHost:Boolean=false){
+        val target=if(replace.isNotEmpty())writer.textTarget()?.takeIf {it.text==replace}else null
+        startAssistantWork(task,input,image,streamHost,AssistantRunOptions(target=target,voice=liveHost))
+    }
+    private fun startAssistantWork(task:CompletionClient.Task,input:String,image:ByteArray?=null,streamHost:Boolean=false,options:AssistantRunOptions=AssistantRunOptions()){
         if(!privacy().network||!active||!viewVisible)return
-        val ui=root?:return
+        root?:return
         cancelAi();cancelWork()
-        fun report(message:String){if(liveHost)liveWritingStatus(message)else aiPanel?.status(message)}
+        fun report(message:String){draftStatus=message;renderDraft();aiPanel?.status(message)}
         if(writer.hasGhost){report("编辑器拒绝撤销，请先处理预览文字");return}
-        if(streamHost&&writer.selected().isNotEmpty()){report("请先取消选区，再生成写作内容");return}
+        if(streamHost&&options.target==null&&writer.selected().isNotEmpty()){report("请先取消选区，再生成写作内容");return}
         val anchor=writer.context(1000);val selection=writer.selected()
-        if(TextSafety.looksSecret(anchor+input+selection)){report("内容可能包含敏感凭据，未发送");return}
-        val ticket=workGeneration;val stamp=gate.stamp();workStamp=stamp;workAnchor=anchor;workSelection=selection;workStreaming=streamHost;workLive=liveHost;workLiveLast=0;workReplace=replace;workReplaceSelected=replaceSelected
-        val count=if(liveHost)1 else when(task){CompletionClient.Task.REPLY->prefs.number("aiVariants",3);CompletionClient.Task.WRITE->prefs.number("aiWriteVariants",1);else->1}.coerceIn(1,3)
+        if(TextSafety.looksSecret(anchor+input+selection+options.instruction)){report("内容可能包含敏感凭据，未发送");return}
+        if(options.target!=null&&(!writer.targetCurrent(options.target)||streamHost&&!writer.prepareStreamReplacement(options.target))){report("原文已变化，未替换");return}
+        val ticket=workGeneration;val stamp=gate.stamp();workStamp=stamp;workAnchor=anchor;workSelection=selection
+        workStreaming=streamHost;workLive=streamHost;workLiveLast=0;workTarget=options.target
+        workReplace=options.target?.text.orEmpty();workReplaceSelected=selection.isNotEmpty()
+        val count=if(task==CompletionClient.Task.REPLY)prefs.number("aiVariants",3).coerceIn(1,3)else 1
         workResults=MutableList(count){""};workReady=MutableList(count){false}
-        aiPanel?.prepare(count){adoptWork(it)}
-        if(liveHost)liveWritingStatus("正在写作，正文将直接输入")else aiPanel?.status(if(streamHost)"正在生成 · 完成后写入，停止则放弃"else"正在生成 · 完成后点选采用")
+        if(!streamHost)aiPanel?.prepare(count){adoptWork(it)}
+        report(if(streamHost)"正在连接，正文将直接输入"else"正在生成，完成后点按采用")
         repeat(count){index->
-            val thinking=if(liveHost)"high"else if(task==CompletionClient.Task.REPLY)when(index){0->"disabled";1->"low";else->"medium"}else prefs.text("aiThinking","low")
-            val limit=if(liveHost)AiContracts.MAX_VOICE_WRITE_CHARS else if(task==CompletionClient.Task.REPLY)160 else 1000
-            val tokens=if(liveHost)AiContracts.MAX_VOICE_WRITE_TOKENS else if(task==CompletionClient.Task.REPLY&&index==0)256 else 1800
-            workClients[index].requestWork(aiConfig(),CompletionClient.Work(anchor,input,task,if(mode==InputMode.EN26)"en"else"zh",image,index,tokens,thinking,limit,domainKeywords=prefs.text("aiKeywords"),profile=if(liveHost)CompletionClient.Profile.VOICE_WRITE else CompletionClient.Profile.STANDARD)){event->
+            val reply=AssistantPreferences.reply(prefs,index)
+            val thinking=if(options.voice)"high"else options.thinking?:if(task==CompletionClient.Task.REPLY)reply.thinking else prefs.text("aiWriteThinking",prefs.text("aiThinking","low"))
+            val limit=if(options.voice)AiContracts.MAX_VOICE_WRITE_CHARS else if(task==CompletionClient.Task.REPLY)160 else AiContracts.MAX_RESULT_CHARS
+            val tokens=if(options.voice)AiContracts.MAX_VOICE_WRITE_TOKENS else if(task==CompletionClient.Task.REPLY&&thinking=="disabled")512 else 4096
+            workClients[index].requestWork(aiConfig(),CompletionClient.Work(anchor,input,task,options.language?:if(mode==InputMode.EN26)"en"else"zh",image,index,tokens,thinking,limit,
+                domainKeywords=prefs.text("aiKeywords"),profile=if(options.voice)CompletionClient.Profile.VOICE_WRITE else CompletionClient.Profile.STANDARD,
+                instruction=if(task==CompletionClient.Task.REPLY)reply.instruction else options.instruction)){event->
                 if(!validWork(ticket,stamp)){
-                    if(liveHost&&ticket==workGeneration){cancelWork();liveWritingStatus("输入位置或授权已变化，已停止写入")}
+                    if(streamHost&&ticket==workGeneration){cancelWork();liveWritingStatus("输入位置或授权已变化，已停止写入")}
                     return@requestWork
                 }
                 when(event){
                     is CompletionClient.Event.Text->{
+                        if(event.thinking){if(streamHost)report("思考中…")else {draftStatus="思考中…";renderDraft();aiPanel?.result(index,"思考中…",false);aiPanel?.status("正在思考")};return@requestWork}
                         workResults[index]=event.text;workReady[index]=event.done
-                        aiPanel?.result(index,event.text,event.done&&!streamHost)
-                        if(liveHost&&event.text.isNotEmpty()){
-                            publishLiveWork(ticket,stamp,event.text,event.done)
-                        }else if(streamHost&&event.text.isNotEmpty()){
-                            if(!writer.ghost(event.text)){cancelWork();aiPanel?.status("编辑器不支持安全预览，已停止");return@requestWork}
-                            if(event.done){val accepted=writer.acceptGhost();workStreaming=false;workStamp=null;aiPanel?.status(if(accepted)"已写入，可继续编辑"else"编辑器拒绝定稿，请检查当前文字")}
-                        }else if(event.done)aiPanel?.status("点击一条写入输入框")
+                        if(streamHost&&event.text.isNotEmpty()){
+                            draftStatus="正在写入…";renderDraft();publishLiveWork(ticket,stamp,event.text,event.done)
+                        }else {
+                            draftStatus=if(event.done)""else"正在生成预览…";renderDraft()
+                            aiPanel?.result(index,event.text,event.done)
+                            aiPanel?.status(if(workReady.all {it})"点击结果写入输入框"else "正在生成 · 已完成 ${workReady.count {it}} / $count")
+                        }
                     }
                     is CompletionClient.Event.Error->{
-                        if(liveHost){cancelWork();liveWritingStatus("${event.message} · 已停止，保留已写入文字")}
-                        else {
-                            val removed=if(streamHost)writer.discardGhost()else true
-                            if(streamHost){workStreaming=false;workStamp=null}
-                            workResults[index]="";workReady[index]=false
-                            aiPanel?.error(index,event.message);aiPanel?.status(if(removed)"生成未完成，可重试"else"编辑器拒绝撤销，请检查预览文字")
-                        }
+                        if(streamHost){cancelWork();liveWritingStatus("${event.message} · 已保留写入的文字")}
+                        else {draftStatus="";renderDraft();workResults[index]="";workReady[index]=false;aiPanel?.error(index,event.message);aiPanel?.status("生成未完成，可重试")}
                     }
                 }
             }
         }
     }
-    private fun liveWritingStatus(message:String){if(aiPanel!=null)aiPanel?.status(message)else if(active&&viewVisible)root?.notice(message)}
-    /** Coalesce token callbacks before verified host writes, rather than issuing Binder edits at 60Hz. */
+    private fun liveWritingStatus(message:String){draftStatus=message;renderDraft();if(promptEditor==null){if(aiPanel!=null)aiPanel?.status(message)else if(active&&viewVisible)root?.notice(message)}}
+    /** Actual server deltas, coalesced only for bounded Binder edits; no replay after completion. */
     private fun publishLiveWork(ticket:Long,stamp:SessionStamp,text:String,done:Boolean){
         workLiveText=text
         if(done){workLiveTask?.let(main::removeCallbacks);workLiveTask=null}
@@ -644,23 +734,24 @@ open class ModularImeService:InputMethodService() {
             if(!validWork(ticket,stamp)){cancelWork();liveWritingStatus("输入位置或授权已变化，已停止写入");return@Runnable}
             if(!writer.stream(workLiveText)){cancelWork();liveWritingStatus("编辑器拒绝继续写入，已保留已有文字");return@Runnable}
             workLiveLast=android.os.SystemClock.uptimeMillis()
-            if(done){val accepted=writer.finishStream();workLive=false;workStreaming=false;workStamp=null;liveWritingStatus(if(accepted)"已写入，可继续编辑"else"已停止，请检查当前文字")}
+            if(done){val accepted=writer.finishStream();workLive=false;workStreaming=false;workStamp=null;liveWritingStatus(if(accepted)"已写入，点按指令栏继续"else"已停止，请检查当前文字")}
         }
         if(done)write.run()else {workLiveTask=write;main.postDelayed(write,(80-(android.os.SystemClock.uptimeMillis()-workLiveLast)).coerceAtLeast(0))}
     }
     private fun adoptWork(index:Int){
         val stamp=workStamp?:return
-        if(!validWork(workGeneration,stamp)||workReady.getOrNull(index)!=true)return
-        val text=workResults[index];val original=workReplace;val selected=workReplaceSelected
-        val success=if(original.isNotEmpty())if(selected)writer.replaceSelected(original,text)else writer.replaceTail(original,text)else {writer.commit(text);true}
+        if(!validWork(workGeneration,stamp)||workReady.getOrNull(index)!=true){aiPanel?.status("原文或输入位置已变化，请重新生成");return}
+        val text=workResults[index];val target=workTarget
+        val success=if(target!=null)writer.replaceTarget(target,text)else writer.commitObserved(text).submitted
         cancelWork();gate.edit()
-        if(success){backPanel();showAssociations()}else aiPanel?.status("原文已变化，未替换")
+        if(success){closeDraft(false);backPanel();showAssociations()}else aiPanel?.status("原文已变化，未替换")
     }
+
     private fun wakeEnabled()=!hasLocalDraft()&&prefs.flag("aiWake")&&privacy().network
     private fun wakeRules()=prefs.aiWakeRules().filter {it.enabled}
     private fun invokeWake(action:String,prompt:String=""){
         when(action){
-            "write"->{if(prompt.isBlank())beginDraft()else {showAi("write");startWork(CompletionClient.Task.WRITE,prompt,streamHost=prefs.number("aiWriteVariants",1)==1)}}
+            "write"->{if(prompt.isBlank())beginDraft()else {showAi("write");startAssistantWork(CompletionClient.Task.WRITE,prompt,streamHost=prefs.text("aiWriteOutput","host")=="host")}}
             "reply"->captureReply()
             "proofread","translate"->{showAi(action);processText()}
             else->showAi()
@@ -668,7 +759,8 @@ open class ModularImeService:InputMethodService() {
     }
     private fun startVoiceWriting(prompt:String){withAiConsent {
         val ui=root?:return@withAiConsent
-        if(prompt.isBlank()||assistantDraft!=null)return@withAiConsent
+        if(prompt.isBlank()||assistantDraftFocused)return@withAiConsent
+        if(assistantDraft!=null)closeDraft(false)
         cancelAi();cancelWork();clearAssociations();writer.finish();aiPanel=null;inkSpelling=emptyList()
         ui.keyboard(mode,shift,enterLabel());ui.frame(frame)
         startWork(CompletionClient.Task.WRITE,prompt,streamHost=true,liveHost=true)
@@ -862,9 +954,9 @@ open class ModularImeService:InputMethodService() {
             if(!valid&&aiQuery===previewQuery){cancelAi();gate.edit()}
         })return
         if(aiGhostShown&&writer.ownsHostGhostAck(newStart,newEnd)&&aiContext()==aiQuery?.context)return
-        if(assistantDraft!=null){
-            if(readDraftHost()==draftHost)return // Delayed acknowledgement of the flush that opened this draft.
-            closeDraft();root?.keyboard(mode,shift,enterLabel());root?.notice("光标已变化，指令已取消")
+        if(assistantDraft!=null&&assistantDraftFocused){
+            if(assistantDraftFocused&&readDraftHost()==draftHost)return // Delayed acknowledgement of the host flush.
+            if(assistantDraftFocused){pauseDraft();root?.keyboard(mode,shift,enterLabel());root?.frame(frame)}
         }
         cancelWork();if(captureResumed||(viewVisible&&captureEditor?.let {!captureMatches(it)}==true))cancelCapture()
         nativeCommitAcknowledged=(ownCommit||ownPreedit||ownNativePreedit)&&chinese()&&!voiceOwnsEditor()&&!inkOwnsEditor()
@@ -1241,7 +1333,7 @@ open class ModularImeService:InputMethodService() {
         val cloud=cloudSpeech?:CloudSpeech(this).also {cloudSpeech=it}
         cloud.start(config,::allowed,result,status,level,language,ended,holdToTalk)
     }
-    private fun speechDisplay(raw:String)=if(assistantDraft==null&&cloudSpeechSelected()&&prefs.flag("speechLively"))
+    private fun speechDisplay(raw:String)=if(!hasLocalDraft()&&cloudSpeechSelected()&&prefs.flag("speechLively"))
         cloudSpeech?.displayTranscript(raw,prefs.text("speechExpressionStyle","emoji"))?:raw else raw
     private fun recordVoiceReadiness(source:String){
         val restricted=privacy().sensitive
@@ -1464,7 +1556,7 @@ open class ModularImeService:InputMethodService() {
     private fun setModeWithoutEngine(new:InputMode){ // Recovery path when native initialization failed.
         writer.finish();gate.newSession();mode=new;frame=EngineFrame();en="";previous=new;prefs.mode=new;beginEngine();root?.keyboard(mode,shift,enterLabel());prewarmModels()
     }
-    private fun enterLabel():String=if(phraseDraft!=null||chinese())"↵"else when((currentInputEditorInfo?.imeOptions?:0) and EditorInfo.IME_MASK_ACTION){
+    private fun enterLabel():String=if(assistantDraftFocused)if(draftKind=="translate")"翻译"else"写作"else if(phraseDraft!=null||chinese())"↵"else when((currentInputEditorInfo?.imeOptions?:0) and EditorInfo.IME_MASK_ACTION){
         EditorInfo.IME_ACTION_SEARCH->"搜索";EditorInfo.IME_ACTION_SEND->"发送";EditorInfo.IME_ACTION_GO->"前往";EditorInfo.IME_ACTION_NEXT->"下一项";EditorInfo.IME_ACTION_DONE->"完成";else->"↵"
     }
     private fun cancelInline(){
@@ -1695,6 +1787,10 @@ open class ModularImeService:InputMethodService() {
             "ai_capture"->{captureReply();return}
             "ai_prompt"->{beginDraft();return}
             "ai_process"->{processText();return}
+            "ai_quick_translate"->{beginDraft("translate");return}
+            "ai_prompt_option"->{draftOptions();return}
+            "ai_prompt_option_back"->{restoreDraftKeyboard();return}
+            "ai_prompt_clear"->{clearDraft();return}
             "ai_stop"->{val live=workLive;val removed=cancelWork();cancelCapture();val message=if(live)"已停止，已保留写入的文字"else if(removed)"已停止，未完成的内容已撤销"else"编辑器拒绝撤销，请检查预览文字";if(live)liveWritingStatus(message)else aiPanel?.status(message);return}
             "ai_mode"->{
                 fun toggle(){prefs.put("aiInputMode",!prefs.flag("aiInputMode"));cancelAi(false);backPanel();root?.notice(if(prefs.flag("aiInputMode"))"AI 输入已开启：点笔采用，长按刷新"else"AI 输入已关闭");scheduleAi()}
@@ -1704,7 +1800,7 @@ open class ModularImeService:InputMethodService() {
             "ai_prompt_send"->{submitDraft();return}
             "ai_refresh"->{aiDismissedAnchor=null;cancelAi(false);scheduleAi(true);return}
         }
-        if(assistantDraft!=null&&id=="enter"){submitDraft();return}
+        if(assistantDraftFocused&&id=="enter"){submitDraft();return}
         if(writer.hasGhost&&aiGhostShown){
             if(id=="enter"||id=="accept_ai"){acceptAi();return}
             if(id=="backspace"||id=="dismiss_ai"){aiDismissedAnchor=TextSafety.tailCodePoints(writer.context(160),80);cancelAi();gate.edit();root?.frame(frame);return}

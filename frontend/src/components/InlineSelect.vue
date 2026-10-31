@@ -3,7 +3,7 @@ import { computed,nextTick,onBeforeUnmount,ref,useId,watch } from 'vue'
 import BaseModal from './BaseModal.vue'
 import UiIcon from './UiIcon.vue'
 
-const props=defineProps<{modelValue:string|number|boolean;options:readonly (readonly [string,string])[];label:string;disabled?:boolean;id?:string}>()
+const props=defineProps<{modelValue:string|number|boolean;options:readonly (readonly [string,string])[];label:string;disabled?:boolean;id?:string;sheet?:boolean}>()
 const emit=defineEmits<{'update:modelValue':[value:string];change:[value:string]}>()
 const uid=useId(),open=ref(false),trigger=ref<HTMLButtonElement|null>(null),panel=ref<HTMLElement|null>(null),active=ref(0)
 const selected=computed(()=>String(props.modelValue))
@@ -58,7 +58,7 @@ onBeforeUnmount(()=>{focusRevision++;listen(false)})
 <template>
   <div class="inline-select">
     <button :id="id||`${uid}-trigger`" ref="trigger" class="inline-select-trigger" type="button" data-inline-select :disabled="disabled" :aria-label="`${label}：${title}`" aria-haspopup="dialog" :aria-expanded="open" :aria-controls="`${uid}-options`" @click="show" @keydown.down.prevent="show" @keydown.up.prevent="show"><span>{{ title }}</span><UiIcon name="chevron-down" :size="16"/></button>
-    <BaseModal :open="open" :title="label" @close="open=false">
+    <BaseModal :open="open" :sheet="sheet" :title="label" @close="open=false">
       <div :id="`${uid}-options`" ref="panel" class="inline-select-options" data-inline-select-dialog role="listbox" :aria-label="label" @keydown="keys">
         <button v-for="([value,text],index) in options" :key="value" type="button" role="option" :data-option="value" :aria-selected="selected===value" :tabindex="active===index?0:-1" :disabled="disabled" @focus="active=index" @click="choose(value)"><span>{{ text }}</span><UiIcon v-if="selected===value" name="check" :size="19"/><span v-else class="inline-select-check-space" aria-hidden="true"></span></button>
         <p v-if="!options.length" class="inline-select-empty">暂无可选项</p>

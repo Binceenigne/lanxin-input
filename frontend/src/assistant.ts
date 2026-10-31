@@ -1,0 +1,11 @@
+export type Thinking='disabled'|'low'|'medium'|'high'
+export type ReplyProfile={instruction:string;thinking:Thinking}
+export type PolishScene=ReplyProfile&{id:string;name:string}
+export const thinkingOptions=[['disabled','不思考'],['low','轻思考'],['medium','适中'],['high','深度思考']] as const
+export const assistantEntries=[{id:'reply',label:'回复',description:'每条回复有自己的要求与思考深度',icon:'reply'},{id:'write',label:'写作',description:'一句要求，直接输入或先预览',icon:'write'},{id:'proofread',label:'润色',description:'按情景调整表达，选文或整段都适用',icon:'proofread'},{id:'translate',label:'翻译',description:'常用语言与快捷翻译',icon:'translate'}]
+export const defaultReplies:ReplyProfile[]=[{instruction:'自然得体、简洁有礼',thinking:'disabled'},{instruction:'热情洋溢、真诚友好',thinking:'low'},{instruction:'思考周全、有分寸',thinking:'medium'}]
+export const defaultScenes:PolishScene[]=[{id:'natural',name:'自然润色',instruction:'保留原意，让表达清晰、自然、流畅',thinking:'low'},{id:'kind',name:'高情商',instruction:'有礼貌、得体，不令人尴尬，保留原意',thinking:'low'},{id:'concise',name:'精简表达',instruction:'删去冗余，简洁直接，保留全部关键信息',thinking:'low'}]
+export const languageOptions=[['en','英语'],['zh','简体中文'],['zh-Hant','繁体中文'],['ja','日语'],['ko','韩语'],['fr','法语'],['de','德语'],['es','西班牙语'],['ru','俄语'],['pt','葡萄牙语'],['it','意大利语'],['ar','阿拉伯语'],['th','泰语'],['vi','越南语'],['id','印度尼西亚语'],['hi','印地语'],['mn','蒙古语'],['ug','维吾尔语'],['bo','藏语'],['lzh','文言文']] as const
+export function replyProfiles(raw:unknown):ReplyProfile[]{try{const items=JSON.parse(String(raw));if(!Array.isArray(items)||items.length<1||items.length>3)throw 0;return defaultReplies.map((fallback,index)=>({...fallback,...items[index]}))}catch{return defaultReplies.map(item=>({...item}))}}
+export function polishScenes(raw:unknown):PolishScene[]{try{const items=JSON.parse(String(raw));if(!Array.isArray(items)||items.length<1||items.length>12||items.some(item=>!item.id||!item.name||!item.instruction||!thinkingOptions.some(([id])=>id===item.thinking)))throw 0;return items}catch{return defaultScenes.map(item=>({...item}))}}
+export function moveScene(items:PolishScene[],from:number,to:number):PolishScene[]{if(from===to||from<0||to<0||from>=items.length||to>=items.length)return items;const result=[...items],item=result.splice(from,1)[0]!;result.splice(to,0,item);return result}

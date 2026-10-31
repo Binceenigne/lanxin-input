@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import {
   PhArrowUp,
+  PhArrowDown,
   PhArrowUpLeft,
   PhScan,
   PhArrowRight,
@@ -67,6 +68,7 @@ const props = defineProps({
 });
 const icons = {
   "arrow-up": PhArrowUp,
+  "arrow-down": PhArrowDown,
   "arrow-up-left": PhArrowUpLeft,
   scan: PhScan,
   "arrow-right": PhArrowRight,
@@ -100,6 +102,10 @@ const icons = {
   "check-circle": PhCheckCircle,
   warning: PhWarning,
   chat: PhChats,
+  reply: PhChats,
+  write: PhPenNib,
+  proofread: PhMagicWand,
+  "grip-vertical": PhDotsThree,
   text: PhTextT,
   translate: PhTranslate,
   wand: PhMagicWand,

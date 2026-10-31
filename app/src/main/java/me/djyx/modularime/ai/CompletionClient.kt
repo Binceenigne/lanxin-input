@@ -53,10 +53,11 @@ class CompletionClient internal constructor(
         val maxChars: Int = 500,
         val domainKeywords: String = "",
         val rawSpelling: String = "",
-        val profile: Profile = Profile.STANDARD
+        val profile: Profile = Profile.STANDARD,
+        val instruction:String=""
     )
     sealed class Event {
-        data class Text(val text: String, val done: Boolean) : Event()
+        data class Text(val text: String, val done: Boolean,val thinking:Boolean=false) : Event()
         data class Error(val message: String) : Event()
     }
 
@@ -188,7 +189,7 @@ class CompletionClient internal constructor(
         val validation = validate(work)
         if (validation != null) { out(Event.Error(validation)); return }
         // Scan the complete provided text before limiting the network context.
-        val suppliedText = listOf(work.context, work.input, work.domainKeywords, work.rawSpelling)
+        val suppliedText = listOf(work.context, work.input, work.domainKeywords, work.rawSpelling,work.instruction)
         if (suppliedText.any(TextSafety::looksSecret) || TextSafety.looksSecret(suppliedText.joinToString(""))) {
             out(Event.Error("敏感内容：已阻止联网请求")); return
         }
@@ -261,6 +262,7 @@ class CompletionClient internal constructor(
                         var stopped = false
                         var doneMarker = false
                         var lastEmit = Long.MIN_VALUE
+                        var thinkingReported=false
                         try {
                             val decoder = SseDecoder { payload ->
                                 if (payload.trim() == "[DONE]") { doneMarker = true; return@SseDecoder }
@@ -274,6 +276,10 @@ class CompletionClient internal constructor(
                                     ?: throw StreamFailure("模型流式响应格式不兼容")
                                 if (choice.optInt("index", 0) != 0) throw StreamFailure("模型流式结果序号不兼容")
                                 val delta = choice.optJSONObject("delta")
+                                if(!thinkingReported&&work.task in setOf(Task.REPLY,Task.WRITE,Task.PROOFREAD,Task.TRANSLATE)&&
+                                    delta?.optString("reasoning_content").orEmpty().isNotBlank()){
+                                    thinkingReported=true;out(Event.Text("",false,thinking=true))
+                                }
                                 val content:Any?=if(wireMode==AiTransport.Mode.FIM){
                                     if(!choice.isNull("delta")||!choice.isNull("tool_calls")||!choice.isNull("function_call"))
                                         throw StreamFailure("FIM 接口未返回纯文本补全格式")
@@ -294,7 +300,7 @@ class CompletionClient internal constructor(
                                 if (content != null && content != JSONObject.NULL && content !is String) {
                                     throw StreamFailure("模型返回了非文本结果")
                                 }
-                                // Deliberately ignore reasoning_content, reasoning_details and other hidden fields.
+                                // Reasoning text stays hidden; active tasks receive only its presence indicator.
                                 if (content is String && content.isNotEmpty()) {
                                     if (stopped) throw StreamFailure("模型在结束后继续输出；本次结果不可采用")
                                     if (work.task == Task.COMPLETE && !AiSuggestionRules.completionShape(content)) {
@@ -375,6 +381,7 @@ class CompletionClient internal constructor(
 
     private fun validate(work: Work): String? = when {
         work.profile==Profile.VOICE_WRITE&&work.task!=Task.WRITE -> "语音写作配置仅用于写作"
+        work.instruction.length>1000||work.instruction.any {it.isISOControl()&&it!='\n'} -> "助手要求过长或含无效字符"
         work.maxChars !in 1..(if(work.profile==Profile.VOICE_WRITE)AiContracts.MAX_VOICE_WRITE_CHARS else AiContracts.MAX_RESULT_CHARS) ||
             work.maxTokens !in 1..(if(work.profile==Profile.VOICE_WRITE)AiContracts.MAX_VOICE_WRITE_TOKENS else 4096) -> "AI 输出预算无效"
         work.context.length > 16384 || work.input.codePointCount(0, work.input.length) > 4000 -> "内容过长；请缩短后再生成"
@@ -391,7 +398,7 @@ class CompletionClient internal constructor(
     }
 
     private fun systemPrompt(work: Work): String = AiPrompts.system(
-        AiPrompts.Task.valueOf(work.task.name), work.language, work.maxChars, work.variant,work.profile==Profile.VOICE_WRITE
+        AiPrompts.Task.valueOf(work.task.name), work.language, work.maxChars, work.variant,work.profile==Profile.VOICE_WRITE,work.instruction
     )
 
     private fun httpError(code: Int): String = "模型接口 HTTP $code；" + when (code) {

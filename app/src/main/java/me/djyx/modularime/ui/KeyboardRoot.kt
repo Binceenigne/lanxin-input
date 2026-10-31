@@ -40,6 +40,13 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     val keyboardContentView:View get()=body
     private val accessory=LinearLayout(context)
     private var phraseEditor:View?=null
+    private var assistantEditor:View?=null
+    fun assistantEditor(view:View?){
+        if(assistantEditor===view)return
+        assistantEditor?.let(::removeView);assistantEditor=view
+        if(view!=null)addView(view,1,LayoutParams(-1,-2))
+        applyWidth();requestLayout()
+    }
     fun phraseEditor(view:View?){
         phraseEditor?.let(::removeView);phraseEditor=view
         if(view!=null)addView(view,1,LayoutParams(-1,dp(134)))
@@ -293,7 +300,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     fun touchRegion():android.graphics.Region {
         if(hardwareMode)return if(slot.visibility==VISIBLE)android.graphics.Region(slot.left,slot.top,slot.right,slot.bottom)else android.graphics.Region()
         val region=android.graphics.Region()
-        for(view in listOfNotNull(slot,body,accessory,floatingHandle,phraseEditor))if(view.visibility==VISIBLE&&view.width>0&&view.height>0)region.op(view.left,view.top,view.right,view.bottom,android.graphics.Region.Op.UNION)
+        for(view in listOfNotNull(slot,body,accessory,floatingHandle,phraseEditor,assistantEditor))if(view.visibility==VISIBLE&&view.width>0&&view.height>0)region.op(view.left,view.top,view.right,view.bottom,android.graphics.Region.Op.UNION)
         if(fullInk)region.op(0,0,width,solidTop,android.graphics.Region.Op.UNION)
         else ghosts.touchRects().forEach {rect->rect.offset(ghosts.left,ghosts.top);region.op(rect,android.graphics.Region.Op.UNION)}
         return region
@@ -438,7 +445,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         val available=if(floatingMode)viewportWidth-floatingBaseWidth(viewportWidth)*percent/100 else (viewportWidth*(100-percent)/100f).toInt()
         val position=when {floatingMode->prefs.number("floatX",50).coerceIn(0,100);oneHand->if(prefs.text("oneHandSide","right")=="left")0 else 100;else->prefs.number("keyboardOffset",50).coerceIn(0,100)}
         val left=available*position/100
-        for(view in listOfNotNull(slot,body,accessory,floatingHandle,ghosts,phraseEditor)){
+        for(view in listOfNotNull(slot,body,accessory,floatingHandle,ghosts,phraseEditor,assistantEditor)){
             val align=when(view){accessory,ghosts->floatingMode;else->true}
             val start=if(align&&!hardwareMode)left else 0;val end=if(align&&!hardwareMode)available-left else 0
             val p=view.layoutParams as LayoutParams;if(p.leftMargin!=start||p.rightMargin!=end){p.leftMargin=start;p.rightMargin=end;view.layoutParams=p}
@@ -477,7 +484,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
             positionHardwareCandidates()
             if(changed)onFloatingGeometryChanged()
         }else if(floatingMode){
-            val children=listOfNotNull(ghosts,floatingHandle,phraseEditor,slot,body,accessory)
+            val children=listOfNotNull(ghosts,floatingHandle,phraseEditor,assistantEditor,slot,body,accessory)
             val content=children.sumOf {it.measuredHeight}
             floatTop=((height-content).coerceAtLeast(0)*(100-prefs.number("floatY",0).coerceIn(0,100))/100)
             var y=floatTop

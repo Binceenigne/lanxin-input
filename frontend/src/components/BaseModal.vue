@@ -2,7 +2,7 @@
 import { ref, watch, nextTick, useId, onBeforeUnmount } from "vue";
 import UiIcon from "./UiIcon.vue";
 import { modalOpened, modalClosed } from "../modal-stack";
-const props = defineProps({ open: Boolean, title: String });
+const props = defineProps({ open: Boolean, title: String, sheet:Boolean });
 const emit = defineEmits(["close"]);
 const dialog = ref();
 const titleId = useId();
@@ -33,6 +33,7 @@ onBeforeUnmount(() => { transition++; if (dialog.value) { modalClosed(dialog.val
     ><dialog
       ref="dialog"
       class="base-modal"
+      :class="{'modal-sheet':sheet}"
       :aria-labelledby="titleId"
       @cancel.prevent="emit('close')"
     >

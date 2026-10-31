@@ -21,5 +21,5 @@ export function onboardingCanFinish(resourcesReady: boolean, enabled: boolean, s
   return resourcesReady && enabled && selected
 }
 export function routeDepth(page: string) {
-  return page === 'root' ? 0 : ['completion','prediction','spelling','assistant','keywords'].includes(page) ? 2 : 1
+  return page === 'root' ? 0 : ['reply','write','proofread','translate'].includes(page)?3:['completion','prediction','spelling','assistant','keywords'].includes(page) ? 2 : 1
 }

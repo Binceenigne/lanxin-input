@@ -52,7 +52,8 @@ object Layouts {
     }
     fun rows(mode: InputMode, shift: Boolean, enter: String, hintMap: Map<Char,String> = hints("",mode)): List<List<KeySpec>> {
         fun keys(s:String)=s.map { KeySpec(if(mode==InputMode.EN26 && !shift) it.toString() else it.uppercase(), it.toString(),hintMap[it].orEmpty()) }
-        val actionRow=listOf(KeySpec("符","symbols",weight=1.5f),KeySpec("123","numbers",weight=7f/6),if(mode==InputMode.EN26)KeySpec("单词","english_word",icon="english_word")else KeySpec("，","comma"),KeySpec("","space",weight=8f/3,icon="space"),KeySpec(if(mode==InputMode.EN26)"."else"。","period",hint=if(mode==InputMode.EN26)","else""),KeySpec(if(mode==InputMode.EN26) "英/中" else "中/英","language",weight=7f/6),KeySpec(enter,"enter",weight=1.5f,icon=if(enter=="↵")"enter"else""))
+        val enterIcon=when(enter){"↵"->"enter";"写作"->"write";"翻译"->"translate";else->""}
+        val actionRow=listOf(KeySpec("符","symbols",weight=1.5f),KeySpec("123","numbers",weight=7f/6),if(mode==InputMode.EN26)KeySpec("单词","english_word",icon="english_word")else KeySpec("，","comma"),KeySpec("","space",weight=8f/3,icon="space"),KeySpec(if(mode==InputMode.EN26)"."else"。","period",hint=if(mode==InputMode.EN26)","else""),KeySpec(if(mode==InputMode.EN26) "英/中" else "中/英","language",weight=7f/6),KeySpec(enter,"enter",weight=1.5f,icon=enterIcon))
         return when(mode) {
             InputMode.ZH9 -> listOf(
                 listOf(KeySpec("分词","apostrophe",weight=.65f),KeySpec("1","apostrophe"),KeySpec("2","2","ABC"),KeySpec("3","3","DEF"),KeySpec("","backspace",weight=.65f,icon="backspace")),
@@ -62,7 +63,7 @@ object Layouts {
                 listOf(KeySpec(listOf("·","/","+")[i],"literal:"+listOf(".","/","+")[i],weight=1.1f))+
                     s.map {KeySpec(it.toString(),"literal:$it",weight=2.2f)}+
                     KeySpec(listOf("","*","#")[i],listOf("backspace","literal:*","literal:#")[i],weight=1.1f,icon=if(i==0)"backspace"else"")
-            } + listOf(listOf(KeySpec("符","symbols",weight=1.1f),KeySpec("","return",weight=2.2f,icon="return"),KeySpec("0","literal:0",weight=2.2f),KeySpec("","space",weight=2.2f,icon="space"),KeySpec(enter,"enter",weight=1.1f,icon=if(enter=="↵")"enter"else"")))
+            } + listOf(listOf(KeySpec("符","symbols",weight=1.1f),KeySpec("","return",weight=2.2f,icon="return"),KeySpec("0","literal:0",weight=2.2f),KeySpec("","space",weight=2.2f,icon="space"),KeySpec(enter,"enter",weight=1.1f,icon=enterIcon)))
             InputMode.SYMBOLS -> listOf("，。？！：；、…","（）【】《》“”","+-=*/@#%_").map { s -> s.map { KeySpec(it.toString(),"literal:$it") } } + listOf(listOf(KeySpec("返回","return"),KeySpec("123","numbers"),KeySpec("空格","space",weight=3f),KeySpec("","backspace",icon="backspace"),KeySpec(enter,"enter")))
             else -> listOf(keys("qwertyuiop"), listOf(KeySpec("","spacer",weight=.5f))+keys("asdfghjkl")+KeySpec("","spacer",weight=.5f),
                 listOf(KeySpec(if(mode==InputMode.EN26) "" else "分词",if(mode==InputMode.EN26) "shift" else "apostrophe",weight=1.5f,icon=if(mode==InputMode.EN26)"shift"else""))+keys("zxcvbnm")+KeySpec("","backspace",weight=1.5f,icon="backspace"),actionRow)

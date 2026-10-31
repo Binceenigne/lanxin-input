@@ -169,3 +169,5 @@ alpha02 主控实现与设备结果见 [实机记录](verification/alpha02/READM
 ### alpha04 原生补充
 
 `ui/DefaultScenarioPanel.kt` 管理按应用默认动作卡片；`ui/AiConsentPanel.kt` 管理逐应用授权；`core/TouchpadJoystick.kt` 管理相对偏移持续移动与迟滞。`ScreenCaptureBroker.readyForLayout` 防止授权窗口抢焦点期间误取消。`CommitController` 区分经过内容证明的宿主 ACK 与真实光标移动；AI 仍严格按 revision 失效。
+
+助手工作流：`data/AssistantPreferences`统一回复逐条要求、润色情景、输出位置和语言设置；Vue `AssistantSettings`、`AssistantTextField`提供独立设置与五行编辑浮层。`AssistantPromptEditor`在原生工具栏之上承载本地指令，`CommitController.TextTarget`验证选区或整段原文，直接生成只流入宿主，预览生成只进入助手卡片。此阶段仍在验收。

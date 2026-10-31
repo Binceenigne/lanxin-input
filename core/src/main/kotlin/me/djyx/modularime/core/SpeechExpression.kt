@@ -1,20 +1,37 @@
 package me.djyx.modularime.core
 
 import java.util.Locale
+import kotlin.random.Random
 
 /** Optional presentation of a confirmed cloud-ASR sentence. It never changes the raw
  * transcript used for wake words/prompts and never makes another network request. */
 object SpeechExpression {
-    private val emoji=mapOf("happy" to "😊","sad" to "🥺","angry" to "😤","disgusted" to "😒",
-        "surprised" to "😯","fearful" to "😟","thanks" to "🙏","love" to "💙","relief" to "😌")
-    private val faces=mapOf("happy" to "(＾▽＾)","sad" to "(｡•́︿•̀｡)","angry" to "( •̀へ•́ )",
-        "disgusted" to "(¬_¬)","surprised" to "(⊙_⊙)","fearful" to "(・_・;)",
-        "thanks" to "(人´∀`)","love" to "(♡˙︶˙♡)","relief" to "(´▽`)")
+    private val emoji=mapOf("happy" to listOf("😊","😄","😁","🥳","✨😊"),"sad" to listOf("🥺","😔","😢","😞"),
+        "angry" to listOf("😤","😠","😡","💢"),"disgusted" to listOf("😒","🙄","😑","😮‍💨"),
+        "surprised" to listOf("😯","😮","😲","🤯"),"fearful" to listOf("😟","😨","😰","🫣"),
+        "thanks" to listOf("🙏","💐","🤗","✨🙏"),"love" to listOf("💙","🥰","💕","🫶"),"relief" to listOf("😌","☺️","🌿","😮‍💨"))
+    private val faces=mapOf("happy" to listOf("(＾▽＾)","(≧▽≦)","ヽ(✿ﾟ▽ﾟ)ノ","(｡•̀ᴗ-)✧"),
+        "sad" to listOf("(｡•́︿•̀｡)","(╥﹏╥)","(つω`｡)","(｡•́ωก̀｡)"),
+        "angry" to listOf("( •̀へ•́ )","(｀へ´)","(ง •̀_•́)ง","(╬￣皿￣)"),
+        "disgusted" to listOf("(¬_¬)","(￣へ￣)","(；¬д¬)","(눈_눈)"),
+        "surprised" to listOf("(⊙_⊙)","Σ(°△°)","(ﾟДﾟ)","(๑°ㅁ°๑)"),
+        "fearful" to listOf("(・_・;)","(°ー°〃)","(；´д｀)ゞ","(｡ŏ﹏ŏ)"),
+        "thanks" to listOf("(人´∀`)","(人 •͈ᴗ•͈)","(*´▽`*)","(๑˃̵ᴗ˂̵)و"),
+        "love" to listOf("(♡˙︶˙♡)","(づ｡◕‿‿◕｡)づ","(｡♥‿♥｡)","(♡´艸`)"),
+        "relief" to listOf("(´▽`)","( ˘ω˘ )","(￣▽￣)~*","(｡•ᴗ•｡)"))
     private val serious=listOf("去世","逝世","葬礼","死亡","急救","救命","报警","自杀","手术","重病",
         "suicide","emergency","passed away","funeral","surgery")
-    private val alreadyDecorated=(emoji.values+faces.values).toSet()
+    private val alreadyDecorated=(emoji.values+faces.values).flatten().toSet()
 
-    fun decorateSentence(text:String,emotion:String?,style:String="emoji"):String {
+    /** Stable within a recognition run; later partials cannot reshuffle finalized sentences. */
+    class Variation(private val random:(Int)->Int={Random.nextInt(it)}) {
+        private val choices=mutableMapOf<Int,Int>()
+        fun decorate(index:Int,text:String,emotion:String?,style:String)=decorateSentence(text,emotion,style){size->
+            choices.getOrPut(index){random(Int.MAX_VALUE).coerceAtLeast(0)}%size
+        }
+    }
+
+    fun decorateSentence(text:String,emotion:String?,style:String="emoji",choose:(Int)->Int={Random.nextInt(it)}):String {
         if(text.isBlank()||text.length>4096)return text
         val folded=text.lowercase(Locale.ROOT)
         if(serious.any(folded::contains)||containsEmoji(text)||alreadyDecorated.any {text.trimEnd().endsWith(it)})return text
@@ -29,7 +46,8 @@ object SpeechExpression {
         }
         val detected=emotion?.lowercase(Locale.ROOT)?.takeIf {it in setOf("happy","sad","angry","disgusted","surprised","fearful")}
         val category=if(content in setOf("sad","relief"))content!! else detected?:content?:return text
-        val suffix=(if(style=="kaomoji")faces else emoji)[category]?:return text
+        val pool=(if(style=="kaomoji")faces else emoji)[category]?:return text
+        val suffix=pool[choose(pool.size).coerceIn(0,pool.lastIndex)]
         val trailing=text.takeLastWhile(Char::isWhitespace)
         val body=text.dropLast(trailing.length)
         val separator=if(style=="kaomoji"||body.lastOrNull()?.code?.let {it<128}==true)" "else""

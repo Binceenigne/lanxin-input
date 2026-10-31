@@ -10,7 +10,7 @@ import { acceptSettingsTextDraft,changeSettingsTextDraft,createSettingsTextDraft
 
 const props = withDefaults(defineProps<{
   name: string; label: string; detail?: string; kind?: 'toggle' | 'range' | 'choice' | 'text' | 'area' | 'select'
-  min?: number; max?: number; maxLength?: number; unit?: string; options?: [string, string][]; placeholder?: string; disabled?: boolean; help?: string
+  min?: number; max?: number; maxLength?: number; unit?: string; options?: readonly (readonly [string, string])[]; placeholder?: string; disabled?: boolean; help?: string
 }>(), { kind: 'toggle', detail: '', unit: '', maxLength: 8192, options: () => [] })
 const emit=defineEmits<{'draft-change':[value:PrefValue];'editing-change':[focused:boolean]}>()
 const id = computed(() => `pref-${props.name}`)

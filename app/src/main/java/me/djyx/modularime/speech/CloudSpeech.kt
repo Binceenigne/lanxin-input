@@ -27,6 +27,7 @@ class CloudSpeech(context:Context){
         val stop=AtomicBoolean();val ended=AtomicBoolean();val pending=AtomicInteger()
         @Volatile var audio:AudioRecord?=null
         var segments=emptyList<QwenRealtimeClient.Segment>()
+        val expressions=SpeechExpression.Variation()
     }
     @Volatile private var current:Run?=null
     fun start(config:CloudSpeechProbe.Config,allowed:()->Boolean,result:(String,Boolean)->Unit,status:(String)->Unit,
@@ -94,7 +95,8 @@ class CloudSpeech(context:Context){
     fun displayTranscript(raw:String,style:String):String {
         val segments=current?.segments?:return raw
         if(segments.joinToString(""){it.text}!=raw)return raw
-        return segments.joinToString(""){if(it.completed)SpeechExpression.decorateSentence(it.text,it.emotion,style)else it.text}
+        val variation=current?.expressions?:return raw
+        return segments.mapIndexed {index,segment->if(segment.completed)variation.decorate(index,segment.text,segment.emotion,style)else segment.text}.joinToString("")
     }
     fun stop(){current?.let {it.stop.set(true);runCatching {it.audio?.stop()};if(it.audio==null)client.finish()}}
     fun close(){val previous=current;current=null;previous?.let {it.stop.set(true);runCatching {it.audio?.stop()}};client.cancel()}

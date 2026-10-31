@@ -359,7 +359,7 @@ class CommitController(private val connection:()->InputConnection?) {
         return ObservedCommit(submitted,verified)
     }
     fun finish(){if(hasGhost){discardGhost();return};val c=connection();if(c?.finishComposingText()==true)nativeSpan?.takeIf {it.owner===c}?.let {nativeAck(c,it.last)};nativeSpan=null;composing="";ownedComposition=null}
-    fun forget(){pendingCompletion?.let {completePending(it,false)};clearCommitAcks();compositionAcks.clear();nativeAcks.clear();nativeSpan=null;composing="";ownedComposition=null;tapSpace=null;ghostState=null;hostGhostState=null;streamAcks.clear();selectionMode(false)}
+    fun forget(){streamTarget=null;pendingCompletion?.let {completePending(it,false)};clearCommitAcks();compositionAcks.clear();nativeAcks.clear();nativeSpan=null;composing="";ownedComposition=null;tapSpace=null;ghostState=null;hostGhostState=null;streamAcks.clear();selectionMode(false)}
     fun delete(){val c=connection()?:return
         clearCommitAcks()
         tapSpace=null
@@ -410,7 +410,7 @@ class CommitController(private val connection:()->InputConnection?) {
         }else c.commitText("\n",1)
     }
     private data class Ghost(val owner:InputConnection,val anchor:Snapshot,val text:String)
-    private data class Snapshot(val text:String,val offset:Int,val start:Int,val end:Int,val full:Boolean=true) {
+    internal data class Snapshot(val text:String,val offset:Int,val start:Int,val end:Int,val full:Boolean=true) {
         val absoluteStart get()=offset+start
         val absoluteEnd get()=offset+end
         fun rangeMatches(first:Int,last:Int,expected:String):Boolean {
@@ -422,6 +422,37 @@ class CommitController(private val connection:()->InputConnection?) {
     private data class HostGhost(val owner:InputConnection,val start:Int,val text:String,val live:Boolean,val anchor:Snapshot)
     private val streamAcks=linkedSetOf<Pair<Int,Int>>()
     private var hostGhostState:HostGhost?=null
+    class TextTarget internal constructor(internal val owner:InputConnection,internal val anchor:Snapshot,internal val first:Int,internal val last:Int,val text:String)
+    private var streamTarget:TextTarget?=null
+    /** Complete selected range, otherwise the entire editor; never a truncated cursor tail. */
+    fun textTarget():TextTarget? {
+        if(hasGhost||composing.isNotEmpty())return null
+        val c=connection()?:return null;val value=snapshot(c,true)?:return null
+        val selected=value.start!=value.end
+        val first=if(selected)minOf(value.absoluteStart,value.absoluteEnd)else value.offset
+        val last=if(selected)maxOf(value.absoluteStart,value.absoluteEnd)else value.offset+value.text.length
+        val text=value.text.substring(first-value.offset,last-value.offset)
+        return if(text.isBlank()||connection()!==c)null else TextTarget(c,value,first,last,text)
+    }
+    fun targetCurrent(target:TextTarget)=connection()===target.owner&&snapshot(target.owner,true)==target.anchor
+    fun prepareStreamReplacement(target:TextTarget):Boolean {
+        if(hasGhost||!targetCurrent(target))return false
+        streamTarget=target;return true
+    }
+    fun cancelStreamReplacement(){streamTarget=null}
+    val hasStream get()=hostGhostState?.live==true
+    fun ownsStream():Boolean {
+        val state=hostGhostState?.takeIf {it.live}?:return false
+        return connection()===state.owner&&snapshot(state.owner)?.let {matchesHostGhost(it,state,true)}==true
+    }
+    fun replaceTarget(target:TextTarget,text:String):Boolean {
+        if(text.isEmpty()||hasGhost||!targetCurrent(target))return false
+        val c=target.owner;c.beginBatchEdit()
+        return try {
+            if(!c.setSelection(target.first,target.last))false
+            else {val selected=snapshot(c,true);if(selected==null||selected.absoluteStart!=target.first||selected.absoluteEnd!=target.last||!selected.rangeMatches(target.first,target.last,target.text))false else commitObserved(text).verified}
+        }finally {c.endBatchEdit()}
+    }
     enum class HostGhostCheck { NONE, EMPTY_OR_COMPOSING, NO_CONNECTION, OWNER_CHANGED, NO_SNAPSHOT, SELECTED,
         STALE_RANGE, TOO_LONG, DISPATCH_REFUSED, AFTER_UNAVAILABLE, AFTER_UNCHANGED, AFTER_CHANGED, VERIFIED }
     var hostGhostCheck=HostGhostCheck.NONE;private set
@@ -631,6 +662,7 @@ class CommitController(private val connection:()->InputConnection?) {
     /** An explicitly requested assistant write is host text; ordinary AI completion stays visual. */
     fun stream(text:String):Boolean=if(!hasPendingCompletion&&ghostState==null&&(hostGhostState==null||hostGhostState?.live==true))hostGhost(text,null)else false
     fun finishStream():Boolean {
+        streamTarget=null
         val state=hostGhostState?.takeIf {it.live}?:return false
         val accepted=acceptHostGhost()
         if(!accepted){
@@ -667,15 +699,23 @@ class CommitController(private val connection:()->InputConnection?) {
         val previous=hostGhostState
         if(previous!=null && previous.owner!==c)return reject(HostGhostCheck.OWNER_CHANGED)
         val value=snapshot(c)?:return reject(HostGhostCheck.NO_SNAPSHOT)
-        if(value.start!=value.end)return reject(HostGhostCheck.SELECTED)
+        val target=if(color==null&&previous==null)streamTarget else null
+        if(target!=null&&(target.owner!==c||value!=target.anchor))return reject(HostGhostCheck.STALE_RANGE)
+        if(value.start!=value.end&&target==null)return reject(HostGhostCheck.SELECTED)
         if(previous!=null && !matchesHostGhost(value,previous,true))return reject(HostGhostCheck.STALE_RANGE)
-        val start=previous?.start?:value.absoluteEnd
+        val start=previous?.start?:target?.first?:value.absoluteEnd
         if(start.toLong()+text.length>Int.MAX_VALUE)return reject(HostGhostCheck.TOO_LONG)
         val live=color==null
         val styled:CharSequence=if(color==null)text else android.text.SpannableString(text).apply {setSpan(android.text.style.ForegroundColorSpan(color),0,length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)}
-        val last=start+(previous?.text?.length?:0)
+        val last=start+(previous?.text?.length?:target?.text?.length?:0)
         c.beginBatchEdit()
         try {
+            if(target!=null){
+                streamAck(target.first,target.last)
+                if(connection()!==c||snapshot(c,true)!=target.anchor||!c.finishComposingText()||!c.setSelection(target.first,target.last))return false
+                val selected=snapshot(c,true)?:return false
+                if(selected.absoluteStart!=target.first||selected.absoluteEnd!=target.last||!selected.rangeMatches(target.first,target.last,target.text))return false
+            }
             // Remote InputConnection booleans acknowledge dispatch, not the host's result.
             // Select and read back the old range even if the host already ended composition.
             if(previous!=null){
@@ -686,7 +726,8 @@ class CommitController(private val connection:()->InputConnection?) {
             }
             if(live)streamAck(start+text.length,start+text.length)
             if(!c.setComposingText(styled,1))return reject(HostGhostCheck.DISPATCH_REFUSED)
-            val next=HostGhost(c,start,text,live,previous?.anchor?:value)
+            val next=HostGhost(c,start,text,live,previous?.anchor?:target?.anchor?:value)
+            streamTarget=null
             hostGhostState=next;composing=text
             val after=snapshot(c)
             if(!replacementObserved(value,after,start,last,text)){

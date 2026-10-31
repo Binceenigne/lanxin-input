@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
 import orchid from './brand.svg'
-import { state as ui, navigate, initRouter, routeScroll, closeActiveModal, closeNativeToolbar } from './workspace'
+import { state as ui, navigate, initRouter, routeScroll, closeActiveModal, closeNativeToolbar, settingsParent } from './workspace'
 import { allResourcesReady, connecting, native, notice, prefs, send, setPref, state } from './state'
 import { resourceBannerVisible, resourcePresentation } from './resources'
 import UiIcon from './components/UiIcon.vue'
@@ -50,7 +50,7 @@ watch(()=>state.value?.navigation?.id,async()=>{
   // appearance surface exists, so an outgoing settings field cannot own it.
   if(state.value?.navigation?.id===n.id&&ui.nav==='appearance'&&document.querySelector('.native-appearance'))send('appearanceRouteReady',{navigationId:n.id})
  }
- else if(n.page==='ai'&&n.feature){const featureMap:Record<string,string>={ghost:'completion',inline:'prediction',spell:'spelling',write:'assistant',reply:'assistant',proofread:'assistant',translate:'assistant',wake:'keywords',keywords:'keywords'};navigate('settings',featureMap[n.feature]??'ai')}
+ else if(n.page==='ai'&&n.feature){const featureMap:Record<string,string>={ghost:'completion',inline:'prediction',spell:'spelling',write:'write',reply:'reply',proofread:'proofread',translate:'translate',wake:'keywords',keywords:'keywords'};navigate('settings',featureMap[n.feature]??'ai')}
  else navigate('settings',map[n.page]??'root')
 })
 function back(){
@@ -58,7 +58,7 @@ function back(){
  if(downloadOpen.value){downloadOpen.value=false;return}
  if(ui.nativeToolbarOpen){closeNativeToolbar();return}
  if(ui.onboardingOpen){if(ui.onboardingStep>0)ui.onboardingStep--;else if(state.value?.onboarded)ui.onboardingOpen=false;else send('close');return}
- if(ui.nav==='settings'&&ui.settingPage!=='root'){navigate('settings');return}
+ if(ui.nav==='settings'&&ui.settingPage!=='root'){navigate('settings',settingsParent(ui.settingPage));return}
  if(ui.nav!=='home'){navigate('home');return}
  send('close')
 }
