@@ -175,6 +175,27 @@ class ObservedCommitTest {
         editor.reject=true;assertEquals(CommitController.ObservedCommit(false,false),writer.commitObserved("建议"));assertEquals("原文",editor.value())
         editor.reject=false;editor.ignore=true;assertEquals(CommitController.ObservedCommit(true,false),writer.commitObserved("建议"));assertEquals("原文",editor.value())
     }
+    @Test fun verifiedFragmentsKeepAContiguousTailAcrossHostPreeditReplacement()=onMain {
+        val editor=Editor("原文");val writer=CommitController {editor}
+        assertTrue(writer.commitObserved("我").verified)
+        val first=writer.confirmedWordTail("我")!!
+        writer.compose("ai'ni");assertTrue(writer.commitObserved("爱").verified)
+        val second=writer.confirmedWordTail("我爱",first,1)!!
+        writer.compose("ni");assertTrue(writer.commitObserved("你").verified)
+        assertNotNull(writer.confirmedWordTail("我爱你",second,1));assertEquals("原文我爱你",editor.value())
+    }
+    @Test fun fragmentTailsRejectForeignContentConnectionsGapsAndUnavailableProof()=onMain {
+        val first=Editor("");var current:InputConnection=first;val writer=CommitController {current}
+        assertTrue(writer.commitObserved("我").verified);val anchor=writer.confirmedWordTail("我")!!
+        first.content.replace(0,1,"他");assertTrue(writer.commitObserved("爱").verified)
+        assertNull(writer.confirmedWordTail("我爱",anchor,1))
+        current=Editor("我");assertTrue(writer.commitObserved("爱").verified)
+        assertNull(writer.confirmedWordTail("我爱",anchor,1))
+        current=first;first.content.replace(0,first.content.length,"我 ");first.selection(first.content.length)
+        assertTrue(writer.commitObserved("爱").verified);assertNull(writer.confirmedWordTail("我 爱",anchor,1))
+        first.partial=true;assertNull(writer.confirmedWordTail("爱"));first.partial=false
+        first.selection(0,1);assertNull(writer.confirmedWordTail("爱"))
+    }
     @Test fun unavailablePartialOrOffsetSnapshotsPermitInputWithoutLearning()=onMain {
         val editor=Editor("原文");val writer=CommitController {editor}
         editor.missing=true;assertEquals(CommitController.ObservedCommit(true,false),writer.commitObserved("建议"));editor.missing=false

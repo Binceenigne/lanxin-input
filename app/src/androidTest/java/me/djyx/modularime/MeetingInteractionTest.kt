@@ -243,6 +243,63 @@ class MeetingInteractionTest {
         main {val page=field<EngineFrame>(f.service,"expandedFrame");val choice=page.candidates.first {it.text=="我"};f.action("candidate:${page.candidateVersion}:${choice.index}")}
         waitFor("Partial choice did not immediately commit only 我") {f.editor.text.toString()=="我"&&f.frame.raw=="aini"&&field<Int>(f.service,"nativePending")==0}
     }
+    private fun chooseNativePart(f:Fixture,word:String,remainder:String,host:String){
+        main {f.action("candidates")}
+        waitFor("Real expanded iterator lacks the required fixed prefix"){
+            field<EngineFrame?>(f.service,"expandedFrame")?.candidates?.any {it.source==CandidateSource.NATIVE&&it.text==word}==true
+        }
+        main {val page=field<EngineFrame>(f.service,"expandedFrame");val choice=page.candidates.first {it.source==CandidateSource.NATIVE&&it.text==word};f.action("candidate:${page.candidateVersion}:${choice.index}")}
+        waitFor("Real partial choice failed to commit its prefix or preserve its suffix"){
+            f.editor.text.toString()==host&&f.frame.raw==remainder&&field<Int>(f.service,"nativePending")==0
+        }
+    }
+    @Test fun nativeSingleSyllableChoicesLearnTheCompletePhraseEvenWithANewerQueuedKey()=fixture(InputMode.ZH26){f->
+        main {f.prefs.put("learning",true);f.editor.setText("前文");f.editor.setSelection(f.editor.length())}
+        startRime(f);main {"woaini".forEach {f.action(it.toString())}}
+        waitFor("Spelling for a multi-part phrase"){f.frame.raw=="woaini"&&field<Int>(f.service,"nativePending")==0}
+        val memory=field<AiWordMemory>(f.service,"aiWords")
+        chooseNativePart(f,"我","aini","前文我");assertFalse(memory.contains("我爱你"))
+        chooseNativePart(f,"爱","ni","前文我爱");assertFalse(memory.contains("我爱你"));assertFalse(memory.contains("我爱"))
+        main {f.action("candidates")}
+        waitFor("Final genuine native fragment"){field<EngineFrame?>(f.service,"expandedFrame")?.candidates?.any {it.text=="你"}==true}
+        pauseNativeQueue {main {
+            val page=field<EngineFrame>(f.service,"expandedFrame");val choice=page.candidates.first {it.text=="你"}
+            f.action("candidate:${page.candidateVersion}:${choice.index}");f.action("k")
+        }}
+        waitFor("Complete learned phrase and the following source key"){
+            f.editor.text.toString()=="前文我爱你"&&f.frame.raw=="k"&&field<Int>(f.service,"nativePending")==0
+        }
+        main {
+            assertTrue("Single-syllable selections never entered the complete phrase into memory",memory.contains("我爱你"))
+            assertFalse(memory.contains("前文我爱你"));assertFalse(memory.contains("我爱你k"))
+            val readings=PinyinReadingValidator(mapOf("我" to listOf("wo3"),"爱" to listOf("ai4"),"你" to listOf("ni3")))
+            assertEquals(listOf("我爱你"),memory.pinyin("woaini",readings,true))
+            assertEquals(AiWordHistory.Counter(),memory.counter(AiWordHistory.Kind.SPELL))
+        }
+    }
+    @Test fun clearingARemainingSourceDoesNotMergeItsConfirmedPrefixIntoTheNextWord()=fixture(InputMode.ZH26){f->
+        main {f.prefs.put("learning",true)};startRime(f);main {"woaini".forEach {f.action(it.toString())}}
+        waitFor("Initial native source"){f.frame.raw=="woaini"&&field<Int>(f.service,"nativePending")==0}
+        chooseNativePart(f,"我","aini","我")
+        main {f.action("clear")};waitFor("Cancelled native suffix"){f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
+        main {"nihao".forEach {f.action(it.toString())}}
+        waitFor("Independent next composition"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0}
+        chooseNativePart(f,"你好","","我你好")
+        assertFalse(field<AiWordMemory>(f.service,"aiWords").contains("我你好"))
+    }
+    @Test fun aForeignHostEditOrNoLearningCannotTrainAnAssembledPhrase()=fixture(InputMode.ZH26){f->
+        main {f.prefs.put("learning",true)};startRime(f);main {"woaini".forEach {f.action(it.toString())}}
+        waitFor("Initial fragment source"){f.frame.raw=="woaini"&&field<Int>(f.service,"nativePending")==0}
+        chooseNativePart(f,"我","aini","我")
+        main {f.editor.setText("他");f.editor.setSelection(f.editor.length())} // Deliberately no ACK: readback must still protect learning.
+        chooseNativePart(f,"爱","ni","他爱");chooseNativePart(f,"你","","他爱你")
+        val memory=field<AiWordMemory>(f.service,"aiWords")
+        assertFalse(memory.contains("我爱你"));assertFalse(memory.contains("他爱你"))
+        main {f.clearHost();f.editorOptions=EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;"woaini".forEach {f.action(it.toString())}}
+        waitFor("Private fragment source"){f.frame.raw=="woaini"&&field<Int>(f.service,"nativePending")==0}
+        chooseNativePart(f,"我","aini","我");chooseNativePart(f,"爱","ni","我爱");chooseNativePart(f,"你","","我爱你")
+        assertFalse(memory.contains("我爱你"))
+    }
     @Test fun emptyPhysicalDeleteUsesTextConnectionAndHidingRestoresScreenKeyboard()=fixture(InputMode.ZH26){f->main {
         f.editor.setText("ab");f.editor.setSelection(2)
         f.press(KeyEvent.KEYCODE_DEL);assertEquals("a",f.editor.text.toString())

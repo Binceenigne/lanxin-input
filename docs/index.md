@@ -81,6 +81,8 @@ Emoji 默认黄皮：`core/EmojiLexicon`在建立查询索引前过滤肤色修�
 
 Emoji与联想学习修订：`AiWordHistory.learn/learnAssociation`接通已确认的普通候选、Emoji和联想；`CandidateWeights`统一合并与稳定排序，保留本地槽位和原生索引。`EmojiLexicon`与`AssociationLexicon`在截取前排序，命中缓存也更新权重；`PinyinReadingValidator.singleKeyRepairRule`只从已采纳且唯一可验证的AI纠错提取聚合错误类。备份沿用原词记忆格式，普通采纳不增加AI计数。见[验证与复测](verification/candidate-learning.md)。
 
+逐字组词学习：`core/SelectedPhrase`聚合同一原生拼写轮次已确认的汉字片段；`CommitController.confirmedWordTail`以实际尾部、连接和端点验证连续性，完整消费源后才记忆整词，取消/改写/失焦/隐私或提交拒绝则清除临时状态。真实前缀仍立即上屏，后续按键不取消已排序的原生确认。见[验证与复测](verification/partial-selection-learning.md)。
+
 灰色补全默认使用`aiPreviewMode=composing`，建议放在宿主组合区，设置明确说明直接发送可能包含未采用文本。可选`visual`只由`CommitController.ghost`暂存建议与宿主快照，`acceptGhost`才写入；`ui/CompletionPreview.kt`根据CursorAnchorInfo绘制不可触摸的IME子窗口，`CompositionOverlay.completionText`提供安全回退。Vue、原生白名单与备份共用缺省值，保留用户明确保存的模式。见[默认值修订](verification/ai/voice-direct-writing.md)和[独立预览边界](verification/ai/ghost-preview.md)。
 
 工具栏：`ToolbarConfig`与`AppPrefs.toolbarItems`统一固定两端/中间最多五项；原生`ToolbarEditor`实现升高面板、工具卡长按拖入、插入重排与点按删除。Vue `ToolOrder`与备份兼容同一约束；底部栏独立允许重复功能并按位置编辑，全部工具目录仍唯一。Lucide `wand-sparkles`区分AI输入与`sparkles`助手，剪贴板保留`clipboard-list`，开关选中态来自真实偏好。

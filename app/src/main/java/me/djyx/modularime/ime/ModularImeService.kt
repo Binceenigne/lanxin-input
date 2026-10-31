@@ -48,6 +48,9 @@ open class ModularImeService:InputMethodService() {
     private val correctionMemory by lazy {CorrectionMemory(this)}
     private val correctionSession=CorrectionEvidence.Session()
     private val correctionIntents=linkedMapOf<SessionStamp,CorrectionEvidence.Intent>()
+    private val selectedPhrase=SelectedPhrase()
+    private val selectionRequests=linkedSetOf<SessionStamp>()
+    private var selectedTail:CommitController.WordTail?=null
     private lateinit var secrets:SecretStore
     private var english=EnglishEngine(emptyList())
     private var emojis=EmojiLexicon(emptyList())
@@ -1298,6 +1301,12 @@ open class ModularImeService:InputMethodService() {
     private fun changed():SessionStamp {horizontalRequest++;horizontalLoading=false;auxiliary.cancel();aiDismissedAnchor=null;inlineAnchor=null;predictionEligibility.clear();root?.clearAiCandidate();cancelAi();cancelWork();if(captureEditor!=null)cancelCapture();return gate.edit()}
     private fun command(op:Int,value:Int=0,after:((EngineFrame)->Unit)?=null) {
         if(!engineAvailable && !engine.busy){root?.notice(lastEngineError.ifEmpty {"中文引擎未就绪"});return}
+        val selectingNative=when(op){
+            2,3,11->true
+            1->value==0x20
+            12->value==0x20||value in '1'.code..'9'.code
+            else->false
+        }&&chinese()&&personalLearning()
         val correction=if(mode==InputMode.ZH26&&personalLearning()&&nativePending==0){
             val chosen=when(op){
                 2->frame.candidates.firstOrNull {it.source==CandidateSource.NATIVE&&it.index==value}
@@ -1309,12 +1318,13 @@ open class ModularImeService:InputMethodService() {
             chosen?.let {CorrectionEvidence.intent(frame,it)}
         }else null
         val s=changed();nativePending++
+        if(selectingNative){if(selectionRequests.size>=64)selectionRequests.remove(selectionRequests.first());selectionRequests.add(s)}
         pendingPreedit.enqueue(s,op,value,frame);showPendingPreedit()
         if(correction!=null){if(correctionIntents.size>=32)correctionIntents.remove(correctionIntents.keys.first());correctionIntents[s]=correction}
         val receive:(Result<EngineFrame>)->Unit=receive@{result ->
             if(!active || !gate.sameEditor(s))return@receive
             nativePending=(nativePending-1).coerceAtLeast(0)
-            result.onSuccess {f -> applyFrame(f,s);after?.invoke(f)}.onFailure {root?.notice("本地引擎错误，请切换布局重新载入")}
+            result.onSuccess {f -> applyFrame(f,s);after?.invoke(f)}.onFailure {selectionRequests.remove(s);selectedPhrase.clear();selectedTail=null;root?.notice("本地引擎错误，请切换布局重新载入")}
         }
         if(eagerPreedit()&&op==1&&value in 'a'.code..'z'.code&&after==null)engine.commandTyping(s,value,receive)
         else engine.command(s,op,value,receive)
@@ -1326,11 +1336,15 @@ open class ModularImeService:InputMethodService() {
         writer.trackCommitAcknowledgements(chinese()&&!decision.sensitive)
         // Commits from older revisions in the SAME ordered native session must not be discarded.
         val intent=correctionIntents.remove(stamp)
+        val requestedChoice=selectionRequests.remove(stamp)
+        val learnPhrase=(requestedChoice||selectedPhrase.pending)&&chinese()&&personalLearning()
+        val nativeChoice=requestedChoice&&learnPhrase
+        if(!learnPhrase){selectedPhrase.clear();selectedTail=null}
         val learn=mode==InputMode.ZH26&&personalLearning()
         val rules=if(learn)correctionSession.advance(stamp.epoch,intent,value)else {correctionSession.clear();emptyList()}
         if(value.commit.isNotEmpty()){
             val reuse=personalLearning()&&aiWords.contains(value.commit)
-            if(rules.isEmpty()&&!reuse)writer.commit(value.commit)
+            if(rules.isEmpty()&&!reuse&&!nativeChoice&&!selectedPhrase.pending)writer.commit(value.commit)
             else {
                 val accepted=writer.commitObserved(value.commit)
                 if(accepted.verified){
@@ -1338,8 +1352,14 @@ open class ModularImeService:InputMethodService() {
                 }
                 if(accepted.verified&&personalLearning()&&correctionMemory.record(rules,true))
                     engine.updateCorrectionWeights(gate.stamp(),correctionMemory.nativeWeights(true))
+                val step=selectedPhrase.advance(stamp.epoch,frame.raw,value,nativeChoice,accepted.verified,learnPhrase)
+                if(step!=null){
+                    val tail=writer.confirmedWordTail(step.text,if(step.continued)selectedTail else null,value.commit.length)
+                    if(tail==null){selectedPhrase.clear();selectedTail=null}
+                    else if(step.complete){selectedTail=null;rememberChoice(step.text)}else selectedTail=tail
+                }else if(!selectedPhrase.pending)selectedTail=null
             }
-        }
+        }else {selectedPhrase.advance(stamp.epoch,frame.raw,value,nativeChoice,false,learnPhrase);if(!selectedPhrase.pending)selectedTail=null}
         // Chinese preedit belongs to the transparent ghost, not to the host editor.
         val native=if(mode==InputMode.ZH26&&PreeditMapping.hasInvalidUmlautInput(value.raw))emptyList()else value.candidates
         val immediate=if(decision.sensitive&&native.isEmpty()&&value.raw.isNotEmpty())listOf(Candidate(value.raw,"原文",-1,CandidateSource.RAW))else native
@@ -1477,7 +1497,7 @@ open class ModularImeService:InputMethodService() {
             }
         }
     }
-    private fun cancelAsync(keepDraft:Boolean=false){pendingPreedit.clear();horizontalRequest++;horizontalLoading=false;resetHardwareCandidates();nativeCommitAcknowledged=false;cancelGestureState();auxiliary.cancel();correctionIntents.clear();correctionSession.clear();candidateSnapshot=null;expandedSnapshot=null;expandedFrame=null;clipboardRequest++;clipboardSelecting=false;clipboardSelected.clear();clearAssociations();predictionEligibility.clear();inlineAnchor=null;root?.clearAiCandidate();inkSpelling=emptyList();cancelAi();cancelWork();if(captureResumed||(captureEditor!=null&&captureToken==null))cancelCapture();if(assistantDraft!=null&&!keepDraft)closeDraft(false);if(phraseDraft!=null&&!keepDraft)closePhraseDraft(false);speechRevision++;closeSpeech();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null}
+    private fun cancelAsync(keepDraft:Boolean=false){pendingPreedit.clear();horizontalRequest++;horizontalLoading=false;resetHardwareCandidates();nativeCommitAcknowledged=false;cancelGestureState();auxiliary.cancel();correctionIntents.clear();correctionSession.clear();selectionRequests.clear();selectedPhrase.clear();selectedTail=null;candidateSnapshot=null;expandedSnapshot=null;expandedFrame=null;clipboardRequest++;clipboardSelecting=false;clipboardSelected.clear();clearAssociations();predictionEligibility.clear();inlineAnchor=null;root?.clearAiCandidate();inkSpelling=emptyList();cancelAi();cancelWork();if(captureResumed||(captureEditor!=null&&captureToken==null))cancelCapture();if(assistantDraft!=null&&!keepDraft)closeDraft(false);if(phraseDraft!=null&&!keepDraft)closePhraseDraft(false);speechRevision++;closeSpeech();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null}
     private fun aiContext()=TextSafety.tailCodePoints(writer.context(160),80)
     private fun markCommitted(origin:CommitOrigin=CommitOrigin.KEYBOARD){
         val context=aiContext()

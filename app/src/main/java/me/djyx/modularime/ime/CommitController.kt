@@ -305,6 +305,19 @@ class CommitController(private val connection:()->InputConnection?) {
         }finally {c.endBatchEdit()}
     }
     data class ObservedCommit(val submitted:Boolean,val verified:Boolean)
+    /** Only a connection identity and insertion endpoint; no stored editor context. */
+    class WordTail internal constructor(internal val owner:InputConnection,internal val end:Int)
+    /** Called after verified commits, before the next native preedit is composed into the host. */
+    fun confirmedWordTail(text:String,previous:WordTail?=null,addedLength:Int=text.length):WordTail? {
+        if(text.isEmpty()||text.length>128||addedLength !in 1..text.length||hasGhost||composing.isNotEmpty())return null
+        val c=connection()?:return null
+        if(previous!=null&&previous.owner!==c)return null
+        val current=snapshot(c,true)?:return null
+        if(connection()!==c||current.start!=current.end||
+            previous!=null&&current.absoluteEnd.toLong()!=previous.end.toLong()+addedLength||
+            !current.rangeMatches(current.absoluteEnd-text.length,current.absoluteEnd,text))return null
+        return WordTail(c,current.absoluteEnd)
+    }
     /** Record only an observed insertion, so a later space gesture cannot delete foreign text. */
     fun commitTapSpace(token:Long):Boolean {
         val c=connection()?:return false

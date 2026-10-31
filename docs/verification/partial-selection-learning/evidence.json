@@ -1,0 +1,89 @@
+{
+  "date": "2026-11-01",
+  "baseline": "5328453",
+  "branch": "codex/partial-selection-learning",
+  "staticAssertions": 284,
+  "units": {
+    "core": {
+      "tests": 156,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 132,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "android": {
+    "api": 35,
+    "abi": "x86_64",
+    "passed": 100,
+    "failed": 0,
+    "skipped": 0
+  },
+  "expectedBaselineFailures": 1,
+  "nativeAndApk": {
+    "apkSha256": "719cf8198100bb8785e59377bcfba75f44857be1f3e0e1959538f50859ed508d",
+    "sizeBytes": 107748434,
+    "native": {
+      "arm64-v8a": {
+        "compiledSha256": "9974cec4a536d05ed8a4a0f16f4a494be393a4641e46ce75e496334024c954e7",
+        "apkSha256": "0b0e68f00e4d0bc6ea1950bb86f3faabc9fa8a4457678f760f4875de99ef8b1f",
+        "compiledMergedIdentical": true,
+        "reproducedStripApkIdentical": true,
+        "speechAarIdentical": true,
+        "speechLibraries": 1
+      },
+      "x86_64": {
+        "compiledSha256": "27e7569a3be1ef9e46e918de23c6d950e9f1d2f759eefd21f75db087ce419b39",
+        "apkSha256": "439a55e776d9f5ad744d9ac1930cb6c6a2f98eaaa5cd1aa526eaebe86b1fda87",
+        "compiledMergedIdentical": true,
+        "reproducedStripApkIdentical": true,
+        "speechAarIdentical": true,
+        "speechLibraries": 1
+      }
+    }
+  },
+  "installedApkSha256": "719cf8198100bb8785e59377bcfba75f44857be1f3e0e1959538f50859ed508d",
+  "lint": {
+    "errors": 0,
+    "warnings": 150
+  },
+  "v2Signature": true,
+  "zip16KAligned": true,
+  "performance": [
+    {
+      "fixture": "initials",
+      "round": 0,
+      "widgetP95Ms": 6.145438,
+      "dispatchP95Ms": 2.502186
+    },
+    {
+      "fixture": "initials",
+      "round": 1,
+      "widgetP95Ms": 6.086711,
+      "dispatchP95Ms": 2.406227
+    },
+    {
+      "fixture": "natural",
+      "round": 0,
+      "widgetP95Ms": 6.079554,
+      "dispatchP95Ms": 2.829448
+    },
+    {
+      "fixture": "natural",
+      "round": 1,
+      "widgetP95Ms": 5.989708,
+      "dispatchP95Ms": 2.52281
+    }
+  ],
+  "limitations": [
+    "Fixed synthetic native selections and actual CommitController/editor readbacks",
+    "No new ARM phone or full App/UI sweep; no frontend changes",
+    "Performance uses learning disabled; no full memory cost or compositor refresh guarantee",
+    "Native sources unchanged; current compiled native outputs reused for both ABIs"
+  ]
+}
