@@ -19,7 +19,7 @@ body,
   overflow: hidden;
   overflow: clip;
 }
-.app-root.is-onboarding {
+.app-root.is-onboarding.has-resource-banner {
   padding-top: 34px;
 }
 .app-root.is-onboarding > .global-download {

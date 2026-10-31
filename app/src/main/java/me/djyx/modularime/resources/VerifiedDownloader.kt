@@ -9,6 +9,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -64,47 +65,7 @@ class VerifiedDownloader(
                     }
                     check(part.delete()) { "无法清理校验失败的资源" }
                 }
-                // A failed mirror must not poison the origin's resumed bytes. Resume only the
-                // same pinned source; a different mirror starts clean and must pass the same SHA.
-                if (part.isFile && (!sourceMarker.isFile || sourceMarker.readText() != source.url))
-                    check(part.delete()) { "无法切换资源下载源" }
-                sourceMarker.writeText(source.url)
-                var offset = if (part.isFile) part.length() else 0L
-                progress(TransferProgress("connecting", offset, spec.bytes, source.label))
-                val request = Request.Builder().url(url).header("Accept-Encoding", "identity")
-                    .header("User-Agent", "LanxinIME-resource/1")
-                    .apply { if (offset > 0) header("Range", "bytes=$offset-") }.build()
-                val active = (clientProvider?.invoke(client) ?: client).newCall(request); call = active
-                paused()
-                active.execute().use { response ->
-                    check(response.request.url.isHttps || allowInsecureForTests) { "拒绝非 HTTPS 重定向" }
-                    if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-                    if (response.code == 206) {
-                        val range = Regex("bytes (\\d+)-(\\d+)/(\\d+)")
-                            .matchEntire(response.header("Content-Range").orEmpty())
-                        if (range == null || range.groupValues[1].toLong() != offset ||
-                            range.groupValues[3].toLong() != spec.bytes) throw IOException("下载源返回无效断点范围")
-                    } else if (response.code == 200) offset = 0L
-                    else throw IOException("下载源返回不支持的响应 ${response.code}")
-                    val body = response.body ?: throw IOException("下载源未返回资源")
-                    val length = body.contentLength()
-                    if (length >= 0 && length != spec.bytes - offset) throw IOException("资源大小与固定清单不符")
-                    body.byteStream().use { input ->
-                        java.io.FileOutputStream(part, offset > 0).use { output ->
-                            val buffer = ByteArray(64 * 1024)
-                            var count = offset
-                            while (true) {
-                                paused()
-                                val n = input.read(buffer)
-                                if (n < 0) break
-                                if (count + n > spec.bytes) throw IOException("资源超过清单大小")
-                                output.write(buffer, 0, n); count += n
-                                progress(TransferProgress("downloading", count, spec.bytes, source.label))
-                            }
-                            output.fd.sync()
-                        }
-                    }
-                }
+                transfer(spec, source, part, sourceMarker, cancelled, progress)
                 paused()
                 progress(TransferProgress("verifying", part.length(), spec.bytes, source.label))
                 if (!verified(part, spec)) {
@@ -122,6 +83,100 @@ class VerifiedDownloader(
             } finally { call = null }
         }
         throw IOException("所有固定下载源均未完成；可离线使用已就绪功能，联网后继续。" + failures.joinToString("；"))
+    }
+
+    private class RangeRejected(message: String) : IOException(message)
+
+    /** Bounded recovery, not an unbounded retry loop. Different mirrors never share bytes. */
+    private fun transfer(spec: DownloadSpec, source: ResourceSource, part: File, sourceMarker: File,
+                         cancelled: AtomicBoolean, progress: (TransferProgress) -> Unit) {
+        fun paused() { if (cancelled.get()) throw DownloadPaused() }
+        var restarted = false
+        var forceFull = false
+        var cacheToken: String? = null
+        var interruptions = 0
+        var responses = 0
+        while (true) {
+            paused()
+            if (++responses > 16_384) throw IOException("下载源分片过小，请切换备用源")
+            var offset = if (!forceFull && part.isFile && sourceMarker.isFile && sourceMarker.readText() == source.url)
+                part.length() else 0L
+            var received = 0L
+            progress(TransferProgress("connecting", offset, spec.bytes, source.label))
+            // Some CDN nodes cache a partial response without varying by Range. A single
+            // clean restart uses a fresh, public cache key; the pinned size/SHA never change.
+            val url = source.url.toHttpUrl().newBuilder().apply {
+                cacheToken?.let { addQueryParameter("_lanxin_download", "${spec.sha256.take(12)}-$offset-$it") }
+            }.build()
+            val request = Request.Builder().url(url).header("Accept-Encoding", "identity")
+                .header("Cache-Control", "no-cache").header("User-Agent", "LanxinIME-resource/1")
+                .apply { if (offset > 0) header("Range", "bytes=$offset-") }.build()
+            try {
+                // Recheck the actual network policy for every request, including retries.
+                val active = (clientProvider?.invoke(client) ?: client).newCall(request); call = active
+                paused()
+                active.execute().use { response ->
+                    if (!response.request.url.isHttps && !allowInsecureForTests) throw IOException("拒绝非 HTTPS 重定向")
+                    if (response.code == 416) throw RangeRejected("下载源拒绝当前断点")
+                    if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+                    if (response.header("Content-Encoding")?.let { !it.equals("identity", true) } == true)
+                        throw RangeRejected("下载源未按原始字节返回资源")
+                    val endExclusive = when (response.code) {
+                        206 -> {
+                            val range = Regex("bytes (\\d+)-(\\d+)/(\\d+)", RegexOption.IGNORE_CASE)
+                                .matchEntire(response.header("Content-Range").orEmpty().trim())
+                            val start = range?.groupValues?.get(1)?.toLongOrNull()
+                            val end = range?.groupValues?.get(2)?.toLongOrNull()
+                            val total = range?.groupValues?.get(3)?.toLongOrNull()
+                            if (start != offset || end == null || end < offset || end >= spec.bytes || total != spec.bytes)
+                                throw RangeRejected("下载源返回无效断点范围")
+                            end + 1
+                        }
+                        200 -> { offset = 0L; spec.bytes }
+                        else -> throw IOException("下载源返回不支持的响应 ${response.code}")
+                    }
+                    val body = response.body ?: throw IOException("下载源未返回资源")
+                    val length = body.contentLength()
+                    if (length >= 0 && length != endExclusive - offset)
+                        throw RangeRejected("资源大小与固定清单不符")
+                    // Preserve an old resumable source until a new response has valid headers.
+                    // Only this point may replace it; failed DNS/connect/header checks cannot.
+                    paused()
+                    sourceMarker.writeText(source.url)
+                    body.byteStream().use { input ->
+                        java.io.FileOutputStream(part, offset > 0).use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            var count = offset
+                            while (true) {
+                                paused()
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                if (n.toLong() > endExclusive - count) throw RangeRejected("资源超过声明的分片大小")
+                                output.write(buffer, 0, n); count += n; received += n
+                                progress(TransferProgress("downloading", count, spec.bytes, source.label))
+                            }
+                            output.fd.sync()
+                            if (count != endExclusive) throw IOException("连接提前结束，已保留下载断点")
+                        }
+                    }
+                    forceFull = false
+                }
+                paused()
+                if (part.length() == spec.bytes) return
+                // A valid 206 may contain less than the entire remainder. Continue at its
+                // exact next byte, instead of treating a CDN-sized segment as a bad file.
+            } catch (failure: IOException) {
+                if (failure is DownloadPaused) throw failure
+                paused()
+                if (failure is RangeRejected && !restarted) {
+                    restarted = true; forceFull = true; cacheToken = UUID.randomUUID().toString()
+                    progress(TransferProgress("retrying", 0, spec.bytes, source.label, "断点响应不兼容，正在从头重试"))
+                } else if (failure !is RangeRejected && received > 0 && interruptions++ < 2) {
+                    forceFull = false; cacheToken = UUID.randomUUID().toString()
+                    progress(TransferProgress("retrying", part.length(), spec.bytes, source.label, "连接中断，正在继续下载"))
+                } else throw failure
+            } finally { call = null }
+        }
     }
 
     companion object {

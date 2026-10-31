@@ -2,6 +2,12 @@ export interface ResourceProgressState {
  phase:string;percent?:number;checking?:boolean;indeterminate?:boolean;progressStage?:string
  downloadPercent?:number;running?:boolean;consented?:boolean;allReady?:boolean
 }
+/** Keep accepted/background work reachable throughout setup, errors and process restarts. */
+export function resourceBannerVisible(resource?:ResourceProgressState,ready=false,onboarding=false){
+ if(!resource||ready||resource.allReady===true)return false
+ return !!resource.consented||!!resource.running||resource.phase==='error'||
+  (!onboarding&&(resource.checking===true||resource.phase==='checking'))
+}
 export function resourcePresentation(resource?:ResourceProgressState,ready=resource?.allReady===true){
  if(!resource)return {kind:'idle',label:'等待下载许可',percent:null as number|null}
  if(resource.checking||resource.phase==='checking'||resource.progressStage==='checking')return {kind:'checking',label:'正在检查本机资源',percent:null as number|null}

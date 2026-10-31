@@ -14,7 +14,8 @@ class ResourceCatalog(context: Context) {
         val manifest = JSONObject(app.assets.open("resource-downloads.json").bufferedReader().use { it.readText() })
         require(manifest.getInt("format") == 1)
         val tasks = manifest.getJSONArray("files")
-        val allowedHosts = setOf("gh-proxy.com", "ghfast.top", "raw.githubusercontent.com", "github.com", "hf-mirror.com", "huggingface.co")
+        val allowedHosts = setOf("cdn.jsdelivr.net", "gh-proxy.org", "gh-proxy.com", "ghfast.top",
+            "raw.githubusercontent.com", "github.com", "hf-mirror.com", "huggingface.co")
         specs = (0 until tasks.length()).map { index ->
             val item = tasks.getJSONObject(index)
             val sources = item.getJSONArray("sources")

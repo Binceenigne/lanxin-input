@@ -14,6 +14,14 @@
       "revision": "96278d8",
       "sources": [
         {
+          "label": "词库 CDN · jsDelivr",
+          "url": "https://cdn.jsdelivr.net/gh/gaboolic/rime-frost@96278d8/cn_dicts/8105.dict.yaml"
+        },
+        {
+          "label": "备用加速 · GH-Proxy 新节点",
+          "url": "https://gh-proxy.org/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/8105.dict.yaml"
+        },
+        {
           "label": "国内加速 · GH-Proxy",
           "url": "https://gh-proxy.com/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/8105.dict.yaml"
         },
@@ -38,6 +46,14 @@
       "source": "https://github.com/gaboolic/rime-frost",
       "revision": "96278d8",
       "sources": [
+        {
+          "label": "词库 CDN · jsDelivr",
+          "url": "https://cdn.jsdelivr.net/gh/gaboolic/rime-frost@96278d8/cn_dicts/base.dict.yaml"
+        },
+        {
+          "label": "备用加速 · GH-Proxy 新节点",
+          "url": "https://gh-proxy.org/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/base.dict.yaml"
+        },
         {
           "label": "国内加速 · GH-Proxy",
           "url": "https://gh-proxy.com/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/base.dict.yaml"
@@ -64,6 +80,14 @@
       "revision": "96278d8",
       "sources": [
         {
+          "label": "词库 CDN · jsDelivr",
+          "url": "https://cdn.jsdelivr.net/gh/gaboolic/rime-frost@96278d8/cn_dicts/ext.dict.yaml"
+        },
+        {
+          "label": "备用加速 · GH-Proxy 新节点",
+          "url": "https://gh-proxy.org/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/ext.dict.yaml"
+        },
+        {
           "label": "国内加速 · GH-Proxy",
           "url": "https://gh-proxy.com/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/ext.dict.yaml"
         },
@@ -89,6 +113,14 @@
       "revision": "96278d8",
       "sources": [
         {
+          "label": "词库 CDN · jsDelivr",
+          "url": "https://cdn.jsdelivr.net/gh/gaboolic/rime-frost@96278d8/cn_dicts/others.dict.yaml"
+        },
+        {
+          "label": "备用加速 · GH-Proxy 新节点",
+          "url": "https://gh-proxy.org/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/others.dict.yaml"
+        },
+        {
           "label": "国内加速 · GH-Proxy",
           "url": "https://gh-proxy.com/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/others.dict.yaml"
         },
@@ -113,6 +145,10 @@
       "source": "https://github.com/amzxyz/rime-wanxiang-data",
       "revision": "LTS",
       "sources": [
+        {
+          "label": "备用加速 · GH-Proxy 新节点",
+          "url": "https://gh-proxy.org/https://github.com/amzxyz/rime-wanxiang-data/releases/download/LTS/wanxiang-lts-zh-hans.gram"
+        },
         {
           "label": "国内加速 · GH-Proxy",
           "url": "https://gh-proxy.com/https://github.com/amzxyz/rime-wanxiang-data/releases/download/LTS/wanxiang-lts-zh-hans.gram"

@@ -308,6 +308,46 @@ class SettingsWorkspaceReplayTest {
         }finally {scenario?.close();instrumentation.runOnMainSync {val edit=prefs.raw.edit();saved.forEach {(key,value)->put(edit,key,value)};edit.commit()}}
     }
 
+    @Test fun downloadBannerStaysReachableThroughoutSetupAndFailure(){
+        assumeTrue("Run resource UI state replay explicitly",InstrumentationRegistry.getArguments().getString("meetingReplay")=="true")
+        val context=instrumentation.targetContext;val prefs=AppPrefs(context)
+        val keys=setOf("onboardingVersion","animations")
+        val saved=keys.associateWith {prefs.raw.all[it]}
+        var scenario:ActivityScenario<MainActivity>?=null
+        try {
+            instrumentation.runOnMainSync {prefs.raw.edit().putInt("onboardingVersion",0).putBoolean("animations",false).commit()}
+            directory=File(context.filesDir,"resource-download-ui").apply {check(isDirectory||mkdirs())}
+            val active=ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));scenario=active
+            waitDom(active,".setup-flow")
+            // Test-only UI metadata fixture. No resource readiness, files, native models or
+            // production bridges are changed; actual HTTP/SHA are tested separately.
+            run(active,"window.__resourcePublish=window.onNativeState;window.onNativeState=next=>{window.__resourceNative=next;window.__resourcePublish(window.__resourceFixture?{...next,resources:{...next.resources,...window.__resourceFixture}}:next)};window.Jiayu.postMessage(JSON.stringify({action:'ready'}))")
+            waitFor("native state available to UI replay"){boolean(active,"!!window.__resourceNative")}
+            fun publish(phase:String,running:Boolean){
+                val fixture=JSONObject().put("phase",phase).put("consented",true).put("running",running)
+                    .put("allReady",false).put("canFinish",false).put("checking",false).put("indeterminate",false)
+                    .put("progressStage","download").put("percent",37).put("downloadPercent",37)
+                    .put("error",if(phase=="error")"状态测试：下载源暂时不可用" else "")
+                run(active,"window.__resourceFixture=$fixture;window.onNativeState(window.__resourceNative)")
+                waitFor("visible setup banner: $phase"){boolean(active,"!!document.querySelector('.global-download strong')&&document.querySelector('.global-download strong').textContent==='37%'")}
+                val bounds=inspect(active,"(()=>{const bar=document.querySelector('.global-download').getBoundingClientRect(),flow=document.querySelector('.setup-flow').getBoundingClientRect();return {barTop:bar.top,barBottom:bar.bottom,flowTop:flow.top,barRight:bar.right,width:innerWidth}})()")
+                assertTrue("Banner is outside the viewport",bounds.getDouble("barTop")>=-1&&bounds.getDouble("barRight")<=bounds.getInt("width")+1)
+                assertTrue("Banner covers the setup header",bounds.getDouble("flowTop")>=bounds.getDouble("barBottom")-1)
+            }
+            publish("speech",true);screenshot(active,"setup-download-banner-state-fixture")
+            click(active,".global-download>button");waitDom(active,"dialog[open] .resource-bundle")
+            assertTrue(boolean(active,"document.querySelector('dialog[open] .resource-total strong').textContent==='37%'"))
+            click(active,"dialog[open] .modal-header button");waitFor("download status closes"){boolean(active,"!document.querySelector('dialog[open]')")}
+            publish("paused",false)
+            publish("error",false);screenshot(active,"setup-error-banner-state-fixture")
+            assertTrue(boolean(active,"document.querySelector('.global-download').textContent.includes('遇到问题')"))
+            run(active,"window.onNativeState=window.__resourcePublish;delete window.__resourceFixture;delete window.__resourceNative;delete window.__resourcePublish;window.Jiayu.postMessage(JSON.stringify({action:'ready'}))")
+        } finally {
+            scenario?.close()
+            instrumentation.runOnMainSync {val edit=prefs.raw.edit();saved.forEach {(key,value)->put(edit,key,value)};edit.commit()}
+        }
+    }
+
     @Test fun customPaletteLongPressEditsRemovesAndColorsTheActualApp(){
         assumeTrue("Run the real settings workspace replay explicitly",InstrumentationRegistry.getArguments().getString("meetingReplay")=="true")
         val context=instrumentation.targetContext;val prefs=AppPrefs(context)

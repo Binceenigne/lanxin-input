@@ -2,6 +2,9 @@ package me.djyx.modularime.resources
 
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
 import okio.Buffer
 import org.junit.Assert.*
 import org.junit.Rule
@@ -25,6 +28,11 @@ class VerifiedDownloaderTest {
     private fun output() = File(temp.root, "model.bin")
     private fun server() = MockWebServer().apply { start(InetAddress.getByName("127.0.0.1"), 0) }
     private fun MockWebServer.endpoint(path: String) = url(path).newBuilder().host("127.0.0.1").build().toString()
+    private fun seedPartial(file: File, resource: DownloadSpec, offset: Int = 1234) {
+        File(file.path + ".part").writeBytes(bytes.copyOf(offset))
+        File(file.path + ".part.sha256").writeText(resource.sha256)
+        File(file.path + ".part.source").writeText(resource.sources[0].url)
+    }
 
     @Test fun httpFailureFallsBackAndInstallsOnlyVerifiedBytes() {
         server().use { server ->
@@ -86,7 +94,7 @@ class VerifiedDownloaderTest {
             assertArrayEquals(bytes, file.readBytes())
         }
     }
-    @Test fun invalidRangeIsRejectedAndDifferentMirrorStartsClean() {
+    @Test fun invalidRangeRestartsTheSameMirrorWithoutAppendingOldBytes() {
         server().use { server ->
             val file = output(); val resource = spec(server.endpoint("/one"), server.endpoint("/two"))
             File(file.path + ".part").writeBytes(bytes.copyOf(1234))
@@ -98,6 +106,7 @@ class VerifiedDownloaderTest {
             assertEquals("bytes=1234-", server.takeRequest().getHeader("Range"))
             assertNull(server.takeRequest().getHeader("Range"))
             assertArrayEquals(bytes, file.readBytes())
+            assertEquals(2, server.requestCount)
         }
     }
     @Test fun completedButUnverifiedPartIsCheckedBeforeInstallation() {
@@ -120,5 +129,158 @@ class VerifiedDownloaderTest {
         assertEquals("Denied Wi-Fi must not fall through to another source/client", 1, policyCalls.get())
         assertFalse(file.exists())
         assertArrayEquals(partial, File(file.path + ".part").readBytes())
+    }
+
+    @Test fun range416RecoversWithOneFreshFullRequest() {
+        server().use { server ->
+            val file = output(); val resource = spec(server.endpoint("/file")); seedPartial(file, resource)
+            server.enqueue(MockResponse().setResponseCode(416)); server.enqueue(response())
+            downloader().fetch(resource, file, AtomicBoolean(false)) {}
+            assertEquals("bytes=1234-", server.takeRequest().getHeader("Range"))
+            val restarted = server.takeRequest()
+            assertNull(restarted.getHeader("Range"))
+            assertNotNull(restarted.requestUrl!!.queryParameter("_lanxin_download"))
+            assertEquals("identity", restarted.getHeader("Accept-Encoding"))
+            assertEquals("no-cache", restarted.getHeader("Cache-Control"))
+            assertArrayEquals(bytes, file.readBytes())
+        }
+    }
+
+    @Test fun validPartialResponsesContinueAtTheExactNextByte() {
+        server().use { server ->
+            for ((start, end) in listOf(0 to 65536, 65536 to 131072, 131072 to bytes.size)) {
+                server.enqueue(response(bytes.copyOfRange(start, end)).setResponseCode(206)
+                    .setHeader("Content-Range", "bytes $start-${end - 1}/${bytes.size}"))
+            }
+            val file = output(); downloader().fetch(spec(server.endpoint("/file")), file, AtomicBoolean(false)) {}
+            assertNull(server.takeRequest().getHeader("Range"))
+            assertEquals("bytes=65536-", server.takeRequest().getHeader("Range"))
+            assertEquals("bytes=131072-", server.takeRequest().getHeader("Range"))
+            assertArrayEquals(bytes, file.readBytes())
+        }
+    }
+
+    @Test fun aCachedEarlierSegmentCannotBeAppendedToTheNextSegment() {
+        server().use { server ->
+            repeat(2) { server.enqueue(response(bytes.copyOf(65536)).setResponseCode(206)
+                .setHeader("Content-Range", "bytes 0-65535/${bytes.size}")) }
+            server.enqueue(response())
+            val file = output(); downloader().fetch(spec(server.endpoint("/file")), file, AtomicBoolean(false)) {}
+            assertNull(server.takeRequest().getHeader("Range"))
+            assertEquals("bytes=65536-", server.takeRequest().getHeader("Range"))
+            val restarted = server.takeRequest()
+            assertNull(restarted.getHeader("Range"))
+            assertNotNull(restarted.requestUrl!!.queryParameter("_lanxin_download"))
+            assertArrayEquals(bytes, file.readBytes())
+        }
+    }
+
+    @Test fun anUnreachableFallbackDoesNotEraseTheOriginalResumableBytes() {
+        server().use { server ->
+            val file = output(); val resource = spec(server.endpoint("/one"), server.endpoint("/two"))
+            seedPartial(file, resource)
+            server.enqueue(MockResponse().setResponseCode(503)); server.enqueue(MockResponse().setResponseCode(503))
+            try { downloader().fetch(resource, file, AtomicBoolean(false)) {}; fail("Expected failure") }
+            catch (_: IOException) { }
+            assertArrayEquals(bytes.copyOf(1234), File(file.path + ".part").readBytes())
+            assertEquals(resource.sources[0].url, File(file.path + ".part.source").readText())
+            server.takeRequest(); assertNull(server.takeRequest().getHeader("Range"))
+            server.enqueue(response(bytes.copyOfRange(1234, bytes.size)).setResponseCode(206)
+                .setHeader("Content-Range", "bytes 1234-${bytes.size - 1}/${bytes.size}"))
+            downloader().fetch(resource, file, AtomicBoolean(false)) {}
+            assertEquals("bytes=1234-", server.takeRequest().getHeader("Range"))
+            assertArrayEquals(bytes, file.readBytes())
+        }
+    }
+
+    @Test fun repeatedBadRangesAreBoundedThenUseACleanFallback() {
+        server().use { server ->
+            val file = output(); val resource = spec(server.endpoint("/one"), server.endpoint("/two"))
+            seedPartial(file, resource)
+            repeat(2) { server.enqueue(response().setResponseCode(206)
+                .setHeader("Content-Range", "bytes 0-${bytes.size - 1}/9999999999999999999999999")) }
+            server.enqueue(response())
+            downloader().fetch(resource, file, AtomicBoolean(false)) {}
+            assertEquals("/one", server.takeRequest().requestUrl!!.encodedPath)
+            assertEquals("/one", server.takeRequest().requestUrl!!.encodedPath)
+            val fallback = server.takeRequest()
+            assertEquals("/two", fallback.requestUrl!!.encodedPath); assertNull(fallback.getHeader("Range"))
+            assertEquals(3, server.requestCount); assertArrayEquals(bytes, file.readBytes())
+        }
+    }
+
+    @Test fun invalidRangeEndAndLengthAreRejectedBeforeInstallation() {
+        server().use { server ->
+            val file = output(); val resource = spec(server.endpoint("/one"), server.endpoint("/two"))
+            seedPartial(file, resource)
+            server.enqueue(response(bytes.copyOf(10)).setResponseCode(206)
+                .setHeader("Content-Range", "bytes 1234-${bytes.size}/${bytes.size}"))
+            server.enqueue(response(bytes.copyOf(10)).setResponseCode(206)
+                .setHeader("Content-Range", "bytes 0-${bytes.size - 1}/${bytes.size}"))
+            server.enqueue(response())
+            downloader().fetch(resource, file, AtomicBoolean(false)) {}
+            assertEquals(3, server.requestCount); assertArrayEquals(bytes, file.readBytes())
+        }
+    }
+
+    @Test fun aDisconnectedBodyCanResumeWithinTheSameFetch() {
+        server().use { server ->
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val range = request.getHeader("Range")
+                    if (range == null) return response().setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY)
+                    val offset = range.removePrefix("bytes=").removeSuffix("-").toInt()
+                    return response(bytes.copyOfRange(offset, bytes.size)).setResponseCode(206)
+                        .setHeader("Content-Range", "bytes $offset-${bytes.size - 1}/${bytes.size}")
+                }
+            }
+            val file = output(); downloader().fetch(spec(server.endpoint("/file")), file, AtomicBoolean(false)) {}
+            assertArrayEquals(bytes, file.readBytes()); assertEquals(2, server.requestCount)
+            server.takeRequest(); assertNotNull(server.takeRequest().getHeader("Range"))
+        }
+    }
+
+    @Test fun aResumedCorruptPrefixStillFailsTheWholeFileHash() {
+        server().use { server ->
+            val file = output(); val resource = spec(server.endpoint("/one"), server.endpoint("/two"))
+            seedPartial(file, resource)
+            File(file.path + ".part").writeBytes(ByteArray(1234) { 7 })
+            server.enqueue(response(bytes.copyOfRange(1234, bytes.size)).setResponseCode(206)
+                .setHeader("Content-Range", "bytes 1234-${bytes.size - 1}/${bytes.size}"))
+            server.enqueue(response())
+            val states = mutableListOf<TransferProgress>()
+            downloader().fetch(resource, file, AtomicBoolean(false), states::add)
+            assertTrue(states.any { it.error.contains("SHA-256") })
+            assertArrayEquals(bytes, file.readBytes())
+        }
+    }
+
+    @Test fun pauseDuringRangeRecoveryDoesNotIssueTheSecondRequest() {
+        server().use { server ->
+            val file = output(); val resource = spec(server.endpoint("/file")); seedPartial(file, resource)
+            server.enqueue(MockResponse().setResponseCode(416))
+            val cancel = AtomicBoolean(false)
+            try {
+                downloader().fetch(resource, file, cancel) { if (it.state == "retrying") cancel.set(true) }
+                fail("Expected pause")
+            } catch (_: DownloadPaused) { }
+            assertEquals(1, server.requestCount)
+            assertArrayEquals(bytes.copyOf(1234), File(file.path + ".part").readBytes())
+        }
+    }
+
+    @Test fun networkPolicyIsRecheckedBeforeTheRecoveryRequest() {
+        server().use { server ->
+            val file = output(); val resource = spec(server.endpoint("/file")); seedPartial(file, resource)
+            server.enqueue(MockResponse().setResponseCode(416))
+            val checks = AtomicInteger()
+            val transfer = VerifiedDownloader(allowInsecureForTests = true, clientProvider = {
+                if (checks.incrementAndGet() > 1) throw DownloadPaused() else it
+            })
+            try { transfer.fetch(resource, file, AtomicBoolean(false)) {}; fail("Expected policy pause") }
+            catch (_: DownloadPaused) { }
+            assertEquals(2, checks.get()); assertEquals(1, server.requestCount)
+            assertArrayEquals(bytes.copyOf(1234), File(file.path + ".part").readBytes())
+        }
     }
 }
