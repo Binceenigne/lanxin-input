@@ -46,7 +46,9 @@ class ClipboardPanelFlowTest {
             field("aiWords").set(service,AiWordMemory(context));field("mode").set(service,InputMode.EN26);field("active").set(service,true);field("viewVisible").set(service,true)
             act("clipboard")
         }
+        val global=AppPrefs(base);val globalHistory=global.raw.all["clipboardHistory"]
         try {
+            main {global.put("clipboardHistory",false)}
             waitFor {views(root).any {it.contentDescription?.startsWith("面板测试甲，")==true}}
             main {assertFalse(views(root).filterIsInstance<TextView>().any {it.text=="删除条目"});tile("面板测试甲，").performLongClick()}
             waitFor {selectionTiles().size==3&&views(root).none {it is CheckBox}&&selectionTiles().count {it.isSelected}==1}
@@ -77,8 +79,9 @@ class ClipboardPanelFlowTest {
                 (field("auxiliary").get(service) as me.djyx.modularime.engine.AuxiliaryLookup).close()
                 root.dispose();feedback.close();(field("local").get(service) as LocalStore).close()
                 previous?.let(clipboard::setPrimaryClip)?:clipboard.clearPrimaryClip()
+                val restore=global.raw.edit();if(globalHistory==null)restore.remove("clipboardHistory")else restore.putBoolean("clipboardHistory",globalHistory as Boolean);restore.commit()
             }
-            (field("localWorker").get(service) as ExecutorService).let {it.shutdown();it.awaitTermination(3,java.util.concurrent.TimeUnit.SECONDS)}
+            (field("clipboardWorker").get(service) as ExecutorService).let {it.shutdown();it.awaitTermination(3,java.util.concurrent.TimeUnit.SECONDS)}
             names.forEach {base.deleteSharedPreferences(it)};check(directory.canonicalFile.parentFile==base.cacheDir.canonicalFile);directory.deleteRecursively()
         }
     }

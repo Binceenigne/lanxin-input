@@ -64,6 +64,7 @@ open class ModularImeService:InputMethodService() {
     private val predictionEligibility=PredictionEligibility()
     private var readings:PinyinReadingValidator?=null
     private val localWorker=java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val clipboardWorker=java.util.concurrent.Executors.newSingleThreadExecutor {work->Thread(work,"clipboard-store")}
     private val auxiliary=AuxiliaryLookup()
     private var clipboardRequest=0L
     private fun clearAssociations(){associationRequest++;associationItems=emptyList();associationAnchor=""}
@@ -865,9 +866,9 @@ open class ModularImeService:InputMethodService() {
     }
     override fun onStartInput(attribute:EditorInfo?,restarting:Boolean){super.onStartInput(attribute,restarting)
         nativeDemo?.stop()
-        refreshClipboardPolicy()
+        clipboardEditorEnded=false;refreshClipboardPolicy()
         hardwareActive=false;directKeysHidden=false;hardwarePreviewSeeded=false;nativePreeditClearPending=false;hardwareConsumed.clear();hardwareShift=null;resetHardwareCandidates();root?.hardwareMode=false;root?.hardwareAnchor(null)
-        clipboardPolicyRevision++;active=true;cancelAsync();aiDismissedAnchor=null;lastInputWasInk=false;gate.newSession();writer.forget();writer.selectionChanged(attribute?.initialSelStart?:-1,attribute?.initialSelEnd?:-1);frame=EngineFrame();en="";selecting=false;toolOriginInk=false;shift=false;lastEngineError=""
+        active=true;cancelAsync();aiDismissedAnchor=null;lastInputWasInk=false;gate.newSession();writer.forget();writer.selectionChanged(attribute?.initialSelStart?:-1,attribute?.initialSelEnd?:-1);frame=EngineFrame();en="";selecting=false;toolOriginInk=false;shift=false;lastEngineError=""
         val cls=(attribute?.inputType?:0) and InputType.TYPE_MASK_CLASS
         mode=when {
             cls==InputType.TYPE_CLASS_NUMBER || cls==InputType.TYPE_CLASS_PHONE || cls==InputType.TYPE_CLASS_DATETIME->InputMode.NUMBERS
@@ -930,8 +931,8 @@ open class ModularImeService:InputMethodService() {
         if(mode==InputMode.EN26 && en.isNotEmpty()){en="";frame=EngineFrame();frameStamp=gate.stamp()}
         super.onFinishInputView(finishingInput)
     }
-    override fun onFinishInput(){nativeDemo?.stop();active=false;viewVisible=false;cancelAsync();gate.newSession();engine.finish();writer.forget();ownFrameworkConnection=null;ownReadbackConnection=null;ownReaderToken=null;en="";frame=EngineFrame();super.onFinishInput()}
-    override fun onDestroy(){nativeDemo?.dispose();serviceDestroyed=true;active=false;viewVisible=false;writer.forget();prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener);runCatching {unregisterReceiver(settingsActionReceiver)};ResourcePreparation.remove(resourceListener);SpeechModel.remove(speechReadyListener);redrawTask?.let(main::removeCallbacks);previewGeometryTask?.let(main::removeCallbacks);getSystemService(ClipboardManager::class.java).removePrimaryClipChangedListener(clipboardChanged);cancelAsync();auxiliary.close();local.close();localWorker.shutdown();associationEngine.close();disposeSpeech();completion.close();inlineCompletion.close();workClients.forEach {it.close()};cancelCapture();engine.close();ink.close();feedback.close();root?.dispose();super.onDestroy()}
+    override fun onFinishInput(){nativeDemo?.stop();clipboardEditorEnded=true;refreshClipboardPolicy();active=false;viewVisible=false;cancelAsync();gate.newSession();engine.finish();writer.forget();ownFrameworkConnection=null;ownReadbackConnection=null;ownReaderToken=null;en="";frame=EngineFrame();super.onFinishInput()}
+    override fun onDestroy(){nativeDemo?.dispose();serviceDestroyed=true;active=false;viewVisible=false;writer.forget();prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener);runCatching {unregisterReceiver(settingsActionReceiver)};ResourcePreparation.remove(resourceListener);SpeechModel.remove(speechReadyListener);redrawTask?.let(main::removeCallbacks);previewGeometryTask?.let(main::removeCallbacks);getSystemService(ClipboardManager::class.java).removePrimaryClipChangedListener(clipboardChanged);cancelAsync();auxiliary.close();local.close();localWorker.shutdown();clipboardRetry?.let(main::removeCallbacks);clipboardWorker.shutdown();associationEngine.close();disposeSpeech();completion.close();inlineCompletion.close();workClients.forEach {it.close()};cancelCapture();engine.close();ink.close();feedback.close();root?.dispose();super.onDestroy()}
     override fun onUpdateSelection(oldStart:Int,oldEnd:Int,newStart:Int,newEnd:Int,candidatesStart:Int,candidatesEnd:Int){
         super.onUpdateSelection(oldStart,oldEnd,newStart,newEnd,candidatesStart,candidatesEnd)
         if(nativeDemo!=null||phraseDraft!=null)return
@@ -1958,6 +1959,9 @@ open class ModularImeService:InputMethodService() {
     private val clipboardSelected=linkedSetOf<String>()
     @Volatile private var clipboardPolicyRevision=0L
     private var clipboardDenied:Boolean?=null
+    private var clipboardEditorEnded=false
+    private var clipboardRetry:Runnable?=null
+    @Volatile private var clipboardSaveFailed=false
     private data class ClipboardTile(val key:String,val preview:String,val pinned:Boolean=false)
     private val clipboardChanged=ClipboardManager.OnPrimaryClipChangedListener {
         if(Looper.myLooper()==main.looper)recordClipboard(fromChange=true)
@@ -1966,7 +1970,15 @@ open class ModularImeService:InputMethodService() {
     private fun clipboardReadAllowed():Boolean {
         if(serviceDestroyed||!prefs.flag("clipboardHistory",true)||prefs.flag("private"))return false
         if(getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked)return false
-        if(currentInputEditorInfo!=null&&privacy().sensitive)return false
+        if(prefs.excluded(pkg()))return false
+        val info=currentInputEditorInfo
+        if(!clipboardEditorEnded&&info!=null){
+            if(info.packageName==packageName&&info.privateImeOptions==NativeDemoScope.EDITOR_OPTIONS)return false
+            // A browser/reader without an editable field can still bind a TYPE_NULL key
+            // target. That is not a password field; explicit no-learning still takes priority.
+            if(info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING!=0)return false
+            if(info.inputType and InputType.TYPE_MASK_CLASS!=InputType.TYPE_NULL&&privacy().sensitive)return false
+        }
         val component=ComponentName.unflattenFromString(android.provider.Settings.Secure.getString(contentResolver,android.provider.Settings.Secure.DEFAULT_INPUT_METHOD).orEmpty())
         return component?.packageName==packageName
     }
@@ -1983,32 +1995,48 @@ open class ModularImeService:InputMethodService() {
     }
     /** The default IME exception can receive new copies even while its view is hidden. */
     private fun recordClipboard(refresh:Boolean=true,fromChange:Boolean=false){
+        if(fromChange){clipboardRetry?.let(main::removeCallbacks);clipboardRetry=null}
+        captureClipboard(refresh,fromChange,0)
+    }
+    private fun retryClipboard(refresh:Boolean,fromChange:Boolean,attempt:Int){
+        if(!fromChange||attempt>=3||serviceDestroyed)return
+        val policy=clipboardPolicyRevision
+        val task=Runnable {clipboardRetry=null;if(!serviceDestroyed&&policy==clipboardPolicyRevision)captureClipboard(refresh,fromChange,attempt+1)}
+        clipboardRetry=task;main.postDelayed(task,longArrayOf(40,120,300)[attempt])
+    }
+    private fun captureClipboard(refresh:Boolean,fromChange:Boolean,attempt:Int){
         val clipboard=getSystemService(ClipboardManager::class.java)
-        val allowed=clipboardReadAllowed()
-        refreshClipboardPolicy(allowed,fromChange)
+        val allowed=clipboardReadAllowed();refreshClipboardPolicy(allowed,fromChange)
         if(!allowed)return
-        // Check denied/sensitive event metadata before requesting any clipboard payload.
-        val description=runCatching {clipboard.primaryClipDescription}.getOrNull()?:return
+        val description=runCatching {clipboard.primaryClipDescription}.getOrNull()
+            ?:run {retryClipboard(refresh,fromChange,attempt);return}
         if(description.timestamp==prefs.raw.getLong("clipboardSuppressedToken",-1)||
             description.extras?.getBoolean("android.content.extra.IS_SENSITIVE",false)==true)return
-        val clip=runCatching {clipboard.primaryClip}.getOrNull()?:return
-        if(clip.description.timestamp!=description.timestamp)return
-        if(clip.description.timestamp==prefs.raw.getLong("clipboardSuppressedToken",-1))return
-        val sensitive=clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE",false)==true
-        if(sensitive)return
-        val texts=(0 until clip.itemCount).mapNotNull {clip.getItemAt(it).text?.toString()}
-        val token=clip.description.timestamp;val policy=clipboardPolicyRevision;val generation=prefs.number("clipboardGeneration",0)
-        localWorker.execute {
-            if(serviceDestroyed||policy!=clipboardPolicyRevision||!prefs.flag("clipboardHistory",true)||prefs.flag("private")||generation!=prefs.number("clipboardGeneration",0))return@execute
-            val changed=runCatching {ClipboardHistory(this).record(texts,token,true)}.getOrDefault(false)
-            if(changed&&refresh)main.post {if(active&&viewVisible&&root?.panel=="clipboard"&&clipboardTab=="剪贴板"&&!privacy().sensitive)showClipboard(false)}
+        val clip=runCatching {clipboard.primaryClip}.getOrNull()
+            ?:run {retryClipboard(refresh,fromChange,attempt);return}
+        if(clip.description.timestamp!=description.timestamp){retryClipboard(refresh,fromChange,attempt);return}
+        if(clip.description.timestamp==prefs.raw.getLong("clipboardSuppressedToken",-1)||
+            clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE",false)==true)return
+        val parts=runCatching {ClipboardText.snapshot(clip)}.getOrNull()?:return
+        val token=clip.description.timestamp;val generation=prefs.number("clipboardGeneration",0)
+        // This snapshot was accepted under the copy-time policy. Finishing an editor or
+        // switching IMEs must not throw it away. Only explicit history/private/clear policy
+        // can cancel it; recheck under the storage lock to avoid resurrecting cleared data.
+        clipboardWorker.execute {
+            val current={prefs.flag("clipboardHistory",true)&&!prefs.flag("private")&&generation==prefs.number("clipboardGeneration",0)}
+            val result=runCatching {if(!current())false else ClipboardHistory(this).record(ClipboardText.plain(parts),token,true,isCurrent=current)}
+            clipboardSaveFailed=result.isFailure
+            if(result.isFailure)main.post {if(!serviceDestroyed&&active&&viewVisible&&root?.panel=="clipboard")root?.notice("这次复制未能保存，本地存储暂时不可用")}
+            val changed=result.getOrDefault(false)
+            if(changed&&refresh)main.post {if(!serviceDestroyed&&active&&viewVisible&&root?.panel=="clipboard"&&clipboardTab=="剪贴板"&&!privacy().sensitive)showClipboard(false)}
         }
     }
     private fun clipboardWork(work:()->Unit){
-        localWorker.execute {val result=runCatching(work);main.post {if(active&&viewVisible&&root?.panel?.startsWith("clipboard")==true){result.onFailure {root?.notice(it.message?:"本地存储不可用")};showClipboard(false)}}}
+        clipboardWorker.execute {val result=runCatching(work);main.post {if(active&&viewVisible&&root?.panel?.startsWith("clipboard")==true){result.onFailure {root?.notice(it.message?:"本地存储不可用")};showClipboard(false)}}}
     }
     private fun showClipboard(captureCurrent:Boolean=true){val ui=root?:return;cancelAi();ui.clearAiCandidate()
         if(privacy().sensitive){ui.notice("私密或敏感输入框禁用剪贴板面板");return}
+        if(clipboardSaveFailed)ui.notice("上次复制未能保存，将尝试重新读取当前剪贴板")
         if(captureCurrent)recordClipboard(false)
         if(ui.panel !in setOf("clipboard","clipboard_actions")){clipboardSelecting=false;clipboardSelected.clear()}
         val request=++clipboardRequest;val stamp=gate.stamp();val selected=clipboardTab
@@ -2038,7 +2066,7 @@ open class ModularImeService:InputMethodService() {
         }
         fun readSelection(complete:(List<String>)->Unit){
             val keys=clipboardSelected.toList();finishSelection()
-            localWorker.execute {
+            clipboardWorker.execute {
                 val result=runCatching {if(selected=="剪贴板")keys.map {ClipboardHistory(this).text(it)}else keys}
                 main.post {if(request==clipboardRequest&&gate.sameEditor(stamp)&&active&&viewVisible&&!privacy().sensitive&&ui.panel=="clipboard"){
                     result.onSuccess(complete).onFailure {ui.notice("条目已变更，请刷新后重试");showClipboard(false)}
@@ -2071,7 +2099,7 @@ open class ModularImeService:InputMethodService() {
             control("返回"){finishSelection();showClipboard(false)}
             box.addView(footer,LinearLayout.LayoutParams(-1,ui.dp(42)));updateSelectionActions()
         }
-        localWorker.execute {
+        clipboardWorker.execute {
             val result=runCatching {
                 if(selected=="常用语")PhraseStore(this).rankedEntries().map {ClipboardTile(it.text,TextSafety.headCodePoints(it.text,180),it.pinned)}
                 else ClipboardHistory(this).entries().map {ClipboardTile(it.id,it.preview)}
@@ -2109,9 +2137,9 @@ open class ModularImeService:InputMethodService() {
                                     updateSelectionActions()
                                 }else {
                                     val learn=privacy().learn&&prefs.flag("learning",true)
-                                    localWorker.execute {
+                                    clipboardWorker.execute {
                                         val text=runCatching {if(selected=="常用语")entry.key else ClipboardHistory(this@ModularImeService).text(entry.key)}
-                                        main.post {if(currentPanel())text.onSuccess {value->insert(value){if(selected=="常用语")localWorker.execute {runCatching {PhraseStore(this@ModularImeService).recordUse(value,learn)}}}}.onFailure {ui.notice("条目已变更，请刷新后重试")}}
+                                        main.post {if(currentPanel())text.onSuccess {value->insert(value){if(selected=="常用语")clipboardWorker.execute {runCatching {PhraseStore(this@ModularImeService).recordUse(value,learn)}}}}.onFailure {ui.notice("条目已变更，请刷新后重试")}}
                                     }
                                 }
                             }

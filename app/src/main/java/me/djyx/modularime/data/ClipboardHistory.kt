@@ -48,19 +48,24 @@ class ClipboardHistory(context:Context) {
         payload(id).readText(Charsets.UTF_8).also {require(digest(it)==id){"剪贴板条目损坏"}}
     }
     /** Sensitive metadata/fields are rejected before even creating a directory. */
-    fun record(texts:List<String>,token:Long,allowed:Boolean,sensitive:Boolean=false):Boolean = synchronized(lock){
-        if(!allowed||sensitive)return@synchronized false
-        val accepted=texts.filter {it.isNotBlank()&&!TextSafety.looksSecret(it)}.distinct().take(MAX_ENTRIES)
+    fun record(texts:List<String>,token:Long,allowed:Boolean,sensitive:Boolean=false,isCurrent:()->Boolean={true}):Boolean = synchronized(lock){
+        if(!allowed||sensitive||!isCurrent())return@synchronized false
+        val accepted=texts.filter {it.isNotBlank()&&!TextSafety.looksClipboardSecret(it)}.distinct().take(MAX_ENTRIES)
         val observed=digest(accepted.joinToString(""){"${it.length}:$it"})
         val old=read()
         if(old.token==token&&old.observed==observed)return@synchronized false
+        val created=mutableListOf<File>()
         val incoming=accepted.map {text->
-            val id=digest(text);if(!payload(id).isFile)atomic(payload(id),text)
+            val id=digest(text);if(!payload(id).isFile){atomic(payload(id),text);created.add(payload(id))}
             Entry(id,TextSafety.headCodePoints(text,180),token)
         }
-        val entries=(incoming+old.entries.filter {oldEntry->incoming.none {it.id==oldEntry.id}}).take(MAX_ENTRIES)
-        write(State(token,observed,entries))
+        if(!isCurrent()){created.forEach {AtomicFile(it).delete()};return@synchronized false}
+        // A draining old IME instance can finish after its replacement. Never move an older
+        // observation ahead of a newer copy, or roll the deletion/deduplication token back.
+        val entries=(incoming+old.entries).sortedByDescending {it.copiedAt}.distinctBy {it.id}.take(MAX_ENTRIES)
+        write(State(maxOf(token,old.token),if(token>=old.token)observed else old.observed,entries))
         old.entries.filter {entry->entries.none {it.id==entry.id}}.forEach {payload(it.id).delete()}
+        created.filter {file->entries.none {payload(it.id)==file}}.forEach {AtomicFile(it).delete()}
         entries!=old.entries
     }
     /** Keep the observation token so opening the panel cannot resurrect a deleted current clip. */

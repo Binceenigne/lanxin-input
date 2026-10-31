@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+剪贴板采集：`ClipboardText.snapshot/plain`冻结复制项并把HTML、URI和分享文字转为可保存文本；不请求外部链接或任意内容提供者。`ModularImeService.clipboardWorker`独立于学习/候选工作，正常销毁时排空已接受快照；隐私在采集时判断，显式关闭/私密/清空仍能阻止待写任务。无编辑框TYPE_NULL仅在剪贴板链路放行，AI与学习原有门禁不变；结束的受保护字段不再误挡后续复制。`ClipboardHistory.record`在文件锁内复核清空代次，跨实例旧写入不覆盖较新的顺序与去重标记。新隐私筛选保留实际凭据保护而减少普通文档误判。
+
 连续刷新修复：`KeyboardRoot.pendingNativeInput/freezeCandidateBindings` 保留实际候选或工具栏的绘制内容，撤销旧触控绑定，真实结果到达后原位恢复；提交后的 `pendingCandidates` 仍负责立即清除旧词。`PendingPreedit.displayBase` 保留最近完整解码的显示结构，`PreeditProjection` 只映射确认过的分词边界与等价字形，防止源ACK造成音节区宽度反复跳变。`PreeditProjectionTest`、`PendingPreeditTest` 和 `MeetingInteractionTest` 分别覆盖格式、源ACK和真实Rime/原生控件等待状态；固定长文本性能对照不修改解码频率。见[验证与实测](verification/render-stability.md)。
 
 FIM 简化引导：`OnboardingView` 不再收集独立 FIM 地址，`CompletionModePicker` 的引导模式提供原生风格复选交互；`FimEndpoints` 只从当前配置构造有界常用路径，`CompletionClient.probeFimEndpoints` 按序执行原有 FIM 语义验证并返回已确认的地址。`MainActivity.probeApiBinding` 原子保存成功的地址与协议，防止自身偏好监听器撤销结果；新主服务绑定不继承旧服务隐藏的 FIM 地址。`FimTransportTest`、`AiBindingFlowTest` 与引导回放分别覆盖路径发现、取消/失败边界及真实 Vue—原生绑定。见[本轮记录](verification/fim-discovery.md)。

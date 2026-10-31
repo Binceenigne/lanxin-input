@@ -19,6 +19,17 @@ import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class ClipboardHistoryTest {
+    @Test fun drainingAnOlderImeWriterCannotReorderOrResurrectTheNewCurrentClip()=isolated {context->
+        val first=ClipboardHistory(context);val replacement=ClipboardHistory(context)
+        first.record(listOf("先复制"),10,true);replacement.record(listOf("后复制"),20,true)
+        first.record(listOf("延后保存的旧复制"),15,true);first.record(listOf("后复制"),9,true)
+        assertEquals(listOf("后复制","延后保存的旧复制","先复制"),replacement.entries().map {replacement.text(it.id)})
+        assertEquals(20,replacement.entries().first().copiedAt)
+        replacement.remove(setOf(replacement.entries().first().id))
+        assertFalse(first.record(listOf("后复制"),20,true));assertEquals(2,ClipboardHistory(context).entries().size)
+        assertFalse(first.record(listOf("已清除的待写副本"),30,true,isCurrent={false}))
+        assertEquals(2,ClipboardHistory(context).entries().size)
+    }
     private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
     private fun isolated(block:(Context)->Unit){
         val base=instrumentation.targetContext;val prefix="clipboard-test-${UUID.randomUUID()}-";val names=mutableSetOf<String>()
@@ -27,7 +38,12 @@ class ClipboardHistoryTest {
             override fun getFilesDir()=directory
             override fun getSharedPreferences(name:String,mode:Int)=base.getSharedPreferences(prefix+name,mode).also {names+=prefix+name}
         }
-        try{block(context)}finally{names.forEach {base.deleteSharedPreferences(it)};check(directory.canonicalFile.parentFile==base.cacheDir.canonicalFile);directory.deleteRecursively()}
+        val global=AppPrefs(base);val previous=global.raw.all["clipboardHistory"]
+        instrumentation.runOnMainSync {global.put("clipboardHistory",false)}
+        try{block(context)}finally{
+            instrumentation.runOnMainSync {val edit=global.raw.edit();if(previous==null)edit.remove("clipboardHistory")else edit.putBoolean("clipboardHistory",previous as Boolean);edit.commit()}
+            names.forEach {base.deleteSharedPreferences(it)};check(directory.canonicalFile.parentFile==base.cacheDir.canonicalFile);directory.deleteRecursively()
+        }
     }
     @Test fun clipboardKeepsUntruncatedLargeUnicodeTextOutsideTheMetadata()=isolated {context->
         val store=ClipboardHistory(context);val large="甲".repeat(1_100_000)+"😊\n结尾"
@@ -78,7 +94,7 @@ class ClipboardHistoryTest {
             previous=manager.primaryClip;manager.addPrimaryClipChangedListener(listener)
             manager.setPrimaryClip(ClipData.newPlainText("fixture","键盘收起后复制的测试条目"))
         }
-        val worker=field("localWorker").get(service) as ExecutorService
+        val worker=field("clipboardWorker").get(service) as ExecutorService
         try {
             val until=SystemClock.uptimeMillis()+5000
             while(SystemClock.uptimeMillis()<until&&ClipboardHistory(context).entries().isEmpty())SystemClock.sleep(20)
@@ -134,7 +150,7 @@ class ClipboardHistoryTest {
         val prefs=AppPrefs(context);val engine=RimeEngine(context);val speech=OfflineSpeech(context)
         lateinit var listener:ClipboardManager.OnPrimaryClipChangedListener
         var preferenceListener:SharedPreferences.OnSharedPreferenceChangeListener?=null
-        val worker=field("localWorker").get(service) as ExecutorService
+        val worker=field("clipboardWorker").get(service) as ExecutorService
         val store=ClipboardHistory(context)
         var deniedToken=-1L
         fun currentToken()=manager.primaryClipDescription?.timestamp?:throw AssertionError("No system clipboard event timestamp")

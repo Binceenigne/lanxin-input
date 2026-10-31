@@ -14,14 +14,30 @@ import android.widget.TextView;
 
 /** Test APK only. Pure Java so the host also runs without an instrumentation classloader. */
 public class ImeHostActivity extends Activity {
+    private static android.content.ClipData savedClipboard;
+    private static boolean clipboardSaved;
     @Override public void onWindowFocusChanged(boolean focused){
         super.onWindowFocusChanged(focused);
+        if(focused && getIntent().getBooleanExtra("restoreClipboardFixture",false)){
+            getIntent().removeExtra("restoreClipboardFixture");
+            if(clipboardSaved){
+                android.content.ClipboardManager manager=getSystemService(android.content.ClipboardManager.class);
+                if(savedClipboard==null)manager.clearPrimaryClip();else manager.setPrimaryClip(savedClipboard);
+                savedClipboard=null;clipboardSaved=false;
+            }
+        }
         String fixture=getIntent().getStringExtra("clipboardFixture");
         if(focused && fixture!=null){
             getIntent().removeExtra("clipboardFixture");
+            if(getIntent().getBooleanExtra("preserveClipboardFixture",false) && !clipboardSaved){
+                savedClipboard=getSystemService(android.content.ClipboardManager.class).getPrimaryClip();clipboardSaved=true;
+            }
             String[] parts=fixture.split("\\|",-1);
             android.content.ClipData clip=android.content.ClipData.newPlainText("Synthetic test fixture",parts[0]);
             for(int n=1;n<parts.length;n++)clip.addItem(new android.content.ClipData.Item(parts[n]));
+            String kind=getIntent().getStringExtra("clipboardKind");
+            if("uri".equals(kind))clip=android.content.ClipData.newRawUri("Synthetic link fixture",android.net.Uri.parse(fixture));
+            if("html".equals(kind))clip=android.content.ClipData.newHtmlText("Synthetic HTML fixture","",fixture);
             getSystemService(android.content.ClipboardManager.class).setPrimaryClip(clip);
         }
     }
@@ -58,13 +74,15 @@ public class ImeHostActivity extends Activity {
             Button send=new Button(this);send.setText("发送测试文字");
             send.setOnClickListener(v->{sent.setText("已发送："+editor.getText().toString());editor.getText().clear();editor.requestFocus();});root.addView(send);
         }
-        setContentView(root);editor.requestFocus();
+        setContentView(root);
+        boolean withoutEditor=getIntent().getBooleanExtra("clipboardWithoutEditor",false);
+        if(withoutEditor){root.setFocusableInTouchMode(true);root.requestFocus();}else editor.requestFocus();
         if(android.os.Build.VERSION.SDK_INT>=30)root.setOnApplyWindowInsetsListener((view,insets)->{
             android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars());
             android.graphics.Insets ime=insets.getInsets(WindowInsets.Type.ime());
             view.setPadding((int)(18*d),bars.top+(int)(18*d),(int)(18*d),Math.max(bars.bottom,ime.bottom)+(int)(12*d));
             return insets;
         });
-        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|(withoutEditor?WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN:WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE));
     }
 }
