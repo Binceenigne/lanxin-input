@@ -10,7 +10,7 @@ import { acceptSettingsTextDraft,changeSettingsTextDraft,createSettingsTextDraft
 
 const props = withDefaults(defineProps<{
   name: string; label: string; detail?: string; kind?: 'toggle' | 'range' | 'choice' | 'text' | 'area' | 'select'
-  min?: number; max?: number; maxLength?: number; unit?: string; options?: readonly (readonly [string, string])[]; placeholder?: string; disabled?: boolean; help?: string
+  min?: number; max?: number; maxLength?: number; unit?: string; options?: readonly (readonly [string, string])[]; placeholder?: string; disabled?: boolean; help?: string;sheet?:boolean
 }>(), { kind: 'toggle', detail: '', unit: '', maxLength: 8192, options: () => [] })
 const emit=defineEmits<{'draft-change':[value:PrefValue];'editing-change':[focused:boolean]}>()
 const id = computed(() => `pref-${props.name}`)
@@ -47,7 +47,7 @@ function confirmMode(){if(pendingValue.value===null)return;setPref(props.name,pe
     <div v-else-if="kind === 'choice'" class="choice-group" role="group" :aria-labelledby="`${id}-label`">
       <button v-for="[value, text] of options" :key="value" :aria-pressed="draft === value" :class="{ chosen: draft === value }" :disabled="!native || disabled" @click="commit(value)">{{ text }}</button>
     </div>
-    <InlineSelect v-else-if="kind === 'select'" :id="id" v-model="draft" :label="label" :options="options" :disabled="!native || disabled" @change="commit()"/>
+    <InlineSelect v-else-if="kind === 'select'" :id="id" v-model="draft" :label="label" :options="options" :disabled="!native || disabled" :sheet="sheet" @change="commit()"/>
     <textarea v-else-if="kind === 'area'" :id="id" v-model="textDraft" :disabled="!native || disabled" :placeholder="placeholder" rows="3" :maxlength="maxLength" spellcheck="false" :aria-describedby="detail ? `${id}-detail` : undefined" @focus="editing(true)" @blur="editing(false)" @change="commit()"></textarea>
     <input v-else :id="id" v-model="textDraft" :disabled="!native || disabled" :placeholder="placeholder" :maxlength="maxLength" spellcheck="false" autocomplete="off" :aria-describedby="detail ? `${id}-detail` : undefined" @focus="editing(true)" @blur="editing(false)" @change="commit()">
   </div>

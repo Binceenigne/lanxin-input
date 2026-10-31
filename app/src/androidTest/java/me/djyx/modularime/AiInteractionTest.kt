@@ -1,5 +1,7 @@
 package me.djyx.modularime
 
+import me.djyx.modularime.ui.AssistantPromptEditor
+
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.SystemClock
@@ -230,24 +232,25 @@ class AiInteractionTest {
         }}
     }
 
-    @Test fun promptControlsPreserveTheFixedLocalCandidateSlot(){
+    @Test fun localPromptBarPreservesTheFixedCandidateSlotAndNormalToolbar(){
         val instrumentation=InstrumentationRegistry.getInstrumentation();val actions=mutableListOf<String>()
         withRoot({actions+=it}) {root->instrumentation.runOnMainSync {
+            root.keyboard(InputMode.ZH26)
+            val toolbar=descendants(root.getChildAt(1)).filterIsInstance<KeyView>().map {it.spec.action}
             val frame=EngineFrame(raw="ni",preedit="ni",preview="你",candidates=listOf(Candidate("你",index=0),Candidate("呢",index=1)))
             root.frame(frame);layout(root)
-            val slot=root.getChildAt(1);val candidates=descendants(slot);val top=slot.top;val height=slot.height
-            root.promptControls("请帮我写一封信");layout(root)
-            assertSame(slot,root.getChildAt(1));assertSameHierarchy(candidates,slot)
-            assertEquals(root.dp(42),height);assertEquals(height,slot.height);assertEquals(top,slot.top);assertEquals(frame,root.lastFrame)
-            assertTrue(root.ai.text.toString().startsWith("指令 · "))
-            assertFalse(descendants(slot).filterIsInstance<TextView>().any {it.text=="取消" || it.text=="生成 ↵"})
+            val slot=root.getChildAt(1);val candidates=descendants(slot)
+            val bar=AssistantPromptEditor(root){};bar.editor.setText("请帮我写一封信");bar.bind("轻思考",true)
+            root.assistantEditor(bar);layout(root)
+            assertSameHierarchy(candidates,slot);assertEquals(root.dp(42),slot.height);assertEquals(frame,root.lastFrame)
+            assertFalse(root.ai.text.toString().startsWith("指令"))
             descendants(slot).filterIsInstance<TextView>().single {it.text=="你"}.performClick()
             assertEquals(listOf("candidate:0:0"),actions)
-            root.frame(EngineFrame());root.promptControls("写作要求");layout(root)
-            assertSame(slot,root.getChildAt(1));assertEquals(root.dp(42),slot.height)
-            val controls=descendants(slot).filterIsInstance<TextView>()
-            assertEquals(setOf("取消","语音","手写","生成 ↵"),controls.map {it.text.toString()}.toSet())
-            controls.single {it.text=="生成 ↵"}.performClick();assertEquals(listOf("candidate:0:0","ai_prompt_send"),actions)
+            root.frame(EngineFrame());layout(root)
+            assertEquals(root.dp(42),slot.height)
+            assertFalse(descendants(slot).filterIsInstance<TextView>().any {it.text in listOf("取消","生成 ↵")})
+            assertEquals(toolbar,descendants(slot).filterIsInstance<KeyView>().map {it.spec.action})
+            root.assistantEditor(null);layout(root);assertEquals(root.dp(42),slot.height)
         }}
     }
     @Test fun candidateRebindingReusesViewsAndRejectsFingerDownOnAnOlderList(){

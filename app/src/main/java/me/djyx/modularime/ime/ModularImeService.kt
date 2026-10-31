@@ -263,7 +263,7 @@ open class ModularImeService:InputMethodService() {
     private val hardwareNavigation=java.util.ArrayDeque<HardwareNavigation>()
     private fun hostPreedit()=if(hardwareActive)HardwareCandidates.profile(prefs::text,prefs::number).hostPreedit else prefs.text("screenPreeditLocation","menu")=="host"
     private fun syncPreeditLocation(){
-        if(!chinese()||hasLocalDraft()||aiGhostShown||voiceOwnsEditor()||inkOwnsEditor())return
+        if(!chinese()||hasLocalDraft()||aiGhostShown||workStreaming||workLive||voiceOwnsEditor()||inkOwnsEditor())return
         val text=if(hostPreedit()&&!privacy().sensitive)frame.preedit.ifEmpty {frame.raw}else ""
         if(text.isEmpty()&&writer.composing.isNotEmpty())nativePreeditClearPending=true
         else if(text.isNotEmpty())nativePreeditClearPending=false
@@ -656,10 +656,10 @@ open class ModularImeService:InputMethodService() {
     }
     private fun processText(sceneId:String?=null){withAiConsent {
         flushForAi {
-            val target=writer.textTarget()
-            if(target==null){aiPanel?.status("先输入或选择需要处理的文字");return@flushForAi}
-            if(target.text.codePointCount(0,target.text.length)>AiContracts.MAX_RESULT_CHARS){aiPanel?.status("原文超过本次处理上限，请分段选择后重试");return@flushForAi}
             val translating=aiScenario=="translate"
+            val target=writer.textTarget()
+            if(target==null){if(translating)beginDraft("translate")else aiPanel?.status("先输入或选择需要处理的文字");return@flushForAi}
+            if(target.text.codePointCount(0,target.text.length)>AiContracts.MAX_RESULT_CHARS){aiPanel?.status("原文超过本次处理上限，请分段选择后重试");return@flushForAi}
             val scene=AssistantPreferences.scenes(prefs).let {items->items.firstOrNull {it.id==sceneId}?:items.first()}
             startAssistantWork(if(translating)CompletionClient.Task.TRANSLATE else CompletionClient.Task.PROOFREAD,target.text,
                 streamHost=prefs.text(if(translating)"aiTranslateOutput"else"aiPolishOutput","preview")=="host",
@@ -1791,7 +1791,7 @@ open class ModularImeService:InputMethodService() {
             "ai_prompt_option"->{draftOptions();return}
             "ai_prompt_option_back"->{restoreDraftKeyboard();return}
             "ai_prompt_clear"->{clearDraft();return}
-            "ai_stop"->{val live=workLive;val removed=cancelWork();cancelCapture();val message=if(live)"已停止，已保留写入的文字"else if(removed)"已停止，未完成的内容已撤销"else"编辑器拒绝撤销，请检查预览文字";if(live)liveWritingStatus(message)else aiPanel?.status(message);return}
+            "ai_stop"->{val live=workLive;val removed=cancelWork();cancelCapture();val message=if(live)"已停止，已保留写入的文字"else if(removed)"已停止，未完成的内容已撤销"else"编辑器拒绝撤销，请检查预览文字";if(live)liveWritingStatus(message)else {draftStatus="";renderDraft();aiPanel?.status(message)};return}
             "ai_mode"->{
                 fun toggle(){prefs.put("aiInputMode",!prefs.flag("aiInputMode"));cancelAi(false);backPanel();root?.notice(if(prefs.flag("aiInputMode"))"AI 输入已开启：点笔采用，长按刷新"else"AI 输入已关闭");scheduleAi()}
                 if(prefs.flag("aiInputMode"))toggle()else withAiConsent {toggle()};return

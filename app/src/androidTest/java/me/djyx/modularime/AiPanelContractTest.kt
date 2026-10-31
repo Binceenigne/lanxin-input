@@ -27,7 +27,7 @@ class AiPanelContractTest {
                 AiPanel(root,"proofread",choices::add,actions::add)
                 val header=labels(root.getChildAt(1))
                 assertEquals(listOf("回复","写作","润色","翻译"),header.map {it.text.toString()})
-                header[2].performClick();assertEquals(listOf("proofread"),choices)
+                root.findViewWithTag<View>("ai_tab_proofread").performClick();assertEquals(listOf("proofread"),choices)
                 val content=labels(root.getChildAt(2))
                 assertFalse(content.any {it.text.toString()=="AI 输入"})
                 for(label in listOf("默认动作","设置","停止"))content.first {it.text.toString()==label}.performClick()

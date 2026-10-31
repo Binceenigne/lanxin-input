@@ -307,7 +307,11 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     }
     val solidTop:Int get()=if(floatingMode||hardwareMode)height else ghosts.bottom
     fun rowHeight()=prefs.number("rowHeight",62).coerceIn(40,76)
-    fun keyboardHeight()=minOf(rowHeight()*4*(if(floatingMode)prefs.number("floatHeight",100).coerceIn(65,125)else 100)/100,maxOf(140,(resources.displayMetrics.heightPixels/d).toInt()-190))
+    private fun shortLandscape()=resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE&&resources.configuration.screenHeightDp<600
+    fun keyboardHeight():Int {
+        val normal=minOf(rowHeight()*4*(if(floatingMode)prefs.number("floatHeight",100).coerceIn(65,125)else 100)/100,maxOf(140,(resources.displayMetrics.heightPixels/d).toInt()-190))
+        return if(shortLandscape())minOf(normal,140)else normal
+    }
     fun dp(n:Int)=(n*d+.5f).toInt()
     init {
         orientation=VERTICAL;setBackgroundColor(Color.TRANSPARENT)
@@ -354,7 +358,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         val custom=prefs.text("bottomMode","system")!="system"
         val systemHeight=if(floatingMode)0 else if(custom)navigationInset else maxOf(dp(42),navigationInset)
         val margin=prefs.number("bottomMargin",16).coerceIn(0,64)
-        val barHeight=prefs.number("bottomHeight",54).coerceIn(42,96)
+        val barHeight=prefs.number("bottomHeight",54).coerceIn(42,96).let {if(shortLandscape())minOf(it,42)else it}
         accessory.setPadding(if(custom)dp(margin)else 0,0,if(custom)dp(margin)else 0,if(custom)(if(floatingMode)0 else navigationInset)+dp(6)else 0)
         val targetHeight=systemHeight+if(custom)dp(barHeight)else 0
         if(accessory.layoutParams.height!=targetHeight)accessory.layoutParams=LayoutParams(-1,targetHeight)
@@ -616,13 +620,6 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     fun customHeader(view:View){slot.removeAllViews();slot.addView(view,FrameLayout.LayoutParams(-1,-1))}
     fun aiText(text:String,done:Boolean,kind:String="spell"){ghosts.aiText(text,done,kind);requestLayout()}
     fun clearAi(){aiText("",false)}
-    fun promptControls(text:String){
-        ghosts.promptText("指令 · "+text.ifBlank {"输入要求"});requestLayout()
-        if(panel.isNotEmpty() || lastFrame.candidates.isNotEmpty())return
-        slot.removeAllViews();val row=LinearLayout(context)
-        listOf("取消" to "ai_prompt_cancel","语音" to "voice","手写" to "ink","生成 ↵" to "ai_prompt_send").forEach {(label,id)->row.addView(button(label){action(id)}.apply {textSize=14f},LayoutParams(0,-1,1f))}
-        slot.addView(row,FrameLayout.LayoutParams(-1,-1))
-    }
     fun label(text:String,size:Float=17f)=TextView(context).apply {this.text=text;textSize=size;typeface=android.graphics.Typeface.create(if(prefs.texture()==KeyboardTexture.LAN)"serif"else"sans-serif",android.graphics.Typeface.NORMAL);setTextColor(theme.label.toInt());gravity=Gravity.CENTER_VERTICAL;setPadding(dp(12),0,dp(12),0)}
     fun button(text:String,click:()->Unit)=label(text).apply {gravity=Gravity.CENTER;isClickable=true;isFocusable=true;minHeight=dp(40);setOnClickListener {feedback.tap(this);click()};background=android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((theme.label.toInt() and 0xffffff) or 0x26000000),null,android.graphics.drawable.ColorDrawable(Color.WHITE))}
     fun panel(title:String,id:String,heightDp:Int=keyboardHeight()):LinearLayout {

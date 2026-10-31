@@ -419,7 +419,7 @@ class CommitController(private val connection:()->InputConnection?) {
                 text.substring(relative,last-offset)==expected
         }
     }
-    private data class HostGhost(val owner:InputConnection,val start:Int,val text:String,val live:Boolean,val anchor:Snapshot)
+    private data class HostGhost(val owner:InputConnection,val start:Int,val text:String,val live:Boolean,val anchor:Snapshot,val originalLast:Int=start)
     private val streamAcks=linkedSetOf<Pair<Int,Int>>()
     private var hostGhostState:HostGhost?=null
     class TextTarget internal constructor(internal val owner:InputConnection,internal val anchor:Snapshot,internal val first:Int,internal val last:Int,val text:String)
@@ -443,7 +443,7 @@ class CommitController(private val connection:()->InputConnection?) {
     val hasStream get()=hostGhostState?.live==true
     fun ownsStream():Boolean {
         val state=hostGhostState?.takeIf {it.live}?:return false
-        return connection()===state.owner&&snapshot(state.owner)?.let {matchesHostGhost(it,state,true)}==true
+        return connection()===state.owner&&replacementObserved(state.anchor,snapshot(state.owner),state.start,state.originalLast,state.text)
     }
     fun replaceTarget(target:TextTarget,text:String):Boolean {
         if(text.isEmpty()||hasGhost||!targetCurrent(target))return false
@@ -664,6 +664,10 @@ class CommitController(private val connection:()->InputConnection?) {
     fun finishStream():Boolean {
         streamTarget=null
         val state=hostGhostState?.takeIf {it.live}?:return false
+        if(!ownsStream()){
+            if(connection()===state.owner&&snapshot(state.owner)?.let {matchesHostGhost(it,state,false)}==true)state.owner.finishComposingText()
+            clearHostGhost(state);return false
+        }
         val accepted=acceptHostGhost()
         if(!accepted){
             // Cursor movement must not leave our old composing span active for the next key.
@@ -703,6 +707,7 @@ class CommitController(private val connection:()->InputConnection?) {
         if(target!=null&&(target.owner!==c||value!=target.anchor))return reject(HostGhostCheck.STALE_RANGE)
         if(value.start!=value.end&&target==null)return reject(HostGhostCheck.SELECTED)
         if(previous!=null && !matchesHostGhost(value,previous,true))return reject(HostGhostCheck.STALE_RANGE)
+        if(color==null&&previous!=null&&!replacementObserved(previous.anchor,value,previous.start,previous.originalLast,previous.text))return reject(HostGhostCheck.STALE_RANGE)
         val start=previous?.start?:target?.first?:value.absoluteEnd
         if(start.toLong()+text.length>Int.MAX_VALUE)return reject(HostGhostCheck.TOO_LONG)
         val live=color==null
@@ -726,7 +731,7 @@ class CommitController(private val connection:()->InputConnection?) {
             }
             if(live)streamAck(start+text.length,start+text.length)
             if(!c.setComposingText(styled,1))return reject(HostGhostCheck.DISPATCH_REFUSED)
-            val next=HostGhost(c,start,text,live,previous?.anchor?:target?.anchor?:value)
+            val next=HostGhost(c,start,text,live,previous?.anchor?:target?.anchor?:value,previous?.originalLast?:target?.last?:start)
             streamTarget=null
             hostGhostState=next;composing=text
             val after=snapshot(c)

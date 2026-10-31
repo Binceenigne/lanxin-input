@@ -61,7 +61,7 @@ class AiPanel(private val ui:KeyboardRoot,selected:String,choose:(String)->Unit,
         }
         control(if(selected=="reply")"截屏回复"else if(selected=="write")"输入指令"else if(selected=="translate")"快捷翻译"else"润色选文",if(selected=="translate")"ai_quick_translate"else primaryAction,true)
         control("默认动作","ai_default");control("设置","ai_settings:$selected");control("停止","ai_stop")
-        status(when(selected){"reply"->"收起键盘，截取聊天，再选一句合适的回复。";"write"->"用拼音、手写或语音输入要求，按回车开始写作。";else->"选中文字后开始；未选中时使用光标前最近一段。"})
+        status(when(selected){"reply"->"收起键盘，截取聊天，再选一句合适的回复。";"write"->"用拼音、手写或语音输入要求，按回车开始写作。";else->"选中文字后开始；未选中时使用整个输入框。"})
     }
     private fun iconLabel(text:String,icon:String,color:Int,click:()->Unit)=LinearLayout(ui.context).apply {
         orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER;setPadding(ui.dp(3),0,ui.dp(3),0)

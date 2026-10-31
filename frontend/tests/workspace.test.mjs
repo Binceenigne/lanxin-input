@@ -2,7 +2,12 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 globalThis.window={}
 const {state:nativeState}=await import('../src/state.ts')
-const {state:ui,navigate,restartOnboarding}=await import('../src/workspace.ts')
+const {state:ui,navigate,restartOnboarding,settingsParent}=await import('../src/workspace.ts')
+test('system and visual back have the same parent for nested AI pages',()=>{
+ for(const page of ['completion','prediction','spelling','assistant','keywords'])assert.equal(settingsParent(page),'ai')
+ for(const page of ['reply','write','proofread','translate']){navigate('settings',page);assert.equal(ui.settingPage,page);assert.equal(settingsParent(page),'assistant')}
+ assert.equal(settingsParent('ai'),'root');assert.equal(settingsParent('licenses'),'about')
+})
 
 test('completed users open actual settings while resource checks are still pending',()=>{
  nativeState.value={onboarded:true,resources:{checking:true,allReady:false,phase:'checking'}}

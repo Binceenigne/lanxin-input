@@ -4,6 +4,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiPromptsTest {
+    @Test fun userReplyAndPolishInstructionsOverrideGenericToneAndWritingHasNoPresetTone(){
+        val reply=AiPrompts.system(AiPrompts.Task.REPLY,"zh",100,2,instruction="高情商、简洁得体")
+        assertTrue(reply.contains("高情商、简洁得体"));assertFalse(reply.contains("语气：温和得体"))
+        val polish=AiPrompts.system(AiPrompts.Task.PROOFREAD,"zh",100,instruction="专业但不生硬")
+        assertTrue(polish.contains("专业但不生硬"));assertTrue(polish.contains("保留原意"))
+        assertTrue(polish.contains("语气与风格按用户选择"));assertFalse(polish.contains("保持原有语气"))
+        val write=AiPrompts.system(AiPrompts.Task.WRITE,"zh",100)
+        assertFalse(write.contains("表达：自然平实"));assertFalse(write.contains("表达：简洁直接"))
+        assertTrue(write.contains("input是写作主题或要求"))
+    }
+    @Test fun themePromptDescribesAllActualSurfacesAndTheirNeighbors(){
+        val text=ThemeDesignPrompt.system
+        for(key in listOf("canvas","candidate","label","muted","accent","accent2","fill","border"))assertTrue(text.contains("$key："))
+        for(role in listOf("四排","上方","底栏","Jelly","Material","Glass","4.5:1"))assertTrue(text.contains(role))
+        assertTrue(text.contains("2到4字"));assertTrue(text.contains("八个字段"))
+    }
     private fun prompt(task: AiPrompts.Task, maxChars: Int = 100) = AiPrompts.system(task, "zh", maxChars)
 
     @Test fun writingTreatsQuestionsAsSubjectsAndUsesTheUserVoice() {

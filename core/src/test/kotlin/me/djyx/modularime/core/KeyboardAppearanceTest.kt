@@ -36,11 +36,15 @@ class KeyboardAppearanceTest {
         assertEquals(2,SplitKeyboard.row(InputMode.ZH26,1,rows[1]).keys.count {it.action=="g"})
         assertEquals(2,SplitKeyboard.row(InputMode.ZH26,2,rows[2]).keys.count {it.action=="v"})
     }
-    @Test fun capAdjustmentNeverExpandsOutsideTheOwnedTouchPitch(){
+    @Test fun defaultCapsRetainTheirTouchPitchAndCustomCapsAllowFiftyToTwoHundredPercent(){
         for(pitch in listOf(20f,40f,90f))for(percent in listOf(80,100,110)){
             val inset=KeyCapGeometry.inset(pitch,pitch*.07f,percent)
             assertTrue(inset>0);assertTrue(pitch-2*inset>pitch*.5f);assertTrue(pitch-2*inset<pitch)
         }
         assertEquals(KeyboardTexture.JELLY,KeyboardTexture.get("unknown"));assertEquals(0f,KeyboardTexture.LAN.radiusDp,0f)
+        val normal=100-2*KeyCapGeometry.inset(100f,7f,100)
+        assertEquals(normal*.5f,100-2*KeyCapGeometry.inset(100f,7f,50),.001f)
+        assertEquals(normal*2,100-2*KeyCapGeometry.inset(100f,7f,200),.001f)
+        assertTrue(KeyCapGeometry.inset(100f,7f,200)<0)
     }
 }

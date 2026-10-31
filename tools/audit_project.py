@@ -67,7 +67,7 @@ def main():
         'AI requires normal finish and a validated result before adoption')
     check('if (current(job)) emit(event)' in ai and 'job.terminal' in ai,
         'AI queued callbacks revalidate job ownership at delivery')
-    check('listOf(work.context, work.input, work.domainKeywords, work.rawSpelling)' in ai and
+    check('listOf(work.context, work.input, work.domainKeywords, work.rawSpelling,work.instruction)' in ai and
         'suppliedText.any(TextSafety::looksSecret)' in ai and 'TextSafety.looksSecret(suppliedText.joinToString(""))' in ai,
         'AI scans all supplied fields and their boundaries before network transmission')
     check('AiContracts.boundedText(full.toString(), work.maxChars,work.profile==Profile.VOICE_WRITE)' in ai,

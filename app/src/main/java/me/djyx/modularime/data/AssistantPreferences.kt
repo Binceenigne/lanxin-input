@@ -18,7 +18,7 @@ object AssistantPreferences {
         "aiWriteThinking" to "low","aiWriteOutput" to "host","aiPolishOutput" to "preview","aiTranslateOutput" to "preview","aiTranslateThinking" to "low","aiTranslateLanguage" to "en")
     val choices=mapOf("aiWriteThinking" to thinking,"aiTranslateThinking" to thinking,"aiWriteOutput" to listOf("host","preview"),
         "aiPolishOutput" to listOf("host","preview"),"aiTranslateOutput" to listOf("host","preview"),"aiTranslateLanguage" to languages.keys.toList())
-    private fun prompt(value:String):String=value.also {require(it.isNotBlank()&&it==it.trim()&&it.length<=1000&&it.none {c->c.isISOControl()&&c!='\n'}){"请填写1至1000字的要求"}}
+    private fun prompt(value:String):String=value.also {require(it.isNotBlank()&&it==it.trim()&&it.codePointCount(0,it.length)<=1000&&it.none {c->c.isISOControl()&&c!='\n'}){"请填写1至1000字的要求"}}
     fun replies(raw:String):List<Reply>{
         require(raw.length<=8192);val array=JSONArray(raw);require(array.length() in 1..3)
         return (0 until array.length()).map {index->val item=array.getJSONObject(index)

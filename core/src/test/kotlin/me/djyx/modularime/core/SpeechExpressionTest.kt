@@ -5,6 +5,21 @@ import org.junit.Test
 
 class SpeechExpressionTest {
     private fun decorate(text:String,emotion:String?,style:String="emoji")=SpeechExpression.decorateSentence(text,emotion,style){0}
+    @Test fun emotionPoolsOfferDifferentEmojiAndFacesWithoutSkinVariants(){
+        for(style in listOf("emoji","kaomoji")){
+            val outputs=(0..3).map {choice->SpeechExpression.decorateSentence("刚听见这个消息。","happy",style){choice}}.toSet()
+            assertEquals(4,outputs.size);assertTrue(outputs.all {it.startsWith("刚听见这个消息。")})
+            assertTrue(outputs.none {it.codePoints().anyMatch {point->point in 0x1f3fb..0x1f3ff}})
+        }
+    }
+    @Test fun finalizedSentencesKeepTheirRandomChoiceWhileOtherSegmentsUpdate(){
+        var draws=0;val run=SpeechExpression.Variation {draws++}
+        val first=run.decorate(0,"今天很开心","happy","emoji")
+        repeat(8){assertEquals(first,run.decorate(0,"今天很开心","happy","emoji"))}
+        val second=run.decorate(1,"今天很开心","happy","emoji")
+        assertNotEquals(first,second);assertEquals(2,draws)
+        assertEquals("请报警。",run.decorate(2,"请报警。","happy","emoji"));assertEquals(2,draws)
+    }
 
     @Test fun actualEmotionTagsAndNeutralContentProduceOnlyOneYellowDefaultEmoji(){
         val expected=mapOf("happy" to "😊","sad" to "🥺","angry" to "😤","disgusted" to "😒","surprised" to "😯","fearful" to "😟")

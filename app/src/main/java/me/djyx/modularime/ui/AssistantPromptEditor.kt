@@ -21,17 +21,16 @@ class AssistantPromptEditor(private val root:KeyboardRoot,private val focus:()->
         setTextColor(root.theme.label.toInt());setHintTextColor(root.theme.muted.toInt());hint="写下要求，按笔形回车开始"
         background=GradientDrawable().apply {cornerRadius=root.dp(7).toFloat();setColor(root.theme.canvas.toInt());setStroke(root.dp(1),root.theme.accent.toInt())}
     }
-    private val option=root.button(""){root.action("ai_prompt_option")}.apply {textSize=12f;setTextColor(root.theme.accent.toInt());setPadding(root.dp(8),0,root.dp(8),0);tag="assistant_prompt_option";setCompoundDrawables(null,null,LucideIcons.drawable(context,"down",root.theme.accent.toInt(),root.dp(14)),null);compoundDrawablePadding=root.dp(3)}
+    private val option=root.button(""){root.action("ai_prompt_option")}.apply {textSize=12f;maxLines=1;maxWidth=root.dp(100);ellipsize=android.text.TextUtils.TruncateAt.END;setTextColor(root.theme.accent.toInt());setPadding(root.dp(6),0,root.dp(6),0);tag="assistant_prompt_option";setCompoundDrawables(null,null,LucideIcons.drawable(context,"down",root.theme.accent.toInt(),root.dp(14)),null);compoundDrawablePadding=root.dp(3)}
     private val clear=root.actionKey("清空指令","ai_prompt_clear","clear").apply {tag="assistant_prompt_clear";visibility=GONE}
     private val status=root.label("",14f).apply {tag="assistant_prompt_status";maxLines=2;visibility=GONE;setTextColor(root.theme.accent.toInt());setOnClickListener {focus()}}
     private var busy=false
     init {
-        tag="assistant_prompt_bar";orientation=VERTICAL;setPadding(root.dp(10),root.dp(5),root.dp(10),root.dp(7));setBackgroundColor(root.theme.candidate.toInt())
-        val header=LinearLayout(context).apply {gravity=Gravity.CENTER_VERTICAL}
-        header.addView(option,LayoutParams(-2,root.dp(34)));header.addView(root.label("",12f),LayoutParams(0,root.dp(34),1f))
-        header.addView(clear,LayoutParams(root.dp(34),root.dp(34)))
-        header.addView(root.actionKey("关闭指令栏","ai_prompt_cancel","stop").apply {tag="assistant_prompt_close"},LayoutParams(root.dp(34),root.dp(34)))
-        addView(header,LayoutParams(-1,-2));addView(editor,LayoutParams(-1,-2));addView(status,LayoutParams(-1,root.dp(44)))
+        tag="assistant_prompt_bar";orientation=HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setPadding(root.dp(8),root.dp(5),root.dp(8),root.dp(7));setBackgroundColor(root.theme.candidate.toInt())
+        addView(option,LayoutParams(-2,root.dp(40)))
+        addView(editor,LayoutParams(0,-2,1f));addView(status,LayoutParams(0,root.dp(44),1f))
+        addView(clear,LayoutParams(root.dp(30),root.dp(36)))
+        addView(root.actionKey("关闭指令栏","ai_prompt_cancel","stop").apply {tag="assistant_prompt_close"},LayoutParams(root.dp(30),root.dp(36)))
         editor.addTextChangedListener(object:TextWatcher {
             override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
             override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){clear.visibility=if(!busy&&(s?.length?:0)>80)VISIBLE else GONE;requestLayout()}

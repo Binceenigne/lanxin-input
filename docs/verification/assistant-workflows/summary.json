@@ -1,0 +1,7 @@
+{
+  "complete": true,
+  "themeTransport": "explicit-offline-HTTPS-fixture",
+  "realNativeIme": true,
+  "systemBack": true,
+  "portraitLandscapeSheets": true
+}

@@ -277,7 +277,7 @@ class CompletionClient internal constructor(
                                 if (choice.optInt("index", 0) != 0) throw StreamFailure("模型流式结果序号不兼容")
                                 val delta = choice.optJSONObject("delta")
                                 if(!thinkingReported&&work.task in setOf(Task.REPLY,Task.WRITE,Task.PROOFREAD,Task.TRANSLATE)&&
-                                    delta?.optString("reasoning_content").orEmpty().isNotBlank()){
+                                    (delta?.opt("reasoning_content") as? String).orEmpty().isNotBlank()){
                                     thinkingReported=true;out(Event.Text("",false,thinking=true))
                                 }
                                 val content:Any?=if(wireMode==AiTransport.Mode.FIM){
@@ -381,7 +381,7 @@ class CompletionClient internal constructor(
 
     private fun validate(work: Work): String? = when {
         work.profile==Profile.VOICE_WRITE&&work.task!=Task.WRITE -> "语音写作配置仅用于写作"
-        work.instruction.length>1000||work.instruction.any {it.isISOControl()&&it!='\n'} -> "助手要求过长或含无效字符"
+        work.instruction.codePointCount(0,work.instruction.length)>1000||work.instruction.any {it.isISOControl()&&it!='\n'} -> "助手要求过长或含无效字符"
         work.maxChars !in 1..(if(work.profile==Profile.VOICE_WRITE)AiContracts.MAX_VOICE_WRITE_CHARS else AiContracts.MAX_RESULT_CHARS) ||
             work.maxTokens !in 1..(if(work.profile==Profile.VOICE_WRITE)AiContracts.MAX_VOICE_WRITE_TOKENS else 4096) -> "AI 输出预算无效"
         work.context.length > 16384 || work.input.codePointCount(0, work.input.length) > 4000 -> "内容过长；请缩短后再生成"

@@ -51,7 +51,7 @@ const current=computed(()=>entries.find(e=>e.id===props.page)??assistantEntries.
 const aiPage=computed(()=>({completion:'ghost',prediction:'inline',spelling:'spell',assistant:'assistant',keywords:'keywords',service:'service',authorization:'authorization'} as Record<string,string>)[props.page])
 const aiFeatures=computed(()=>entries.filter(e=>e.group==='AI 功能'))
 function go(page:string){if(page==='toolbar')openNativeToolbar();else navigate('settings',page)}
-function aiFeature(feature:string){go(({ghost:'completion',inline:'prediction',spell:'spelling',keywords:'keywords',wake:'keywords'} as Record<string,string>)[feature]??'assistant')}
+function aiFeature(feature:string){go(({ghost:'completion',inline:'prediction',spell:'spelling',keywords:'keywords',wake:'keywords',reply:'reply',write:'write',proofread:'proofread',translate:'translate'} as Record<string,string>)[feature]??'assistant')}
 function confirm(){send(confirmAction.value);confirmAction.value=''}
 </script>
 <template>
@@ -63,7 +63,7 @@ function confirm(){send(confirmAction.value);confirmAction.value=''}
     <SpeechSettings v-else-if="page==='speech'"/>
     <DemoCatalog v-else-if="page==='demos'"/>
     <template v-else-if="page==='ai'"><div class="notice"><UiIcon name="shield" :size="20"/><p>云端默认关闭。密码、数字、私密和禁止学习字段始终拦截；各项能力还需要当前应用授权。</p></div><div class="card settings-list"><Control name="aiConsent" label="允许云端 AI" detail="先开启总授权，再逐个允许应用。"/></div><div class="card settings-list ai-feature-index"><SettingsEntry v-for="entry in aiFeatures" :key="entry.id" :label="entry.label" :description="entry.description" :icon="entry.icon" :help="entryDemos[entry.id]" @click="go(entry.id)"/></div><div class="card settings-list"><SettingRow label="应用授权" description="查看本机应用与默认场景" icon="app" @click="go('authorization')"/><SettingRow label="大模型服务" description="HTTPS 服务、加密密钥与真实连接测试" icon="globe" @click="go('service')"/></div></template>
-    <div v-else-if="page==='assistant'" class="card settings-list assistant-directory"><SettingsEntry v-for="entry in assistantEntries" :key="entry.id" :label="entry.label" :description="entry.description" :icon="entry.icon" @click="go(entry.id)"/></div>
+    <div v-else-if="page==='assistant'" class="card settings-list assistant-directory"><SettingsEntry v-for="entry in assistantEntries" :key="entry.id" :label="entry.label" :description="entry.description" :icon="entry.icon" :help="entry.id" @click="go(entry.id)"/></div>
     <AssistantSettings v-else-if="['reply','write','proofread','translate'].includes(page)" :feature="page"/>
     <div v-else-if="aiPage" class="native-ai-settings" :data-ai-scope="aiPage"><AiSettings :feature="aiPage==='assistant'?'write':aiPage" :navigation-id="state?.navigation?.id" page-scoped @feature="aiFeature"/></div>
     <HardwareKeyboardSettings v-else-if="page==='hardware'"/><BackupSettings v-else-if="page==='backup'"/>

@@ -84,12 +84,15 @@ class AiWakeFlowTest {
         }
         val prefs=AppPrefs(context);val feedback=Feedback(context,prefs);val engine=RimeEngine(context)
         val local=LocalStore(context);val associations=AssociationEngine(base);val secret=SecretStore(context)
-        val writer=CommitController {field<me.djyx.modularime.ime.AssistantDraft?>(service,"assistantDraft")?.connection?:asynchronousConnection?:connection}
+        val writer=CommitController {(if(field<Boolean>(service,"assistantDraftFocused"))field<me.djyx.modularime.ime.AssistantDraft?>(service,"assistantDraft")?.connection else null)?:asynchronousConnection?:connection}
         val root=KeyboardRoot(context,prefs,feedback){invoke(service,"act",arrayOf(String::class.java),it)}
         val request=AtomicReference<JSONObject>();val requests=AtomicInteger();val deliveries=AtomicInteger();val release=CountDownLatch(1);val pipe=Pipe(16384)
         @Volatile var immediateCompletion:String?=null
+        @Volatile var thinkingFirst=false
+        val firstTokenRelease=CountDownLatch(1)
+        val recordedRequests=java.util.concurrent.CopyOnWriteArrayList<JSONObject>()
         private val http=OkHttpClient.Builder().addInterceptor {chain->
-            requests.incrementAndGet();val buffer=Buffer();chain.request().body!!.writeTo(buffer);request.set(JSONObject(buffer.readUtf8()))
+            requests.incrementAndGet();val buffer=Buffer();chain.request().body!!.writeTo(buffer);val body=JSONObject(buffer.readUtf8());request.set(body);recordedRequests.add(body)
             immediateCompletion?.let { text->
                 val body="data: "+JSONObject().put("choices",org.json.JSONArray().put(JSONObject().put("delta",JSONObject().put("content",text)))).toString()+
                     "\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
@@ -98,6 +101,7 @@ class AiWakeFlowTest {
             }
             Thread {
                 runCatching {pipe.sink.buffer().use {sink->
+                    if(thinkingFirst){sink.writeUtf8("data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"fixed hidden thinking\"}}]}\n\n");sink.flush();check(firstTokenRelease.await(20,TimeUnit.SECONDS))}
                     fun emit(text:String){sink.writeUtf8("data: "+JSONObject().put("choices",org.json.JSONArray().put(JSONObject().put("delta",JSONObject().put("content",text)))).toString()+"\n\n");sink.flush()}
                     emit("周三下午")
                     check(release.await(20,TimeUnit.SECONDS))
@@ -111,6 +115,7 @@ class AiWakeFlowTest {
         val client=CompletionClient(http,{task->Handler(Looper.getMainLooper()).post {task();deliveries.incrementAndGet()}},{SystemClock.uptimeMillis()})
         val voice=VoicePanel(root,{"auto"},{},{},{})
         var pending:WakeTriggers.Rule?=null
+        fun enableReplyClients(){put(service,"workClients",listOf(client,CompletionClient(http,{task->Handler(Looper.getMainLooper()).post(task)},{SystemClock.uptimeMillis()}),CompletionClient(http,{task->Handler(Looper.getMainLooper()).post(task)},{SystemClock.uptimeMillis()})))}
         init {
             ContextWrapper::class.java.getDeclaredMethod("attachBaseContext",Context::class.java).apply {isAccessible=true}.invoke(service,context)
             check(prefs.raw.edit().putBoolean("animations",false).putBoolean("haptic",false).putBoolean("sound",false).putBoolean("learning",false)
@@ -128,7 +133,7 @@ class AiWakeFlowTest {
         }
         fun stop(){invoke(service,"act",arrayOf(String::class.java),"ai_stop")}
         fun close(){
-            release.countDown();invoke(service,"cancelAsync",arrayOf(Boolean::class.javaPrimitiveType!!),false);field<Handler>(service,"main").removeCallbacksAndMessages(null)
+            firstTokenRelease.countDown();release.countDown();invoke(service,"cancelAsync",arrayOf(Boolean::class.javaPrimitiveType!!),false);field<Handler>(service,"main").removeCallbacksAndMessages(null)
             field<AuxiliaryLookup>(service,"auxiliary").close();associations.close();local.close();engine.close()
             field<OfflineSpeech>(service,"speech").dispose();field<InkProvider>(service,"ink").close()
             field<CompletionClient>(service,"completion").close();field<CompletionClient>(service,"inlineCompletion").close()
@@ -143,6 +148,101 @@ class AiWakeFlowTest {
         finally{try{main {f.close()}}catch(error:Throwable){if(failure!=null)failure.addSuppressed(error)else throw error}}
     }
     private fun router()=WakeTriggers.VoiceSession(WakeTriggers.voiceRules(listOf(WakeTriggers.Rule("小蓝","reply"),WakeTriggers.Rule("小兰","translate"))))
+
+    @Test fun replyCountInstructionsAndThinkingAreIndependentForEachRequestedResult()=fixture {f->
+        main {
+            f.immediateCompletion="周三见！";f.enableReplyClients();f.prefs.put("aiVariants",2)
+            f.prefs.put("aiReplyProfiles",AssistantPreferences.encodeReplies(listOf(AssistantPreferences.Reply("高情商、简单得体","disabled"),AssistantPreferences.Reply("认真思考、有深度","high"))))
+            invoke(f.service,"showAi",arrayOf(String::class.java),"reply")
+            invoke(f.service,"startWork",arrayOf(CompletionClient.Task::class.java,String::class.java,ByteArray::class.java,Boolean::class.javaPrimitiveType!!,String::class.java,Boolean::class.javaPrimitiveType!!,Boolean::class.javaPrimitiveType!!),CompletionClient.Task.REPLY,"礼貌回复",null,false,"",false,false)
+        }
+        waitFor("Independent reply requests did not complete"){field<List<Boolean>>(f.service,"workReady").let {it.size==2&&it.all {ready->ready}}}
+        assertEquals(2,f.requests.get())
+        val fast=f.recordedRequests.single {it.getJSONArray("messages").getJSONObject(0).getString("content").contains("高情商、简单得体")}
+        val deep=f.recordedRequests.single {it.getJSONArray("messages").getJSONObject(0).getString("content").contains("认真思考、有深度")}
+        assertEquals("disabled",fast.getJSONObject("thinking").getString("type"));assertEquals("high",deep.getString("reasoning_effort"))
+        main {assertEquals("原文：",f.editor.text.toString())}
+    }
+
+    @Test fun manualWritingStreamsBeforeEofWithoutFirstRenderingASecondBody()=fixture {f->
+        main {
+            f.prefs.put("aiWriteOutput","host");f.prefs.put("aiWriteThinking","high");f.thinkingFirst=true
+            invoke(f.service,"beginDraft",arrayOf(String::class.java),"write")
+            field<me.djyx.modularime.ime.AssistantDraft>(f.service,"assistantDraft").text.append("写一份简短的周三邀约")
+            invoke(f.service,"submitDraft")
+        }
+        waitFor("Actual reasoning presence did not reach the prompt status"){views(f.root).filterIsInstance<TextView>().any {it.tag=="assistant_prompt_status"&&it.text.contains("思考中")}}
+        main {assertEquals("原文：",f.editor.text.toString());assertEquals(0,f.composingWrites);assertNull(field<AiPanel?>(f.service,"aiPanel"))}
+        f.firstTokenRelease.countDown()
+        waitFor("First server token was buffered until EOF"){f.editor.text.toString()=="原文：周三下午"}
+        main {assertTrue(field<Boolean>(f.service,"workStreaming"));assertEquals(0,f.commitWrites)}
+        f.release.countDown();waitFor("Manual writing failed to finish its actual stream"){!field<Boolean>(f.service,"workStreaming")}
+        main {assertEquals("原文：周三下午一起吃炸鸡吧！",f.editor.text.toString());assertEquals(1,f.requests.get());assertFalse(f.writer.hasGhost)}
+    }
+    @Test fun previewWritingNeverTouchesTheHostUntilItsSingleResultIsAccepted()=fixture {f->
+        main {
+            f.prefs.put("aiWriteOutput","preview")
+            invoke(f.service,"beginDraft",arrayOf(String::class.java),"write")
+            field<me.djyx.modularime.ime.AssistantDraft>(f.service,"assistantDraft").text.append("写一份邀约")
+            invoke(f.service,"submitDraft")
+        }
+        waitFor("Preview did not receive the first actual chunk"){field<List<String>>(f.service,"workResults").firstOrNull()=="周三下午"}
+        main {assertEquals("原文：",f.editor.text.toString());assertEquals(0,f.composingWrites)}
+        f.release.countDown();waitFor("Preview did not complete"){field<List<Boolean>>(f.service,"workReady").firstOrNull()==true}
+        main {
+            assertEquals("原文：",f.editor.text.toString());assertEquals(0,f.commitWrites)
+            views(f.root).filterIsInstance<TextView>().single {it.text.toString()=="周三下午一起吃炸鸡吧！"}.performClick()
+            assertEquals("原文：周三下午一起吃炸鸡吧！",f.editor.text.toString());assertEquals(1,f.commitWrites)
+        }
+    }
+    @Test fun promptFocusCanReturnToTheHostThenResumeWithoutMovingItsOriginalCaret()=fixture {f->main {
+        invoke(f.service,"beginDraft",arrayOf(String::class.java),"write")
+        val draft=field<me.djyx.modularime.ime.AssistantDraft>(f.service,"assistantDraft")
+        draft.text.append("独立要求");assertEquals("原文：",f.editor.text.toString())
+        f.editor.setSelection(1);f.service.onUpdateSelection(3,3,1,1,-1,-1)
+        assertFalse(field<Boolean>(f.service,"assistantDraftFocused"));assertEquals("独立要求",draft.text.toString())
+        invoke(f.service,"act",arrayOf(String::class.java),"literal:X");assertEquals("原X文：",f.editor.text.toString())
+        invoke(f.service,"resumeDraft");assertTrue(field<Boolean>(f.service,"assistantDraftFocused"))
+        assertEquals(2,f.editor.selectionStart);assertEquals("独立要求",draft.text.toString())
+        invoke(f.service,"act",arrayOf(String::class.java),"literal:Y")
+        assertEquals("独立要求Y",draft.text.toString());assertEquals("原X文：",f.editor.text.toString())
+    }}
+    @Test fun quickTranslationUsesItsSelectedLanguageAndStreamsAtTheOriginalCaret()=fixture {f->
+        main {
+            f.immediateCompletion="友乎，子安。";f.prefs.put("aiTranslateLanguage","lzh")
+            invoke(f.service,"beginDraft",arrayOf(String::class.java),"translate")
+            field<me.djyx.modularime.ime.AssistantDraft>(f.service,"assistantDraft").text.append("你好，我的朋友")
+            invoke(f.service,"submitDraft")
+        }
+        waitFor("Quick translation did not reach the host"){f.editor.text.toString()=="原文：友乎，子安。"&&!field<Boolean>(f.service,"workStreaming")}
+        assertTrue(f.request.get().getJSONArray("messages").getJSONObject(0).getString("content").contains("文言文"))
+        assertEquals(1,f.requests.get())
+    }
+    @Test fun polishingFromAMiddleCaretPreviewsTheWholeEditorAndReplacesOnlyOnAcceptance()=fixture {f->
+        val source="开头需要润色。末尾也要保留。"
+        main {
+            f.immediateCompletion="开头已经润色，末尾仍然保留。";f.editor.setText(source);f.editor.setSelection(3)
+            invoke(f.service,"showAi",arrayOf(String::class.java),"proofread")
+            invoke(f.service,"processText",arrayOf(String::class.java),"kind")
+        }
+        waitFor("Polish preview did not complete"){field<List<Boolean>>(f.service,"workReady").firstOrNull()==true}
+        main {
+            assertEquals(source,f.editor.text.toString())
+            val messages=f.request.get().getJSONArray("messages").toString();assertTrue(messages.contains(source));assertTrue(messages.contains("不令人尴尬"))
+            invoke(f.service,"adoptWork",arrayOf(Int::class.javaPrimitiveType!!),0)
+            assertEquals("开头已经润色，末尾仍然保留。",f.editor.text.toString())
+        }
+    }
+    @Test fun directPolishStreamsOnlyInsideTheSelectedTextAndPreservesItsNeighbors()=fixture {f->
+        main {
+            f.prefs.put("aiPolishOutput","host");f.editor.setText("前：旧句：后");f.editor.setSelection(2,4)
+            invoke(f.service,"showAi",arrayOf(String::class.java),"proofread")
+            invoke(f.service,"processText",arrayOf(String::class.java),"natural")
+        }
+        waitFor("Direct polish waited for EOF rather than replacing the selected range"){f.editor.text.toString()=="前：周三下午：后"}
+        f.release.countDown();waitFor("Selected polish did not finish"){!field<Boolean>(f.service,"workStreaming")}
+        main {assertEquals("前：周三下午一起吃炸鸡吧！：后",f.editor.text.toString());assertFalse(f.writer.hasGhost)}
+    }
 
     /** Recognizer callback/lifecycle fixture only; no recognition accuracy claim. */
     @Test fun handwritingFirstCandidateSurvivesItsHostAckAndContinuousCharactersDeleteOnce()=fixture {f->main {
@@ -390,7 +490,7 @@ class AiWakeFlowTest {
             f.route(router().update("小蓝，不启用助手",true,false),true);assertEquals("原文：今天测试语音输入小蓝，不启用助手",f.editor.text.toString());assertNull(f.request.get())
         }
     }
-    @Test fun textPanelAndWritingKeepTheirPreviousActionsAndVoiceOnlyFillsTheDraft()=fixture {f->
+    @Test fun textPanelOpensTheDraftAndVoiceStaysLocalUntilExplicitGeneration()=fixture {f->
         main {
             invoke(f.service,"invokeWake",arrayOf(String::class.java,String::class.java),"panel","")
             assertEquals("assistant",f.root.panel);assertNull(field<Any?>(f.service,"assistantDraft"));assertNull(f.request.get())
@@ -403,9 +503,10 @@ class AiWakeFlowTest {
             invoke(f.service,"submitDraft")
         }
         waitFor("Explicitly submitted text draft did not generate"){f.request.get()!=null&&field<List<String>>(f.service,"workResults").firstOrNull()=="周三下午"}
-        main {assertEquals("原文：",f.editor.text.toString());assertFalse(field<Boolean>(f.service,"workLive"))}
+        waitFor("First real draft chunk was not written before EOF"){f.editor.text.toString()=="原文：周三下午"}
+        main {assertTrue(field<Boolean>(f.service,"workLive"))}
         val payload=JSONObject(f.request.get().getJSONArray("messages").getJSONObject(1).getString("content"))
-        assertEquals("帮我写一段周三吃炸鸡的邀请",payload.getString("input"));assertEquals("low",f.request.get().getString("reasoning_effort"));assertEquals(1800,f.request.get().getInt("max_tokens"));f.release.countDown()
+        assertEquals("帮我写一段周三吃炸鸡的邀请",payload.getString("input"));assertEquals("low",f.request.get().getString("reasoning_effort"));assertEquals(4096,f.request.get().getInt("max_tokens"));f.release.countDown()
         waitFor("Draft writing was not finalized"){f.editor.text.toString()=="原文：周三下午一起吃炸鸡吧！"&&!field<Boolean>(f.service,"workLive")}
     }
     @Test fun disabledNetworkAndPasswordGateCannotDispatchAWakeRequest()=fixture {f->

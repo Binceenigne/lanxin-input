@@ -19,6 +19,41 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ObservedCommitTest {
+    @Test fun selectedAndWholeEditorTargetsReplaceOnlyWhenTheirCompleteSnapshotIsCurrent()=onMain {
+        val editor=Editor("前文，原句。后文");val writer=CommitController {editor}
+        editor.selection(3,6);val selected=writer.textTarget()!!;assertEquals("原句。",selected.text)
+        assertTrue(writer.replaceTarget(selected,"新句。"));assertEquals("前文，新句。后文",editor.value())
+        editor.selection(2);val all=writer.textTarget()!!;assertEquals(editor.value(),all.text)
+        assertTrue(writer.replaceTarget(all,"整段润色"));assertEquals("整段润色",editor.value())
+        val stale=writer.textTarget()!!;editor.content.append("已改");editor.selection(editor.content.length)
+        assertFalse(writer.replaceTarget(stale,"不得覆盖"));assertEquals("整段润色已改",editor.value())
+    }
+    @Test fun directReplacementPreservesOriginalUntilTheFirstDeltaThenStreamsInsideItsRange()=onMain {
+        val editor=Editor("前文：旧句子：后文");val writer=CommitController {editor}
+        editor.selection(3,6);val target=writer.textTarget()!!
+        assertTrue(writer.prepareStreamReplacement(target));assertEquals("前文：旧句子：后文",editor.value())
+        assertTrue(writer.stream("新"));assertEquals("前文：新：后文",editor.value());assertTrue(writer.ownsStream())
+        assertTrue(writer.stream("新句子"));assertEquals("前文：新句子：后文",editor.value())
+        assertTrue(writer.finishStream());assertEquals("前文：新句子：后文",editor.value())
+    }
+    @Test fun streamingWholeEditorWorksFromAMiddleCaretAndStopsOnForeignPrefixChanges()=onMain {
+        val editor=Editor("旧段落里有前后文");val writer=CommitController {editor};editor.selection(3)
+        assertTrue(writer.prepareStreamReplacement(writer.textTarget()!!));assertTrue(writer.stream("新段落"))
+        assertEquals("新段落",editor.value());assertTrue(writer.finishStream())
+        editor.content.replace(0,editor.content.length,"前：旧：后");editor.selection(2,3)
+        assertTrue(writer.prepareStreamReplacement(writer.textTarget()!!));assertTrue(writer.stream("新"))
+        editor.content.replace(0,1,"外");editor.selection(3)
+        assertFalse(writer.ownsStream());assertFalse(writer.stream("新的正文"));assertFalse(writer.finishStream())
+        assertEquals("外：新：后",editor.value())
+    }
+    @Test fun unavailableAndChangedTargetsCannotAcquireStreamReplacementOwnership()=onMain {
+        val editor=Editor("旧文本");val writer=CommitController {editor}
+        editor.partial=true;assertNull(writer.textTarget());editor.partial=false
+        val target=writer.textTarget()!!;assertTrue(writer.prepareStreamReplacement(target))
+        editor.content.append("改动");editor.selection(editor.content.length)
+        assertFalse(writer.stream("不得替换"));assertEquals("旧文本改动",editor.value())
+        writer.cancelStreamReplacement();editor.missing=true;assertNull(writer.textTarget())
+    }
     private class Editor(initial:String):BaseInputConnection(View(InstrumentationRegistry.getInstrumentation().targetContext),true){
         val content=SpannableStringBuilder(initial).apply {Selection.setSelection(this,length)}
         var reject=false;var ignore=false;var missing=false;var partial=false;var offset=0;var writes=0;var ignoreCompose=false;var rejectCompose=false;var snapshots=0

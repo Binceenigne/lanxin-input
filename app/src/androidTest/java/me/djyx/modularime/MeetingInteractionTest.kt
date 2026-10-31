@@ -84,7 +84,7 @@ class MeetingInteractionTest {
         val engine=RimeEngine(context)
         val local=LocalStore(context)
         val associations=AssociationEngine(context)
-        val writer=CommitController {field<AssistantDraft?>(service,"assistantDraft")?.connection?:connection}
+        val writer=CommitController {(if(field<Boolean>(service,"assistantDraftFocused"))field<AssistantDraft?>(service,"assistantDraft")?.connection else null)?:connection}
         val root=KeyboardRoot(context,prefs,feedback){action(it)}
         val gate:SessionGate get()=field(service,"gate")
         val frame:EngineFrame get()=field(service,"frame")

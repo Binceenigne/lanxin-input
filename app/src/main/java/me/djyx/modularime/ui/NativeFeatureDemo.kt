@@ -19,6 +19,7 @@ import android.widget.TextView
 import android.widget.LinearLayout
 import me.djyx.modularime.core.*
 import me.djyx.modularime.data.AppPrefs
+import me.djyx.modularime.data.AssistantPreferences
 import me.djyx.modularime.engine.RimeEngine
 import me.djyx.modularime.ime.CommitController
 import me.djyx.modularime.handwriting.InkProvider
@@ -78,6 +79,7 @@ class NativeFeatureDemo(
     private var replaceSource=""
     private var promptMode=false
     private var prompt=""
+    private var promptBar:AssistantPromptEditor?=null
     private var voicePanel:VoicePanel?=null
     private var demoLanguage="keyboard"
     private var expectedAction:String?=null
@@ -199,7 +201,13 @@ class NativeFeatureDemo(
     private fun localCenter(parent:ViewGroup,child:View):Pair<Float,Float>{val rect=android.graphics.Rect(0,0,child.width,child.height);parent.offsetDescendantRectToMyCoords(child,rect);return rect.exactCenterX() to rect.exactCenterY()}
     private fun tapTag(tag:String,done:()->Unit){val target=findTag(tag);if(target==null)stop("未找到演示选项")else touch(target,70,done)}
     private fun tapKey(id:String,done:()->Unit){val key=findKey(id);if(key==null){stop("当前演示键位不可用");return};touch(key,70,done)}
-    private fun tapText(text:String,done:()->Unit){val label=findText(text);if(label==null){stop("当前演示操作不可用");return};touch(label,70,done)}
+    private fun tapText(text:String,done:()->Unit){
+        var target:View=findText(text)?:run {stop("当前演示操作不可用");return}
+        // Grouped icon tabs own the click on their container. Replay the real touch target,
+        // rather than dispatching directly to a non-clickable inner label.
+        while(!target.isClickable&&target.parent is View&&target.parent!==keyboard)target=target.parent as View
+        if(!target.isClickable){stop("当前演示操作不可用");return};touch(target,70,done)
+    }
     private fun touch(target:View,hold:Long,done:()->Unit){
         settleLayout()
         held=target;downTime=SystemClock.uptimeMillis();movePointer(target,target.width/2f,target.height/2f)
@@ -253,14 +261,19 @@ class NativeFeatureDemo(
         panelRun++
         chinese=false;engine.finish();ready=false
         this.scene=scene;promptMode=false
+        promptBar=null;keyboard.assistantEditor(null)
         panel=AiPanel(keyboard,scene,::openPanel,::action)
         panel?.status("预设演示 · 不联网、不截屏；这里仅展示原生操作")
+        if(scene=="proofread")panel?.options(AssistantPreferences.defaultScenes.map {it.id to it.name},"natural","选择情景，预览后采用",{action("ai_process")})
+        if(scene=="translate")panel?.options(AssistantPreferences.languages.toList(),"en","选择语言，预览后采用",{action("ai_process")})
     }
     private fun showTools(){panel=null;keyboard.grid("工具 · 演示","menu",Layouts.actions.filterKeys {it!="menu"}.map {it.value to it.key},4,true)}
     private fun showPrompt(){
         panelRun++;panel=null;promptMode=true;prompt="";chinese=false;engine.finish();ready=false
-        keyboard.keyboard(InputMode.EN26,enter="生成");keyboard.frame(EngineFrame());keyboard.promptControls("演示 · 请输入要求，不写入聊天框")
+        promptBar=AssistantPromptEditor(keyboard){}
+        keyboard.assistantEditor(promptBar);keyboard.keyboard(InputMode.EN26,enter=if(scene=="translate")"翻译"else"写作");keyboard.frame(EngineFrame());renderPrompt()
     }
+    private fun renderPrompt(){promptBar?.let {bar->bar.editor.setText(prompt);bar.editor.setSelection(prompt.length);bar.bind(if(scene=="translate")"英语"else"轻思考",true)}}
     private fun beginGeneration(){
         val turn=++panelRun
         generated=when(scene){"write"->"这是用于说明写作采用操作的固定演示文字。";"proofread"->"这句话表达得更清楚。";"translate"->"Hello, world.";else->"这是用于说明回复采用操作的固定演示文字。"}
@@ -307,7 +320,7 @@ class NativeFeatureDemo(
                         if(promptMode)prompt+=word else if(!writer.commitChecked(word)){stop("测试框未接收真实手写候选");return@candidateOnly}
                         keyboard.endGlobalInk();inkCanvas=null
                         when {
-                            promptMode->{keyboard.keyboard(InputMode.EN26,enter="生成");keyboard.frame(EngineFrame());keyboard.promptControls("演示指令 · $prompt")}
+                            promptMode->{keyboard.keyboard(InputMode.EN26,enter=if(scene=="translate")"翻译"else"写作");keyboard.frame(EngineFrame());renderPrompt()}
                             // candidateOnly owns the fixed top slot while choices are visible.
                             // Return it to the appropriate real controls once a word is accepted.
                             inPanel->showInk(inkFull)
@@ -334,15 +347,16 @@ class NativeFeatureDemo(
             id=="menu"->showTools()
             id=="ai_key"||id=="ai"->openPanel()
             id=="ai_default"->{DefaultScenarioPanel(keyboard,defaultScene){defaultScene=it;openPanel(it)}}
-            id=="ai_prompt"->showPrompt()
-            id=="ai_prompt_cancel"->openPanel("write")
-            id=="ai_prompt_send"||id=="enter"&&promptMode->{openPanel("write");beginGeneration()}
+            id=="ai_prompt"||id=="ai_quick_translate"->showPrompt()
+            id=="ai_prompt_cancel"->openPanel(scene)
+            id=="ai_prompt_clear"->{prompt="";renderPrompt()}
+            id=="ai_prompt_send"||id=="enter"&&promptMode->{openPanel(scene);beginGeneration()}
             id=="ai_process"->beginGeneration()
             id=="ai_capture"->{keyboard.collapseForCapture {if(owns()){openPanel("reply");beginGeneration()}}}
             id=="ai_stop"->{panelRun++;generated="";panel?.prepare(0){};panel?.status("预设演示已停止，没有采用尚未完成的文字")}
             id.startsWith("ai_settings")->panel?.status("设置按钮已触发；正式使用会进入应用设置，本演示保持在测试框")
             id=="ai_mode"->{prefs.put("aiInputMode",!prefs.flag("aiInputMode"));keyboard.keyboard(if(chinese)InputMode.ZH26 else InputMode.EN26);keyboard.frame(frame);demoCaption()}
-            id=="back_panel"->{panelRun++;promptMode=false;ink.cancel();inkTicket++;inkCanvas=null;keyboard.endGlobalInk();keyboard.keyboard(InputMode.EN26);keyboard.frame(EngineFrame());demoCaption();panel=null}
+            id=="back_panel"->{panelRun++;promptMode=false;promptBar=null;keyboard.assistantEditor(null);ink.cancel();inkTicket++;inkCanvas=null;keyboard.endGlobalInk();keyboard.keyboard(InputMode.EN26);keyboard.frame(EngineFrame());demoCaption();panel=null}
             id=="layout"->keyboard.inputModes()
             id=="ink_full"->showInk(true)
             id=="ink_half"||id=="ink"->showInk(false)
@@ -351,22 +365,22 @@ class NativeFeatureDemo(
             id=="select"->{selecting=!selecting;writer.selectionMode(selecting);keyboard.updateSelection(selecting)}
             id in setOf("left","right","up","down")->{writer.move(when(id){"left"->android.view.KeyEvent.KEYCODE_DPAD_LEFT;"right"->android.view.KeyEvent.KEYCODE_DPAD_RIGHT;"up"->android.view.KeyEvent.KEYCODE_DPAD_UP;else->android.view.KeyEvent.KEYCODE_DPAD_DOWN},selecting)}
             id in setOf("copy","paste","cut","select_all")->emit("已触摸原生编辑按钮；演示不改动系统剪贴板")
-            id.startsWith("space_tap:")->{if(promptMode){prompt+=" ";keyboard.promptControls("演示指令 · $prompt")}else writer.commitTapSpace(id.substringAfter(':').toLongOrNull()?:return)}
+            id.startsWith("space_tap:")->{if(promptMode){prompt+=" ";renderPrompt()}else writer.commitTapSpace(id.substringAfter(':').toLongOrNull()?:return)}
             id.startsWith("cursor_space_select_begin:")->{writer.consumeTapSpace(id.substringAfter(':').toLongOrNull()?:return);selecting=true;writer.selectionMode(true)}
             id=="cursor_begin"->{selecting=false;writer.selectionMode(false)}
             id=="cursor_select_begin"->{selecting=true;writer.selectionMode(true)}
             id in setOf("cursor_left","cursor_right","cursor_up","cursor_down")->{writer.move(when(id){"cursor_left"->android.view.KeyEvent.KEYCODE_DPAD_LEFT;"cursor_right"->android.view.KeyEvent.KEYCODE_DPAD_RIGHT;"cursor_up"->android.view.KeyEvent.KEYCODE_DPAD_UP;else->android.view.KeyEvent.KEYCODE_DPAD_DOWN},selecting)}
             id=="cursor_end"->{selecting=false;writer.selectionMode(false)}
-            id=="backspace"->{if(promptMode){prompt=prompt.dropLast(1);keyboard.promptControls("演示指令 · $prompt")}else if(writer.hasGhost){writer.discardGhost();clearSuggestion()}else if(chinese&&frame.raw.isNotEmpty())command(1,0xff08)else writer.delete()}
+            id=="backspace"->{if(promptMode){prompt=prompt.dropLast(1);renderPrompt()}else if(writer.hasGhost){writer.discardGhost();clearSuggestion()}else if(chinese&&frame.raw.isNotEmpty())command(1,0xff08)else writer.delete()}
             id=="gesture_clear_preedit"->{if(chinese)command(4)}
             id=="gesture_delete_all"->{if(prefs.flag("doubleSwipeDeleteAll")){if(chinese&&frame.raw.isNotEmpty())command(4){writer.clearEditor()}else writer.clearEditor()}}
             id=="hold_voice_start"->{voiceStarted=true;val area=keyboard.getChildAt(2);voice=HoldVoiceOverlay(keyboard).also {overlay->overlay.status("演示：按住语音手势，未开启麦克风");overlay.measure(View.MeasureSpec.makeMeasureSpec(area.width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(area.height,View.MeasureSpec.EXACTLY));overlay.layout(area.left,area.top,area.right,area.bottom);keyboard.overlay.add(overlay)}}
             id=="hold_voice_cancel_on"->voice?.state(true)
             id=="hold_voice_cancel_off"->voice?.state(false)
             id.startsWith("hold_voice_")->{if(id.endsWith("end")||id.endsWith("cancel")){voiceCancelled=id.endsWith("cancel");voice?.let(keyboard.overlay::remove);voice=null}}
-            id.startsWith("literal:")->{if(promptMode){prompt+=id.substringAfter(':');keyboard.promptControls("演示指令 · $prompt")}else writer.commitChecked(id.substringAfter(':'))}
+            id.startsWith("literal:")->{if(promptMode){prompt+=id.substringAfter(':');renderPrompt()}else writer.commitChecked(id.substringAfter(':'))}
             id.startsWith("candidate:")->{val parts=id.split(':');val version=parts.getOrNull(1)?.toLongOrNull();val index=parts.getOrNull(2)?.toIntOrNull();if(version==frame.candidateVersion&&frame.candidates.any {it.index==index})command(2,index?:return)}
-            id.length==1&&id[0] in 'a'..'z'->{if(promptMode){prompt+=id;keyboard.promptControls("演示指令 · $prompt")}else if(chinese)command(1,id[0].code)else writer.commitChecked(id)}
+            id.length==1&&id[0] in 'a'..'z'->{if(promptMode){prompt+=id;renderPrompt()}else if(chinese)command(1,id[0].code)else writer.commitChecked(id)}
         }
     }
     private var selecting=false
@@ -416,16 +430,16 @@ class NativeFeatureDemo(
             step("准备写作演示，指令与聊天正文分开"){done->reset("",false){openPanel("write");done()}}
             step("点输入指令，切换到真实原生输入键盘"){done->expect("ai_prompt",{tapText("输入指令",it)}){checked(promptMode,"未打开指令输入",done)}}
             step("自动输入预设要求；此时不写入聊天框"){done->typeLetters("hello"){checked(prompt=="hello"&&text().isEmpty(),"指令隔离失败",done)}}
-            step("点击指令取消，返回写作面板"){done->expect("ai_prompt_cancel",{tapText("取消",it)}){checked(!promptMode&&panel!=null,"指令取消未完成",done)}}
-            step("指令也有语音入口；这里只展示按钮状态，不开启麦克风"){done->tapText("输入指令"){expect("voice",{tapText("语音",it)}){checked(voicePanel!=null&&text().isEmpty(),"未打开语音指令面板",done)}}}
-            step("返回并打开手写指令入口；识别只用真实已下载模型"){done->tapKey("back_panel"){openPanel("write");post(100){tapText("输入指令"){expect("ink",{tapText("手写",it)}){checked(inkCanvas!=null,"未打开手写指令",done)}}}}}
+            step("点击指令取消，返回写作面板"){done->expect("ai_prompt_cancel",{tapKey("ai_prompt_cancel",it)}){checked(!promptMode&&panel!=null,"指令取消未完成",done)}}
+            step("指令也有语音入口；这里只展示按钮状态，不开启麦克风"){done->tapText("输入指令"){expect("voice",{tapKey("voice",it)}){checked(voicePanel!=null&&text().isEmpty(),"未打开语音指令面板",done)}}}
+            step("返回并打开手写指令入口；识别只用真实已下载模型"){done->tapKey("back_panel"){openPanel("write");post(100){tapText("输入指令"){expect("ink",{next->tapKey("menu"){tapTag("ink",next)}}){checked(inkCanvas!=null,"未打开手写指令",done)}}}}}
             step("返回写作，再次输入预设要求"){done->tapKey("back_panel"){openPanel("write");post(100){tapText("输入指令"){typeLetters("hello",done)}}}}
-            step("点击真实生成按钮，演示固定示例而不联网"){done->expect("ai_prompt_send",{tapText("生成 ↵",it)}){waitFor("写作示例未就绪",{findText(example)!=null}){checked(text().isEmpty(),"采用前写入聊天框",done)}}}
+            step("点击真实生成按钮，演示固定示例而不联网"){done->expect("enter",{tapKey("enter",it)}){waitFor("写作示例未就绪",{findText(example)!=null}){checked(text().isEmpty(),"采用前写入聊天框",done)}}}
             step("点卡片采用，指令本身不会成为正文"){done->tapText(example){checked(text()==example,"写作采用未完成",done)}}
         }
         fun transform(id:String,title:String,source:String,example:String){
             step("准备$title 的固定练习原文"){done->reset(source,false){openPanel(id);done()}}
-            step("点击处理选文，固定示例不会联网"){done->expect("ai_process",{tapText("处理选文",it)}){waitFor("$title 示例未就绪",{findText(example)!=null}){checked(text()==source,"采用前改写了原文",done)}}}
+            step("选择情景或语言，固定示例不会联网"){done->expect("ai_process",{tapTag(if(id=="proofread")"ai_option_natural"else"ai_option_en",it)}){waitFor("$title 示例未就绪",{findText(example)!=null}){checked(text()==source,"采用前改写了原文",done)}}}
             step("点结果卡，只替换仍匹配的练习原文"){done->tapText(example){checked(text()==example,"$title 未安全替换原文",done)}}
         }
         fun defaults(){
@@ -438,7 +452,7 @@ class NativeFeatureDemo(
         fun stopAi(){
             val source="停止只保留已正式上屏的文字。"
             step("准备一个尚未可采用的固定生成过程"){done->reset(source,false){openPanel("proofread");slowGeneration=true;done()}}
-            step("点处理选文，随后点真实停止按钮"){done->tapText("处理选文"){expect("ai_stop",{tapText("停止",it)},done)}}
+            step("点处理选文，随后点真实停止按钮"){done->tapText("润色选文"){expect("ai_stop",{tapText("停止",it)},done)}}
             step("等待迟到的示例回调，确认不会重新出现可采用结果"){done->post(3600){checked(generated.isEmpty()&&text()==source&&descendants(keyboard).none {it.isEnabled&&it.contentDescription?.startsWith("采用此结果：")==true},"停止后仍有迟到结果",done)}}
         }
         fun aiInput(){

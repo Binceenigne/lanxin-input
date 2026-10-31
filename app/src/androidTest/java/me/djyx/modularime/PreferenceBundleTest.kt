@@ -22,6 +22,23 @@ import java.util.zip.ZipOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class PreferenceBundleTest {
+    @Test fun assistantProfilesScenesAndExtendedKeySizesRoundTripAtomically()=isolated {context->
+        val prefs=context.getSharedPreferences("preferences",0)
+        val assistant=me.djyx.modularime.data.AssistantPreferences
+        val scenes=assistant.encodeScenes(assistant.defaultScenes.reversed())
+        val replies=assistant.encodeReplies(listOf(assistant.defaultReplies[0].copy(instruction="高情商、简洁有礼"),assistant.defaultReplies[1].copy(thinking="high")))
+        prefs.edit().putString("aiReplyProfiles",replies).putString("aiPolishScenes",scenes)
+            .putString("aiWriteOutput","preview").putString("aiWriteThinking","medium").putString("aiTranslateLanguage","lzh")
+            .putString("aiPolishOutput","host").putInt("keyWidthPercent",200).putInt("keyHeightPercent",50).commit()
+        val archive=encoded(PreferenceBundle.snapshot(context,setOf("settings")))
+        prefs.edit().clear().commit();PreferenceBundle.restore(context,PreferenceBundle.read(archive.inputStream()),setOf("settings"))
+        assertEquals(replies,prefs.getString("aiReplyProfiles",null));assertEquals(scenes,prefs.getString("aiPolishScenes",null))
+        assertEquals("preview",prefs.getString("aiWriteOutput",null));assertEquals("medium",prefs.getString("aiWriteThinking",null))
+        assertEquals("lzh",prefs.getString("aiTranslateLanguage",null));assertEquals("host",prefs.getString("aiPolishOutput",null))
+        assertEquals(200,prefs.getInt("keyWidthPercent",0));assertEquals(50,prefs.getInt("keyHeightPercent",0))
+        mustReject {PreferenceBundle.restore(context,PreferenceBundle.Contents(mapOf("settings" to JSONObject().put("keyWidthPercent",100).put("aiPolishScenes","[]"))),setOf("settings"))}
+        assertEquals(200,prefs.getInt("keyWidthPercent",0));assertEquals(scenes,prefs.getString("aiPolishScenes",null))
+    }
     @Test fun touchpadModeDefaultsToFollowAndRoundTripsWithoutAcceptingUnknownModes()=isolated {context->
         val prefs=context.getSharedPreferences("preferences",0)
         assertEquals("follow",PreferenceBundle.snapshot(context,setOf("settings")).sections.getValue("settings").getString("touchpadMode"))

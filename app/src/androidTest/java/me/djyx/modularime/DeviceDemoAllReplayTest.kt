@@ -8,6 +8,8 @@ import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.inspector.WindowInspector
+import android.graphics.Bitmap
 import android.webkit.WebView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -95,6 +97,17 @@ class DeviceDemoAllReplayTest {
             waitFor("native aggregate starts"){val tour=nativeTour(active);tour.optString("feature")=="all"&&tour.optBoolean("active")}
             waitFor("every native aggregate step completes",480_000){
                 val tour=nativeTour(active)
+                val snapshots=mutableListOf<File>()
+                active.onActivity {
+                    val roots=WindowInspector.getGlobalWindowViews()
+                    for((tag,name) in listOf("assistant_prompt_bar" to "native-prompt.png","ai_option_natural" to "native-scenes.png","ai_tab_reply" to "native-tabs.png")){
+                        val target=File(directory,name)
+                        if(!target.exists()&&roots.any {root->descendants(root).any {v->v.tag==tag&&v.isShown&&v.width>0&&v.height>0}}){
+                            snapshots.add(target)
+                        }
+                    }
+                }
+                snapshots.forEach {target->instrumentation.uiAutomation.takeScreenshot()?.let {bitmap->target.outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()}}
                 if(!tour.optBoolean("active")&&!tour.optBoolean("completed"))fail("Native aggregate stopped: ${tour.optString("status")}")
                 tour.optBoolean("completed")&&!tour.optBoolean("active")&&tour.optInt("stepCount")>0&&tour.optInt("stepIndex")==tour.optInt("stepCount")
             }
