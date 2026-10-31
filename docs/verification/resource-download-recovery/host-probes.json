@@ -1,0 +1,310 @@
+[
+  {
+    "id": "dictionary-8105",
+    "url": "https://gh-proxy.org/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/8105.dict.yaml",
+    "requestedRange": null,
+    "status": 200,
+    "finalHost": "gh-proxy.org",
+    "headers": {
+      "Content-Range": null,
+      "Content-Length": null,
+      "Content-Type": "text/plain; charset=utf-8",
+      "Content-Encoding": null,
+      "ETag": "W/\"1ad2d42a5ff5a1a65f60c3d493549ff1bc83b9da4014b8b5cd27c5213eb401b9\"",
+      "CF-Cache-Status": "REVALIDATED",
+      "Age": null
+    },
+    "prefixSha256": "cb5c8acc1fa59eceabb702b28ed18191d4b25356a32c5f3a0a6c8eaf49c8f62a",
+    "readBytes": 128,
+    "seconds": 1.141
+  },
+  {
+    "id": "dictionary-8105",
+    "url": "https://gh-proxy.com/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/8105.dict.yaml",
+    "requestedRange": null,
+    "status": 200,
+    "finalHost": "gh-proxy.com",
+    "headers": {
+      "Content-Range": null,
+      "Content-Length": null,
+      "Content-Type": "text/plain; charset=utf-8",
+      "Content-Encoding": null,
+      "ETag": "W/\"1ad2d42a5ff5a1a65f60c3d493549ff1bc83b9da4014b8b5cd27c5213eb401b9\"",
+      "CF-Cache-Status": "HIT",
+      "Age": "1"
+    },
+    "prefixSha256": "cb5c8acc1fa59eceabb702b28ed18191d4b25356a32c5f3a0a6c8eaf49c8f62a",
+    "readBytes": 128,
+    "seconds": 2.407
+  },
+  {
+    "id": "dictionary-8105",
+    "url": "https://ghfast.top/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/8105.dict.yaml",
+    "requestedRange": null,
+    "status": 200,
+    "finalHost": "ghfast.top",
+    "headers": {
+      "Content-Range": null,
+      "Content-Length": "99367",
+      "Content-Type": "text/plain; charset=utf-8",
+      "Content-Encoding": null,
+      "ETag": "\"538fba70fc734aa2e126dd41b34348a6b071a5896a782d84344afa3312fb9cbf\"",
+      "CF-Cache-Status": null,
+      "Age": null
+    },
+    "prefixSha256": "cb5c8acc1fa59eceabb702b28ed18191d4b25356a32c5f3a0a6c8eaf49c8f62a",
+    "readBytes": 128,
+    "seconds": 5.5
+  },
+  {
+    "id": "dictionary-8105",
+    "url": "https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/8105.dict.yaml",
+    "requestedRange": null,
+    "status": 200,
+    "finalHost": "raw.githubusercontent.com",
+    "headers": {
+      "Content-Range": null,
+      "Content-Length": "99367",
+      "Content-Type": "text/plain; charset=utf-8",
+      "Content-Encoding": null,
+      "ETag": "\"538fba70fc734aa2e126dd41b34348a6b071a5896a782d84344afa3312fb9cbf\"",
+      "CF-Cache-Status": null,
+      "Age": null
+    },
+    "prefixSha256": "cb5c8acc1fa59eceabb702b28ed18191d4b25356a32c5f3a0a6c8eaf49c8f62a",
+    "readBytes": 128,
+    "seconds": 1.969
+  },
+  {
+    "id": "dictionary-8105",
+    "url": "https://cdn.jsdelivr.net/gh/gaboolic/rime-frost@96278d8/cn_dicts/8105.dict.yaml",
+    "requestedRange": null,
+    "status": 200,
+    "finalHost": "cdn.jsdelivr.net",
+    "headers": {
+      "Content-Range": null,
+      "Content-Length": "99367",
+      "Content-Type": "text/yaml; charset=utf-8",
+      "Content-Encoding": null,
+      "ETag": "W/\"18427-1a869d956a0c7674\"",
+      "CF-Cache-Status": null,
+      "Age": "0"
+    },
+    "prefixSha256": "cb5c8acc1fa59eceabb702b28ed18191d4b25356a32c5f3a0a6c8eaf49c8f62a",
+    "readBytes": 128,
+    "seconds": 3.75
+  },
+  {
+    "id": "dictionary-8105",
+    "url": "https://gh-proxy.org/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/8105.dict.yaml",
+    "requestedRange": "bytes=65536-131071",
+    "error": "HTTP Error 416: Range Not Satisfiable",
+    "seconds": 1.531
+  },
+  {
+    "id": "dictionary-base",
+    "url": "https://gh-proxy.org/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/base.dict.yaml",
+    "requestedRange": null,
+    "status": 200,
+    "finalHost": "gh-proxy.org",
+    "headers": {
+      "Content-Range": null,
+      "Content-Length": null,
+      "Content-Type": "text/plain; charset=utf-8",
+      "Content-Encoding": null,
+      "ETag": "W/\"b5aa8741e106065301d649ea1f6ed169443925dfbdf1a469cd4f138b2ab0e503\"",
+      "CF-Cache-Status": "HIT",
+      "Age": "0"
+    },
+    "prefixSha256": "7a8337ae1cb7f9d8d4d520d0778ffe6e34ee24e9f32ab99c03304e4669c90b37",
+    "readBytes": 128,
+    "seconds": 2.516
+  },
+  {
+    "id": "dictionary-base",
+    "url": "https://gh-proxy.com/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/base.dict.yaml",
+    "requestedRange": null,
+    "status": 200,
+    "finalHost": "gh-proxy.com",
+    "headers": {
+      "Content-Range": null,
+      "Content-Length": null,
+      "Content-Type": "text/plain; charset=utf-8",
+      "Content-Encoding": null,
+      "ETag": "W/\"b5aa8741e106065301d649ea1f6ed169443925dfbdf1a469cd4f138b2ab0e503\"",
+      "CF-Cache-Status": "REVALIDATED",
+      "Age": null
+    },
+    "prefixSha256": "7a8337ae1cb7f9d8d4d520d0778ffe6e34ee24e9f32ab99c03304e4669c90b37",
+    "readBytes": 128,
+    "seconds": 1.875
+  },
+  {
+    "id": "dictionary-base",
+    "url": "https://ghfast.top/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/base.dict.yaml",
+    "requestedRange": null,
+    "status": 200,
+    "finalHost": "ghfast.top",
+    "headers": {
+      "Content-Range": null,
+      "Content-Length": "9937947",
+      "Content-Type": "text/plain; charset=utf-8",
+      "Content-Encoding": null,
+      "ETag": "\"06c7ae0e1ef1119d0a3b7893022762e5c08c21911b7a4c836940277f0c2ecd93\"",
+      "CF-Cache-Status": null,
+      "Age": null
+    },
+    "prefixSha256": "7a8337ae1cb7f9d8d4d520d0778ffe6e34ee24e9f32ab99c03304e4669c90b37",
+    "readBytes": 128,
+    "seconds": 4.219
+  },
+  {
+    "id": "dictionary-base",
+    "url": "https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/base.dict.yaml",
+    "requestedRange": null,
+    "status": 200,
+    "finalHost": "raw.githubusercontent.com",
+    "headers": {
+      "Content-Range": null,
+      "Content-Length": "9937947",
+      "Content-Type": "text/plain; charset=utf-8",
+      "Content-Encoding": null,
+      "ETag": "\"06c7ae0e1ef1119d0a3b7893022762e5c08c21911b7a4c836940277f0c2ecd93\"",
+      "CF-Cache-Status": null,
+      "Age": null
+    },
+    "prefixSha256": "7a8337ae1cb7f9d8d4d520d0778ffe6e34ee24e9f32ab99c03304e4669c90b37",
+    "readBytes": 128,
+    "seconds": 2.015
+  },
+  {
+    "id": "dictionary-base",
+    "url": "https://cdn.jsdelivr.net/gh/gaboolic/rime-frost@96278d8/cn_dicts/base.dict.yaml",
+    "requestedRange": null,
+    "status": 200,
+    "finalHost": "cdn.jsdelivr.net",
+    "headers": {
+      "Content-Range": null,
+      "Content-Length": "9937947",
+      "Content-Type": "text/yaml; charset=utf-8",
+      "Content-Encoding": null,
+      "ETag": "W/\"97a41b-5ea9395094c05b72\"",
+      "CF-Cache-Status": null,
+      "Age": "1"
+    },
+    "prefixSha256": "7a8337ae1cb7f9d8d4d520d0778ffe6e34ee24e9f32ab99c03304e4669c90b37",
+    "readBytes": 128,
+    "seconds": 3.594
+  },
+  {
+    "id": "dictionary-base",
+    "url": "https://gh-proxy.org/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/base.dict.yaml",
+    "requestedRange": "bytes=65536-131071",
+    "error": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1010)>",
+    "seconds": 3.015
+  },
+  {
+    "id": "grammar",
+    "url": "https://gh-proxy.org/https://github.com/amzxyz/rime-wanxiang-data/releases/download/LTS/wanxiang-lts-zh-hans.gram",
+    "requestedRange": null,
+    "error": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1010)>",
+    "seconds": 3.0
+  },
+  {
+    "id": "grammar",
+    "url": "https://gh-proxy.com/https://github.com/amzxyz/rime-wanxiang-data/releases/download/LTS/wanxiang-lts-zh-hans.gram",
+    "requestedRange": null,
+    "error": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1010)>",
+    "seconds": 3.032
+  },
+  {
+    "id": "grammar",
+    "url": "https://ghfast.top/https://github.com/amzxyz/rime-wanxiang-data/releases/download/LTS/wanxiang-lts-zh-hans.gram",
+    "requestedRange": null,
+    "status": 200,
+    "finalHost": "ghfast.top",
+    "headers": {
+      "Content-Range": null,
+      "Content-Length": "418078764",
+      "Content-Type": "application/octet-stream",
+      "Content-Encoding": null,
+      "ETag": "\"0x8DF32FE27EA155D\"",
+      "CF-Cache-Status": null,
+      "Age": "3493"
+    },
+    "prefixSha256": "e119cb2bea921df3a7b6aa636706bdd2f794b66fc51777b9c0e6104ba7047c09",
+    "readBytes": 128,
+    "seconds": 2.079
+  },
+  {
+    "id": "grammar",
+    "url": "https://github.com/amzxyz/rime-wanxiang-data/releases/download/LTS/wanxiang-lts-zh-hans.gram",
+    "requestedRange": null,
+    "error": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1010)>",
+    "seconds": 3.0
+  },
+  {
+    "id": "grammar",
+    "url": "https://gh-proxy.org/https://github.com/amzxyz/rime-wanxiang-data/releases/download/LTS/wanxiang-lts-zh-hans.gram",
+    "requestedRange": "bytes=65536-131071",
+    "error": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1010)>",
+    "seconds": 3.016
+  },
+  {
+    "id": "speech",
+    "url": "https://hf-mirror.com/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07/model.int8.onnx",
+    "requestedRange": null,
+    "status": 200,
+    "finalHost": "us.aws.cdn.hf.co",
+    "headers": {
+      "Content-Range": null,
+      "Content-Length": "239233841",
+      "Content-Type": "application/octet-stream",
+      "Content-Encoding": null,
+      "ETag": "\"c45ba1d6a13329c4aca1dc118cabdc643ca09cb8192abb979648dd68f9917323\"",
+      "CF-Cache-Status": null,
+      "Age": null
+    },
+    "prefixSha256": "d68e74e3ebdd1ee063406f8adf1a410c23fce6eb196126659c7343e625b9fdb8",
+    "readBytes": 128,
+    "seconds": 5.266
+  },
+  {
+    "id": "speech",
+    "url": "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07/model.int8.onnx",
+    "requestedRange": null,
+    "status": 200,
+    "finalHost": "us.aws.cdn.hf.co",
+    "headers": {
+      "Content-Range": null,
+      "Content-Length": "239233841",
+      "Content-Type": "application/octet-stream",
+      "Content-Encoding": null,
+      "ETag": "\"c45ba1d6a13329c4aca1dc118cabdc643ca09cb8192abb979648dd68f9917323\"",
+      "CF-Cache-Status": null,
+      "Age": null
+    },
+    "prefixSha256": "d68e74e3ebdd1ee063406f8adf1a410c23fce6eb196126659c7343e625b9fdb8",
+    "readBytes": 128,
+    "seconds": 12.422
+  },
+  {
+    "id": "speech",
+    "url": "https://hf-mirror.com/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07/model.int8.onnx",
+    "requestedRange": "bytes=65536-131071",
+    "status": 206,
+    "finalHost": "us.aws.cdn.hf.co",
+    "headers": {
+      "Content-Range": "bytes 65536-131071/239233841",
+      "Content-Length": "65536",
+      "Content-Type": "application/octet-stream",
+      "Content-Encoding": null,
+      "ETag": "\"c45ba1d6a13329c4aca1dc118cabdc643ca09cb8192abb979648dd68f9917323\"",
+      "CF-Cache-Status": null,
+      "Age": null
+    },
+    "prefixSha256": "b273b0225b935e5baf248f16699fb5ef17a5aff748d90014e9a200307405f983",
+    "readBytes": 128,
+    "seconds": 6.64
+  }
+]

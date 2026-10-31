@@ -1,0 +1,12 @@
+{
+  "id": "dictionary-8105",
+  "host": "gh-proxy.com",
+  "requestRange": "bytes=0-",
+  "pinnedBytes": 99367,
+  "status": 206,
+  "range": "bytes 0-46643/46644",
+  "encoding": null,
+  "bodyBytes": 99367,
+  "magicHex": "23205269",
+  "gzipDecodeErrorType": "BadGzipFile"
+}

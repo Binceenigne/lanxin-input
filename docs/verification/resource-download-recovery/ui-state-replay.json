@@ -1,0 +1,37 @@
+{
+  "complete": true,
+  "screenshots": [
+    "setup-download-banner-state-fixture.png",
+    "setup-error-banner-state-fixture.png"
+  ],
+  "scope": "resource-status-ui-fixtures-only",
+  "setupHeaderAvoided": true,
+  "downloadModalReachable": true,
+  "pausedAndErrorVisible": true,
+  "layouts": [
+    {
+      "barTop": 0,
+      "barBottom": 34,
+      "flowTop": 34,
+      "barRight": 412.19049072265625,
+      "width": 412,
+      "phase": "speech"
+    },
+    {
+      "barTop": 0,
+      "barBottom": 34,
+      "flowTop": 34,
+      "barRight": 412.19049072265625,
+      "width": 412,
+      "phase": "paused"
+    },
+    {
+      "barTop": 0,
+      "barBottom": 34,
+      "flowTop": 34,
+      "barRight": 412.19049072265625,
+      "width": 412,
+      "phase": "error"
+    }
+  ]
+}

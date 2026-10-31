@@ -30,7 +30,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
-/** Opt-in replay of the real local Vue assets and Android bridge. No test bridge or engine output. */
+/** Real Vue assets/Android bridge replay; the resource-status test explicitly injects UI metadata only. */
 @RunWith(AndroidJUnit4::class)
 class SettingsWorkspaceReplayTest {
     private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
@@ -323,6 +323,7 @@ class SettingsWorkspaceReplayTest {
             // production bridges are changed; actual HTTP/SHA are tested separately.
             run(active,"window.__resourcePublish=window.onNativeState;window.onNativeState=next=>{window.__resourceNative=next;window.__resourcePublish(window.__resourceFixture?{...next,resources:{...next.resources,...window.__resourceFixture}}:next)};window.Jiayu.postMessage(JSON.stringify({action:'ready'}))")
             waitFor("native state available to UI replay"){boolean(active,"!!window.__resourceNative")}
+            val layouts=JSONArray()
             fun publish(phase:String,running:Boolean){
                 val fixture=JSONObject().put("phase",phase).put("consented",true).put("running",running)
                     .put("allReady",false).put("canFinish",false).put("checking",false).put("indeterminate",false)
@@ -330,9 +331,11 @@ class SettingsWorkspaceReplayTest {
                     .put("error",if(phase=="error")"状态测试：下载源暂时不可用" else "")
                 run(active,"window.__resourceFixture=$fixture;window.onNativeState(window.__resourceNative)")
                 waitFor("visible setup banner: $phase"){boolean(active,"!!document.querySelector('.global-download strong')&&document.querySelector('.global-download strong').textContent==='37%'")}
+                waitFor("setup reserves the banner height: $phase"){boolean(active,"(()=>{const bar=document.querySelector('.global-download'),flow=document.querySelector('.setup-flow');return !!bar&&!!flow&&flow.getBoundingClientRect().top>=bar.getBoundingClientRect().bottom-1})()")}
                 val bounds=inspect(active,"(()=>{const bar=document.querySelector('.global-download').getBoundingClientRect(),flow=document.querySelector('.setup-flow').getBoundingClientRect();return {barTop:bar.top,barBottom:bar.bottom,flowTop:flow.top,barRight:bar.right,width:innerWidth}})()")
                 assertTrue("Banner is outside the viewport",bounds.getDouble("barTop")>=-1&&bounds.getDouble("barRight")<=bounds.getInt("width")+1)
-                assertTrue("Banner covers the setup header",bounds.getDouble("flowTop")>=bounds.getDouble("barBottom")-1)
+                assertTrue("Banner covers the setup header: $bounds",bounds.getDouble("flowTop")>=bounds.getDouble("barBottom")-1)
+                layouts.put(bounds.put("phase",phase))
             }
             publish("speech",true);screenshot(active,"setup-download-banner-state-fixture")
             click(active,".global-download>button");waitDom(active,"dialog[open] .resource-bundle")
@@ -342,6 +345,10 @@ class SettingsWorkspaceReplayTest {
             publish("error",false);screenshot(active,"setup-error-banner-state-fixture")
             assertTrue(boolean(active,"document.querySelector('.global-download').textContent.includes('遇到问题')"))
             run(active,"window.onNativeState=window.__resourcePublish;delete window.__resourceFixture;delete window.__resourceNative;delete window.__resourcePublish;window.Jiayu.postMessage(JSON.stringify({action:'ready'}))")
+            evidence.put("complete",true).put("scope","resource-status-ui-fixtures-only")
+                .put("setupHeaderAvoided",true).put("downloadModalReachable",true).put("pausedAndErrorVisible",true)
+                .put("layouts",layouts)
+            writeEvidence()
         } finally {
             scenario?.close()
             instrumentation.runOnMainSync {val edit=prefs.raw.edit();saved.forEach {(key,value)->put(edit,key,value)};edit.commit()}

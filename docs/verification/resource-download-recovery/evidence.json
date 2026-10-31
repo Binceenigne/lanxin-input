@@ -1,0 +1,155 @@
+{
+  "date": "2026-10-31",
+  "baseline": "6d0fc5023e39e4338fd443eed01391eeee6958e3",
+  "implementationCommit": "cb32c4b",
+  "environment": {
+    "device": "emulator-5554",
+    "api": 35,
+    "abi": "x86_64",
+    "route": "Windows host network via Android emulator; not a user phone or China carrier acceptance"
+  },
+  "actualNetwork": [
+    {
+      "id": "dictionary-8105",
+      "bytes": 99367,
+      "sha256": "5a6bb545d07140406208728aeed70706e84279daeee132f10b069cd6387a042a",
+      "verified": true,
+      "requests": 1,
+      "sources": [
+        "词库 CDN · jsDelivr"
+      ],
+      "retries": [],
+      "elapsedMillis": 1901
+    },
+    {
+      "id": "dictionary-base",
+      "bytes": 9937947,
+      "sha256": "9067f23b4505e57f5e380b154e22fb2fbbf2111ab0611f8bc6e8b82efa90b891",
+      "verified": true,
+      "requests": 1,
+      "sources": [
+        "词库 CDN · jsDelivr"
+      ],
+      "retries": [],
+      "elapsedMillis": 22371
+    },
+    {
+      "id": "dictionary-ext",
+      "bytes": 7711375,
+      "sha256": "44b78e4feb8a3b302298844061626aa4e2194901b8ed4ee6acec84261b6aa90d",
+      "verified": true,
+      "requests": 2,
+      "sources": [
+        "词库 CDN · jsDelivr",
+        "备用加速 · GH-Proxy 新节点"
+      ],
+      "retries": [
+        "词库 CDN · jsDelivr：HTTP 403"
+      ],
+      "elapsedMillis": 34308
+    },
+    {
+      "id": "dictionary-others",
+      "bytes": 22262,
+      "sha256": "c0c7cbb38cc8893dfec5e149a4ba1542dd415d6958db887127f01fd91a40f07f",
+      "verified": true,
+      "requests": 1,
+      "sources": [
+        "词库 CDN · jsDelivr"
+      ],
+      "retries": [],
+      "elapsedMillis": 1279
+    },
+    {
+      "id": "grammar",
+      "bytes": 418078764,
+      "sha256": "e34500ab44626dc039a0641792ecba98ab63307646eb3d29186be56608ffe094",
+      "verified": true,
+      "requests": 1,
+      "sources": [
+        "备用加速 · GH-Proxy 新节点"
+      ],
+      "retries": [],
+      "elapsedMillis": 927418
+    },
+    {
+      "id": "speech",
+      "bytes": 239233841,
+      "sha256": "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51",
+      "verified": true,
+      "requests": 1,
+      "sources": [
+        "国内镜像 · HF-Mirror"
+      ],
+      "retries": [],
+      "elapsedMillis": 216244
+    }
+  ],
+  "legacyGhProxyResume": {
+    "id": "dictionary-8105",
+    "bytes": 99367,
+    "verified": true,
+    "requests": 2,
+    "cleanRestarts": 1
+  },
+  "totalVerifiedBytes": 675083556,
+  "uiEvidenceScope": "Injected download metadata in the production Vue UI; not real installed-resource or model evidence",
+  "unit": {
+    "coreJvm": {
+      "tests": 131,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "appJvm": {
+      "tests": 125,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "staticAssertions": 283,
+  "frontendTests": 66,
+  "androidRuntime": {
+    "network": 2,
+    "resourceDeployment": 6,
+    "downloadBannerUi": 1
+  },
+  "uiReplayHistory": "Initial immediate layout assertion failed once; added bounded waiting for the same non-overlap condition, then two consecutive final replays passed. Original failure retained.",
+  "build": {
+    "androidMainAndTest": true,
+    "lintErrors": 0,
+    "lintWarnings": 149,
+    "nativeBuildTasks": "Both ABIs; unchanged source reused current compiled outputs",
+    "v2Signature": true,
+    "zip16KAligned": true
+  },
+  "nativeAndApk": {
+    "apkSha256": "39d3c34c415f51644506d58c73ea5f2b02f1351e27560e21b8ece06cb376822e",
+    "sizeBytes": 107748434,
+    "native": {
+      "arm64-v8a": {
+        "compiledSha256": "9974cec4a536d05ed8a4a0f16f4a494be393a4641e46ce75e496334024c954e7",
+        "apkSha256": "0b0e68f00e4d0bc6ea1950bb86f3faabc9fa8a4457678f760f4875de99ef8b1f",
+        "compiledMergedIdentical": true,
+        "reproducedStripApkIdentical": true,
+        "speechAarIdentical": true,
+        "speechLibraries": 1
+      },
+      "x86_64": {
+        "compiledSha256": "27e7569a3be1ef9e46e918de23c6d950e9f1d2f759eefd21f75db087ce419b39",
+        "apkSha256": "439a55e776d9f5ad744d9ac1930cb6c6a2f98eaaa5cd1aa526eaebe86b1fda87",
+        "compiledMergedIdentical": true,
+        "reproducedStripApkIdentical": true,
+        "speechAarIdentical": true,
+        "speechLibraries": 1
+      }
+    }
+  },
+  "installedEmulatorApkSha256": "39d3c34c415f51644506d58c73ea5f2b02f1351e27560e21b8ece06cb376822e",
+  "limitations": [
+    "No connected ARM phone",
+    "No guarantee for all domestic carriers or third-party mirror availability",
+    "ML Kit handwriting SDK download not exercised by this six-file HTTP test"
+  ]
+}
