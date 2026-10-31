@@ -9,7 +9,8 @@ class PendingPreeditTest {
         raw.forEachIndexed {i,c->source.enqueue(SessionStamp(1,i+1L),1,c.code,EngineFrame())}
         assertEquals(raw,source.preview()!!.preedit)
         source.acknowledge(SessionStamp(1,3),EngineFrame(raw="sjs",preedit="s'j's",rawCaret=3))
-        assertEquals(raw,source.preview()!!.preedit);assertTrue(source.preview()!!.candidates.isEmpty())
+        assertEquals(raw,source.preview()!!.raw);assertEquals(raw,source.preview()!!.preedit.replace("'",""))
+        assertTrue(source.preview()!!.candidates.isEmpty())
         source.acknowledge(SessionStamp(1,raw.length.toLong()),EngineFrame(raw=raw,preedit="parsed",rawCaret=raw.length))
         assertFalse(source.isPending);assertNull(source.preview())
     }
@@ -41,5 +42,16 @@ class PendingPreeditTest {
         source.acknowledge(SessionStamp(1,5),EngineFrame(raw="old",rawCaret=3))
         assertEquals("k",source.preview()!!.raw)
         source.clear();assertNull(source.preview());assertFalse(source.isPending)
+    }
+    @Test fun sourceOnlyAcksNeverEraseAlreadyDecodedSyllableBoundaries(){
+        val source=PendingPreedit();val before=EngineFrame(raw="nihao",preedit="ni'hao",rawCaret=5)
+        source.enqueue(SessionStamp(1,1),1,'m'.code,before)
+        source.enqueue(SessionStamp(1,2),1,'a'.code,before)
+        assertEquals("ni'haoma",source.preview()!!.preedit)
+        source.acknowledge(SessionStamp(1,1),EngineFrame(raw="nihaom",rawCaret=6,displayDeferred=true))
+        assertEquals("ni'haoma",source.preview()!!.preedit)
+        source.acknowledge(SessionStamp(1,2),EngineFrame(raw="nihaoma",preedit="ni'hao'ma",rawCaret=7))
+        source.enqueue(SessionStamp(1,3),1,'m'.code,before)
+        assertEquals("ni'hao'mam",source.preview()!!.preedit)
     }
 }

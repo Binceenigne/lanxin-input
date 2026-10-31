@@ -6,17 +6,19 @@ class PendingPreedit {
     private data class Edit(val stamp:SessionStamp,val op:Int,val value:Int)
     private var epoch=Long.MIN_VALUE
     private var base=EngineFrame()
+    private var displayBase=EngineFrame()
     private val pending=ArrayDeque<Edit>()
     val isPending get()=pending.isNotEmpty()
-    fun clear(){epoch=Long.MIN_VALUE;pending.clear();base=EngineFrame()}
+    fun clear(){epoch=Long.MIN_VALUE;pending.clear();base=EngineFrame();displayBase=EngineFrame()}
     fun enqueue(stamp:SessionStamp,op:Int,value:Int,confirmed:EngineFrame){
-        if(epoch!=stamp.epoch){clear();epoch=stamp.epoch;base=confirmed}
+        if(epoch!=stamp.epoch){clear();epoch=stamp.epoch;base=confirmed;displayBase=confirmed}
         pending.addLast(Edit(stamp,op,value))
     }
     fun acknowledge(stamp:SessionStamp,confirmed:EngineFrame){
         if(epoch!=stamp.epoch)return
         while(pending.firstOrNull()?.stamp?.revision?.let {it<=stamp.revision}==true)pending.removeFirst()
         base=confirmed
+        if(!confirmed.displayDeferred)displayBase=confirmed
     }
     fun preview():EngineFrame? {
         if(pending.isEmpty())return null
@@ -32,6 +34,6 @@ class PendingPreedit {
             }
             else->known=false
         }
-        return if(!known)null else EngineFrame(raw=raw,preedit=raw,selectionEnd=caret,caret=caret,rawCaret=caret)
+        return if(!known)null else PreeditProjection.preview(displayBase,raw,caret)
     }
 }

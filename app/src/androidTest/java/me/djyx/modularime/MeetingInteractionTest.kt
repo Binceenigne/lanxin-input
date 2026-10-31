@@ -371,6 +371,80 @@ class MeetingInteractionTest {
         assertTrue("Native queue did not reach the test barrier",entered.await(5,TimeUnit.SECONDS))
         try {block()}finally {release.countDown()}
     }
+    private fun candidateSlot(root:KeyboardRoot)=KeyboardRoot::class.java.getDeclaredField("slot").apply {isAccessible=true}.get(root) as ViewGroup
+    private fun renderProof(root:KeyboardRoot,name:String){
+        layout(root);val slot=candidateSlot(root)
+        val bitmap=android.graphics.Bitmap.createBitmap(slot.width,slot.height,android.graphics.Bitmap.Config.ARGB_8888)
+        slot.draw(android.graphics.Canvas(bitmap))
+        val directory=java.io.File(instrumentation.targetContext.filesDir,"render-stability").apply {check(isDirectory||mkdirs())}
+        java.io.File(directory,"$name.png").outputStream().use {bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)}
+        bitmap.recycle()
+    }
+    @Test fun emptyDeleteNeverUnmountsOrClearsTheIdleToolbar()=fixture(InputMode.ZH26){f->
+        startRime(f)
+        val mounted=main {layout(f.root);candidateSlot(f.root).getChildAt(0)}
+        pauseNativeQueue {main {
+            renderProof(f.root,"idle-before")
+            repeat(32){
+                f.action("backspace")
+                assertSame("An empty Delete replaced the toolbar with a blank candidate surface",mounted,candidateSlot(f.root).getChildAt(0))
+            }
+            renderProof(f.root,"idle-pending")
+        }}
+        waitFor("Empty deletes never completed"){field<Int>(f.service,"nativePending")==0}
+        main {assertSame(mounted,candidateSlot(f.root).getChildAt(0));assertEquals("",f.editor.text.toString())}
+        println("RENDER_STABILITY "+JSONObject().put("case","idle-delete").put("checks",32).put("toolbarRetained",true))
+    }
+    @Test fun pendingSpellingRetainsRealCandidatePixelsButCannotCommitTheirOldBinding()=fixture(InputMode.ZH26){f->
+        startRime(f);main {"nihao".forEach {f.action(it.toString())}}
+        waitFor("Initial real candidates"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0}
+        val word=main {f.frame.candidates.first().text}
+        val mounted=main {layout(f.root);candidateSlot(f.root).getChildAt(0)}
+        pauseNativeQueue {main {
+            renderProof(f.root,"candidates-before")
+            for(key in listOf("m","a")){
+                f.action(key)
+                assertSame(mounted,candidateSlot(f.root).getChildAt(0))
+                val label=views(candidateSlot(f.root)).filterIsInstance<android.widget.TextView>().singleOrNull {it.visibility==View.VISIBLE&&it.text.toString()==word}
+                assertNotNull("An input event erased the last real candidates before their replacement",label)
+                assertFalse("A previous native candidate was still selectable",label!!.isEnabled)
+                label.performClick();assertEquals("",f.editor.text.toString())
+            }
+            renderProof(f.root,"candidates-pending")
+        }}
+        waitFor("Current candidates did not replace the retained snapshot"){f.frame.raw=="nihaoma"&&field<Int>(f.service,"nativePending")==0}
+        val current=main {
+            val candidate=f.frame.candidates.first();val label=views(candidateSlot(f.root)).filterIsInstance<android.widget.TextView>().first {it.text.toString()==candidate.text&&it.visibility==View.VISIBLE}
+            assertTrue(label.isEnabled);label.performClick();candidate.text
+        }
+        waitFor("The fresh candidate could not be committed"){f.editor.text.toString()==current&&field<Int>(f.service,"nativePending")==0}
+        main {
+            var accepted=0
+            f.root.pendingNativeInput(f.frame)
+            f.root.candidateOnly(listOf(current),true){accepted++}
+            val independent=views(candidateSlot(f.root)).filterIsInstance<android.widget.TextView>().single {it.visibility==View.VISIBLE&&it.text.toString()==current}
+            assertTrue("A new handwriting/association result inherited an earlier decoder wait",independent.isEnabled)
+            independent.performClick();assertEquals(1,accepted);assertEquals(current,f.editor.text.toString())
+        }
+        println("RENDER_STABILITY "+JSONObject().put("case","candidate-replacement").put("retained",true).put("staleTapRejected",true).put("freshTapCommitted",true).put("independentChoicesEnabled",true))
+    }
+    @Test fun pendingAppendAndDeleteKeepTheAlreadyDecodedSyllablePresentation()=fixture(InputMode.ZH26){f->
+        startRime(f);main {"nihaomama".forEach {f.action(it.toString())}}
+        waitFor("Initial segmented real preedit"){f.frame.raw=="nihaomama"&&field<Int>(f.service,"nativePending")==0}
+        val decoded=main {layout(f.root);f.frame.preedit}
+        val initialWidth=main {(f.root.preedit.parent as View).layoutParams.width}
+        assertTrue("The actual engine fixture has no syllable boundaries",decoded.any {it=='\''||it==' '})
+        pauseNativeQueue {main {
+            f.action("m");assertEquals("Pending input stripped decoded separators",decoded+"m",f.root.preedit.text.toString())
+            layout(f.root);assertTrue("Appending source unexpectedly shrank the syllable strip",(f.root.preedit.parent as View).layoutParams.width>=initialWidth)
+            f.action("backspace");assertEquals("Pending Delete stripped decoded separators",decoded,f.root.preedit.text.toString())
+            layout(f.root);assertEquals(initialWidth,(f.root.preedit.parent as View).layoutParams.width)
+            f.action("m");f.action("a");assertEquals(decoded+"ma",f.root.preedit.text.toString())
+        }}
+        waitFor("Segment projection changed actual source order"){f.frame.raw=="nihaomamama"&&field<Int>(f.service,"nativePending")==0}
+        main {assertEquals(f.frame.preedit,f.root.preedit.text.toString());assertEquals("",f.editor.text.toString())}
+        println("RENDER_STABILITY "+JSONObject().put("case","syllable-projection").put("pendingEdits",4).put("sourceExact",true).put("separatorsRetained",true))
+    }
     @Test fun screenSourceShowsEveryLetterBeforeTheNativeQueueCanAcknowledgeIt()=fixture(InputMode.ZH26){f->
         startRime(f)
         val raw="sj".repeat(24)+"k"+"sj".repeat(24)

@@ -1,0 +1,248 @@
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.MeetingInteractionTest:
+INSTRUMENTATION_STATUS: test=pendingAppendAndDeleteKeepTheAlreadyDecodedSyllablePresentation
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stack=org.junit.ComparisonFailure: Pending input stripped decoded separators expected:<ni['hao'ma']mam> but was:<ni[haoma]mam>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.MeetingInteractionTest.pendingAppendAndDeleteKeepTheAlreadyDecodedSyllablePresentation$lambda$167$lambda$164$lambda$163(MeetingInteractionTest.kt:429)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$Y9BKgr_bijmncIy0svHAxD6yGF0(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda111.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.main$lambda$0(MeetingInteractionTest.kt:51)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$B4KaizcEbQgb7f937jF9ZlPKe3E(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda5.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: stream=
+Error in pendingAppendAndDeleteKeepTheAlreadyDecodedSyllablePresentation(me.djyx.modularime.MeetingInteractionTest):
+org.junit.ComparisonFailure: Pending input stripped decoded separators expected:<ni['hao'ma']mam> but was:<ni[haoma]mam>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.MeetingInteractionTest.pendingAppendAndDeleteKeepTheAlreadyDecodedSyllablePresentation$lambda$167$lambda$164$lambda$163(MeetingInteractionTest.kt:429)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$Y9BKgr_bijmncIy0svHAxD6yGF0(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda111.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.main$lambda$0(MeetingInteractionTest.kt:51)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$B4KaizcEbQgb7f937jF9ZlPKe3E(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda5.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: test=pendingAppendAndDeleteKeepTheAlreadyDecodedSyllablePresentation
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=emptyDeleteNeverUnmountsOrClearsTheIdleToolbar
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: An empty Delete replaced the toolbar with a blank candidate surface expected same:<android.widget.LinearLayout{ddd0699 V.E...... ......I. 0,0-1080,110}> was not:<android.widget.FrameLayout{2749d5e V.E...... ......I. 0,0-0,0}>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotSame(Assert.java:829)
+	at org.junit.Assert.assertSame(Assert.java:772)
+	at me.djyx.modularime.MeetingInteractionTest.emptyDeleteNeverUnmountsOrClearsTheIdleToolbar$lambda$144$lambda$141$lambda$140(MeetingInteractionTest.kt:390)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$-3NHb2GzzFOEiOLcx8wIMTv5OJc(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda167.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.main$lambda$0(MeetingInteractionTest.kt:51)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$B4KaizcEbQgb7f937jF9ZlPKe3E(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda5.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: stream=
+Error in emptyDeleteNeverUnmountsOrClearsTheIdleToolbar(me.djyx.modularime.MeetingInteractionTest):
+java.lang.AssertionError: An empty Delete replaced the toolbar with a blank candidate surface expected same:<android.widget.LinearLayout{ddd0699 V.E...... ......I. 0,0-1080,110}> was not:<android.widget.FrameLayout{2749d5e V.E...... ......I. 0,0-0,0}>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotSame(Assert.java:829)
+	at org.junit.Assert.assertSame(Assert.java:772)
+	at me.djyx.modularime.MeetingInteractionTest.emptyDeleteNeverUnmountsOrClearsTheIdleToolbar$lambda$144$lambda$141$lambda$140(MeetingInteractionTest.kt:390)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$-3NHb2GzzFOEiOLcx8wIMTv5OJc(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda167.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.main$lambda$0(MeetingInteractionTest.kt:51)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$B4KaizcEbQgb7f937jF9ZlPKe3E(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda5.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: test=emptyDeleteNeverUnmountsOrClearsTheIdleToolbar
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=pendingSpellingRetainsRealCandidatePixelsButCannotCommitTheirOldBinding
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: An input event erased the last real candidates before their replacement
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at org.junit.Assert.assertNotNull(Assert.java:713)
+	at me.djyx.modularime.MeetingInteractionTest.pendingSpellingRetainsRealCandidatePixelsButCannotCommitTheirOldBinding$lambda$157$lambda$152$lambda$151(MeetingInteractionTest.kt:409)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$c5bH6bgqPD-4vU6MK0EuS9wJaYo(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda22.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.main$lambda$0(MeetingInteractionTest.kt:51)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$B4KaizcEbQgb7f937jF9ZlPKe3E(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda5.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: stream=
+Error in pendingSpellingRetainsRealCandidatePixelsButCannotCommitTheirOldBinding(me.djyx.modularime.MeetingInteractionTest):
+java.lang.AssertionError: An input event erased the last real candidates before their replacement
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at org.junit.Assert.assertNotNull(Assert.java:713)
+	at me.djyx.modularime.MeetingInteractionTest.pendingSpellingRetainsRealCandidatePixelsButCannotCommitTheirOldBinding$lambda$157$lambda$152$lambda$151(MeetingInteractionTest.kt:409)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$c5bH6bgqPD-4vU6MK0EuS9wJaYo(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda22.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.main$lambda$0(MeetingInteractionTest.kt:51)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$B4KaizcEbQgb7f937jF9ZlPKe3E(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda5.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: test=pendingSpellingRetainsRealCandidatePixelsButCannotCommitTheirOldBinding
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 9.976
+There were 3 failures:
+1) pendingAppendAndDeleteKeepTheAlreadyDecodedSyllablePresentation(me.djyx.modularime.MeetingInteractionTest)
+org.junit.ComparisonFailure: Pending input stripped decoded separators expected:<ni['hao'ma']mam> but was:<ni[haoma]mam>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.MeetingInteractionTest.pendingAppendAndDeleteKeepTheAlreadyDecodedSyllablePresentation$lambda$167$lambda$164$lambda$163(MeetingInteractionTest.kt:429)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$Y9BKgr_bijmncIy0svHAxD6yGF0(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda111.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.main$lambda$0(MeetingInteractionTest.kt:51)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$B4KaizcEbQgb7f937jF9ZlPKe3E(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda5.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+2) emptyDeleteNeverUnmountsOrClearsTheIdleToolbar(me.djyx.modularime.MeetingInteractionTest)
+java.lang.AssertionError: An empty Delete replaced the toolbar with a blank candidate surface expected same:<android.widget.LinearLayout{ddd0699 V.E...... ......I. 0,0-1080,110}> was not:<android.widget.FrameLayout{2749d5e V.E...... ......I. 0,0-0,0}>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotSame(Assert.java:829)
+	at org.junit.Assert.assertSame(Assert.java:772)
+	at me.djyx.modularime.MeetingInteractionTest.emptyDeleteNeverUnmountsOrClearsTheIdleToolbar$lambda$144$lambda$141$lambda$140(MeetingInteractionTest.kt:390)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$-3NHb2GzzFOEiOLcx8wIMTv5OJc(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda167.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.main$lambda$0(MeetingInteractionTest.kt:51)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$B4KaizcEbQgb7f937jF9ZlPKe3E(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda5.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+3) pendingSpellingRetainsRealCandidatePixelsButCannotCommitTheirOldBinding(me.djyx.modularime.MeetingInteractionTest)
+java.lang.AssertionError: An input event erased the last real candidates before their replacement
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at org.junit.Assert.assertNotNull(Assert.java:713)
+	at me.djyx.modularime.MeetingInteractionTest.pendingSpellingRetainsRealCandidatePixelsButCannotCommitTheirOldBinding$lambda$157$lambda$152$lambda$151(MeetingInteractionTest.kt:409)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$c5bH6bgqPD-4vU6MK0EuS9wJaYo(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda22.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.main$lambda$0(MeetingInteractionTest.kt:51)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$B4KaizcEbQgb7f937jF9ZlPKe3E(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda5.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+FAILURES!!!
+Tests run: 3,  Failures: 3
+
+
+INSTRUMENTATION_CODE: -1

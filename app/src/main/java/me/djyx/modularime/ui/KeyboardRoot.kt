@@ -277,7 +277,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         override fun onDetachedFromWindow(){downBinding=null;super.onDetachedFromWindow()}
         fun bind(value:Cell,revision:Long){
             typeface=android.graphics.Typeface.create(if(prefs.texture()==KeyboardTexture.LAN)"serif"else"sans-serif",android.graphics.Typeface.NORMAL)
-            cell=value;binding=revision;visibility=VISIBLE
+            cell=value;binding=revision;isEnabled=true;visibility=VISIBLE
             if(text.toString()!=value.text)text=value.text
             val color=ThemeContrast.readable(value.color.toLong() and 0xffffffffL,listOf(theme.candidate),4.5).toInt()
             if(currentTextColor!=color)setTextColor(color)
@@ -490,7 +490,9 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     fun pendingNativeInput(value:EngineFrame){
         val first=!nativeInputPending;nativeInputPending=true
         ghosts.frame(if(prefs.text("screenPreeditLocation","menu")=="host")value.copy(preedit="")else value)
-        if(first&&panel.isEmpty())pendingCandidates()
+        // Keep the last real surface painted while decoding. Emptying it on every
+        // key exposed a blank strip (and hid the idle toolbar even for no-op Delete).
+        if(first&&panel.isEmpty())freezeCandidateBindings()
     }
     fun frame(value:EngineFrame,holdCandidates:Boolean=false) {
         nativeInputPending=false
@@ -509,13 +511,24 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         renderCandidateSlot()
     }
     fun candidateOnly(items:List<String>,close:Boolean=false,choose:(String)->Unit) {
+        // Handwriting/associations publish a separate, authoritative candidate lifecycle.
+        nativeInputPending=false
         // A new handwriting/association result starts at its first choice. AI-only
         // redraws invoke the stored slot renderer and preserve the scroll position.
         resetCandidateScroll()
         candidateSlot={renderCandidateOnly(items,close,choose)}
         renderCandidateSlot()
     }
-    private fun renderCandidateSlot(){if(hardwareMode)hardwareCandidates(hardwareDisplay,hardwareSelection,hardwarePrevious,hardwareNext)else candidateSlot?.invoke()?:toolbar()}
+    private fun renderCandidateSlot(){
+        if(hardwareMode)hardwareCandidates(hardwareDisplay,hardwareSelection,hardwarePrevious,hardwareNext)
+        else {candidateSlot?.invoke()?:toolbar();if(nativeInputPending)freezeCandidateBindings()}
+    }
+    /** Old words remain visible, but neither a held finger nor an auxiliary redraw may select them. */
+    private fun freezeCandidateBindings(){
+        candidateBinding++
+        candidateLabels.forEach {it.binding=candidateBinding;it.cell=null;it.isEnabled=false}
+        candidateEnd?.isEnabled=false
+    }
     private fun renderCandidateOnly(items:List<String>,close:Boolean,choose:(String)->Unit) {
         val cells=items.map {word->Cell(word,theme.label.toInt(),word,{choose(word)},{})}
         bindCandidates(cells,if(close)"close_associations"else"","association")
@@ -553,6 +566,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
             if(end.isNotEmpty())candidateEnd=actionKey(if(end=="candidates")"展开候选"else"关闭联想",end,if(end=="candidates")"right"else"close_associations").also {candidateLayer.addView(it,FrameLayout.LayoutParams(dp(38),-1,Gravity.RIGHT))}
         }
         val margin=if(end.isEmpty())0 else dp(38)
+        candidateEnd?.isEnabled=true
         val params=candidateScroll.layoutParams as FrameLayout.LayoutParams
         if(params.rightMargin!=margin){params.rightMargin=margin;candidateScroll.layoutParams=params}
         if(raw!=candidateRaw){candidateRaw=raw;resetCandidateScroll()}

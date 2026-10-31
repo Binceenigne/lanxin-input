@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+连续刷新修复：`KeyboardRoot.pendingNativeInput/freezeCandidateBindings` 保留实际候选或工具栏的绘制内容，撤销旧触控绑定，真实结果到达后原位恢复；提交后的 `pendingCandidates` 仍负责立即清除旧词。`PendingPreedit.displayBase` 保留最近完整解码的显示结构，`PreeditProjection` 只映射确认过的分词边界与等价字形，防止源ACK造成音节区宽度反复跳变。`PreeditProjectionTest`、`PendingPreeditTest` 和 `MeetingInteractionTest` 分别覆盖格式、源ACK和真实Rime/原生控件等待状态；固定长文本性能对照不修改解码频率。见[验证与实测](verification/render-stability.md)。
+
 FIM 简化引导：`OnboardingView` 不再收集独立 FIM 地址，`CompletionModePicker` 的引导模式提供原生风格复选交互；`FimEndpoints` 只从当前配置构造有界常用路径，`CompletionClient.probeFimEndpoints` 按序执行原有 FIM 语义验证并返回已确认的地址。`MainActivity.probeApiBinding` 原子保存成功的地址与协议，防止自身偏好监听器撤销结果；新主服务绑定不继承旧服务隐藏的 FIM 地址。`FimTransportTest`、`AiBindingFlowTest` 与引导回放分别覆盖路径发现、取消/失败边界及真实 Vue—原生绑定。见[本轮记录](verification/fim-discovery.md)。
 
 资源恢复修订：`VerifiedDownloader.transfer` 处理真实分片续传、单次完整重试、缓存失配及有限断线恢复；在新响应可接受前保留原断点，最终仍要求固定长度和 SHA。`ResourceCatalog` 的固定主机包括新增词库 CDN 与 GH-Proxy .org；两个随包清单同步。`frontend/resources.ts` 统一全局下载条显隐，`App.vue` 在引导中也保留进度和状态弹窗，`workspace.css` 为其留出空间。`VerifiedDownloaderTest` 覆盖协议故障，`ResourceDownloadNetworkTest` 仅在显式参数下下载六项真实公开资源，UI状态回放与网络证据分开记录。见[本轮修复与实际验证](verification/resource-download-recovery.md)。

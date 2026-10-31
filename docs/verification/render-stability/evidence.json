@@ -1,0 +1,165 @@
+{
+  "date": "2026-10-31",
+  "baseline": "5b121d3",
+  "branch": "codex/keyboard-render-stability",
+  "units": {
+    "core": {
+      "tests": 139,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 132,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "staticAssertions": 284,
+  "android": {
+    "api": 35,
+    "abi": "x86_64",
+    "passed": 59,
+    "failed": 0,
+    "skipped": 0
+  },
+  "expectedBaselineFailures": 3,
+  "renderEvents": [
+    {
+      "case": "syllable-projection",
+      "pendingEdits": 4,
+      "sourceExact": true,
+      "separatorsRetained": true
+    },
+    {
+      "case": "idle-delete",
+      "checks": 32,
+      "toolbarRetained": true
+    },
+    {
+      "case": "candidate-replacement",
+      "retained": true,
+      "staleTapRejected": true,
+      "freshTapCommitted": true,
+      "independentChoicesEnabled": true
+    }
+  ],
+  "nativeViewPixelComparisons": {
+    "idle": {
+      "width": 1080,
+      "height": 110,
+      "allPixelsIdentical": true,
+      "withoutRightActionIdentical": true
+    },
+    "candidates": {
+      "width": 1080,
+      "height": 110,
+      "allPixelsIdentical": true,
+      "withoutRightActionIdentical": true
+    }
+  },
+  "performance": {
+    "baseline": {
+      "apkSha256": "e80324920467214d5b551f79e24ebcc98a5451b4953372346a34fcd212855587",
+      "runs": [
+        {
+          "fixture": "initials",
+          "round": 0,
+          "widgetP95Ms": 6.252628,
+          "dispatchP95Ms": 1.878069,
+          "lastNativeMs": 247.788135
+        },
+        {
+          "fixture": "initials",
+          "round": 1,
+          "widgetP95Ms": 6.058941,
+          "dispatchP95Ms": 1.649647,
+          "lastNativeMs": 261.238312
+        },
+        {
+          "fixture": "natural",
+          "round": 0,
+          "widgetP95Ms": 5.779448,
+          "dispatchP95Ms": 2.280259,
+          "lastNativeMs": 20.096466
+        },
+        {
+          "fixture": "natural",
+          "round": 1,
+          "widgetP95Ms": 5.786221,
+          "dispatchP95Ms": 2.263232,
+          "lastNativeMs": 29.471904
+        }
+      ]
+    },
+    "fixed": {
+      "apkSha256": "cfb8c91e41d245bfce18ac08736214e32a1e4fbfe7c99f0e05bb1a5fb76bcc94",
+      "runs": [
+        {
+          "fixture": "initials",
+          "round": 0,
+          "widgetP95Ms": 6.064415,
+          "dispatchP95Ms": 2.855539,
+          "lastNativeMs": 181.926419
+        },
+        {
+          "fixture": "initials",
+          "round": 1,
+          "widgetP95Ms": 6.003014,
+          "dispatchP95Ms": 2.787054,
+          "lastNativeMs": 246.038422
+        },
+        {
+          "fixture": "natural",
+          "round": 0,
+          "widgetP95Ms": 6.054379,
+          "dispatchP95Ms": 2.90108,
+          "lastNativeMs": 27.920982
+        },
+        {
+          "fixture": "natural",
+          "round": 1,
+          "widgetP95Ms": 6.067654,
+          "dispatchP95Ms": 3.049297,
+          "lastNativeMs": 18.970512
+        }
+      ]
+    }
+  },
+  "nativeAndApk": {
+    "apkSha256": "cfb8c91e41d245bfce18ac08736214e32a1e4fbfe7c99f0e05bb1a5fb76bcc94",
+    "sizeBytes": 107748434,
+    "native": {
+      "arm64-v8a": {
+        "compiledSha256": "9974cec4a536d05ed8a4a0f16f4a494be393a4641e46ce75e496334024c954e7",
+        "apkSha256": "0b0e68f00e4d0bc6ea1950bb86f3faabc9fa8a4457678f760f4875de99ef8b1f",
+        "compiledMergedIdentical": true,
+        "reproducedStripApkIdentical": true,
+        "speechAarIdentical": true,
+        "speechLibraries": 1
+      },
+      "x86_64": {
+        "compiledSha256": "27e7569a3be1ef9e46e918de23c6d950e9f1d2f759eefd21f75db087ce419b39",
+        "apkSha256": "439a55e776d9f5ad744d9ac1930cb6c6a2f98eaaa5cd1aa526eaebe86b1fda87",
+        "compiledMergedIdentical": true,
+        "reproducedStripApkIdentical": true,
+        "speechAarIdentical": true,
+        "speechLibraries": 1
+      }
+    }
+  },
+  "installedApkSha256": "cfb8c91e41d245bfce18ac08736214e32a1e4fbfe7c99f0e05bb1a5fb76bcc94",
+  "v2Signature": true,
+  "zip16KAligned": true,
+  "lint": {
+    "errors": 0,
+    "warnings": 150
+  },
+  "limitations": [
+    "Native controls and offscreen View.draw snapshots; not compositor FPS or all-device refresh proof",
+    "Fixed synthetic performance fixtures, full verified grammar, cadence 0 ms, two rounds per APK",
+    "No new ARM phone acceptance; no fresh full App/UI sweep",
+    "Native sources unchanged; both ABI build tasks reused current compiled outputs"
+  ]
+}
