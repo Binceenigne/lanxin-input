@@ -11,8 +11,18 @@ import android.widget.EditText
 import android.widget.LinearLayout
 
 /** Local prompt above the unchanged candidate/toolbar slot, at most five visible lines. */
+@android.annotation.SuppressLint("ViewConstructor","AppCompatCustomView") // Programmatic child of the platform Material IME theme, not an AppCompat/XML view.
 class AssistantPromptEditor(private val root:KeyboardRoot,private val focus:()->Unit):LinearLayout(root.context) {
-    val editor=EditText(context).apply {
+    private var localFocused=true
+    val editor=object:EditText(context){
+        @android.annotation.SuppressLint("ClickableViewAccessibility") // EditText handles its own click/selection; keep that path and activate the local route first.
+        override fun onTouchEvent(event:MotionEvent):Boolean {if(event.actionMasked==MotionEvent.ACTION_DOWN)focus();return super.onTouchEvent(event)}
+        override fun performClick():Boolean {if(!localFocused)focus();return super.performClick()}
+        override fun performAccessibilityAction(action:Int,arguments:android.os.Bundle?):Boolean {
+            if(!localFocused&&action in setOf(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK,android.view.accessibility.AccessibilityNodeInfo.ACTION_FOCUS,android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT))focus()
+            return super.performAccessibilityAction(action,arguments)
+        }
+    }.apply {
         tag="assistant_prompt_input";contentDescription="助手指令输入栏"
         inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         imeOptions=EditorInfo.IME_FLAG_NO_ENTER_ACTION or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
@@ -36,9 +46,9 @@ class AssistantPromptEditor(private val root:KeyboardRoot,private val focus:()->
             override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){clear.visibility=if(!busy&&(s?.length?:0)>80)VISIBLE else GONE;requestLayout()}
             override fun afterTextChanged(s:Editable?){}
         })
-        editor.setOnTouchListener {_,event->if(event.actionMasked==MotionEvent.ACTION_DOWN)focus();false}
     }
     fun bind(label:String,focused:Boolean,progress:String=""){
+        localFocused=focused
         option.text=label;busy=progress.isNotBlank();option.isEnabled=!busy
         editor.visibility=if(busy)GONE else VISIBLE;status.visibility=if(busy)VISIBLE else GONE;status.text=progress
         editor.isCursorVisible=focused&&!busy;editor.alpha=if(focused)1f else .72f

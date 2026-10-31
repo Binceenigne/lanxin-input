@@ -1,0 +1,14 @@
+{
+  "complete": true,
+  "remoteRequests": 0,
+  "native": {
+    "active": false,
+    "feature": "all",
+    "completed": true,
+    "status": "预设演示 · 不联网 · 演示完成，可重新播放或继续设置",
+    "stepIndex": 104,
+    "stepCount": 104
+  },
+  "appPresetsComplete": true,
+  "preferencesUnchanged": true
+}
