@@ -1,0 +1,26 @@
+{
+  "core": {
+    "tests": 160,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "appJVM": {
+    "tests": 135,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Error": 0,
+    "Fatal": 0,
+    "Warning": 150
+  },
+  "staticAssertions": 286,
+  "frontendTests": 70,
+  "android": {
+    "passed": 170,
+    "skippedRealProvider": 1,
+    "failures": 0
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "lanxin-ime-beta-1.0.0-beta1-assistant-workflows-debug.apk",
+  "sha256": "0cf1bde760dad70bfb45d990e864733257d0ef2c08bd8338e8592291fbee430b",
+  "sizeBytes": 107748434,
+  "installedEmulatorSha256Matches": true,
+  "v2SignatureVerified": true,
+  "zip16KBAligned": true,
+  "productionCommit": "7afd368",
+  "abis": [
+    "arm64-v8a",
+    "x86_64"
+  ]
+}

@@ -1,6 +1,6 @@
 # 助手工作流、语音表情与主题预览 · 2026-11-01
 
-基线 `9ec11d7`（`baseline/assistant-workflows-20261101`），分支 `codex/assistant-workflows`。阶段提交 `b25d2c6`、`43c321b`。本记录仍在发布验收，最终数据在完成后补齐。
+基线 `9ec11d7`（`baseline/assistant-workflows-20261101`），分支 `codex/assistant-workflows`。阶段提交 `b25d2c6`、`43c321b`、`7afd368`。最后一项为生产代码提交，随后仅补充验收记录与证据。
 
 ## 逐项实现
 
@@ -20,18 +20,34 @@
 | 面板观感 | 四等分居中图文标签；底部40dp纯文字动作；情景/语言使用自适应网格，结果卡流式更新 | AiPanelContractTest、截图native-tabs/native-scenes |
 | 中断与安全 | 更换编辑器、光标、原文或授权即停止。直接生成保留已写正文；预览不自动采用。替换在首段正文到达时才开始，且由CommitController校验原文完整快照与范围 | ObservedCommitTest、AiWakeFlowTest、隐私与旧会话回归 |
 
-## 已执行与待收口
+## 已执行验证
 
 - 160 core、135 App JVM、70前端检查通过，Vue完整生产构建通过。
-- 286静态检查通过；完整Android主包、测试包与lint通过。native源码未变，构建任务复用已编译双ABI产物，发布前再验证原生字节链。
-- Android15 x86_64模拟器相关119项通过，无失败/跳过；其中实际设置页面回放包含横竖屏、真实输入法、浮层编辑保存、主题生成中与结果预览。
-- 演示全回放、连续输入回归及最终APK校验尚在收口，不将阶段结论作为最终全量验收。
+- 286静态检查通过；完整Android主包、测试包与lint通过。native源码未变，构建任务复用已编译双ABI产物，编译→合并→重现strip→APK字节链一致；lint0错误/150警告。
+- Android15 x86_64模拟器相关171项运行，170通过、1条件跳过、0失败；真实服务跳过项是需要显式打开`voiceDirectProvider`的真实供应商写作用例，本轮未打开，不将JUnit总数当成全通过。实际设置页面回放包含横竖屏、真实输入法、浮层编辑保存、主题生成中与结果预览。
+- 最终安装包完整104步原生演示及两个App预设流程通过，未联网、未修改用户设置。
 
-本轮保留的修订记录：首轮旧写作/标签测试按原交互失败后更新契约；实际页面首次程序化点击没有触摸激活，改成真实触摸验收；横屏检查发现浮层内容被挤压，补紧凑布局和内部控件边界检查后通过；演示初次直接触摸非点击子标签而失败，已修正为真实父级按钮目标继续回放。早期构建遗漏测试导入及旧提示词断言失败均已修复。
+本轮保留的修订记录：首轮旧写作/标签测试按原交互失败后更新契约；实际页面首次程序化点击没有触摸激活，改成真实触摸验收；横屏检查发现浮层内容被挤压，补紧凑布局和内部控件边界检查后通过；演示初次直接触摸非点击子标签而失败，修正为真实父级按钮目标后，最终包完整重放通过。早期构建遗漏测试导入及旧提示词断言失败均已修复；新增指令编辑器补充无障碍激活路径，沿用平台Material IME组件，完整lint通过。
 
 ## 证据
 
 [编辑浮层（竖屏）](assistant-workflows/01-reply-edit-sheet.png)、[润色设置](assistant-workflows/02-polish-scenes.png)、[主题生成中](assistant-workflows/03-theme-generating.png)、[主题结果](assistant-workflows/04-theme-result.png)、[编辑浮层（横屏）](assistant-workflows/05-landscape-edit-sheet.png)、[回放摘要](assistant-workflows/summary.json)。原生演示截图使用专用输入框和清楚标注的固定示例，不是远端模型输出。
+
+
+## 性能与安装包
+
+固定模拟器、完整真实语法资源、193键（192字母加插入标记）、10ms节奏，各两轮；关闭个人学习，解码固定等待0ms未变。以下是控件回显和服务端到端解码计时，不是屏幕刷新率；没有本轮同机重装基线的严格A/B结论。
+
+| 样本 | 回显p95 | 插入标记回显 | 末键真实解码 |
+| --- | ---: | ---: | ---: |
+| initials / 第1轮 | 6.04ms | 5.10ms | 246.92ms |
+| initials / 第2轮 | 6.16ms | 1.26ms | 229.60ms |
+| natural / 第1轮 | 6.25ms | 4.82ms | 21.37ms |
+| natural / 第2轮 | 6.00ms | 3.48ms | 19.87ms |
+
+长串声母的末键解码仍需约230–247ms；源拼音回显没有等待该解码完成。本轮没有调整队列或降低解码频率。[完整性能数据](assistant-workflows/performance.json)、[测试逐项结果](assistant-workflows/runtime-tests.json)、[构建记录](assistant-workflows/build.txt)、[检查汇总](assistant-workflows/checks.json)、[原生字节链](assistant-workflows/native-proof.json)、[演示结果](assistant-workflows/demo-summary.json)。
+
+交付 `lanxin-ime-beta-1.0.0-beta1-assistant-workflows-debug.apk`，107748434字节，SHA-256 `0cf1bde760dad70bfb45d990e864733257d0ef2c08bd8338e8592291fbee430b`。v2签名与16KB ZIP对齐通过，模拟器已安装主包摘要一致；[包证据](assistant-workflows/artifact.json)。
 
 ## 边界与重点实测
 
