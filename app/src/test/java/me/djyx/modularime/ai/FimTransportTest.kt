@@ -64,6 +64,74 @@ class FimTransportTest {
         assertTrue("No binding result",done.await(5,TimeUnit.SECONDS));return result.get()
     }
 
+    private fun discover(engine:CompletionClient=client(),value:CompletionClient.Config=config):CompletionClient.BindingProbe {
+        val done=CountDownLatch(1);val result=AtomicReference<CompletionClient.BindingProbe>()
+        engine.probeFimEndpoints(value){result.set(it);done.countDown()}
+        assertTrue("No discovery result",done.await(6,TimeUnit.SECONDS));return result.get()
+    }
+
+    @Test fun discoveryCandidatesStayOnTheConfiguredOriginAndRetainGatewayPrefix(){
+        val value=config.copy(baseUrl="https://proxy.example:9443/gateway/v1/chat/completions/")
+        assertEquals(listOf("https://proxy.example:9443/gateway/v1/completions",
+            "https://proxy.example:9443/gateway/beta/completions","https://proxy.example:9443/gateway/completions"),FimEndpoints.candidates(value))
+        assertEquals(listOf("https://api.deepseek.com/completions","https://api.deepseek.com/v1/completions",
+            "https://api.deepseek.com/beta/completions"),FimEndpoints.candidates(config.copy(baseUrl="https://api.deepseek.com")))
+        val explicit=FimEndpoints.candidates(value.copy(fimBaseUrl="https://explicit.example/edge"))
+        assertEquals("https://explicit.example/edge/completions",explicit.first());assertEquals(4,explicit.size)
+        for(url in listOf("http://proxy.example/v1","https://user:pass@proxy.example/v1","https://proxy.example/v1?key=value"))
+            assertTrue(runCatching {FimEndpoints.candidates(config.copy(baseUrl=url))}.isFailure)
+    }
+
+    @Test fun discoveryFindsBetaOnlyAfterItsRealPromptSuffixProofAndReturnsTheSavedEndpoint(){
+        server.enqueue(MockResponse().setResponseCode(404));server.enqueue(success("1"))
+        val result=discover();assertTrue(result.success);assertEquals("fim",result.mode)
+        assertEquals("https://chat.fixture.example/beta/completions",result.fimBaseUrl)
+        assertEquals(listOf("/v1/completions","/beta/completions"),List(2){
+            val request=server.takeRequest(1,TimeUnit.SECONDS)!!;val body=JSONObject(request.body.readUtf8())
+            assertEquals(AiBindingProbe.FIM_PROMPT,body.getString("prompt"));assertEquals(AiBindingProbe.FIM_SUFFIX,body.getString("suffix"))
+            assertFalse(body.has("messages"));request.path
+        })
+        server.enqueue(success(" there"));val output=Recorder()
+        client().requestWork(config.copy(fimBaseUrl=result.fimBaseUrl),complete,output::emit)
+        assertEquals(CompletionClient.Event.Text(" there",true),output.terminal())
+        assertEquals("/beta/completions",server.takeRequest(1,TimeUnit.SECONDS)!!.path)
+        assertEquals("",config.fimBaseUrl)
+    }
+
+    @Test fun discoveryRejectsChatShapedAndWrongSemanticResponsesBeforeAcceptingFim(){
+        server.enqueue(success("1",chat=true));server.enqueue(success("2"));server.enqueue(success("1"))
+        val result=discover();assertTrue(result.success);assertEquals("https://chat.fixture.example/completions",result.fimBaseUrl)
+        assertEquals(3,server.requestCount);assertTrue(origins.all {it=="chat.fixture.example"})
+    }
+
+    @Test fun missingFimDoesNotFallbackToChatOrReturnAnUnverifiedEndpoint(){
+        repeat(3){server.enqueue(MockResponse().setResponseCode(404))}
+        val result=discover(value=config.copy(compatibility=true))
+        assertFalse(result.success);assertTrue(result.compatibility);assertEquals("",result.mode);assertEquals("",result.fimBaseUrl)
+        assertEquals(listOf("/v1/completions","/beta/completions","/completions"),List(3){server.takeRequest(1,TimeUnit.SECONDS)!!.path})
+    }
+
+    @Test fun discoveryStopsWhenChangingPathsCannotFixAuthenticationOrQuota(){
+        for(code in listOf(401,403,429)){
+            server.enqueue(MockResponse().setResponseCode(code));val before=server.requestCount
+            val result=discover();assertFalse(result.success);assertTrue(result.reason.contains(code.toString()))
+            assertEquals(before+1,server.requestCount)
+        }
+    }
+
+    @Test fun malformedDiscoveryConfigurationCannotSendCredentialsToAnOverride(){
+        val result=discover(value=config.copy(baseUrl="http://invalid.example",fimBaseUrl="https://explicit.example/v1"))
+        assertFalse(result.success);assertEquals("",result.fimBaseUrl);assertEquals(0,server.requestCount)
+    }
+
+    @Test fun cancelBeforeAQueuedFailureCannotStartAnotherDiscoveryRequest(){
+        val callbacks=ConcurrentLinkedQueue<()->Unit>();val queued=CountDownLatch(1)
+        val engine=client {callbacks.add(it);queued.countDown()};val results=mutableListOf<CompletionClient.BindingProbe>()
+        server.enqueue(MockResponse().setResponseCode(404));engine.probeFimEndpoints(config,results::add)
+        assertTrue(queued.await(3,TimeUnit.SECONDS));engine.cancel();callbacks.forEach {it()}
+        assertEquals(1,server.requestCount);assertTrue(results.isEmpty())
+    }
+
     @Test fun explicitlySelectedFimUsesRealPromptSuffixWireAndTextChunks(){
         assertFalse(config.compatibility)
         server.enqueue(stream(frame(" ")+frame("there")+frame(finish="stop")+"data: [DONE]\n\n"))

@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+FIM 简化引导：`OnboardingView` 不再收集独立 FIM 地址，`CompletionModePicker` 的引导模式提供原生风格复选交互；`FimEndpoints` 只从当前配置构造有界常用路径，`CompletionClient.probeFimEndpoints` 按序执行原有 FIM 语义验证并返回已确认的地址。`MainActivity.probeApiBinding` 原子保存成功的地址与协议，防止自身偏好监听器撤销结果；新主服务绑定不继承旧服务隐藏的 FIM 地址。`FimTransportTest`、`AiBindingFlowTest` 与引导回放分别覆盖路径发现、取消/失败边界及真实 Vue—原生绑定。见[本轮记录](verification/fim-discovery.md)。
+
 资源恢复修订：`VerifiedDownloader.transfer` 处理真实分片续传、单次完整重试、缓存失配及有限断线恢复；在新响应可接受前保留原断点，最终仍要求固定长度和 SHA。`ResourceCatalog` 的固定主机包括新增词库 CDN 与 GH-Proxy .org；两个随包清单同步。`frontend/resources.ts` 统一全局下载条显隐，`App.vue` 在引导中也保留进度和状态弹窗，`workspace.css` 为其留出空间。`VerifiedDownloaderTest` 覆盖协议故障，`ResourceDownloadNetworkTest` 仅在显式参数下下载六项真实公开资源，UI状态回放与网络证据分开记录。见[本轮修复与实际验证](verification/resource-download-recovery.md)。
 
 可选云语音：`QwenRealtimeClient` 处理百炼实时 ASR 会话、PCM16 发送、分段 text/stash/completed 和情绪元数据；`CloudSpeechProbe` 只做零音频验证，`CloudSpeech` 隔离真实录音与当前应用/编辑器授权。默认仍为 `OfflineSpeech`，不自动回退。`SpeechExpression` 在已确认句子上按真实情绪与内容做本地点缀，原始转写继续用于唤醒/写作，不增加语言模型请求。`SpeechSettings`、`LivelySpeechSettings`、`speech-settings` 提供显式云端选择和默认关闭的表情选项；引导根据已绑定 API、百炼地址与云语音验证结果逐级展示页面。`QwenRealtimeClientTest`、`AiBindingFlowTest` 和 `MeetingInteractionTest` 分别验证协议、保存门禁和隐私拒绝录音。

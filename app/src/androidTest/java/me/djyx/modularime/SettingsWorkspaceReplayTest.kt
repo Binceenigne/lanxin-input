@@ -17,6 +17,13 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import me.djyx.modularime.data.AppPrefs
+import me.djyx.modularime.data.SecretStore
+import me.djyx.modularime.ai.CompletionClient
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
 import me.djyx.modularime.settings.MainActivity
 import org.json.JSONArray
 import org.json.JSONObject
@@ -30,7 +37,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
-/** Real Vue assets/Android bridge replay; the resource-status test explicitly injects UI metadata only. */
+/** Real Vue/bridge replay; resource metadata and offline binding HTTP fixtures are explicitly scoped. */
 @RunWith(AndroidJUnit4::class)
 class SettingsWorkspaceReplayTest {
     private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
@@ -306,6 +313,65 @@ class SettingsWorkspaceReplayTest {
             assertFalse(boolean(active,"document.querySelector('section[aria-label=\"活泼语音\"]')!==null"))
             screenshot(active,"speech-backend-local")
         }finally {scenario?.close();instrumentation.runOnMainSync {val edit=prefs.raw.edit();saved.forEach {(key,value)->put(edit,key,value)};edit.commit()}}
+    }
+
+    @Test fun onboardingFimUsesACheckboxAndFindsItsEndpointWithoutAnotherAddressField(){
+        assumeTrue("Run actual onboarding with offline protocol fixtures explicitly",InstrumentationRegistry.getArguments().getString("meetingReplay")=="true")
+        val context=instrumentation.targetContext;val prefs=AppPrefs(context)
+        val keys=setOf("onboardingVersion","animations","apiBase","model","fimBaseUrl","aiCompletionMode","aiConsent","aiApps","private","excludedApps","selfAiDefaultInitialized","cloudSpeechBinding")
+        val saved=keys.associateWith {prefs.raw.all[it]};val isolated=ResourceTestFixtures.isolatedContext("fim-onboarding")
+        val paths=java.util.Collections.synchronizedList(mutableListOf<String>())
+        val http=OkHttpClient.Builder().addInterceptor {chain->
+            val path=chain.request().url.encodedPath;paths+=path
+            val chat=path=="/v1/chat/completions";val success=chat||path=="/beta/completions"
+            val choice=if(chat)"\"delta\":{\"content\":\"OK\"}"else "\"text\":\"1\""
+            val body=if(success)"data: {\"choices\":[{\"index\":0,$choice,\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"else "{}"
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(if(success)200 else 404).message("offline fixture")
+                .body(body.toResponseBody((if(success)"text/event-stream"else "application/json").toMediaType())).build()
+        }.build()
+        val client=CompletionClient(http,{task->android.os.Handler(android.os.Looper.getMainLooper()).post {task()}},{SystemClock.uptimeMillis()})
+        var original:CompletionClient?=null;var scenario:ActivityScenario<MainActivity>?=null
+        try {
+            instrumentation.runOnMainSync {prefs.raw.edit().putInt("onboardingVersion",2).putBoolean("animations",false)
+                .putString("apiBase","").putString("model","").putString("fimBaseUrl","").putString("aiCompletionMode","chat")
+                .putBoolean("aiConsent",false).putBoolean("private",false).putString("excludedApps","").commit()}
+            directory=File(context.filesDir,"fim-onboarding-ui").apply {check(isDirectory||mkdirs())}
+            val active=ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java).putExtra("page","ai").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));scenario=active
+            waitDom(active,"[data-settings-page=ai]")
+            active.onActivity {activity->
+                fun field(name:String)=MainActivity::class.java.getDeclaredField(name).apply {isAccessible=true}
+                original=field("testClient").get(activity) as CompletionClient;field("testClient").set(activity,client)
+                field("secrets").set(activity,SecretStore(isolated))
+            }
+            route(active,"#/settings/privacy","[data-settings-page=privacy]")
+            run(active,"[...document.querySelectorAll('button')].find(e=>e.textContent.includes('重新查看引导')).click()")
+            waitDom(active,".setup-hero-cta");click(active,".setup-hero-cta")
+            click(active,"dialog[open] .privacy-consent input");click(active,"dialog[open] .modal-footer .button.primary")
+            for(page in listOf("resources","enable","select")){
+                waitDom(active,"[data-setup-page=$page]");click(active,".setup-footer>.button.primary")
+            }
+            waitDom(active,".setup-api-question");click(active,".setup-api-question>.setup-choice:first-child")
+            waitDom(active,"#setup-api-key");assertFalse(boolean(active,"!!document.querySelector('#setup-fim-base')"))
+            screenshot(active,"main-service-address-only")
+            run(active,"for(const [id,value] of [['setup-api-base','https://fim-ui.invalid/v1'],['setup-api-model','fixture-model'],['setup-api-key','offline-fim-fixture']]){const e=document.getElementById(id);e.value=value;e.dispatchEvent(new Event('input',{bubbles:true}))}")
+            click(active,".setup-api-form>.button.primary");waitDom(active,"[data-setup-page=ai-enable]")
+            click(active,".setup-footer>.button.primary");waitDom(active,".completion-checks")
+            assertTrue(boolean(active,"document.querySelectorAll('.completion-checks [role=checkbox]').length===2&&!document.querySelector('.completion-mode-picker input[type=url]')"))
+            assertTrue(boolean(active,"document.querySelector('[data-completion-mode=fim]').getAttribute('aria-checked')==='false'"))
+            waitFor("completion page has finished its entrance"){boolean(active,"!document.querySelector('.setup-stage .setup-next-enter-active,.setup-stage .setup-next-leave-active')")}
+            screenshot(active,"fim-unchecked")
+            click(active,"[data-completion-mode=fim]")
+            waitFor("verified FIM checkbox and saved discovered URL"){prefs.completionMode()=="fim"&&prefs.text("fimBaseUrl")=="https://fim-ui.invalid/beta/completions"&&boolean(active,"document.querySelector('[data-completion-mode=fim]').getAttribute('aria-checked')==='true'")}
+            assertEquals(listOf("/v1/chat/completions","/v1/completions","/beta/completions"),paths.toList())
+            assertFalse(prefs.flag("aiConsent"));screenshot(active,"fim-verified-checked")
+            click(active,"[data-completion-mode=fim]");waitFor("uncheck returns to verified Chat"){prefs.completionMode()=="chat"}
+            evidence.put("complete",true).put("scope","actual-vue-and-native-binding-offline-http-fixtures")
+                .put("addressFields",1).put("checkboxes",2).put("verifiedPath","/beta/completions").put("globalNetworkRemainedOff",true)
+            writeEvidence()
+        } finally {
+            scenario?.close();client.close();original?.close();ResourceTestFixtures.cleanup(isolated)
+            instrumentation.runOnMainSync {val edit=prefs.raw.edit();saved.forEach {(key,value)->put(edit,key,value)};edit.commit()}
+        }
     }
 
     @Test fun downloadBannerStaysReachableThroughoutSetupAndFailure(){

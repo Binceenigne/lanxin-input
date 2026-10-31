@@ -85,12 +85,21 @@ class AiBindingFlowTest {
         start();waitFor{settled(a)}
         assertTrue(field("apiTestSuccess").getBoolean(a));assertEquals("fim",field("apiTestMode").get(a))
         assertEquals("fim",p.text("aiCompletionMode"));assertFalse(p.flag("aiConsent"));assertEquals("",p.text("aiApps"))
+        assertEquals("https://binding.invalid/v1/completions",p.text("fimBaseUrl"))
         assertEquals(listOf("/v1/completions"),calls.toList())
     }
     @Test fun failedFimCannotSilentlySelectChat()=fixture({path->if(path.endsWith("/chat/completions")) 200 to chat() else 404 to "{}"},mode="fim"){a,p,calls,start->
         start();waitFor{settled(a)}
         assertFalse(field("apiTestSuccess").getBoolean(a));assertEquals("chat",p.text("aiCompletionMode"))
-        assertFalse(p.flag("aiConsent"));assertEquals(listOf("/v1/completions"),calls.toList())
+        assertFalse(p.flag("aiConsent"));assertEquals(listOf("/v1/completions","/beta/completions","/completions"),calls.toList())
+    }
+    @Test fun aDiscoveredEndpointAndModeAreSavedTogetherAfterTheirOwnListeners()=fixture(
+        {path->if(path=="/beta/completions")200 to fim()else 404 to "{}"},mode="fim"
+    ){a,p,calls,start->
+        start();waitFor{settled(a)}
+        assertTrue(field("apiTestSuccess").getBoolean(a));assertEquals("fim",p.text("aiCompletionMode"))
+        assertEquals("https://binding.invalid/beta/completions",p.text("fimBaseUrl"))
+        assertEquals(listOf("/v1/completions","/beta/completions"),calls.toList());assertFalse(p.flag("aiConsent"))
     }
     @Test fun anExplicitChatFailureCannotBindOrChangeTheSavedMode()=fixture({401 to "{}"}){a,p,calls,start->
         start();waitFor{settled(a)}

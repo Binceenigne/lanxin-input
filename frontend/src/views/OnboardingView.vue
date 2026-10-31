@@ -21,14 +21,13 @@ import LivelySpeechSettings from '../components/LivelySpeechSettings.vue'
 import { acceptSettingsTextDraft,changeSettingsTextDraft,createSettingsTextDraft,focusSettingsTextDraft,syncSettingsTextDraft } from '../settings-draft'
 import '../onboarding.css'
 const page=ref<SetupPage>(ui.onboardingStep===1?'enable':'welcome'),direction=ref('forward'),privacyOpen=ref(false),consent=ref(false),apiKey=ref(''),showKey=ref(false),testRevision=ref(-1),tested=ref(false),testRequested=ref(false)
-const connectionKeys=['apiBase','model','fimBaseUrl'] as const
+const connectionKeys=['apiBase','model'] as const
 type ConnectionKey=typeof connectionKeys[number]
-const connectionDrafts=reactive({apiBase:createSettingsTextDraft(prefs.apiBase),model:createSettingsTextDraft(prefs.model),fimBaseUrl:createSettingsTextDraft(prefs.fimBaseUrl)})
+const connectionDrafts=reactive({apiBase:createSettingsTextDraft(prefs.apiBase),model:createSettingsTextDraft(prefs.model)})
 function changeConnectionField(key:ConnectionKey,value:string){if(connectionDrafts[key].value===value)return;changeSettingsTextDraft(connectionDrafts[key],value);changedConnection()}
 function connectionEditing(key:ConnectionKey,focused:boolean){focusSettingsTextDraft(connectionDrafts[key],focused)}
 const apiBase=computed({get:()=>connectionDrafts.apiBase.value,set:value=>changeConnectionField('apiBase',value)})
 const apiModel=computed({get:()=>connectionDrafts.model.value,set:value=>changeConnectionField('model',value)})
-const fimBase=computed({get:()=>connectionDrafts.fimBaseUrl.value,set:value=>changeConnectionField('fimBaseUrl',value)})
 const apiConnected=ref(false)
 const setupConditions=computed(()=>({apiBound:apiConnected.value,bailian:!!state.value?.cloudSpeechSupported,cloudSpeech:prefs.speechBackend==='bailian'&&!!state.value?.cloudSpeechConfigured}))
 const betaPending=ref(false),betaBase=ref(''),betaModel=ref('')
@@ -62,7 +61,7 @@ const copy:Record<SetupPage,[string,string,string,string,string,string]>={
 }
 const info=computed(()=>copy[page.value]),appearance=computed(()=>chapter.value===3&&!hero.value&&page.value!=='complete'),tourKind=computed(()=>['completion','spelling','prediction','assistant'].includes(page.value)?page.value:'')
 const canFinish=computed(()=>onboardingCanFinish(allResourcesReady.value,!!state.value?.enabled,!!state.value?.selected))
-const canTestApi=computed(()=>native.value&&!state.value?.apiTest?.busy&&aiBindingConfigured(apiBase.value,apiModel.value,betaPending.value||!!apiKey.value.trim()||!!state.value?.apiKeyConfigured,fimBase.value))
+const canTestApi=computed(()=>native.value&&!state.value?.apiTest?.busy&&aiBindingConfigured(apiBase.value,apiModel.value,betaPending.value||!!apiKey.value.trim()||!!state.value?.apiKeyConfigured))
 const nextDisabled=computed(()=>!native.value||(page.value==='api-config'&&!tested.value)||(page.value==='completion-interface'&&!!state.value?.apiTest?.busy)||(page.value==='speech-backend'&&!!state.value?.cloudSpeechTest?.busy)||(page.value==='resources'&&!state.value?.onboarded&&!state.value?.resources.consented&&!allResourcesReady.value)||(page.value==='complete'&&!canFinish.value))
 const stage=ref<HTMLElement|null>(null)
 const resourceReturn=ref<SetupPage|null>(null)
@@ -84,10 +83,10 @@ function back(){if(closeActiveModal())return;if(page.value==='resources'&&resour
 function agree(){privacyOpen.value=false;go('resources')}
 function testApi(){
  if(!canTestApi.value)return
- let model:string,base:string,fimBaseUrl:string
- try{model=normalizedModelId(apiModel.value);base=normalizedServiceBase(apiBase.value);fimBaseUrl=normalizedServiceBase(fimBase.value,true)}catch(error){announce(error instanceof Error?error.message:'服务配置无效');return}
+ let model:string,base:string
+ try{model=normalizedModelId(apiModel.value);base=normalizedServiceBase(apiBase.value)}catch(error){announce(error instanceof Error?error.message:'服务配置无效');return}
  cancelApiAdvance();testRevision.value=state.value?.apiTest?.revision??-1;tested.value=false;testRequested.value=true
- if(send('saveAndTestApi',{key:apiKey.value,base,model,fimBaseUrl,useBeta:betaPending.value})){apiKey.value='';showKey.value=false;betaPending.value=false}
+ if(send('saveAndTestApi',{key:apiKey.value,base,model,useBeta:betaPending.value})){apiKey.value='';showKey.value=false;betaPending.value=false}
 }
 let touchY=0,touchX=0
 function swipeStart(event:TouchEvent){const touch=event.changedTouches[0];if(touch){touchY=touch.clientY;touchX=touch.clientX}}
@@ -130,17 +129,16 @@ onBeforeUnmount(()=>{if(window.onBetaEnrollment===betaEnrollment)window.onBetaEn
      <div v-else-if="page==='enable'||page==='select'" class="setup-system"><span class="setup-system-icon"><UiIcon :name="info[5]" :size="42"/></span><span class="tag">{{ page==='enable'?(state?.enabled?'已启用':'等待系统确认'):(state?.selected?'已选择':'等待系统确认') }}</span><p>设置状态直接读取 Android。完成后返回蓝心，这一步会自动向前。</p><button class="button primary" :disabled="!native" @click="next">{{ info[4] }}<UiIcon name="arrow-up-right" :size="17"/></button><p class="footnote">启用输入法不会自动开启云端 AI。</p></div>
      <div v-else-if="page==='api-question'" class="setup-api-question"><button class="setup-choice" :disabled="!native" @click="go('api-config')"><UiIcon name="key" :size="26"/><span><strong>我有 API Key</strong><small>配置服务地址，保存并测试连接</small></span><UiIcon name="arrow-right" :size="18"/></button><button class="setup-choice" :disabled="!native" @click="skipApi"><UiIcon name="keyboard" :size="26"/><span><strong>暂时没有，稍后设置</strong><small>先体验本机输入、语音与手写</small></span><UiIcon name="arrow-right" :size="18"/></button><p class="footnote">之后可在「设置 → 大模型服务」完成配置。</p></div>
      <template v-else-if="page==='api-config'"><div class="card setup-api-form">
-      <div class="setup-form-heading"><h2>模型服务</h2><HelpTip title="配置模型服务" detail="绑定只测试默认 Chat，不会自动改选其他接口。成功后可独立手选 FIM 或百炼前缀续写。" :steps="['填写 HTTPS 主地址和模型 ID；独立 FIM 地址可选。','粘贴密钥，或使用已加密保存的密钥。','点击保存并测试默认 Chat；接口选项每次只测试所选项，成功才保存。']"/></div>
+      <div class="setup-form-heading"><h2>模型服务</h2><HelpTip title="配置模型服务" detail="绑定后可勾选 FIM，自动寻找并验证可用接口。" :steps="['填写 HTTPS 服务地址和模型 ID。','粘贴密钥，保存并测试 Chat 连接。','下一步勾选 FIM 后自动检测，成功才启用。']"/></div>
       <label for="setup-api-base">HTTPS 服务地址</label><input id="setup-api-base" v-model="apiBase" @focus="connectionEditing('apiBase',true)" @blur="connectionEditing('apiBase',false)" :disabled="!native||state?.apiTest?.busy" type="url" maxlength="2048" placeholder="https://你的服务地址/v1" autocomplete="off" spellcheck="false">
       <label for="setup-api-model">模型 ID</label><input id="setup-api-model" v-model="apiModel" @focus="connectionEditing('model',true)" @blur="connectionEditing('model',false)" :disabled="!native||state?.apiTest?.busy" maxlength="160" placeholder="按服务商提供的模型 ID 填写" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <label for="setup-fim-base">FIM 服务地址（可选）</label><input id="setup-fim-base" v-model="fimBase" @focus="connectionEditing('fimBaseUrl',true)" @blur="connectionEditing('fimBaseUrl',false)" :disabled="!native||state?.apiTest?.busy" type="url" maxlength="2048" placeholder="留空使用主服务地址" autocomplete="off" spellcheck="false">
-      <p class="setting-detail">服务地址只接受 HTTPS，不含账号、查询参数或片段；主地址与 FIM 地址均不进入备份。</p>
+      <p class="setting-detail">FIM 地址会在勾选后自动检测，无需填写。</p>
       <label for="setup-api-key">API Key<span class="key-status">{{ betaPending?'内测密钥已填入':state?.apiKeyConfigured?'已加密保存，可直接重测':'等待配置' }}</span></label><div class="key-input"><input id="setup-api-key" v-model="apiKey" :type="showKey?'text':'password'" :disabled="!native||state?.apiTest?.busy" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8192" :placeholder="betaPending?'内测密钥已填入，保存后加密':state?.apiKeyConfigured?'留空使用已保存的密钥':'粘贴密钥，或输入内测码'"><button class="text-button" @click="showKey=!showKey">{{ showKey?'隐藏':'显示' }}</button></div>
       <p class="setting-detail">密钥由 Android Keystore 加密，不回传网页、不进入备份。此按钮只发出固定合成探测；蓝心默认获得自用许可，总授权在下一步决定。</p>
       <button class="button primary" :disabled="!canTestApi" @click="testApi"><UiIcon :name="tested?'check':'globe'" :size="17"/>{{ state?.apiTest?.busy?'正在真实测试…':tested?'连接成功，重新测试':'保存并测试连接' }}</button><p v-if="state?.apiTest?.status" class="setup-test-result" :class="{success:tested}" role="status">{{ state.apiTest.status }}</p>
      </div><button class="text-button" @click="skipApi">暂时跳过 AI 配置<UiIcon name="arrow-right" :size="16"/></button></template>
      <template v-else-if="page==='ai-enable'"><p v-if="state?.apiTest?.success" class="setup-test-result success" role="status">{{ state.apiTest.status }}</p><div class="card settings-list"><Control name="aiConsent" label="允许云端 AI" detail="蓝心配置后默认允许自用；其他应用仍须逐个授权，总授权由你开启。"/></div><div class="setup-boundary"><UiIcon name="shield" :size="21"/><p>密码、数字、验证码、私密与禁止学习字段始终拦截。没有输入、按键或音频日志。应用授权可在设置中逐个选择。</p></div></template>
-     <CompletionModePicker v-else-if="page==='completion-interface'"/>
+     <CompletionModePicker v-else-if="page==='completion-interface'" compact/>
      <SpeechSettings v-else-if="page==='speech-backend'" :show-lively="false"/>
      <LivelySpeechSettings v-else-if="page==='speech-lively'"/>
      <template v-else-if="tourKind"><FeatureTour :kind="tourKind" inline/><div class="card settings-list"><Control v-if="page==='completion'" name="aiInputMode" label="开启输入补全" detail="仍需云端总授权与当前应用许可。"/><Control v-else-if="page==='spelling'" name="aiProofread" label="开启拼写建议" detail="停顿后生成，点按才采用。"/><Control v-else-if="page==='prediction'" name="aiInline" label="开启智能联想" detail="文字上屏后生成，点按才采用。"/><Control v-else name="aiWake" label="允许关键词唤醒" detail="拼音与手写需点带星候选；主动语音以“小蓝/小兰”开头时进入写作。"/></div></template>

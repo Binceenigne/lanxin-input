@@ -2,7 +2,8 @@
 import {computed} from 'vue'
 import {announce,native,prefs,send,state} from '../state'
 import {aiServiceConfigured,completionModeCommand,completionModeOptions,normalizedCompletionMode} from '../ai'
-const props=defineProps<{blocked?:boolean}>()
+import UiIcon from './UiIcon.vue'
+const props=defineProps<{blocked?:boolean;compact?:boolean}>()
 const selected=computed(()=>normalizedCompletionMode(prefs.aiCompletionMode))
 function choose(mode:string){
  try{
@@ -13,12 +14,16 @@ function choose(mode:string){
 </script>
 <template>
  <section class="surface completion-mode-picker" aria-label="补全接口">
-  <div class="setting-field"><div class="field-heading"><label>补全接口</label><span class="setting-detail">成功后才保存</span></div><p class="setting-detail">默认 Chat。每次点按只检测所选接口，包括再次点按当前接口；失败保留原选择。写作和图像等功能仍用普通 Chat。</p>
-   <div class="choice-group" role="group" aria-label="选择并检测补全接口"><button v-for="item in completionModeOptions" :key="item.id" :data-completion-mode="item.id" :class="{chosen:selected===item.id}" :aria-pressed="selected===item.id" :disabled="!native||state?.apiTest?.busy" @click="choose(item.id)"><strong>{{ item.label }}</strong><small>{{ item.hint }}</small></button></div>
+  <div class="setting-field"><div class="field-heading"><label>补全接口</label><span class="setting-detail">验证成功后启用</span></div><p class="setting-detail">默认 Chat。勾选 FIM 后自动寻找可用地址；未通过则保留原接口。</p>
+   <div v-if="compact" class="completion-checks" role="group" aria-label="选择并检测补全接口">
+    <button v-for="item in completionModeOptions.filter(item=>item.id!=='chat')" :key="item.id" type="button" role="checkbox" :data-completion-mode="item.id" :aria-checked="selected===item.id" :disabled="!native||state?.apiTest?.busy" @click="choose(selected===item.id?'chat':item.id)"><span class="completion-checkbox" aria-hidden="true"><UiIcon v-if="selected===item.id" name="check" :size="14"/></span><span><strong>{{ item.id==='fim'?'启用 FIM 补全':item.label }}</strong><small>{{ item.id==='fim'?'自动检测服务地址，无需填写':item.hint }}</small></span></button>
+   </div>
+   <div v-else class="choice-group" role="group" aria-label="选择并检测补全接口"><button v-for="item in completionModeOptions" :key="item.id" :data-completion-mode="item.id" :class="{chosen:selected===item.id}" :aria-pressed="selected===item.id" :disabled="!native||state?.apiTest?.busy" @click="choose(item.id)"><strong>{{ item.label }}</strong><small>{{ item.hint }}</small></button></div>
    <p v-if="state?.apiTest?.status" class="setting-detail" role="status">{{ state.apiTest.status }}</p><button v-if="state?.apiTest?.busy" class="text-button" @click="send('cancelAi')">取消检测</button>
   </div>
  </section>
 </template>
 <style scoped>
 .completion-mode-picker .choice-group{flex-wrap:wrap}.completion-mode-picker .choice-group button{flex:1 1 110px;display:flex;flex-direction:column;gap:5px;align-items:center;white-space:normal;text-align:center;padding:11px 8px}.completion-mode-picker strong{font-size:12px}.completion-mode-picker small{font-size:10px;font-weight:400;line-height:1.6;color:var(--muted)}
+.completion-checks{display:grid;margin-top:6px}.completion-checks>button{display:flex;align-items:center;gap:12px;width:100%;min-width:0;min-height:62px;padding:13px 0;text-align:left}.completion-checks>button+button{border-top:1px solid var(--line)}.completion-checks>button>span:last-child{display:grid;gap:4px;min-width:0}.completion-checkbox{display:grid;place-items:center;flex:0 0 20px;width:20px;height:20px;border:1px solid var(--line);border-radius:4px;color:var(--on-accent)}.completion-checks>button[aria-checked=true] .completion-checkbox{background:var(--accent);border-color:var(--accent)}
 </style>

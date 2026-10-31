@@ -37,7 +37,7 @@ class CompletionClient internal constructor(
         val fimBaseUrl: String = "",
         val partialMode: Boolean = false
     )
-    data class BindingProbe(val success:Boolean,val compatibility:Boolean,val mode:String,val reason:String)
+    data class BindingProbe(val success:Boolean,val compatibility:Boolean,val mode:String,val reason:String,val fimBaseUrl:String="")
     data class Query(val stamp: SessionStamp, val context: String, val base: String, val language: String)
     enum class Task { COMPLETE, REPLY, WRITE, PROOFREAD, TRANSLATE, SPELL, KEYWORDS, PHRASE }
     enum class Profile { STANDARD, VOICE_WRITE }
@@ -112,6 +112,27 @@ class CompletionClient internal constructor(
         config.partialMode->"partial"
         else->"fim"
     },emit)
+
+    /** Explicit FIM opt-in, one endpoint at a time. Each uses the real prompt/suffix proof.
+     * probeMode's generation gate also suppresses the rest of discovery after cancellation. */
+    fun probeFimEndpoints(config:Config,emit:(BindingProbe)->Unit) {
+        val endpoints=runCatching {FimEndpoints.candidates(config)}.getOrElse {
+            // Use the normal cancellable validation path for malformed saved configuration.
+            probeMode(config.copy(baseUrl="",fimBaseUrl=""),"fim",emit);return
+        }
+        fun attempt(index:Int) {
+            probeMode(config.copy(fimBaseUrl=endpoints[index]),"fim") {result->
+                when {
+                    result.success->emit(result.copy(fimBaseUrl=endpoints[index],reason="FIM 接口已自动找到并验证"))
+                    // Changing a path cannot fix credentials, permission or rate limiting.
+                    result.reason.contains("401")||result.reason.contains("403")||result.reason.contains("429")->emit(result)
+                    index+1<endpoints.size->attempt(index+1)
+                    else->emit(result.copy(reason="未找到可用的 FIM 接口，已保留原接口选择。"))
+                }
+            }
+        }
+        attempt(0)
+    }
 
     /** Explicit user choice only. One selected protocol, one synthetic request,
      * and no automatic fallback or mutation of the caller's saved configuration. */

@@ -148,7 +148,7 @@ class MainActivity:ComponentActivity() {
     private val resourceListener:()->Unit={publish()}
     private val preferenceListener=SharedPreferences.OnSharedPreferenceChangeListener {_,key->
         if(key==null || key in setOf("apiBase","model"))ensureSelfAiDefault()
-        if((key==null || key in setOf("aiConsent","private","aiApps","excludedApps","apiBase","model","aiCompletionMode","fimBaseUrl"))&&!(key=="aiCompletionMode"&&applyingProbeMode))cancelApiTest(key==null || key in setOf("apiBase","model","aiCompletionMode","fimBaseUrl"))
+        if((key==null || key in setOf("aiConsent","private","aiApps","excludedApps","apiBase","model","aiCompletionMode","fimBaseUrl"))&&!(key in setOf("aiCompletionMode","fimBaseUrl")&&applyingProbeMode))cancelApiTest(key==null || key in setOf("apiBase","model","aiCompletionMode","fimBaseUrl"))
         if((key==null || key in setOf("aiConsent","private","aiApps","excludedApps","apiBase","speechBackend","cloudSpeechModel","cloudSpeechBinding"))&&!applyingCloudSpeech)cancelCloudSpeechTest(key==null||key in setOf("apiBase","cloudSpeechModel","cloudSpeechBinding"))
         if(key==null || key in setOf("aiConsent","aiKeywordReview","private","learning","aiApps","excludedApps","apiBase","model","phrasesRevision","resetLearning","aiKeywords"))cancelKeywordReview()
         if(key==null || key in setOf("aiConsent","private","aiApps","excludedApps","apiBase","model"))cancelThemeGeneration()
@@ -497,19 +497,28 @@ class MainActivity:ComponentActivity() {
         testClient.cancel();val revision=++apiTestRevision
         val selected=if(config.compatibility)"chat"else if(config.partialMode)"partial"else"fim"
         apiTestBusy=true;apiTestSuccess=false;apiTestMode="";apiTestReason="";apiConfigurationSaved=true
-        apiTestStatus="正在验证${completionModeTitle(selected)}，当前选择保持不变…"
+        apiTestStatus=if(selected=="fim")"正在自动寻找并验证 FIM 接口…"else "正在验证${completionModeTitle(selected)}，当前选择保持不变…"
         publish()
-        testClient.probeMode(config,selected){result->
-            if(destroyed||revision!=apiTestRevision)return@probeMode
+        val receive:(CompletionClient.BindingProbe)->Unit=receive@{result->
+            if(destroyed||revision!=apiTestRevision)return@receive
             apiTestBusy=false
             val accepted=result.success&&result.mode==selected
             // Only this confirmed result bypasses this Activity's own cancellation.
             // Other preference listeners still invalidate ordinary active AI requests.
-            if(accepted){applyingProbeMode=true;try{prefs.put("aiCompletionMode",selected)}finally{applyingProbeMode=false}}
+            if(accepted){
+                applyingProbeMode=true
+                try {
+                    prefs.raw.edit().apply {
+                        if(selected=="fim")putString("fimBaseUrl",AiPreferences.validateBaseUrl(result.fimBaseUrl))
+                        putString("aiCompletionMode",selected)
+                    }.apply()
+                }finally{applyingProbeMode=false}
+            }
             apiTestSuccess=accepted;apiTestMode=if(accepted)selected else "";apiTestReason=result.reason
             apiTestStatus=if(accepted)"${completionModeTitle(selected)}连接成功，已保存所选接口"else result.reason.ifBlank {"${completionModeTitle(selected)}不可用，已保留原接口选择"}
             publish()
         }
+        if(selected=="fim")testClient.probeFimEndpoints(config,receive)else testClient.probeMode(config,selected,receive)
     }
     private fun completionModeTitle(mode:String)=when(mode){"fim"->"FIM ";"partial"->"百炼前缀续写";else->"Chat Completions "}
     private fun savedAiConfig(key:String,mode:String=prefs.completionMode())=CompletionClient.Config(prefs.text("apiBase"),key,prefs.text("model"),compatibility=mode=="chat",fimBaseUrl=prefs.text("fimBaseUrl"),partialMode=mode=="partial")
@@ -573,7 +582,8 @@ class MainActivity:ComponentActivity() {
         if(prefs.flag("private")||prefs.excluded(packageName)){notifyUser("当前处于隐私保护，请退出后再测试连接");return}
         val supplied=data.getString("key").trim();val base=AiPreferences.validateBaseUrl(data.getString("base"))
         val model=AiPreferences.validateModel(data.optString("model",prefs.text("model",texts.getValue("model"))))
-        val fimBase=AiPreferences.validateBaseUrl(data.optString("fimBaseUrl",prefs.text("fimBaseUrl")),allowEmpty=true)
+        val previousFim=if(base==prefs.text("apiBase"))prefs.text("fimBaseUrl")else ""
+        val fimBase=AiPreferences.validateBaseUrl(data.optString("fimBaseUrl",previousFim),allowEmpty=true)
         val key=if(data.optBoolean("useBeta")){require(supplied.isEmpty());checkNotNull(pendingBeta).credential(base,model)}else supplied
         pendingBeta=null
         require(key.length<=8192)

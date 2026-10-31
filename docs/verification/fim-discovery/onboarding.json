@@ -1,0 +1,13 @@
+{
+  "complete": true,
+  "screenshots": [
+    "main-service-address-only.png",
+    "fim-unchecked.png",
+    "fim-verified-checked.png"
+  ],
+  "scope": "actual-vue-and-native-binding-offline-http-fixtures",
+  "addressFields": 1,
+  "checkboxes": 2,
+  "verifiedPath": "\/beta\/completions",
+  "globalNetworkRemainedOff": true
+}
