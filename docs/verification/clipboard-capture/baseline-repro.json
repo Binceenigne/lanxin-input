@@ -1,0 +1,10 @@
+{
+  "sourceCommit": "a0bbaa0",
+  "tests": 3,
+  "failed": 3,
+  "cases": [
+    "anAcceptedCopySurvivesAnEditorChangeAndImeDestruction",
+    "browserLinksHtmlAndSharedTextBecomePersistentPlainText",
+    "anEndedProtectedEditorDoesNotBlockLaterPublicCopies"
+  ]
+}

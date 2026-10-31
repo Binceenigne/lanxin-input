@@ -541,9 +541,10 @@ class AppEditorConnectionTest {
             assertTrue("The App and IME shared main thread waited ${elapsed}ms for its own WebView editor",elapsed<300)
             typeChooseAndDelete()
             assertTrue("The real keyboard did not change the WebView field",evaluate(active,"document.getElementById('own-editor-fixture').value.length>0")=="true")
-            evaluate(active,"document.getElementById('own-editor-fixture').remove()")
             // Use the actual IME tool action, including startActivity/onNewIntent, rather
             // than substituting a hash change for the user's reported entry route.
+            // Keep the field alive until the visible keyboard button is used. Removing it
+            // first races onFinishInputView and can invoke a detached/hidden keyboard action.
             instrumentation.runOnMainSync {keyboard()!!.action("theme")}
             try {
                 waitFor("Opening appearance from the IME did not restore the native preview editor"){
@@ -560,6 +561,7 @@ class AppEditorConnectionTest {
                 instrumentation.sendStatus(2,Bundle().apply {putString("stream","APPEARANCE_REOPEN_STATE $diagnostics\n")})
                 throw error
             }
+            evaluate(active,"document.getElementById('own-editor-fixture')?.remove()")
             appearanceControlsKeepTheTextEditor(active)
             typeChooseAndDelete()
             val sorted=dispatchTimes.sorted();val max=sorted.last();val p95=sorted[((sorted.size-1)*.95).toInt()]

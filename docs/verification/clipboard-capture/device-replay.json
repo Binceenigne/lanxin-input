@@ -1,0 +1,19 @@
+{
+  "complete": true,
+  "apkSha256": "51a921c3985256ce83e40c06fb5628fd50396df13478c375fbdda0e3ec661fb8",
+  "separateAppCopies": 5,
+  "formats": [
+    "plain",
+    "uri",
+    "html-empty-fallback",
+    "documentation"
+  ],
+  "copiedWithoutAnEditor": true,
+  "persistedAfterSwitchToOtherIme": true,
+  "persistedAfterForceStop": true,
+  "persistedAfterColdStartAndSwitchBack": true,
+  "untruncatedPayloadsVerified": true,
+  "payloadsLogged": false,
+  "originalPreferencesRestored": true,
+  "originalHistoryRestored": true
+}
