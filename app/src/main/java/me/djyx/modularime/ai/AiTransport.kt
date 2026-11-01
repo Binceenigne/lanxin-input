@@ -53,8 +53,7 @@ internal object AiTransport {
     }
 
     fun context(work:CompletionClient.Work)=TextSafety.tailCodePoints(work.context,when(work.task){
-        CompletionClient.Task.COMPLETE,CompletionClient.Task.PHRASE->2048
-        CompletionClient.Task.SPELL->160
+        CompletionClient.Task.COMPLETE,CompletionClient.Task.PHRASE,CompletionClient.Task.SPELL->2048
         CompletionClient.Task.KEYWORDS->0
         else->2000
     })
@@ -103,8 +102,11 @@ internal object AiTransport {
             .put(JSONObject().put("role","system").put("content",if(probe)AiBindingProbe.PARTIAL_SYSTEM else instruction(work)))
             .put(JSONObject().put("role","user").put("content",source))
             .put(JSONObject().put("role","assistant").put("content",partialPrefix(work,context,probe)).put("partial",true))
-        return JSONObject().put("model",model).put("stream",true).put("max_tokens",work.maxTokens)
-            .put("messages",messages).put("enable_thinking",false)
+        // Partial is an explicitly verified Bailian/Qwen protocol. It always disables
+        // thinking using that model's own token/switch fields, independently of the
+        // user's Chat gateway override. FIM remains free of all thinking fields.
+        return ReasoningPolicy.resolve("",model,"dashscope").apply(
+            JSONObject().put("model",model).put("stream",true).put("messages",messages),"disabled",work.maxTokens)
     }
     fun fimBody(model:String,work:CompletionClient.Work,context:String,probe:Boolean=false):JSONObject {
         val prompt=if(probe)AiBindingProbe.FIM_PROMPT else instruction(work)+"\n"+when(work.task){

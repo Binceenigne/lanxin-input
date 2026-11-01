@@ -18,6 +18,9 @@ object ReasoningPolicy {
         "siliconflow" to "硅基流动 · 按模型选择", "zai" to "智谱 · thinking / effort",
         "kimi" to "Kimi · 按模型选择", "ark" to "火山方舟 · 按模型选择",
         "minimax" to "MiniMax · 独立思考字段",
+        "tokenhub" to "腾讯混元 / TokenHub · 按模型选择",
+        "qianfan" to "百度千帆 · 按模型选择",
+        "stepfun" to "阶跃星辰 · reasoning_effort",
         "effort" to "自定义 · reasoning_effort（低/中/高）",
         "thinking" to "自定义 · thinking.type 开关",
         "enable_budget" to "自定义 · enable_thinking + thinking_budget",
@@ -30,7 +33,7 @@ object ReasoningPolicy {
     private val budget = mapOf("minimal" to 512, "low" to 1024, "medium" to 4096, "high" to 8192, "xhigh" to 12288, "max" to 16384)
     enum class Encoding { DEFAULT, EFFORT, THINKING, ENABLE, BUDGET, THINKING_BUDGET, ROUTER, MINIMAX }
 
-    data class Policy internal constructor(
+    class Policy internal constructor(
         val id: String, val title: String, val options: List<Pair<String, String>>,
         val defaultThinking: String, val detail: String,
         private val encoding: Encoding = Encoding.DEFAULT,
@@ -156,6 +159,9 @@ object ReasoningPolicy {
             host in setOf("api.moonshot.cn", "api.moonshot.ai", "api.kimi.com") -> "kimi"
             host == "ark.cn-beijing.volces.com" || host == "ark.ap-southeast.bytepluses.com" -> "ark"
             host in setOf("api.minimax.io", "api.minimaxi.com", "api.minimax.chat") -> "minimax"
+            host in setOf("tokenhub.tencentmaas.com", "tokenhub-intl.tencentcloudmaas.com") -> "tokenhub"
+            host in setOf("qianfan.baidubce.com", "qianfan.bj.baidubce.com") -> "qianfan"
+            host in setOf("api.stepfun.com", "api.stepfun.ai") -> "stepfun"
             else -> "none"
         }
         val m = model.trim().lowercase(Locale.ROOT)
@@ -172,6 +178,9 @@ object ReasoningPolicy {
             "kimi" -> kimi(m)
             "ark" -> ark(m)
             "minimax" -> minimax(m)
+            "tokenhub" -> tokenhub(m)
+            "qianfan" -> qianfan(m)
+            "stepfun" -> stepfun(m)
             "openrouter" -> router(m)
             "effort" -> policy("manual-effort", "自定义 · 推理力度", listOf("low", "medium", "high"), Encoding.EFFORT,
                 detail = "按网关文档显式选择的三档 reasoning_effort；不推断关闭参数。")
@@ -313,6 +322,44 @@ object ReasoningPolicy {
         m.family("mistral-small-2603") || m.family("mistral-medium-3-5") -> policy("mistral-switch", "Mistral · 思考开关", listOf("disabled", "high"), Encoding.EFFORT, json = true,
             detail = "none 为最少推理并隐藏思考块，high 返回思考块；该接口没有独立的低、中档位。")
         else -> unknown("Mistral · 未识别模型能力")
+    }
+
+    /** Current TokenHub Chat guide, not Tencent's retired native Hunyuan API.
+     * Public model IDs only: ep-* deployments and legacy hunyuan-* remain unknown. */
+    private fun tokenhub(m:String):Policy = when(m){
+        "hy3" -> policy("tokenhub-hy3", "腾讯混元 Hy3 · 两档思考", listOf("disabled","low","high"), Encoding.EFFORT,
+            switch="thinking",token="max_completion_tokens")
+        "hy4-preview" -> policy("tokenhub-hy4", "腾讯混元 Hy4 · 思考开关", listOf("disabled","high"), Encoding.EFFORT,
+            switch="thinking",token="max_completion_tokens")
+        "deepseek-v4-pro","deepseek-v4-flash" -> policy("tokenhub-deepseek", "TokenHub · DeepSeek 推理力度", listOf("disabled","low","high","max"), Encoding.EFFORT,
+            switch="thinking",token="max_completion_tokens")
+        "glm-5.3","glm-5.3-flash","glm-5.3-flashx","kimi-k3" -> policy("tokenhub-fixed-effort", "TokenHub · 始终推理", listOf("low","high","max"), Encoding.EFFORT,
+            token="max_completion_tokens")
+        "glm-5.2","glm-5v-turbo","kimi-k2.5","kimi-k2.6","qwen3.5-plus","qwen3.5-flash" -> policy("tokenhub-switch", "TokenHub · 思考开关", listOf("disabled","enabled"), Encoding.THINKING,
+            token="max_completion_tokens")
+        "minimax-m2.5","minimax-m2.7","kimi-k2.7-code","kimi-k2.7-code-highspeed" -> fixed("TokenHub · 固定思考模型", "max_completion_tokens")
+        else -> unknown("TokenHub · 未识别模型能力")
+    }
+
+    /** Qianfan's own model list uses different switches even on the same /v2 endpoint.
+     * Only the published budget allowlist gets depth choices; ordinary toggles stay binary. */
+    private fun qianfan(m:String):Policy = when(m){
+        "deepseek-v4-pro","deepseek-v4-flash" -> policy("qianfan-deepseek4", "千帆 · DeepSeek 推理力度", listOf("disabled","high","max"), Encoding.EFFORT,switch="thinking")
+        "deepseek-v3.2","kimi-k2.5","glm-5.2-fast","glm-5.2","glm-5.1","glm-5" -> policy("qianfan-thinking", "千帆 · 思考开关", listOf("disabled","enabled"), Encoding.THINKING)
+        "glm-5.3","glm-5.3-flash" -> fixed("千帆 · GLM 始终思考")
+        "ernie-5.0-thinking-preview" -> policy("qianfan-ernie-budget", "千帆 · 文心思考预算", listOf("disabled","low","medium","high"), Encoding.BUDGET,switch="enable_thinking")
+        "ernie-5.1","deepseek-v3.2-think" -> policy("qianfan-budget", "千帆 · 思考预算", listOf("low","medium","high"), Encoding.BUDGET,
+            detail="此型号文档公开 thinking_budget 控制；未确认关闭开关，不发送关闭参数。预算为 1024 / 4096 / 8192 Token。")
+        "qwen3-32b","qwen3-14b","qwen3-8b","ernie-4.5-turbo-vl-preview","ernie-4.5-turbo-vl-32k-preview","ernie-4.5-vl-28b-a3b" -> policy("qianfan-enable", "千帆 · 思考开关", listOf("disabled","enabled"), Encoding.ENABLE)
+        else -> unknown("千帆 · 未识别模型能力")
+    }
+
+    /** Step's documented Chat API returns reasoning separately; no new transport is needed.
+     * The 2603 snapshot only accepts low/high, unlike the current three-tier models. */
+    private fun stepfun(m:String):Policy = when(m){
+        "step-5-preview","step-3.7-flash" -> policy("step-effort", "阶跃星辰 · 三档推理", listOf("low","medium","high"), Encoding.EFFORT,json=true)
+        "step-3.5-flash-2603" -> policy("step-effort-2603", "阶跃星辰 · 两档推理", listOf("low","high"), Encoding.EFFORT,json=true)
+        else -> unknown("阶跃星辰 · 未识别模型能力")
     }
 
     private fun router(m: String): Policy {

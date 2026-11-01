@@ -17,7 +17,7 @@
 
 ## 适配范围与依据
 
-实现现有Chat Completions兼容协议内的参数适配，不新增原生Messages/Responses传输或重型SDK。已知官方地址与型号可自动匹配；私有部署ID或未知网关不能凭名字猜测，须主动选择对应格式并验证。Baidu/Tencent等尚未确认的专属型号保持服务默认，可显式选择兼容格式；不宣称所有服务均已真机连通。
+实现现有Chat Completions兼容协议内的参数适配，不新增原生Messages/Responses传输或重型SDK。已知官方地址与型号可自动匹配；私有部署ID或未知网关不能凭名字猜测，须主动选择对应格式并验证。旧腾讯混元签名接口及尚未确认的专属型号保持服务默认；不宣称所有服务均已真机连通。
 
 | 家族/平台 | 参数依据 |
 | --- | --- |
@@ -32,6 +32,9 @@
 | Claude兼容 | [兼容层转换范围](https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk)；原生Messages未接入 |
 | xAI / Mistral | [xAI思考能力](https://docs.x.ai/developers/model-capabilities/text/reasoning)、[Mistral思考与分块内容](https://docs.mistral.ai/studio/conversations/reasoning) |
 | 硅基流动 / MiniMax | [硅基Chat参数](https://docs.siliconflow.cn/docs/api/chat-completions-post)；MiniMax同时参考百炼官方Chat型号表 |
+| 腾讯TokenHub | [HY系列及托管模型参数](https://cloud.tencent.com/document/product/1823/131208)、[推理参数说明](https://cloud.tencent.com/document/product/1823/135872)；旧混元接口不猜字段 |
+| 百度千帆 | [不同模型的思考开关、预算与力度](https://cloud.baidu.com/doc/qianfan-docs/s/Wm95lyynv) |
+| 阶跃 | [Chat返回与参数](https://platform.stepfun.ai/docs/en/api-reference/chat/chat-completion-create)、[思考档位](https://platform.stepfun.ai/docs/en/guides/developer/reasoning)；空finish_reason仅作中间帧，仍需实际stop |
 
 参考了[LiteLLM](https://github.com/BerriAI/litellm)与[Cherry Studio的推理参数架构](https://github.com/CherryHQ/cherry-studio/blob/main/packages/provider-registry/docs/reasoning-control.md)的归一化思路，实际Kotlin请求字段以供应商文档为准；未复制其实现或引入运行时SDK。GitHub树接口抓取遇到断流/网络失败，不当作完成整库审查。
 
@@ -42,6 +45,8 @@
 - 首次Kotlin编译发现成员扩展函数引用不被接受，改为显式lambda；随后JVM一条旧预算断言修订为实际保留正文空间的预算，再次全部通过。
 - 首轮设备专项125项，3条旧夹具依赖向未知模型发送通用思考字段，现改用明确的OpenAI兼容型号与对应总Token字段，待复验。新自造词与双侧上下文用例未出现失败。
 - 真实百炼`qwen3.7-flash`仅使用预设主题意向，无宿主输入。早期JSON Object模式出现多出的第九色，严格解析拒绝；加入供应商已确认支持的Schema后，三种预设意向均得到完整八色及真实思考元数据，约43.5–47.6秒。此样本只证明本次请求/解析，不证明所有意向的审美或所有平台连通。
+- 后续188项设备回归实际177通过、11显式条件跳过、0失败（包含原生教学专项）；保留此运行范围，不把跳过记作通过。交叉审查发现自有异步编辑器中“短语＋灰字”共存采纳会丢失，已补精确撤销/异步提交；新增三条竞态与实际WebView补全、提取边界等9项定向全部通过。最终回归与性能仍在继续。
+- 同时修正拼写请求仍保留的160码点旧截断，统一2048码点；Partial的关闭思考与Token字段也按实际千问型号处理。新增平台及边界后，175 core/168 App JVM通过，完整Android构建与lint通过，0错误/152警告。初次lint发现测试注解误用RequiresApi，改为SdkSuppress后复验通过；另一次旧拼写长度断言随新上下文预算更新后通过。
 
 ## 重点实测
 

@@ -183,7 +183,7 @@ class FimTransportTest {
         }
         assertEquals(0,server.requestCount);assertTrue(previous.compatibility);assertFalse(previous.partialMode)
     }
-    @Test fun spellingAndPhraseUseCompactFimPromptsAndFinalOnlySuggestions(){
+    @Test fun spellingAndPhraseUseBoundedContextAndFinalOnlySuggestions(){
         val engine=client()
         server.enqueue(success("心想事成"))
         val spelling=Recorder();engine.requestWork(config,complete.copy(context="界".repeat(300),task=CompletionClient.Task.SPELL,
@@ -198,8 +198,8 @@ class FimTransportTest {
         assertTrue(prompt.contains("不凭候选乱改音或字数"))
         assertFalse("The native first candidate leaked into FIM's phonetic evidence",prompt.contains("本地提示"))
         assertTrue(prompt.contains("xin xiang shi cheng"));assertTrue(prompt.contains("固定领域词"))
-        assertTrue(prompt.contains("界".repeat(160)));assertFalse(prompt.contains("界".repeat(161)))
-        assertTrue(prompt.length<600)
+        assertTrue(prompt.contains("界".repeat(300)));assertFalse(prompt.contains("界".repeat(301)))
+        assertTrue(prompt.length<1200)
         server.enqueue(success("前后端联调"))
         val phrase=Recorder();engine.requestWork(config,complete.copy(context="界".repeat(200),task=CompletionClient.Task.PHRASE,language="zh"),phrase::emit)
         assertEquals(listOf(CompletionClient.Event.Text("前后端联调",true)),phrase.run {terminal();events})
@@ -386,6 +386,7 @@ class FimTransportTest {
         assertTrue(messages.getJSONObject(0).getString("content").length<300)
         assertEquals("固定术语",JSONObject(messages.getJSONObject(1).getString("content")).getString("domainKeywords"))
         assertFalse(body.getBoolean("enable_thinking"));assertFalse(body.has("thinking"))
+        assertEquals(complete.maxTokens,body.getInt("max_completion_tokens"));assertFalse(body.has("max_tokens"))
         assertFalse(body.has("reasoning_effort"));assertFalse(body.has("prompt"));assertFalse(body.has("suffix"))
         assertEquals(listOf("workspace.cn-beijing.maas.aliyuncs.com"),origins)
     }

@@ -186,7 +186,7 @@ class CompletionClientTest {
         assertNotNull(server.takeRequest(2,TimeUnit.SECONDS))
         val until=System.nanoTime()+TimeUnit.SECONDS.toNanos(3)
         while(queued.isEmpty()&&System.nanoTime()<until)Thread.sleep(5)
-        assertFalse(queued.isEmpty());engine.cancel();while(queued.isNotEmpty())queued.poll().invoke()
+        assertFalse(queued.isEmpty());engine.cancel();while(queued.isNotEmpty())queued.poll()?.invoke()
         assertTrue(received.isEmpty())
     }
 
@@ -220,6 +220,19 @@ class CompletionClientTest {
         assertEquals(CompletionClient.Event.Text("你好，稍后确认。",true),record.terminal())
         assertTrue(record.events.filterIsInstance<CompletionClient.Event.Text>().any {it.thinking})
         assertFalse(record.events.filterIsInstance<CompletionClient.Event.Text>().any {"private" in it.text})
+    }
+
+    @Test fun emptyProgressFinishReasonStillRequiresAnActualStopFrame(){
+        server.enqueue(stream(frame("你好",finish="")+frame("。",finish="")+frame(finish="stop")+"data: [DONE]\n\n"))
+        val record=Recorder();client().requestWork(config.copy(baseUrl="https://api.stepfun.com/v1",model="step-5-preview"),work,record::emit)
+        assertEquals(CompletionClient.Event.Text("你好。",true),record.terminal())
+    }
+
+    @Test fun emptyFinishReasonFollowedByDoneCannotAcceptAnUnfinishedStream(){
+        server.enqueue(stream(frame("未完成",finish="")+"data: [DONE]\n\n"))
+        val record=Recorder();client().requestWork(config.copy(baseUrl="https://api.stepfun.com/v1",model="step-5-preview"),work,record::emit)
+        assertTrue(record.terminal() is CompletionClient.Event.Error)
+        assertFalse(record.events.filterIsInstance<CompletionClient.Event.Text>().any {it.done})
     }
 
     @Test fun eachTaskSendsItsOwnPromptAndKeepsSourceAndHintsOutOfTheSystemRole() {
@@ -257,14 +270,14 @@ class CompletionClientTest {
     @Test fun spellingAcceptsRawEvidenceWithoutALocalCandidateAndBoundsItsContext() {
         server.enqueue(success("心想事成"))
         val events = Recorder()
-        client().requestWork(config, work.copy(context = "界".repeat(300), input = "", task = CompletionClient.Task.SPELL,
+        client().requestWork(config, work.copy(context = "界".repeat(3000), input = "", task = CompletionClient.Task.SPELL,
             rawSpelling = "xin xiang shi cheng"), events::emit)
         assertEquals(CompletionClient.Event.Text("心想事成", true), events.terminal())
         val body = JSONObject(server.takeRequest(2, TimeUnit.SECONDS)!!.body.readUtf8())
         val payload = JSONObject(body.getJSONArray("messages").getJSONObject(1).getString("content"))
         assertEquals("", payload.getString("input"))
         assertEquals("xin xiang shi cheng", payload.getString("rawSpelling"))
-        assertEquals("界".repeat(160), payload.getString("context"))
+        assertEquals("界".repeat(2048), payload.getString("context"))
         assertFalse(payload.has("domainKeywords"))
         assertTrue(events.events.filterIsInstance<CompletionClient.Event.Text>().all { it.done })
     }

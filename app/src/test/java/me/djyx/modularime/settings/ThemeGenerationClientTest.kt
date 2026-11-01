@@ -76,7 +76,7 @@ class ThemeGenerationClientTest {
         }finally {client.close();server.shutdown()}
     }
     private fun stream(vararg fragments:String,finish:String="stop",done:Boolean=true)=buildString {
-        append("data: ").append(JSONObject().put("choices",JSONArray().put(JSONObject().put("index",0).put("delta",JSONObject().put("reasoning_content","not palette JSON"))))).append("\n\n")
+        append("data: ").append(JSONObject().put("choices",JSONArray().put(JSONObject().put("index",0).put("finish_reason","").put("delta",JSONObject().put("reasoning_content","not palette JSON"))))).append("\n\n")
         for(fragment in fragments)append("data: ").append(JSONObject().put("choices",JSONArray().put(JSONObject().put("index",0).put("delta",JSONObject().put("content",fragment))))).append("\n\n")
         append("data: ").append(JSONObject().put("choices",JSONArray().put(JSONObject().put("index",0).put("finish_reason",finish).put("delta",JSONObject())))).append("\n\n")
         if(done)append("data: [DONE]\n\n")

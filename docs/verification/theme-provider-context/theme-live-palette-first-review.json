@@ -1,0 +1,139 @@
+{
+  "model": "qwen3.7-flash",
+  "syntheticOnly": true,
+  "noHostInput": true,
+  "cases": [
+    {
+      "case": "neon",
+      "variant": "baseline",
+      "httpStatus": 200,
+      "errorType": "AssertionError",
+      "passed": false,
+      "elapsedMs": 2000
+    },
+    {
+      "case": "neon",
+      "variant": "revised",
+      "httpStatus": 200,
+      "errorType": "AssertionError",
+      "passed": false,
+      "elapsedMs": 33281
+    },
+    {
+      "case": "watermelon",
+      "variant": "baseline",
+      "httpStatus": 200,
+      "errorType": "AssertionError",
+      "passed": false,
+      "elapsedMs": 2438
+    },
+    {
+      "case": "watermelon",
+      "variant": "revised",
+      "httpStatus": 200,
+      "errorType": "AssertionError",
+      "passed": false,
+      "elapsedMs": 39344
+    },
+    {
+      "case": "forest",
+      "variant": "baseline",
+      "httpStatus": 200,
+      "palette": {
+        "name": "雨林萤光",
+        "dark": true,
+        "colors": {
+          "canvas": "#0A1F15",
+          "candidate": "#132E20",
+          "label": "#E8F5E9",
+          "muted": "#81C784",
+          "accent": "#69F0AE",
+          "accent2": "#00E676",
+          "fill": "#1B3D2E",
+          "border": "#2E7D32"
+        }
+      },
+      "surfaceMetrics": {
+        "canvas": {
+          "hueDegrees": 151.4,
+          "lightness": 0.08,
+          "saturation": 0.512
+        },
+        "candidate": {
+          "hueDegrees": 148.9,
+          "lightness": 0.127,
+          "saturation": 0.415
+        },
+        "fill": {
+          "hueDegrees": 153.5,
+          "lightness": 0.173,
+          "saturation": 0.386
+        }
+      },
+      "usage": {
+        "prompt_tokens": 531,
+        "total_tokens": 651,
+        "completion_tokens": 120,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 531
+        }
+      },
+      "reasoningPresent": false,
+      "passed": true,
+      "elapsedMs": 1922
+    },
+    {
+      "case": "forest",
+      "variant": "revised",
+      "httpStatus": 200,
+      "palette": {
+        "name": "雨林荧光",
+        "dark": true,
+        "colors": {
+          "canvas": "#0A1C14",
+          "fill": "#1B382E",
+          "candidate": "#122920",
+          "border": "#2D5A4A",
+          "label": "#F0FDF4",
+          "muted": "#A7F3D0",
+          "accent": "#34D399",
+          "accent2": "#2DD4BF"
+        }
+      },
+      "surfaceMetrics": {
+        "canvas": {
+          "hueDegrees": 153.3,
+          "lightness": 0.075,
+          "saturation": 0.474
+        },
+        "candidate": {
+          "hueDegrees": 156.5,
+          "lightness": 0.116,
+          "saturation": 0.39
+        },
+        "fill": {
+          "hueDegrees": 159.3,
+          "lightness": 0.163,
+          "saturation": 0.349
+        }
+      },
+      "usage": {
+        "prompt_tokens": 744,
+        "total_tokens": 4359,
+        "completion_tokens": 3615,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 744
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 3481,
+          "text_tokens": 3615
+        }
+      },
+      "reasoningPresent": true,
+      "passed": true,
+      "elapsedMs": 41390
+    }
+  ]
+}

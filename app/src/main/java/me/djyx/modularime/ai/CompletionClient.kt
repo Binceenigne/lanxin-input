@@ -364,7 +364,7 @@ class CompletionClient internal constructor(
                                         }
                                     }
                                 }
-                                if (!choice.isNull("finish_reason")) {
+                                if (!choice.isNull("finish_reason")&&choice.optString("finish_reason").isNotEmpty()) {
                                     if (choice.optString("finish_reason") != "stop") {
                                         throw StreamFailure("模型未完整生成结果；请缩短请求或增加输出预算")
                                     }

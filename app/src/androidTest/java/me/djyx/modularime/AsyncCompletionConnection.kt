@@ -13,6 +13,7 @@ internal class AsyncCompletionConnection(private val target:InputConnection):Inp
     private val main=Handler(Looper.getMainLooper())
     var nativeOffsetUnknown=false
     var afterComposition:(()->Unit)?=null
+    var afterSelection:(()->Unit)?=null
     var selectionChanged:((Int,Int,Int,Int,Int,Int)->Unit)?=null
     private fun read()=target.getExtractedText(ExtractedTextRequest(),0)?.let {value->ExtractedText().apply {
         text=value.text?.toString();startOffset=value.startOffset;selectionStart=value.selectionStart;selectionEnd=value.selectionEnd
@@ -31,5 +32,5 @@ internal class AsyncCompletionConnection(private val target:InputConnection):Inp
     override fun setComposingText(text:CharSequence?,newCursorPosition:Int)=dispatch(true){target.setComposingText(text,newCursorPosition)}
     override fun commitText(text:CharSequence?,newCursorPosition:Int)=dispatch {target.commitText(text,newCursorPosition)}
     override fun finishComposingText()=dispatch {target.finishComposingText()}
-    override fun setSelection(start:Int,end:Int)=dispatch {target.setSelection(start,end)}
+    override fun setSelection(start:Int,end:Int)=dispatch {target.setSelection(start,end);afterSelection?.invoke()}
 }

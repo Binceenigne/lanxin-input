@@ -2,7 +2,6 @@ package me.djyx.modularime
 
 import android.os.Handler
 import android.os.Looper
-import android.os.Build
 import android.view.View
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.ExtractedText
@@ -95,14 +94,26 @@ class EditorContextReaderTest {
         } finally { main { reader.close() } }
     }
 
+    @Test fun aPartialReplacementDeltaCannotBecomeAnOwnEditorContext() {
+        val ready=CountDownLatch(1);val result=AtomicReference<EditorContextReader.Capture?>()
+        val reader=main {EditorContextReader()}
+        val connection=main {object:ReaderConnection(),AsyncEditorSnapshot {
+            override fun readEditorSnapshot(done:(ExtractedText?)->Unit){done(value().apply {partialStartOffset=0;partialEndOffset=1})}
+        }}
+        try {
+            main {reader.read(connection,""){result.set(it);ready.countDown()}}
+            assertTrue(ready.await(3,TimeUnit.SECONDS));assertNull(result.get());assertEquals(0,connection.reads.get())
+        }finally {main {reader.close()}}
+    }
+
+    @androidx.test.filters.SdkSuppress(minSdkVersion=31)
     @Test fun missingExtractedTextUsesActualSurroundingTextOffsetsWithoutInventingACompleteField() {
-        if (Build.VERSION.SDK_INT < 31) return
+        for(delta in listOf(false,true)){
         val ready = CountDownLatch(1); val result = AtomicReference<EditorContextReader.Capture?>()
         val reader = main { EditorContextReader() }
         val connection = main {
             object : ReaderConnection() {
-                override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? = null
-                @androidx.annotation.RequiresApi(31)
+                override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? = if(delta)value().apply {partialStartOffset=0;partialEndOffset=1}else null
                 override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText {
                     assertEquals(EditorContext.BEFORE_POINTS * 2, beforeLength)
                     assertEquals(EditorContext.AFTER_POINTS * 2, afterLength)
@@ -116,5 +127,6 @@ class EditorContextReaderTest {
             assertEquals("前文", result.get()!!.context.before); assertEquals("后文", result.get()!!.context.after)
             assertEquals(42, result.get()!!.context.caret); assertEquals("", result.get()!!.context.document)
         } finally { main { reader.close() } }
+        }
     }
 }

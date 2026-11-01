@@ -189,6 +189,7 @@ open class ModularImeService:InputMethodService() {
     private var inlineText=""
     private var inlineQuery:CompletionClient.Query?=null
     private var inlineContextCapture:EditorContextReader.Capture?=null
+    private var inlineCancellationGeneration:Long?=null
     private var inlineExposure:AiWordHistory.Exposure?=null
     private var inkSpelling=emptyList<String>()
     private var lastInputWasInk=false
@@ -470,8 +471,14 @@ open class ModularImeService:InputMethodService() {
             compatibility=selected !in setOf("fim","partial"),fimBaseUrl=prefs.text("fimBaseUrl"),partialMode=selected=="partial",
             reasoningFormat=prefs.text("aiReasoningFormat",AiPreferences.DEFAULT_REASONING_FORMAT))
     }
-    private fun thinkingPolicy()=ReasoningPolicy.resolve(prefs.text("apiBase"),prefs.text("model"),
-        prefs.text("aiReasoningFormat",AiPreferences.DEFAULT_REASONING_FORMAT).takeIf {value->ReasoningPolicy.formats.any {it.first==value}}?:AiPreferences.DEFAULT_REASONING_FORMAT)
+    private var cachedThinkingPolicy:ReasoningPolicy.Policy?=null
+    private var thinkingBase="";private var thinkingModel="";private var thinkingFormat=""
+    private fun thinkingPolicy():ReasoningPolicy.Policy {
+        val base=prefs.text("apiBase");val model=prefs.text("model");val selected=prefs.text("aiReasoningFormat",AiPreferences.DEFAULT_REASONING_FORMAT)
+        cachedThinkingPolicy?.let {if(base==thinkingBase&&model==thinkingModel&&selected==thinkingFormat)return it}
+        val format=selected.takeIf {value->ReasoningPolicy.formats.any {it.first==value}}?:AiPreferences.DEFAULT_REASONING_FORMAT
+        return ReasoningPolicy.resolve(base,model,format).also {cachedThinkingPolicy=it;thinkingBase=base;thinkingModel=model;thinkingFormat=selected}
+    }
     private fun aiSettings(feature:String="panel"){cancelAsync();startActivity(Intent(this,MainActivity::class.java).putExtra("aiFeature",feature).putExtra("page","ai").putExtra("editorPackage",pkg()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))}
     private fun withAiConsent(next:()->Unit){
         val ui=root?:return
@@ -958,8 +965,9 @@ open class ModularImeService:InputMethodService() {
             chinese()&&!voiceOwnsEditor()&&!inkOwnsEditor()&&writer.consumeNativeCompositionAck(newStart,newEnd,candidatesStart,candidatesEnd)
         if(ownNativePreedit)nativePreeditClearPending=false
         writer.selectionChanged(newStart,newEnd)
+        inlineCancellationGeneration?.let {generation->if(writer.consumeCompletionCancellationAck(generation,newStart,newEnd))return}
         if(workLive&&workStreaming&&writer.consumeStreamAck(newStart,newEnd))return
-        if(aiGhostShown&&writer.defersCompletionAck(newStart,newEnd))return
+        if((aiGhostShown||inlineCancellationGeneration!=null)&&writer.defersCompletionAck(newStart,newEnd))return
         val previewQuery=aiQuery
         if(aiGhostShown&&writer.verifyHostGhostAck(newStart,newEnd){valid->
             if(!valid&&aiQuery===previewQuery){cancelAi();gate.edit()}
@@ -1571,9 +1579,13 @@ open class ModularImeService:InputMethodService() {
         EditorInfo.IME_ACTION_SEARCH->"搜索";EditorInfo.IME_ACTION_SEND->"发送";EditorInfo.IME_ACTION_GO->"前往";EditorInfo.IME_ACTION_NEXT->"下一项";EditorInfo.IME_ACTION_DONE->"完成";else->"↵"
     }
     private fun cancelInline(){
+        // Invalidating the choice must not forget the exact ACKs of an already
+        // dispatched removal: a queued real key still waits for that cleanup.
+        if(!writer.hasPendingCompletion){inlineCancellationGeneration=null;writer.clearCompletionCancellationAcknowledgements()}
         inlineGeneration++;inlineContextReader.cancel();inlineContextCapture=null;inlineTask?.let(main::removeCallbacks);inlineTask=null;inlineCompletion.cancel();inlineText="";inlineQuery=null;inlineExposure=null;refreshRightAi()
     }
-    private fun cancelAi(clearInline:Boolean=true){
+    private fun cancelAi(clearInline:Boolean=true)=cancelAi(clearInline,null)
+    private fun cancelAi(clearInline:Boolean,afterPreviewCancellation:((Boolean)->Unit)?){
         val clearGhost=aiGhostShown||writer.hasPendingCompletion
         aiGeneration++;aiContextReader.cancel();aiContextCapture=null
         root?.completionPreview("");root?.setGhostAvailable(false);aiProofreading=false;aiConfirmedPrefix="";aiTask?.let(main::removeCallbacks);aiTask=null;completion.cancel();aiText="";aiReady=false;aiQuery=null;aiExposure=null;root?.clearAi()
@@ -1583,7 +1595,8 @@ open class ModularImeService:InputMethodService() {
             root?.setGhostAvailable(aiGhostShown&&!writer.hasPendingCompletion)
             if(!cleared&&active&&viewVisible)root?.notice("编辑器已变更或拒绝撤销，请检查预览文字")
             replayCompletionActions()
-        }
+            afterPreviewCancellation?.invoke(cleared)
+        }else afterPreviewCancellation?.invoke(!writer.hasGhost)
     }
     private fun deferCompletionAction(request:String){
         deferredCompletionActions.addLast(DeferredCompletionAction(request,currentInputConnection,gate.epoch))
@@ -1671,16 +1684,32 @@ open class ModularImeService:InputMethodService() {
     private fun acceptInline(){
         val q=inlineQuery?:return;val text=inlineText;val exposure=inlineExposure
         val capture=inlineContextCapture?:return
-        if(text.isEmpty()||!aiCanRun()||!gate.accepts(q.stamp)||frame.raw.isNotEmpty()||en.isNotEmpty())return
-        inlineContextReader.read(currentInputConnection,writer.composing){current->
-            if(inlineQuery!==q||!aiCanRun()||!gate.accepts(q.stamp)||frame.raw.isNotEmpty()||en.isNotEmpty())return@read
-            if(!sameAiContext(capture,current)){cancelInline();return@read}
-            cancelAi();if(writer.hasGhost||!gate.accepts(q.stamp))return@read
-            gate.edit()
-            val accepted=writer.commitObserved(text,capture.context)
-            if(accepted.submitted){
-                if(accepted.verified)rememberAiWord(exposure,text);markCommitted(CommitOrigin.AI_PHRASE);showAssociations()
-            }else root?.notice("编辑器未接收建议，请检查输入框")
+        if(inlineCancellationGeneration!=null||text.isEmpty()||!aiCanRun()||!gate.accepts(q.stamp)||frame.raw.isNotEmpty()||en.isNotEmpty())return
+        val generation=inlineGeneration;val cancellation=writer.beginCompletionCancellationAcknowledgements()
+        inlineCancellationGeneration=cancellation
+        fun valid()=inlineCancellationGeneration==cancellation&&inlineGeneration==generation&&inlineQuery===q&&
+            aiCanRun()&&gate.accepts(q.stamp)&&currentInputConnection===capture.owner&&frame.raw.isEmpty()&&en.isEmpty()
+        // Keep this exact user selection through our own asynchronous ghost removal.
+        // Any typing, foreign selection, privacy/session change or failed removal cancels it.
+        cancelAi(clearInline=false){cleared->
+            if(!valid()){
+                if(inlineCancellationGeneration==cancellation){inlineCancellationGeneration=null;writer.clearCompletionCancellationAcknowledgements()}
+                return@cancelAi
+            }
+            if(!cleared||writer.hasGhost){cancelInline();predictionEligibility.clear();gate.edit();return@cancelAi}
+            inlineContextReader.read(currentInputConnection,writer.composing){current->
+                if(!valid())return@read
+                if(writer.hasGhost||!sameAiContext(capture,current)){cancelInline();predictionEligibility.clear();gate.edit();return@read}
+                writer.commitContextual(text,capture.context,::valid){accepted->
+                    val sameEditor=active&&viewVisible&&gate.sameEditor(q.stamp)&&currentInputConnection===capture.owner
+                    if(inlineCancellationGeneration==cancellation||inlineQuery===q)cancelInline()
+                    if(!sameEditor)return@commitContextual
+                    gate.edit()
+                    if(accepted.verified){
+                        rememberAiWord(exposure,text);markCommitted(CommitOrigin.AI_PHRASE);showAssociations()
+                    }else {predictionEligibility.clear();root?.notice("光标或原文已变化，未采用建议")}
+                }
+            }
         }
     }
     private fun scheduleAi(force:Boolean=false) {
@@ -1808,8 +1837,8 @@ open class ModularImeService:InputMethodService() {
         val tap=if(request.startsWith("space_tap:"))request.substringAfter(':').toLongOrNull()else null
         val id=if(tap!=null)"space"else request
         if(!active||!viewVisible)return
-        if(writer.hasPendingCompletion || (aiGhostShown&&writer.hasHostGhost&&currentInputConnection is AsyncEditorSnapshot&&
-            id !in setOf("enter","accept_ai","backspace","dismiss_ai"))){deferCompletionAction(request);return}
+        if(id!="accept_phrase"&&(writer.hasPendingCompletion || (aiGhostShown&&writer.hasHostGhost&&currentInputConnection is AsyncEditorSnapshot&&
+            id !in setOf("enter","accept_ai","backspace","dismiss_ai")))){deferCompletionAction(request);return}
         if(phraseDraft!=null){
             if(phraseDraft?.busy==true)return
             if(id=="phrase_save"){savePhraseDraft();return}

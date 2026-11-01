@@ -197,4 +197,46 @@ class ReasoningPolicyTest {
         try{qwen.apply(JSONObject(),"low",128);fail("budget exceeding hard limit emitted")}catch(_:IllegalArgumentException){}
         assertEquals(128,qwen.apply(JSONObject(),"low",129).getInt("thinking_budget"))
     }
+
+    @Test fun currentTencentTokenHubUsesHySpecificLevelsWhileLegacyAndOpaqueIdsStayUnknown(){
+        val hy3=policy("tokenhub.tencentmaas.com","hy3")
+        assertEquals(listOf("disabled","low","high"),ids(hy3))
+        val low=hy3.apply(JSONObject(),"medium",8192)
+        assertEquals("high",low.getString("reasoning_effort"));assertEquals("enabled",low.getJSONObject("thinking").getString("type"))
+        val off=hy3.apply(JSONObject(),"disabled",128)
+        assertEquals(setOf("thinking","max_completion_tokens"),fields(off));assertEquals("disabled",off.getJSONObject("thinking").getString("type"))
+        assertEquals(listOf("disabled","high"),ids(policy("tokenhub-intl.tencentcloudmaas.com","hy4-preview")))
+        assertFalse(policy("tokenhub.tencentmaas.com","glm-5.3").canDisable)
+        assertEquals(listOf("default"),ids(policy("api.hunyuan.cloud.tencent.com","hy3")))
+        assertEquals(listOf("default"),ids(policy("tokenhub.tencentmaas.com","ep-private-model")))
+        assertEquals(listOf("default"),ids(policy("tokenhub.tencentmaas.com.evil.invalid","hy3")))
+    }
+
+    @Test fun qianfanDoesNotReuseItsErnieSwitchOrBudgetOnHostedDeepSeekAndQwen(){
+        val ernie=policy("qianfan.baidubce.com","ernie-5.0-thinking-preview")
+        val budget=ernie.apply(JSONObject(),"medium",8192)
+        assertTrue(budget.getBoolean("enable_thinking"));assertEquals(4096,budget.getInt("thinking_budget"))
+        assertFalse(budget.has("thinking"));assertFalse(budget.has("reasoning_effort"))
+        val deep=policy("qianfan.bj.baidubce.com","deepseek-v4-pro")
+        assertEquals(listOf("disabled","high","max"),ids(deep))
+        val max=deep.apply(JSONObject(),"max",8192)
+        assertEquals("max",max.getString("reasoning_effort"));assertEquals("enabled",max.getJSONObject("thinking").getString("type"))
+        assertFalse(max.has("enable_thinking"));assertFalse(max.has("thinking_budget"))
+        val qwen=policy("qianfan.baidubce.com","qwen3-32b")
+        assertEquals(listOf("disabled","enabled"),ids(qwen));assertFalse(qwen.apply(JSONObject(),"high",8192).has("thinking_budget"))
+        assertFalse(policy("qianfan.baidubce.com","glm-5.3").canDisable)
+        assertEquals(listOf("default"),ids(policy("qianfan.baidubce.com","unpublished-ernie")))
+        assertEquals(listOf("default"),ids(policy("custom.example","ernie-5.0-thinking-preview")))
+    }
+
+    @Test fun stepFunUsesOnlyDocumentedEffortTiersAndRetainsSeparateReasoningResponseFields(){
+        val current=policy("api.stepfun.com","step-5-preview")
+        assertEquals(listOf("low","medium","high"),ids(current));assertFalse(current.canDisable)
+        assertEquals(setOf("max_tokens","reasoning_effort"),fields(current.apply(JSONObject(),"high",8192)))
+        assertEquals(listOf("low","medium","high"),ids(policy("api.stepfun.ai","step-3.7-flash")))
+        assertEquals(listOf("low","high"),ids(policy("api.stepfun.com","step-3.5-flash-2603")))
+        assertEquals(listOf("default"),ids(policy("api.stepfun.com","step-future-model")))
+        assertTrue(ReasoningPolicy.hasReasoning(JSONObject().put("reasoning","private reasoning fixture")))
+        assertEquals("visible",ReasoningPolicy.visibleContent("visible"))
+    }
 }

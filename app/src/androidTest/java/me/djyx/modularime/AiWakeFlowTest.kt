@@ -117,6 +117,10 @@ class AiWakeFlowTest {
         val voice=VoicePanel(root,{"auto"},{},{},{})
         var pending:WakeTriggers.Rule?=null
         fun enableReplyClients(){put(service,"workClients",listOf(client,CompletionClient(http,{task->Handler(Looper.getMainLooper()).post(task)},{SystemClock.uptimeMillis()}),CompletionClient(http,{task->Handler(Looper.getMainLooper()).post(task)},{SystemClock.uptimeMillis()})))}
+        fun enableInlineClient(){
+            field<CompletionClient>(service,"inlineCompletion").close()
+            put(service,"inlineCompletion",CompletionClient(http,{task->Handler(Looper.getMainLooper()).post(task)},{SystemClock.uptimeMillis()}))
+        }
         init {
             ContextWrapper::class.java.getDeclaredMethod("attachBaseContext",Context::class.java).apply {isAccessible=true}.invoke(service,context)
             check(prefs.raw.edit().putBoolean("animations",false).putBoolean("haptic",false).putBoolean("sound",false).putBoolean("learning",false)
@@ -150,6 +154,64 @@ class AiWakeFlowTest {
         finally{try{main {f.close()}}catch(error:Throwable){if(failure!=null)failure.addSuppressed(error)else throw error}}
     }
     private fun router()=WakeTriggers.VoiceSession(WakeTriggers.voiceRules(listOf(WakeTriggers.Rule("小蓝","reply"),WakeTriggers.Rule("小兰","translate"))))
+
+    /** A real keyboard-space commit grants eligibility, followed by separate parsed
+     * PHRASE and COMPLETE fixture responses through the own-editor async path. */
+    private fun phraseAndGhost(f:Fixture):AsyncCompletionConnection {
+        val connection=main {
+            f.editor.setText("today later");f.editor.setSelection(5);f.immediateCompletion="great plan"
+            f.prefs.put("aiInline",true);f.prefs.put("aiInlineDelay",200);f.prefs.put("aiInputMode",false);f.prefs.put("englishWordMode",false)
+            f.enableInlineClient();f.root.keyboard(InputMode.EN26);f.root.action("space")
+            AsyncCompletionConnection(f.connection).also {reader->
+                f.asynchronousConnection=reader
+                reader.selectionChanged={a,b,c,d,e,g->f.service.onUpdateSelection(a,b,c,d,e,g)}
+            }
+        }
+        waitFor("A keyboard commit did not produce the parsed inline phrase"){field<String>(f.service,"inlineText")=="great plan"}
+        main {
+            f.immediateCompletion="with friends";f.prefs.put("aiInputMode",true);f.prefs.put("aiDelay",200)
+            put(f.service,"completion",f.client);invoke(f.service,"scheduleAi",arrayOf(Boolean::class.javaPrimitiveType!!),false)
+        }
+        waitFor("Distinct phrase and gray completion did not coexist"){field<String>(f.service,"inlineText")=="great plan"&&field<Boolean>(f.service,"aiGhostShown")&&f.writer.hasHostGhost&&!f.writer.hasPendingCompletion}
+        return connection
+    }
+
+    @Test fun anInlinePhraseCanReplaceAnAsyncHostGhostExactlyOnce()=fixture {f->
+        phraseAndGhost(f)
+        main {assertEquals("today with friends later",f.editor.text.toString());f.root.action("accept_phrase");f.root.action("accept_phrase")}
+        waitFor("The chosen phrase was lost during asynchronous ghost cancellation"){f.editor.text.toString()=="today great plan later"&&!f.writer.hasGhost}
+        main {
+            assertEquals("today great plan later",f.editor.text.toString())
+            assertTrue(field<PredictionEligibility>(f.service,"predictionEligibility").matches("today great plan"))
+            assertEquals(3,f.commitWrites) // Keyboard space, verified ghost removal, explicit phrase.
+        }
+    }
+    @Test fun typingWhileAnInlineChoiceWaitsForGhostRemovalCancelsThatChoice()=fixture {f->
+        val connection=phraseAndGhost(f)
+        main {
+            connection.afterSelection={connection.afterSelection=null;f.root.action("x")}
+            f.root.action("accept_phrase")
+        }
+        waitFor("The real key was lost or the canceled phrase overwrote it"){f.editor.text.toString()=="today x later"&&!f.writer.hasGhost&&!f.writer.hasPendingCompletion}
+        main {assertFalse(f.editor.text.toString().contains("great plan"));assertNull(field<Long?>(f.service,"inlineCancellationGeneration"))}
+    }
+    @Test fun aRightSideEditDuringGhostRemovalRejectsThePendingInlineChoice()=fixture {f->
+        val connection=phraseAndGhost(f)
+        val stamp=main {field<CompletionClient.Query>(f.service,"inlineQuery").stamp}
+        main {
+            connection.afterSelection={
+                connection.afterSelection=null
+                val start=f.editor.selectionStart;val end=f.editor.selectionEnd
+                f.editor.text.replace(f.editor.length()-6,f.editor.length()," after");f.editor.setSelection(start,end)
+            }
+            f.root.action("accept_phrase")
+        }
+        waitFor("The stale inline choice was retained after a right-side edit"){field<CompletionClient.Query?>(f.service,"inlineQuery")==null&&!f.writer.hasPendingCompletion}
+        main {
+            assertTrue(f.editor.text.toString().endsWith(" after"));assertFalse(f.editor.text.toString().contains("great plan"))
+            assertEquals(1,f.commitWrites);assertFalse(field<SessionGate>(f.service,"gate").accepts(stamp))
+        }
+    }
 
     @Test fun replyCountInstructionsAndThinkingAreIndependentForEachRequestedResult()=fixture {f->
         main {

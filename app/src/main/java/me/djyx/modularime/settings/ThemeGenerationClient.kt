@@ -84,7 +84,7 @@ class ThemeGenerationClient internal constructor(private val client:OkHttpClient
                 if(!delta.isNull("content")){
                     content.append(ReasoningPolicy.visibleContent(delta.opt("content")));require(content.length<=4096)
                 }
-                if(!choice.isNull("finish_reason")){
+                if(!choice.isNull("finish_reason")&&choice.optString("finish_reason").isNotEmpty()){
                     require(choice.getString("finish_reason")=="stop"){"模型结果未完整结束，未应用"};stopped=true
                 }
             }

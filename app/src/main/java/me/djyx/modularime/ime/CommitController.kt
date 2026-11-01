@@ -360,8 +360,31 @@ class CommitController(private val connection:()->InputConnection?) {
             replacementObserved(before,snapshot(c,true),range.first,range.second,text)
         return ObservedCommit(submitted,verified)
     }
+    /** Explicit phrase adoption in own-app editors uses their actual input thread.
+     * The caller's original consent/revision and both context sides must still match
+     * immediately before dispatch; a later readback alone cannot authorize a write. */
+    fun commitContextual(text:String,expectedContext:EditorContext,valid:()->Boolean,done:(ObservedCommit)->Unit){
+        val c=connection()
+        if(c !is AsyncEditorSnapshot){done(if(valid())commitObserved(text,expectedContext)else ObservedCommit(false,false));return}
+        if(text.isEmpty()||hasGhost||composing.isNotEmpty()||!valid()){done(ObservedCommit(false,false));return}
+        var submitted=false
+        val state=PendingCompletion(c,c,text,valid,{verified->done(ObservedCommit(submitted,verified))},accepting=true)
+        pendingCompletion=state
+        readCompletion(state){before->
+            if(before==null||before.start!=before.end||!valid()||!matchesContext(expectedContext,before)){
+                completePending(state,false,true);return@readCompletion
+            }
+            state.anchor=before;prepareCommitAnchor(c,before);state.written=true
+            submitted=commitChecked(text,before)
+            if(!submitted){completePending(state,false);return@readCompletion}
+            readCompletion(state,before){after->
+                val verified=replacementObserved(before,after,before.absoluteEnd,before.absoluteEnd,text)
+                completePending(state,verified,verified)
+            }
+        }
+    }
     fun finish(){if(hasGhost){discardGhost();return};val c=connection();if(c?.finishComposingText()==true)nativeSpan?.takeIf {it.owner===c}?.let {nativeAck(c,it.last)};nativeSpan=null;composing="";ownedComposition=null}
-    fun forget(){streamTarget=null;pendingCompletion?.let {completePending(it,false)};clearCommitAcks();compositionAcks.clear();nativeAcks.clear();nativeSpan=null;composing="";ownedComposition=null;tapSpace=null;ghostState=null;hostGhostState=null;streamAcks.clear();selectionMode(false)}
+    fun forget(){clearCompletionCancellationAcknowledgements();streamTarget=null;pendingCompletion?.let {completePending(it,false)};clearCommitAcks();compositionAcks.clear();nativeAcks.clear();nativeSpan=null;composing="";ownedComposition=null;tapSpace=null;ghostState=null;hostGhostState=null;streamAcks.clear();selectionMode(false)}
     fun delete(){val c=connection()?:return
         clearCommitAcks()
         tapSpace=null
@@ -464,6 +487,26 @@ class CommitController(private val connection:()->InputConnection?) {
         val cancelledCallbacks=mutableListOf<(Boolean)->Unit>()
     }
     private var pendingCompletion:PendingCompletion?=null
+    private data class CompletionCancellationAck(val owner:InputConnection,val generation:Long,val positions:MutableSet<Pair<Int,Int>>)
+    private var completionCancellationSerial=0L
+    private var completionCancellationGeneration:Long?=null
+    private var completionCancellationAck:CompletionCancellationAck?=null
+    /** Only a pending explicit phrase adoption may preserve these two temporary
+     * selection ACKs. It still revalidates the original context after removal. */
+    fun beginCompletionCancellationAcknowledgements():Long {
+        val generation=++completionCancellationSerial
+        completionCancellationGeneration=generation;completionCancellationAck=null
+        return generation
+    }
+    fun clearCompletionCancellationAcknowledgements(){completionCancellationSerial++;completionCancellationGeneration=null;completionCancellationAck=null}
+    fun consumeCompletionCancellationAck(generation:Long,start:Int,end:Int):Boolean {
+        val ack=completionCancellationAck?:return false
+        return completionCancellationGeneration==generation&&ack.generation==generation&&connection()===ack.owner&&ack.positions.remove(start to end)
+    }
+    private fun recordCompletionCancellation(c:InputConnection,start:Int,last:Int){
+        val generation=completionCancellationGeneration?:return
+        completionCancellationAck=CompletionCancellationAck(c,generation,mutableSetOf(start to last,start to start))
+    }
     val hasPendingCompletion get()=pendingCompletion!=null
     private var ghostState:Ghost?=null
     val hasGhost get()=ghostState!=null||hasHostGhost||hasPendingCompletion
@@ -600,6 +643,7 @@ class CommitController(private val connection:()->InputConnection?) {
         // A missing/foreign range is never deleted, including an equal-length replacement.
         if(current.offset!=before.offset||current.text!=expected){completePending(state,false,current==before);return}
         val c=state.owner
+        recordCompletionCancellation(c,start,last)
         if(!c.finishComposingText()||!c.setSelection(start,last)){completePending(state,false);return}
         readCompletion(state,current){selected->
             if(selected==null||selected.offset!=current.offset||selected.text!=current.text||
@@ -771,6 +815,7 @@ class CommitController(private val connection:()->InputConnection?) {
         fun adjusted(position:Int)=if(position<=state.start)position else if(position>=last)position-state.text.length else state.start
         c.beginBatchEdit()
         try {
+            recordCompletionCancellation(c,state.start,last)
             if(!c.finishComposingText())return false
             if(!c.setSelection(state.start,last))return false
             val selected=snapshot(c)?:return false

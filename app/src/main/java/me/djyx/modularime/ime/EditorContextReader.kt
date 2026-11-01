@@ -68,7 +68,7 @@ internal class EditorContextReader {
         val request = ExtractedTextRequest().apply { hintMaxChars = EditorContext.READ_HINT_UNITS; hintMaxLines = 64 }
         runCatching { owner.getExtractedText(request, 0) }.getOrNull()?.let { value ->
             if (value.text?.toString()?.let(me.djyx.modularime.core.TextSafety::looksSecret) == true) return null
-            if (value.text != null && value.startOffset >= 0 &&
+            if (value.text != null && value.partialStartOffset < 0 && value.startOffset >= 0 &&
                 value.selectionStart in 0..value.text.length && value.selectionEnd in 0..value.text.length) return freeze(value)
         }
         // Older APIs cannot prove absolute caret/selection from independent
@@ -83,7 +83,7 @@ internal class EditorContextReader {
         }
     }
 
-    private fun capture(value: ExtractedText, composing: String) = value.text?.toString()?.let {
+    private fun capture(value: ExtractedText, composing: String) = value.takeIf { it.partialStartOffset < 0 }?.text?.toString()?.let {
         EditorContext.capture(it, value.startOffset, value.selectionStart, value.selectionEnd,
             value.startOffset == 0 && value.partialStartOffset < 0 && value.partialEndOffset < 0, composing)
     }

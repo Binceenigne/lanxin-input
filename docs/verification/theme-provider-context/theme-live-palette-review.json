@@ -1,0 +1,366 @@
+{
+  "model": "qwen3.7-flash",
+  "syntheticOnly": true,
+  "noHostInput": true,
+  "cases": [
+    {
+      "case": "neon",
+      "variant": "baseline",
+      "httpStatus": 200,
+      "stage": "hex",
+      "finishReason": "stop",
+      "paletteFields": [
+        "name",
+        "dark",
+        "colors"
+      ],
+      "colorFields": [
+        "canvas",
+        "candidate",
+        "fill",
+        "label",
+        "muted",
+        "accent",
+        "accent2",
+        "border"
+      ],
+      "palette": {
+        "name": "赛博霓虹紫蓝",
+        "dark": true,
+        "colors": {
+          "canvas": "#090a10",
+          "candidate": "#161824",
+          "fill": "#1c1e2b",
+          "label": "#f0f2ff",
+          "muted": "#8b90a5",
+          "accent": "#00f0ff",
+          "accent2": "#d946ef",
+          "border": "#3a3d52"
+        }
+      },
+      "surfaceMetrics": {
+        "canvas": {
+          "hueDegrees": 231.4,
+          "lightness": 0.049,
+          "saturation": 0.28
+        },
+        "candidate": {
+          "hueDegrees": 231.4,
+          "lightness": 0.114,
+          "saturation": 0.241
+        },
+        "fill": {
+          "hueDegrees": 232.0,
+          "lightness": 0.139,
+          "saturation": 0.211
+        }
+      },
+      "usage": {
+        "prompt_tokens": 532,
+        "total_tokens": 664,
+        "completion_tokens": 132,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 532
+        }
+      },
+      "reasoningPresent": false,
+      "passed": true,
+      "elapsedMs": 1812
+    },
+    {
+      "case": "neon",
+      "variant": "revised",
+      "httpStatus": 200,
+      "stage": "color-fields",
+      "finishReason": "stop",
+      "paletteFields": [
+        "name",
+        "dark",
+        "colors"
+      ],
+      "colorFields": [
+        "canvas",
+        "candidate",
+        "fill",
+        "label",
+        "muted",
+        "accent",
+        "accent2",
+        "border",
+        "candidate_label"
+      ],
+      "errorType": "AssertionError",
+      "passed": false,
+      "elapsedMs": 36578
+    },
+    {
+      "case": "watermelon",
+      "variant": "baseline",
+      "httpStatus": 200,
+      "stage": "hex",
+      "finishReason": "stop",
+      "paletteFields": [
+        "name",
+        "dark",
+        "colors"
+      ],
+      "colorFields": [
+        "canvas",
+        "candidate",
+        "fill",
+        "label",
+        "muted",
+        "accent",
+        "accent2",
+        "border"
+      ],
+      "palette": {
+        "name": "夏日西瓜",
+        "dark": false,
+        "colors": {
+          "canvas": "#FFF5F5",
+          "candidate": "#FFE4E1",
+          "fill": "#FFFFFF",
+          "label": "#D32F2F",
+          "muted": "#B0BEC5",
+          "accent": "#FF6B6B",
+          "accent2": "#FFAB91",
+          "border": "#FFCDD2"
+        }
+      },
+      "surfaceMetrics": {
+        "canvas": {
+          "hueDegrees": 0.0,
+          "lightness": 0.98,
+          "saturation": 1.0
+        },
+        "candidate": {
+          "hueDegrees": 6.0,
+          "lightness": 0.941,
+          "saturation": 1.0
+        },
+        "fill": {
+          "hueDegrees": 0.0,
+          "lightness": 1.0,
+          "saturation": 0.0
+        }
+      },
+      "usage": {
+        "prompt_tokens": 529,
+        "total_tokens": 646,
+        "completion_tokens": 117,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 529
+        }
+      },
+      "reasoningPresent": false,
+      "passed": true,
+      "elapsedMs": 1688
+    },
+    {
+      "case": "watermelon",
+      "variant": "revised",
+      "httpStatus": 200,
+      "stage": "hex",
+      "finishReason": "stop",
+      "paletteFields": [
+        "name",
+        "dark",
+        "colors"
+      ],
+      "colorFields": [
+        "canvas",
+        "candidate",
+        "label",
+        "muted",
+        "accent",
+        "accent2",
+        "fill",
+        "border"
+      ],
+      "palette": {
+        "name": "夏日西瓜",
+        "dark": false,
+        "colors": {
+          "canvas": "#FFF0E8",
+          "candidate": "#FFB3C6",
+          "label": "#2D1B1F",
+          "muted": "#664449",
+          "accent": "#FF5C72",
+          "accent2": "#4CAF50",
+          "fill": "#FFFFFF",
+          "border": "#FFD1DC"
+        }
+      },
+      "surfaceMetrics": {
+        "canvas": {
+          "hueDegrees": 20.9,
+          "lightness": 0.955,
+          "saturation": 1.0
+        },
+        "candidate": {
+          "hueDegrees": 345.0,
+          "lightness": 0.851,
+          "saturation": 1.0
+        },
+        "fill": {
+          "hueDegrees": 0.0,
+          "lightness": 1.0,
+          "saturation": 0.0
+        }
+      },
+      "usage": {
+        "prompt_tokens": 856,
+        "total_tokens": 4716,
+        "completion_tokens": 3860,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 856
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 3750,
+          "text_tokens": 3860
+        }
+      },
+      "reasoningPresent": true,
+      "passed": true,
+      "elapsedMs": 45031
+    },
+    {
+      "case": "forest",
+      "variant": "baseline",
+      "httpStatus": 200,
+      "stage": "hex",
+      "finishReason": "stop",
+      "paletteFields": [
+        "name",
+        "dark",
+        "colors"
+      ],
+      "colorFields": [
+        "canvas",
+        "candidate",
+        "label",
+        "muted",
+        "accent",
+        "accent2",
+        "fill",
+        "border"
+      ],
+      "palette": {
+        "name": "雨林萤光",
+        "dark": true,
+        "colors": {
+          "canvas": "#051408",
+          "candidate": "#0d2611",
+          "label": "#eaffd1",
+          "muted": "#8fbf9a",
+          "accent": "#39ff14",
+          "accent2": "#00e5ff",
+          "fill": "#122e18",
+          "border": "#1e4d2b"
+        }
+      },
+      "surfaceMetrics": {
+        "canvas": {
+          "hueDegrees": 132.0,
+          "lightness": 0.049,
+          "saturation": 0.6
+        },
+        "candidate": {
+          "hueDegrees": 129.6,
+          "lightness": 0.1,
+          "saturation": 0.49
+        },
+        "fill": {
+          "hueDegrees": 132.9,
+          "lightness": 0.125,
+          "saturation": 0.438
+        }
+      },
+      "usage": {
+        "prompt_tokens": 531,
+        "total_tokens": 647,
+        "completion_tokens": 116,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 531
+        }
+      },
+      "reasoningPresent": false,
+      "passed": true,
+      "elapsedMs": 1906
+    },
+    {
+      "case": "forest",
+      "variant": "revised",
+      "httpStatus": 200,
+      "stage": "hex",
+      "finishReason": "stop",
+      "paletteFields": [
+        "name",
+        "dark",
+        "colors"
+      ],
+      "colorFields": [
+        "canvas",
+        "candidate",
+        "fill",
+        "label",
+        "muted",
+        "accent",
+        "accent2",
+        "border"
+      ],
+      "palette": {
+        "name": "雨林萤绿",
+        "dark": true,
+        "colors": {
+          "canvas": "#061c15",
+          "candidate": "#0f2e24",
+          "fill": "#183b2f",
+          "label": "#e6f7f1",
+          "muted": "#8bbfa9",
+          "accent": "#00ff9d",
+          "accent2": "#3aefb0",
+          "border": "#0d3328"
+        }
+      },
+      "surfaceMetrics": {
+        "canvas": {
+          "hueDegrees": 160.9,
+          "lightness": 0.067,
+          "saturation": 0.647
+        },
+        "candidate": {
+          "hueDegrees": 160.6,
+          "lightness": 0.12,
+          "saturation": 0.508
+        },
+        "fill": {
+          "hueDegrees": 159.4,
+          "lightness": 0.163,
+          "saturation": 0.422
+        }
+      },
+      "usage": {
+        "prompt_tokens": 858,
+        "total_tokens": 5185,
+        "completion_tokens": 4327,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 858
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 4193,
+          "text_tokens": 4327
+        }
+      },
+      "reasoningPresent": true,
+      "passed": true,
+      "elapsedMs": 51235
+    }
+  ]
+}
