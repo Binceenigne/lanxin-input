@@ -67,7 +67,7 @@ watch(()=>checkpoint.value?.runId,()=>{showResults.value=false;resultLimit.value
       <p v-if="review?.message" class="review-message" :role="status==='failed'?'alert':'status'">{{ review.message }}</p><p v-else-if="checkpoint?.error" class="settings-error" role="alert">{{ checkpoint.error }}</p>
       <progress v-if="running&&totalScenes" :value="completedScenes" :max="totalScenes" :aria-label="`已完成 ${progress}% 场景`"/>
       <p class="review-foreground">{{ running?'请留在本页。离开应用会暂停联网，并保留已经完成的阶段，返回后手动继续。':'这是前台整理任务。点开始后，当前周期待整理词语、次数与已保存场景线索将发送至已配置并授权的模型服务；请留在本页等待完成。' }}</p>
-      <p class="review-note">按当前模型实际支持的最高思考档位先分析场景，再最多并发 2–3 个场景。完成后经本机校验批量加入个人词库；读音不由 AI 编造。</p>
+      <p class="review-note">按当前模型实际支持的最高思考档位先分析场景，再最多并发 2 个场景。完成后经本机校验批量加入个人词库；读音不由 AI 编造。</p>
       <div v-if="running" class="review-job-actions"><button class="button secondary" type="button" :disabled="!native" @click="action('pauseVocabularyExpansion')">暂停并保存进度</button><button class="button secondary" type="button" :disabled="!native" @click="action('cancelVocabularyExpansion')">结束本次</button></div>
       <div v-else-if="resumable" class="review-job-actions"><button class="button primary" type="button" :disabled="!native" @click="action('resumeVocabularyExpansion')">继续已保存的整理</button><button class="button secondary" type="button" :disabled="!native" @click="action('cancelVocabularyExpansion')">结束本次</button></div>
       <div v-else class="review-job-actions"><button class="button primary" type="button" :disabled="locked||!pendingCount||!!review?.storageError" @click="start">{{ status==='complete'?'整理本期新增量':'开始场景拓词' }}</button><button v-if="review?.due" class="button secondary" type="button" :disabled="locked" @click="action('snoozeVocabularyReview')">明天再提醒</button></div>

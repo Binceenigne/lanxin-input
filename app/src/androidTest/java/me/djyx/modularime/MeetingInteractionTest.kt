@@ -835,7 +835,10 @@ class MeetingInteractionTest {
         waitFor("Personal English code was not offered"){f.frame.raw=="qzx"&&f.frame.candidates.any {it.text=="quartzite"&&it.comment=="个人词库"}}
         main {
             assertEquals("qzx",f.editor.text.toString());assertEquals(7,PersonalLexicon(f.prefs).items().single().frequency)
-            f.choose("quartzite");assertEquals("quartzite",f.editor.text.toString());assertEquals(8,PersonalLexicon(f.prefs).items().single().frequency)
+            f.choose("quartzite");assertEquals("quartzite",f.editor.text.toString())
+        }
+        waitFor("Confirmed English word frequency was not persisted on the learning worker"){PersonalLexicon(f.prefs).items().single().frequency==8}
+        main {
             f.clearHost();f.prefs.put("private",true);"qzx".forEach {f.action(it.toString())}
             assertTrue(f.frame.candidates.none {it.comment=="个人词库"});assertEquals("qzx",f.editor.text.toString());assertEquals(8,PersonalLexicon(f.prefs).items().single().frequency)
             f.clearHost();f.prefs.put("private",false);f.editorOptions=EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;"qzx".forEach {f.action(it.toString())}
@@ -852,6 +855,7 @@ class MeetingInteractionTest {
         waitFor("Explicit Chinese code candidate did not join real Rime results"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0&&field<EngineFrame?>(f.service,"hardwareFrame")?.candidates?.any {it.text=="会议专词"&&it.comment=="个人词库"}==true&&!field<Boolean>(f.service,"hardwareLoading")}
         main {assertEquals(f.frame.preedit,f.editor.text.toString());assertEquals(23,PersonalLexicon(f.prefs).items().single().frequency);f.choose("会议专词")}
         waitFor("Chinese code candidate was not committed"){f.editor.text.toString()=="会议专词"&&f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
+        waitFor("Confirmed Chinese word frequency was not persisted on the learning worker"){PersonalLexicon(f.prefs).items().single().frequency==24}
         main {assertEquals(24,PersonalLexicon(f.prefs).items().single().frequency);assertSame(f.ordinary,f.service.currentInputConnection)}
     }
     @Test fun aRejectedHostCommitDoesNotIncreaseTheExplicitWordFrequency()=fixture {f->
