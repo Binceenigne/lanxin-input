@@ -85,7 +85,8 @@ class DeviceDemoAllReplayTest {
     @Test fun allNativeAndAppDemosCompleteFromDirectoryWithoutChangingUserSettings(){
         assumeTrue("Enable with -e deviceDemoAll true",InstrumentationRegistry.getArguments().getString("deviceDemoAll")=="true")
         val feature=InstrumentationRegistry.getArguments().getString("deviceDemoFeature")?:"all"
-        require(feature in me.djyx.modularime.core.NativeDemoScope.features)
+        val appOnly=feature in setOf("domain_keywords","theme_generate")
+        require(appOnly||feature in me.djyx.modularime.core.NativeDemoScope.features)
         val context=instrumentation.targetContext
         assertTrue("Select the real IME first",Settings.Secure.getString(context.contentResolver,Settings.Secure.DEFAULT_INPUT_METHOD)?.startsWith("${context.packageName}/")==true)
         assertFalse(ResourcePreparation.running)
@@ -101,18 +102,38 @@ class DeviceDemoAllReplayTest {
             val active=ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));scenario=active
             active.onActivity{it.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)}
             waitFor("real settings assets"){var ready=false;active.onActivity{ready=descendants(it.window.decorView).filterIsInstance<WebView>().singleOrNull()?.url?.substringBefore('#')=="https://appassets.androidplatform.net/assets/settings/index.html"};ready}
-            click(active,".bottom-nav>button:nth-child(3)")
+            waitFor("native startup and Vue home settle"){boolean(active,"!!document.querySelector('.home-dashboard')")}
+            evaluate(active,"location.hash='#/settings/root'")
             waitFor("settings directory"){boolean(active,"!!document.querySelector('[data-settings-page=root]')")}
             assertEquals("true",evaluate(active,"(()=>{const entry=[...document.querySelectorAll('button.setting-row')].find(x=>x.querySelector('.row-label')?.textContent.trim()==='功能演示');if(!entry)return false;entry.click();return true})()"))
             click(active,"[data-demo-entry=$feature]")
+            if(appOnly&&InstrumentationRegistry.getArguments().getString("appDemoKeyboard")=="true"){
+                evaluate(active,"window.Jiayu.postMessage(JSON.stringify({action:'appearancePreview',enabled:true}))")
+                waitFor("native keyboard compresses App preset window"){boolean(active,"!!document.querySelector('.app-root.is-ime-visible')")}
+            }
             // Sample after an actual browser animation frame rather than racing two
             // asynchronous native snapshots across a step boundary.
             evaluate(active,"(()=>{const visible=$visibleCaption;window.__demoPainted={};function tick(){for(const c of document.querySelectorAll('[data-demo-caption]')){if(c.dataset.demoPhase==='observe'&&visible(c)){const k=c.dataset.demoKind,n=c.dataset.demoStep;if(k&&Number(n)>0)(window.__demoPainted[k]??={})[n]=true}}requestAnimationFrame(tick)}requestAnimationFrame(tick);return true})()")
             click(active,"dialog[open] [data-demo-play]")
+            if(appOnly){
+                val expected=if(feature=="domain_keywords")4 else 8
+                val samples=JSONObject()
+                waitFor("App preset $feature finishes",60_000){
+                    val raw=evaluate(active,"JSON.stringify((()=>{const c=[...document.querySelectorAll('[data-demo-caption]')].at(-1);return {index:c?.dataset.demoStep??'',caption:c?.textContent??'',ancestors:c?[c,...(function*(p){while(p){yield p;p=p.parentElement}})(c.parentElement)].map(p=>({tag:p.tagName,cls:p.className,scroll:p.scrollTop,overflow:getComputedStyle(p).overflowY,top:p.getBoundingClientRect().top,bottom:p.getBoundingClientRect().bottom})):[]}})())")
+                    val sample=JSONObject(org.json.JSONTokener(raw).nextValue() as String)
+                    if(sample.optString("index").isNotBlank())samples.put(sample.getString("index"),sample)
+                    boolean(active,"document.querySelector('dialog[open] [data-demo-play]')?.textContent.trim()==='再看一遍'")
+                }
+                File(directory,"app-$feature.json").writeText(samples.toString(2))
+                assertEquals("App caption visibility: $samples",(1..expected).toSet(),paintedSteps(active,feature))
+                evidence.put("complete",true).put("app",feature).put("explainedSteps",expected)
+                return
+            }
             waitFor("native aggregate starts"){val tour=nativeTour(active);tour.optString("feature")==feature&&tour.optBoolean("active")}
             val explained=mutableSetOf<Int>();val nativeCaptions=mutableSetOf<Int>();var animatedProgress=false
             waitFor("every native aggregate step completes",480_000){
                 val tour=nativeTour(active)
+                val snapshots=mutableListOf<File>()
                 if(tour.optBoolean("active")&&tour.optString("stepPhase")=="observe"){
                     assertEquals(1800L,tour.optLong("stepDurationMs"))
                     val message=JSONObject.quote(tour.optString("stepMessage"))
@@ -122,6 +143,7 @@ class DeviceDemoAllReplayTest {
                         val bounds=android.graphics.Rect()
                         if(caption!=null&&caption.width>0&&caption.getGlobalVisibleRect(bounds)&&bounds.height()>=caption.height){
                             visible=true;nativeCaptions.add(caption.stepNumber-1)
+                            val image=File(directory,"native-caption-$feature.png");if(!image.exists())snapshots.add(image)
                             if(descendants(caption).filterIsInstance<android.widget.ProgressBar>().any {p->!p.isIndeterminate&&p.progress in 1..999})animatedProgress=true
                         }
                     }
@@ -137,7 +159,6 @@ class DeviceDemoAllReplayTest {
                         if(p in 1..99)animatedProgress=true
                     }
                 }
-                val snapshots=mutableListOf<File>()
                 active.onActivity {
                     val roots=WindowInspector.getGlobalWindowViews()
                     for((tag,name) in listOf("assistant_prompt_bar" to "guided-prompt.png","ai_option_natural" to "guided-scenes.png","ai_tab_reply" to "guided-tabs.png")){

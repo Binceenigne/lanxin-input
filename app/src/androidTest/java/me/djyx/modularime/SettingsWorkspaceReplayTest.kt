@@ -375,7 +375,11 @@ class SettingsWorkspaceReplayTest {
                     if(page=="write"){
                         assertTrue(boolean(active,"!!document.querySelector('#pref-aiWriteThinking')&&document.querySelectorAll('[aria-labelledby=pref-aiWriteOutput-label] button').length===2"))
                         click(active,"[data-demo-play]")
-                        waitFor("inline writing guide explains its real native step"){boolean(active,"(()=>{const c=document.querySelector('[data-demo-caption]');return !!c&&c.getBoundingClientRect().top>=document.querySelector('.setup-stage').getBoundingClientRect().top&&c.getBoundingClientRect().bottom<=document.querySelector('.setup-stage').getBoundingClientRect().bottom})()")}
+                        waitFor("inline writing guide explains its real native step"){
+                            var nativeStarted=false
+                            active.onActivity {activity->nativeStarted=MainActivity::class.java.getDeclaredField("tourCount").apply {isAccessible=true}.getInt(activity)>0&&ViewCompat.getRootWindowInsets(activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime())==true}
+                            nativeStarted&&boolean(active,"(()=>{const c=document.querySelector('[data-demo-caption]');return c?.dataset.demoPhase==='observe'&&c.getBoundingClientRect().top>=document.querySelector('.setup-stage').getBoundingClientRect().top&&c.getBoundingClientRect().bottom<=document.querySelector('.setup-stage').getBoundingClientRect().bottom})()")
+                        }
                         screenshot(active,"writing-guidance-inline")
                         click(active,"[data-demo-play]")
                         waitFor("inline stop clears explanation"){boolean(active,"!document.querySelector('[data-demo-caption]')")}

@@ -149,7 +149,7 @@ class NativeFeatureDemo(
             cleaning=true
             try {runCatching {writer.discardGhost()}.getOrDefault(false)}finally {cleaning=false}
         }else true
-        active=false
+        active=false;caption.visibility=View.GONE
         held?.let {dispatch(it,MotionEvent.ACTION_CANCEL,it.width/2f,it.height/2f)};held=null
         voice?.let(keyboard.overlay::remove);voice=null
         pointer.show=false;keyboard.completionPreview("");keyboard.clearAi();keyboard.setGhostAvailable(false)

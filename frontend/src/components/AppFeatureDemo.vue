@@ -17,6 +17,17 @@ const count=computed(()=>appDemoSteps[props.kind].length),reduced=computed(()=>!
 let revision=0,animation:Animation|undefined
 function publish(){emit('progress',{active:running.value,completed:completed.value,index:index.value,count:count.value,status:status.value})}
 function reset(){source.value=false;suggestion.value=false;keywords.value='';intention.value='';palette.value=false;refine.value=false;accent.value=themeExample.colors.accent;name.value='';applied.value=false;index.value=0;completed.value=false}
+function reveal(target:HTMLElement){
+ // scrollIntoView also scrolls the dialog itself, hiding its fixed explanation.
+ // Reveal controls inside the work area without moving the window or header.
+ const boundary=target.closest('dialog')??root.value?.closest('.setup-stage')
+ for(let parent=target.parentElement;parent&&parent!==boundary;parent=parent.parentElement){
+  if(!/auto|scroll/.test(getComputedStyle(parent).overflowY))continue
+  const box=parent.getBoundingClientRect(),at=target.getBoundingClientRect()
+  if(at.bottom>box.bottom-8)parent.scrollTop+=at.bottom-box.bottom+8
+  else if(at.top<box.top+8)parent.scrollTop-=box.top-at.top+8
+ }
+}
 function stop(){revision++;animation?.cancel();animation=undefined;pointerHost.value=null;captionDialog.value=null;if(running.value){running.value=false;status.value='已停止本地预设演示';publish()}}
 async function play(){
  stop();reset();const current=++revision;running.value=true;status.value='开始本地预设教学';publish();await nextTick()
@@ -30,7 +41,7 @@ async function play(){
    if(current!==revision)return false
   }
   if(!target){running.value=false;status.value='预设控件未就绪，未继续播放';publish();return false}
-  index.value=at+1;status.value=step.status;startedAt.value=Date.now();durationMs.value=1800;phase.value='action';publish();target.scrollIntoView({block:'nearest',behavior:'instant'})
+  index.value=at+1;status.value=step.status;startedAt.value=Date.now();durationMs.value=1800;phase.value='action';publish();reveal(target)
   const host=target.closest<HTMLElement>('dialog')??root.value!
   captionDialog.value=host.closest('dialog')
   const bounds=target.getBoundingClientRect(),hostBounds=host.getBoundingClientRect()
