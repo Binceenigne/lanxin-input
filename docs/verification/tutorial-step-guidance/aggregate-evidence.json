@@ -1,0 +1,24 @@
+{
+  "complete": true,
+  "remoteRequests": 0,
+  "native": {
+    "active": false,
+    "feature": "all",
+    "completed": true,
+    "status": "预设演示 · 不联网 · 演示完成，可重新播放或继续设置",
+    "stepIndex": 114,
+    "stepCount": 114,
+    "stepMessage": "",
+    "stepPhase": "",
+    "stepStartedAt": 0,
+    "stepDurationMs": 0
+  },
+  "missingNativeSteps": [],
+  "explainedNativeSteps": 114,
+  "nativeCaptionFallbackSteps": 0,
+  "durationBarAdvanced": true,
+  "explainedAppSteps": 12,
+  "replayAndStop": true,
+  "appPresetsComplete": true,
+  "preferencesUnchanged": true
+}
