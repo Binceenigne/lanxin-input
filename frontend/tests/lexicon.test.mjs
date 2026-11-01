@@ -10,13 +10,15 @@ test('word drafts normalize codes without changing the saved source or edited id
 })
 test('native word boundaries preserve Unicode while rejecting controls and invalid weights',()=>{
   assert.equal(Array.from(checkedPersonalWord(entry({word:'😊'.repeat(100)}),[]).word).length,100)
-  for(const value of [entry({word:'😊'.repeat(101)}),entry({word:'line\nbreak'}),entry({code:'拼音'}),entry({code:''}),entry({frequency:0}),entry({frequency:1.5}),entry({frequency:10000})])assert.throws(()=>checkedPersonalWord(value,[]))
+  assert.equal(checkedPersonalWord(entry({word:'line\nbreak',code:''}),[]).code,'')
+  assert.equal(Array.from(checkedPersonalWord(entry({word:'词'.repeat(10000)}),[]).word).length,10000)
+  for(const value of [entry({word:'词'.repeat(10001)}),entry({word:'bad\u0000word'}),entry({word:'bad\ud800word'}),entry({code:'拼音'}),entry({frequency:0}),entry({frequency:1.5}),entry({frequency:10000})])assert.throws(()=>checkedPersonalWord(value,[]))
 })
 test('duplicate detection and capacity allow editing at the limit but reject accidental copies',()=>{
   const saved=entry({id:'saved'})
   assert.throws(()=>checkedPersonalWord(entry({word:'蓝心',code:'LANXIN'}),[saved]))
   assert.equal(checkedPersonalWord({...saved,frequency:9},[saved]).frequency,9)
-  const full=Array.from({length:300},(_,i)=>entry({id:`word_${i}`,word:`词${i}`,code:`word${i}`}))
+  const full=Array.from({length:50000},(_,i)=>entry({id:`word_${i}`,word:`词${i}`,code:`word${i}`}))
   assert.throws(()=>checkedPersonalWord(entry(),full))
   assert.equal(checkedPersonalWord({...full[0],frequency:8},full).frequency,8)
 })

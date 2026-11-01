@@ -17,8 +17,9 @@ class AiPromptsTest {
     @Test fun themePromptDescribesAllActualSurfacesAndTheirNeighbors(){
         val text=ThemeDesignPrompt.system
         for(key in listOf("canvas","candidate","label","muted","accent","accent2","fill","border"))assertTrue(text.contains("$key："))
-        for(role in listOf("四排","上方","底栏","Jelly","Material","Glass","4.5:1"))assertTrue(text.contains(role))
+        for(role in listOf("四排","上方","底栏","Jelly","Material","Glass"))assertTrue(text.contains(role))
         assertTrue(text.contains("2到4字"));assertTrue(text.contains("八个字段"))
+        for(restriction in listOf("4.5:1","HSL","弱一级","高饱和","至少两处","非抢眼"))assertFalse(restriction,text.contains(restriction))
     }
     private fun prompt(task: AiPrompts.Task, maxChars: Int = 100) = AiPrompts.system(task, "zh", maxChars)
 

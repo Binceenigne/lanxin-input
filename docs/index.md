@@ -1,5 +1,9 @@
 # 组件与页面索引
 
+`VocabularyWorkspace`把分页、连续加词、外部来源管理和周期分析接到生产Vue桥，文件/词典读取均在worker；`VocabularyManager`用个人/外部/整理三个页签统一管理。`SelectedPhrase.Step.spelling`保留同一已确认组合的原始拼写用于自造词入库；`VocabularyReminder`在原透明区显示到期入口。`AppearancePreferences.keyGapDp`与`KeyView.surfaceBounds`统一分轴键面和Glass遮罩，配色卡同时完整展示两强调色。见[总体验收](verification/vocabulary-studio.md)、[词库与备份边界](verification/vocabulary-backend.md)、[周期拓词流水线](verification/vocabulary-review-pipeline.md)。
+
+个人词库后端由 `data/PersonalLexicon` 保持五字段词条与单独来源元数据，兼容旧偏好、原子加密快照、50000条容量、离线可靠读音生成、待补编码、常用语统一分页及宿主确认构词入口。`data/ExternalLexiconStore` 按独立来源保存、预览和删除外部Rime/TSV词库，不写入Rime用户库；`core/HanReadingTable`、`LocalLexiconIndex`、`ExternalLexiconParser` 提供有证据的读音消歧、无逐键全库扫描的索引及有界整批解析。见[后端API、迁移和实际定向验证](verification/vocabulary-backend.md)。
+
 输入补全、拼写建议与智能联想的独立深度偏好由`AiPreferences.passiveThinkingDefaults`管理，设置/备份共用校验；`ReasoningPolicy.passiveThinking`默认关闭或选最低真实档位。`themeThinking`专门优先中等、其次高，避免普通档位归一化升至超高。配色提示词暂未再改，见[旧版与当前完整原文](verification/reasoning-defaults-prompts.md)。
 
 `ReasoningPolicy.requestLimit`区分功能正文预算、推理余量、已确认模型容量与固定小探测；写作/主题/长流使用更宽但有限的预算。语音快捷写作由`VoicePanel`呈现等待与实时写入；`SpeechExpressionPolish`验证模型仅按句添加表情，`CommitController.replaceTailContextual`核对原尾段后采用。`TouchpadJoystick`使用可调倍率及完整偏移渐进曲线。`ConnectionTestStatus`展示分组检测状态，`PolishSceneWizard`在两步完整确认后新增情景。见[本轮实现与验证进度](verification/voice-writing-controls.md)。

@@ -133,6 +133,10 @@ class MainActivity:ComponentActivity() {
     private var dictionaryBusy=false
     private var lastOperation=JSONObject()
     private val personalLexicon by lazy {PersonalLexicon(prefs)}
+    private var vocabulary:VocabularyWorkspace?=null
+    private fun vocabulary():VocabularyWorkspace=vocabulary?:VocabularyWorkspace(this,prefs,secrets,::keywordReviewAllowed,
+        {if(!destroyed){if(vocabulary?.busy==true)window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);publish()}},
+        ::notifyUser,{value->lastOperation=value;publish()}).also {vocabulary=it}
     private var keywordReviewBusy=false
     private var keywordReviewStatus=""
     private var keywordSuggestion=""
@@ -164,6 +168,7 @@ class MainActivity:ComponentActivity() {
         if(key==null||key in setOf("apiBase","cloudSpeechBinding","cloudSpeechModel","speechBackend"))restoreCompatibleSpeechBackend()
         if(key==null || key in setOf("aiConsent","aiKeywordReview","private","learning","aiApps","excludedApps","apiBase","model","aiReasoningFormat","phrasesRevision","resetLearning","aiKeywords"))cancelKeywordReview()
         if(key==null || key in setOf("aiConsent","private","aiApps","excludedApps","apiBase","model","aiReasoningFormat"))cancelThemeGeneration()
+        if(key==null || key in setOf("aiConsent","private","learning","aiApps","excludedApps","apiBase","model","aiReasoningFormat"))vocabulary?.settingsChanged()
         // IME geometry, clipboard suppression and aggregate runtime counters are not settings state.
         if(key==null || key in flags || key in ranges || key in texts || key.startsWith("color.") ||
             key in setOf("onboardingVersion","settingsRequiredInk","phrasesRevision","personalWords","aiKeywordReviewAt","settingsAppearancePreview","aiCompletionMode","speechBackend","cloudSpeechModel","cloudSpeechBinding"))publish()
@@ -177,10 +182,11 @@ class MainActivity:ComponentActivity() {
     private val bundleImport=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->bundlePickerPending=false;if(uri!=null)transferBundle(uri,false)else {bundleBusy=false;publish()}}
     private val wordsExport=registerForActivityResult(ActivityResultContracts.CreateDocument("text/tab-separated-values")){uri->if(uri!=null)transferWords(uri,true)else {dictionaryBusy=false;publish()}}
     private val wordsImport=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)transferWords(uri,false)else {dictionaryBusy=false;publish()}}
-    private val flags=mapOf("animations" to true,"clipboardHistory" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"private" to false,"learning" to true,"backgroundEnabled" to true,"backgroundPaletteEnabled" to false,"downloadWifi" to true,"swipeDeletePreedit" to true,"doubleSwipeDeleteAll" to false,"spaceTouchpad" to true,"spaceDoubleSwipeSelect" to true,"spaceHoldVoice" to true,"globalHandwriting" to true,"speechLively" to false,"editTouchpad" to false,"touchpadEdgeRepeat" to false)
-    private val ranges=mapOf("touchpadJoystickSpeed" to Triple(50,200,100),"rowHeight" to Triple(40,76,62),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"bottomMargin" to Triple(0,64,16),"bottomIconSize" to Triple(18,38,28),"bottomHeight" to Triple(42,96,54),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiInlineDelay" to Triple(200,2000,500),"aiSpellDelay" to Triple(200,3000,1000),"aiWriteVariants" to Triple(1,3,1),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3),"splitGap" to Triple(0,40,18),"oneHandWidth" to Triple(55,90,75),"keyWidthPercent" to Triple(50,200,100),"keyHeightPercent" to Triple(50,200,100),"fontScale" to Triple(75,125,100),"imageScale" to Triple(100,200,100),"imageOffsetX" to Triple(0,100,50),"imageOffsetY" to Triple(0,100,50),"floatWidth" to Triple(45,90,70),"floatHeight" to Triple(65,125,100),"floatX" to Triple(0,100,50),"floatY" to Triple(0,100,0)) + HardwareCandidates.ranges
+    private val externalWordsImport=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)vocabulary().importUri(uri)}
+    private val flags=mapOf("animations" to true,"clipboardHistory" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"vocabularyReviewReminder" to true,"private" to false,"learning" to true,"backgroundEnabled" to true,"backgroundPaletteEnabled" to false,"downloadWifi" to true,"swipeDeletePreedit" to true,"doubleSwipeDeleteAll" to false,"spaceTouchpad" to true,"spaceDoubleSwipeSelect" to true,"spaceHoldVoice" to true,"globalHandwriting" to true,"speechLively" to false,"editTouchpad" to false,"touchpadEdgeRepeat" to false)
+    private val ranges=mapOf("touchpadJoystickSpeed" to Triple(50,200,100),"rowHeight" to Triple(40,76,62),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"bottomMargin" to Triple(0,64,16),"bottomIconSize" to Triple(18,38,28),"bottomHeight" to Triple(42,96,54),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiInlineDelay" to Triple(200,2000,500),"aiSpellDelay" to Triple(200,3000,1000),"aiWriteVariants" to Triple(1,3,1),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3),"splitGap" to Triple(0,40,18),"oneHandWidth" to Triple(55,90,75),"keyWidthPercent" to Triple(50,200,100),"keyHeightPercent" to Triple(50,200,100),"fontScale" to Triple(75,125,100),"imageScale" to Triple(100,200,100),"imageOffsetX" to Triple(0,100,50),"imageOffsetY" to Triple(0,100,50),"floatWidth" to Triple(45,90,70),"floatHeight" to Triple(65,125,100),"floatX" to Triple(0,100,50),"floatY" to Triple(0,100,0)) + HardwareCandidates.ranges + AppearancePreferences.keyGapRanges
     private val choices=mapOf("speechExpressionEngine" to listOf("llm","bailian"),"speechExpressionStyle" to listOf("emoji","kaomoji"),"touchpadMode" to listOf("follow","joystick"),"touchpadLocation" to listOf("space","bottom"),"aiPreviewMode" to listOf("visual","composing"),"appTheme" to listOf("system","light","dark"),"colorMode" to listOf("custom","system","light","dark"),"keyStyle" to listOf("bare","outline","filled"),"bottomMode" to listOf("accessory","system"),"vibrationPolicy" to listOf("follow_dnd","always"),"mode" to InputMode.values().map {it.name},"aiThinking" to AssistantPreferences.thinking,"texture" to listOf("jelly","material","glass","lan"),"layout" to listOf("full","split","one-handed","floating"),"oneHandSide" to listOf("left","right"),"soundPreset" to Feedback.presets.keys.toList()) + HardwareCandidates.choices + AssistantPreferences.choices + AiPreferences.passiveThinkingChoices
-    private val texts=mapOf("speechExpressionEngine" to "llm","speechExpressionStyle" to "emoji","touchpadMode" to "follow","touchpadLocation" to "space","aiPreviewMode" to "composing","appTheme" to "system","colorMode" to "custom","theme" to "porcelain","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","apiBase" to "","fimBaseUrl" to "","aiReasoningFormat" to AiPreferences.DEFAULT_REASONING_FORMAT,"model" to "","aiApps" to "","aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "","themeLight" to "porcelain","themeDark" to "ink","texture" to "jelly","customThemes" to "[]","layout" to "full","oneHandSide" to "right","soundPreset" to "system","backgroundTextColor" to "auto","backgroundBarColor" to "auto","backgroundAverage" to "#EFF1F5","backgroundBottomAverage" to "#EFF1F5") + HardwareCandidates.strings + AssistantPreferences.texts + AiPreferences.passiveThinkingDefaults
+    private val texts=mapOf("speechExpressionEngine" to "llm","speechExpressionStyle" to "emoji","touchpadMode" to "follow","touchpadLocation" to "space","aiPreviewMode" to "composing","appTheme" to "system","colorMode" to "custom","theme" to "porcelain","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","apiBase" to "","fimBaseUrl" to "","aiReasoningFormat" to AiPreferences.DEFAULT_REASONING_FORMAT,"model" to "","aiApps" to BuildConfig.APPLICATION_ID,"aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "","themeLight" to "porcelain","themeDark" to "ink","texture" to "jelly","customThemes" to "[]","layout" to "full","oneHandSide" to "right","soundPreset" to "system","backgroundTextColor" to "auto","backgroundBarColor" to "auto","backgroundAverage" to "#EFF1F5","backgroundBottomAverage" to "#EFF1F5") + HardwareCandidates.strings + AssistantPreferences.texts + AiPreferences.passiveThinkingDefaults
 
     override fun onCreate(state:Bundle?) {
         setTheme(R.style.SettingsTheme)
@@ -216,6 +222,7 @@ class MainActivity:ComponentActivity() {
         loadApps()
         updateAppearance()
         loadBackgroundPreview()
+        vocabulary()
     }
     override fun onNewIntent(intent:Intent){
         super.onNewIntent(intent);setIntent(intent);navigationVersion++
@@ -225,10 +232,10 @@ class MainActivity:ComponentActivity() {
         publish()
     }
     override fun onSaveInstanceState(outState:Bundle){outState.putStringArrayList("bundleSelection",ArrayList(bundleSelection));outState.putBoolean("bundlePickerPending",bundlePickerPending);super.onSaveInstanceState(outState)}
-    override fun onResume(){super.onResume();AccessibilityCaptureService.initialize(this);publicationResumed=true;if(::container.isInitialized){container.resume();publish();ResourcePreparation.refresh(this);ResourcePreparation.checkInk();if(previewRequested&&(previewPinned||hardwarePreview))activateAppearancePreview(true)}}
+    override fun onResume(){super.onResume();AccessibilityCaptureService.initialize(this);publicationResumed=true;vocabulary?.onResume();if(::container.isInitialized){container.resume();publish();ResourcePreparation.refresh(this);ResourcePreparation.checkInk();if(previewRequested&&(previewPinned||hardwarePreview))activateAppearancePreview(true)}}
     override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus&&::prefs.isInitialized&&::container.isInitialized){publish();if(previewRequested&&(previewPinned||hardwarePreview)&&!previewSuspended&&(previewShowPending||container.imeVisible))showPreviewKeyboard(force=previewShowPending,resetPreview=previewShowPending)}}
-    override fun onPause(){stopNativeTour();publicationResumed=false;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;cancelApiTest();cancelCloudSpeechTest();cancelKeywordReview();cancelThemeGeneration();activateAppearancePreview(false,false);if(::container.isInitialized)container.pause();super.onPause()}
-    override fun onDestroy(){runCatching {unregisterReceiver(captureReceiver)};stopNativeTour();runCatching {unregisterReceiver(tourReceiver)};destroyed=true;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;ResourcePreparation.remove(resourceListener);if(inputMethodReceiverRegistered)unregisterReceiver(inputMethodReceiver);if(::prefs.isInitialized){prefs.put("settingsAppearancePreview",false);prefs.put("settingsAppearancePinned",false);prefs.put("settingsHardwarePreview",false);prefs.put("settingsThemePreview","");prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener)};if(::container.isInitialized)container.destroy();testClient.close();cloudSpeechProbe.close();keywordClient.close();themeClient.close();feedback?.close();io.shutdown();super.onDestroy()}
+    override fun onPause(){vocabulary?.onPause();window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);stopNativeTour();publicationResumed=false;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;cancelApiTest();cancelCloudSpeechTest();cancelKeywordReview();cancelThemeGeneration();activateAppearancePreview(false,false);if(::container.isInitialized)container.pause();super.onPause()}
+    override fun onDestroy(){vocabulary?.close();runCatching {unregisterReceiver(captureReceiver)};stopNativeTour();runCatching {unregisterReceiver(tourReceiver)};destroyed=true;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;ResourcePreparation.remove(resourceListener);if(inputMethodReceiverRegistered)unregisterReceiver(inputMethodReceiver);if(::prefs.isInitialized){prefs.put("settingsAppearancePreview",false);prefs.put("settingsAppearancePinned",false);prefs.put("settingsHardwarePreview",false);prefs.put("settingsThemePreview","");prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener)};if(::container.isInitialized)container.destroy();testClient.close();cloudSpeechProbe.close();keywordClient.close();themeClient.close();feedback?.close();io.shutdown();super.onDestroy()}
     private fun requiredInk()=prefs.text("settingsRequiredInk").split(',').filter {it in ResourcePreparation.languages}.distinct()
     private var appAppearanceKey=""
     private fun updateAppearance(){
@@ -249,7 +256,7 @@ class MainActivity:ComponentActivity() {
         container.appearance(dark,custom?.canvas?.toInt())
     }
     private fun snapshot():JSONObject {
-        val p=JSONObject();flags.forEach {(k,v)->p.put(k,prefs.flag(k,v))};ranges.forEach {(k,v)->p.put(k,prefs.number(k,v.third))};texts.forEach {(k,v)->p.put(k,prefs.text(k,v))};p.put("toolbar",prefs.toolbarItems().joinToString(","))
+        val p=JSONObject();flags.forEach {(k,v)->p.put(k,prefs.flag(k,v))};ranges.forEach {(k,v)->p.put(k,if(k in AppearancePreferences.keyGapRanges)AppearancePreferences.keyGapDp(prefs,k)else prefs.number(k,v.third))};texts.forEach {(k,v)->p.put(k,prefs.text(k,v))};p.put("toolbar",prefs.toolbarItems().joinToString(","))
         val completionMode=prefs.completionMode()
         p.put("aiCompletionMode",completionMode).put("aiCompatibility",completionMode=="chat").put("aiPartialMode",completionMode=="partial")
         p.put("aiReasoningFormat",prefs.text("aiReasoningFormat",AiPreferences.DEFAULT_REASONING_FORMAT))
@@ -260,12 +267,13 @@ class MainActivity:ComponentActivity() {
         val enabled=imm.enabledInputMethodList.any {it.packageName==packageName}
         val selected=Settings.Secure.getString(contentResolver,Settings.Secure.DEFAULT_INPUT_METHOD)?.startsWith("$packageName/")==true
         val customThemesRaw=prefs.text("customThemes","[]")
-        if(themeDefinitionsRaw!=customThemesRaw){
+        val paletteSignature=customThemesRaw+ThemeTokens.presets.joinToString("|"){theme->ThemeTokens.colorSlots.joinToString(","){key->p.optString("color.${theme.id}.$key")}}
+        if(themeDefinitionsRaw!=paletteSignature){
             themeDefinitions=JSONArray((ThemeTokens.presets+AppearancePreferences.customThemes(customThemesRaw)).map {theme->
                 val colors=JSONObject()
-                mapOf("canvas" to theme.canvas,"candidate" to theme.candidate,"label" to theme.label,"muted" to theme.muted,"accent" to theme.accent,"accent2" to theme.accent2,"fill" to theme.fill,"border" to theme.border).forEach {(key,value)->colors.put(key,"#%06X".format(value and 0xffffff))}
+                mapOf("canvas" to theme.canvas,"candidate" to theme.candidate,"label" to theme.label,"muted" to theme.muted,"accent" to theme.accent,"accent2" to theme.accent2,"fill" to theme.fill,"border" to theme.border).forEach {(key,value)->colors.put(key,"#%06X".format((ThemeTokens.color(p.optString("color.${theme.id}.$key"))?:value) and 0xffffff))}
                 JSONObject().put("id",theme.id).put("title",theme.title).put("dark",theme.dark).put("colors",colors)
-            });themeDefinitionsRaw=customThemesRaw
+            });themeDefinitionsRaw=paletteSignature
         }
         val phrasesRevision=prefs.number("phrasesRevision",0)
         if(phrasePreviewRevision!=phrasesRevision){
@@ -295,14 +303,16 @@ class MainActivity:ComponentActivity() {
             .put("appearancePreview",JSONObject().put("active",prefs.flag("settingsAppearancePreview")).put("editorVisible",previewEditor?.visibility==View.VISIBLE)
                 .put("requested",previewRequested).put("pinned",previewPinned).put("showPending",previewShowPending).put("navigationPending",appearanceNavigationPending?:0).put("focusGeneration",previewFocusGeneration))
             .put("themeGeneration",JSONObject().put("busy",themeBusy).put("status",themeStatus).put("result",themeResult).put("revision",themeRevision))
-            .put("personalWords",personalLexicon.itemsJson()).put("dictionaryBusy",dictionaryBusy)
+            .put("personalWords",JSONArray()).put("dictionaryBusy",dictionaryBusy||vocabulary?.busy==true)
+            .apply {vocabulary?.ui()?.let {v->v.keys().forEach {key->put(key,v.get(key))}}}
+            .put("vocabularyTab",intent.getStringExtra("vocabularyTab").orEmpty())
             .put("lastOperation",lastOperation)
             .put("themes",themeDefinitions).put("actions",JSONObject(Layouts.actions))
             .put("editorPackage",intent.getStringExtra("editorPackage").orEmpty())
             .put("installedApps",installedApps).put("appsLoading",appsLoading).put("appsError",appsError)
             .put("bundleBusy",bundleBusy)
             .put("keywordReview",JSONObject().put("busy",keywordReviewBusy).put("status",keywordReviewStatus).put("suggestion",keywordSuggestion).put("lastAt",prefs.raw.getLong("aiKeywordReviewAt",0L)))
-            .put("navigation",JSONObject().put("id",navigationVersion).put("page",intent.getStringExtra("page").orEmpty().let {if(it in setOf("ai","backup","tools","appearance","resources","privacy","feedback","speech"))it else ""}).put("feature",intent.getStringExtra("aiFeature").orEmpty().let {if(it in setOf("ghost","inline","spell","write","reply","wake","keywords","panel","proofread","translate"))it else ""}))
+            .put("navigation",JSONObject().put("id",navigationVersion).put("page",intent.getStringExtra("page").orEmpty().let {if(it in setOf("ai","backup","tools","appearance","resources","privacy","feedback","speech","vocabulary"))it else ""}).put("feature",intent.getStringExtra("aiFeature").orEmpty().let {if(it in setOf("ghost","inline","spell","write","reply","wake","keywords","panel","proofread","translate"))it else ""}))
     }
     private fun publish(){
         if(Looper.myLooper()!=publicationHandler.looper){publicationHandler.post(::publish);return}
@@ -318,12 +328,14 @@ class MainActivity:ComponentActivity() {
         val data=runCatching {JSONObject(payload)}.getOrElse {notifyUser("操作格式无效");return}
         val result=runCatching {command(data)}
         val action=data.optString("action");val id=data.optString("requestId").takeIf {it.matches(Regex("[A-Za-z0-9_-]{1,100}"))}
-        val failure=when(action){"saveTheme"->"配色未保存：请检查八色与名称，最多保留24套自定义配色。";"removeTheme"->"配色未删除：它可能已被更新，请重新打开后重试。";"saveWord"->"词语未保存：请检查词语、编码、词频与重复项，最多保留300条。";else->"操作未完成，请检查配置或资源状态后重试"}
-        if(id!=null){lastOperation=JSONObject().put("id",id).put("success",result.isSuccess).put("message",if(result.isSuccess)"已保存"else failure);publish()}
+        val failure=when(action){"saveTheme"->"配色未保存：请检查八色与名称，最多保留24套自定义配色。";"removeTheme"->"配色未删除：它可能已被更新，请重新打开后重试。";"saveWord"->"词语未保存：请检查词语、编码、词频与重复项，请检查本机词库容量。";else->"操作未完成，请检查配置或资源状态后重试"}
+        if(id!=null && (result.isFailure || action !in VocabularyWorkspace.mutationActions)){lastOperation=JSONObject().put("id",id).put("success",result.isSuccess).put("message",if(result.isSuccess)"已保存"else failure);publish()}
         if(result.isFailure){notifyUser(failure);publish()}
     }
     private fun command(data:JSONObject){
+        if(data.optString("action") in VocabularyWorkspace.actions&&vocabulary().handle(data))return
         when(data.getString("action")) {
+            "importExternalDictionary"->externalWordsImport.launch(arrayOf("text/*","application/octet-stream","application/x-yaml","application/yaml"))
             "ready"->publish()
             "betaEnrollment"->{
                 val config=BetaEnrollment.load(this)?.takeIf {it.accepts(data.optString("code"))}
@@ -451,7 +463,7 @@ class MainActivity:ComponentActivity() {
                 cancelCloudSpeechTest()
                 io.execute {
                     val result=runCatching {secrets.put("apiKey",key);prefs.raw.edit().putString("cloudSpeechBinding","").putString("speechBackend","local").apply()}
-                    runOnUiThread {if(result.isSuccess)ensureSelfAiDefault(force=true);notifyUser(if(result.isSuccess)"密钥已加密保存"else"密钥保存失败，未降级为明文存储");publish()}
+                    runOnUiThread {vocabulary?.settingsChanged();if(result.isSuccess)ensureSelfAiDefault(force=true);notifyUser(if(result.isSuccess)"密钥已加密保存"else"密钥保存失败，未降级为明文存储");publish()}
                 }
             }
             "testAi"->{
@@ -461,8 +473,8 @@ class MainActivity:ComponentActivity() {
                 probeSavedCompletionMode(prefs.completionMode())
             }
             "cancelAi"->{cancelApiTest();publish()}
-            "aiSettingsOpened"->{if(prefs.flag("aiKeywordReview"))reviewKeywords(false)}
-            "reviewKeywords"->reviewKeywords(true)
+            "aiSettingsOpened"->{}
+            "reviewKeywords","openVocabularyReview"->{intent.putExtra("page","vocabulary").putExtra("vocabularyTab","review");navigationVersion++;vocabulary().handle(JSONObject().put("action","openVocabulary"));publish()}
             "cancelKeywordReview"->{cancelKeywordReview();keywordReviewStatus="已取消词库关键词整理";publish()}
             "applyKeywordSuggestion"->{
                 check(!keywordReviewBusy && keywordSuggestion.isNotBlank())
@@ -837,12 +849,12 @@ class MainActivity:ComponentActivity() {
                 val lexicon=personalLexicon
                 if(export){contentResolver.openOutputStream(uri,"wt").use {requireNotNull(it).write(lexicon.exportTsv().toByteArray(Charsets.UTF_8))};"个人词库已导出为 TSV"}
                 else {
-                    val bytes=contentResolver.openInputStream(uri).use {input->requireNotNull(input);val out=ByteArrayOutputStream();val buffer=ByteArray(8192);while(true){val n=input.read(buffer);if(n<0)break;require(out.size()+n<=250_000){"词库文件限250KB"};out.write(buffer,0,n)};out.toByteArray()}
+                    val bytes=contentResolver.openInputStream(uri).use {input->requireNotNull(input);val out=ByteArrayOutputStream();val buffer=ByteArray(8192);while(true){val n=input.read(buffer);if(n<0)break;require(out.size()+n<=32*1024*1024){"词库文件限32 MiB"};out.write(buffer,0,n)};out.toByteArray()}
                     val decoder=Charsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
                     val added=lexicon.importTsv(decoder.decode(java.nio.ByteBuffer.wrap(bytes)).toString().removePrefix("\uFEFF"));"已导入 $added 条个人词语，重复项已跳过"
                 }
             }
-            runOnUiThread {dictionaryBusy=false;notifyUser(result.getOrElse {if(export)"词库导出失败，请重试"else"词库导入未写入：请检查四列TSV、词条格式与300条上限"});publish()}
+            runOnUiThread {dictionaryBusy=false;vocabulary?.handle(JSONObject().put("action","refreshVocabularyReview"));notifyUser(result.getOrElse {if(export)"词库导出失败，请重试"else"词库导入未写入：请检查四列TSV、词条格式与本机容量"});publish()}
         }
     }
     private fun loadBackgroundPreview(){
@@ -992,7 +1004,7 @@ class MainActivity:ComponentActivity() {
             if(!export)testClient.cancel()
             val done=result.getOrThrow();val label=mapOf("settings" to "设置","phrases" to "常用语","usage" to "使用习惯","dictionaries" to if(rime)"中英文个人词库"else"英文个人词频")
             notifyUser((if(export)"已导出："else"已恢复：")+done.joinToString("、"){label.getValue(it)}+if(!export && "settings" in done)"。云端与应用授权已关闭，请按需重新授权。"else if(!export)"。重新打开键盘生效。"else "。不含密钥或授权。")
-        }else notifyUser(errorNotice?:if(export)"备份失败，文件未完整写入，请重试。"else"导入未完成：请确认是有效的 .bset 文件（不超过 2 MB）、词库格式与校验和正确，且包含所选分组。")
+        }else notifyUser(errorNotice?:if(export)"备份失败，文件未完整写入，请重试。"else"导入未完成：请确认是有效的 .bset 文件（不超过 64 MiB）、词库格式与校验和正确，且包含所选分组。")
         publish()
     }
     private fun importAsset(uri:Uri,isImage:Boolean){

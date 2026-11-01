@@ -38,6 +38,31 @@ class NativeAppearanceTest {
     }
     private fun layout(root:KeyboardRoot,width:Int=1200){root.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(2400,View.MeasureSpec.AT_MOST));root.layout(0,0,root.measuredWidth,root.measuredHeight)}
     private fun keys(view:View):List<KeyView> = if(view is KeyView)listOf(view)else if(view is ViewGroup)(0 until view.childCount).flatMap {keys(view.getChildAt(it))}else emptyList()
+    @Test fun independentCapGapsRefreshTheRealKeysWithoutMovingTheirTouchPitches()=isolated {prefs,root->
+        prefs.put("texture","glass");root.keyboard(InputMode.ZH26);layout(root)
+        val typing=keys(root.getChildAt(2));val q=typing.single {it.spec.action=="q"}
+        val before=typing.map {listOf(it.left,it.top,it.width,it.height)};val cap=q.capBounds()
+        val density=root.resources.displayMetrics.density
+        assertEquals(cap.left+2*density,q.surfaceBounds().left,.01f)
+        assertEquals(cap.top+2*density,q.surfaceBounds().top,.01f)
+        prefs.put("keyGapHorizontalDp",8);prefs.put("keyGapVerticalDp",1);root.refreshTheme();layout(root)
+        assertSame(q,keys(root.getChildAt(2)).single {it.spec.action=="q"})
+        assertEquals(before,typing.map {listOf(it.left,it.top,it.width,it.height)})
+        assertEquals(cap,q.capBounds())
+        assertEquals(cap.left+8*density,q.surfaceBounds().left,.01f)
+        assertEquals(cap.top+density,q.surfaceBounds().top,.01f)
+        assertEquals(root.dp(42),root.getChildAt(1).height)
+    }
+    @Test fun anOldSharedGapStillSuppliesEitherUnsetAxis()=isolated {prefs,root->
+        prefs.put("gapDp",6);root.keyboard(InputMode.ZH26);layout(root)
+        val q=keys(root.getChildAt(2)).single {it.spec.action=="q"};val cap=q.capBounds()
+        val density=root.resources.displayMetrics.density
+        assertEquals(cap.left+6*density,q.surfaceBounds().left,.01f)
+        assertEquals(cap.top+6*density,q.surfaceBounds().top,.01f)
+        prefs.put("keyGapHorizontalDp",0);root.refreshTheme()
+        assertEquals(cap.left,q.surfaceBounds().left,.01f)
+        assertEquals(cap.top+6*density,q.surfaceBounds().top,.01f)
+    }
     @Test fun splitPreservesEveryActionAndAnEmptyCentreTouchGap()=isolated {prefs,root->
         prefs.put("layout","split");prefs.put("splitGap",30);root.keyboard(InputMode.ZH26);layout(root)
         val typing=keys(root.getChildAt(2));assertEquals(2,typing.count {it.spec.action=="g"});assertEquals(2,typing.count {it.spec.action=="v"})

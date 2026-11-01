@@ -7,6 +7,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import me.djyx.modularime.data.PreferenceBundle
 import me.djyx.modularime.data.PhraseStore
+import me.djyx.modularime.data.AppPrefs
+import me.djyx.modularime.data.PersonalLexicon
+import me.djyx.modularime.data.VocabularyReviewStore
 import me.djyx.modularime.core.ToolbarConfig
 import org.json.JSONArray
 import org.json.JSONObject
@@ -15,6 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -77,6 +81,63 @@ class PreferenceBundleTest {
         prefs.edit().putInt("rowHeight",54).commit();mustReject {PreferenceBundle.restore(context,contents,setOf("settings","dictionaries"))}
         assertEquals(54,prefs.getInt("rowHeight",0));assertEquals(words,prefs.getString("personalWords",null))
     }
+    @Test fun canonicalPersonalSourcesAndReviewHistoryRoundTripBeyondTheOldOneMiBGroupLimit()=isolated {context->
+        val lexicon=PersonalLexicon(AppPrefs(context))
+        val words=(0 until 5000).map {index->JSONObject().put("id","large_$index").put("word","完整词语$index").put("code","wanzheng ciyu $index").put("language","zh").put("frequency",index%9999+1)}
+        lexicon.upsertBatch(words,source="ai")
+        val review=VocabularyReviewStore(context);review.recordConfirmed("蓝心","learned",true,isNew=true)
+        val snapshot=PreferenceBundle.snapshot(context,setOf("dictionaries"));val dictionary=snapshot.sections.getValue("dictionaries")
+        assertTrue(dictionary.toString().toByteArray(Charsets.UTF_8).size>1024*1024)
+        assertEquals(5000,JSONArray(dictionary.getString("personalWords")).length())
+        assertEquals("ai",dictionary.getJSONObject("personalLexicon").getJSONObject("sources").getString("large_0"))
+        val archive=encoded(snapshot);lexicon.clear();review.clear()
+        PreferenceBundle.restore(context,PreferenceBundle.read(archive.inputStream()),setOf("dictionaries"))
+        assertEquals(5000,lexicon.items().size);assertEquals("ai",lexicon.source("large_0"))
+        assertEquals(1L,review.snapshot().current.words.single().count)
+        assertEquals("蓝心",review.snapshot().current.words.single().word)
+        assertEquals(5000,JSONArray(context.getSharedPreferences("preferences",0).getString("personalWords","[]")).length())
+    }
+    @Test fun legacyPersonalOnlyArchivesReplaceCanonicalAndDefaultToManualWhileMissingFieldsPreserveIt()=isolated {context->
+        val lexicon=PersonalLexicon(AppPrefs(context));lexicon.addWords(listOf("hello"),source="ai")
+        val entry=JSONObject().put("id","legacy_word").put("word","旧词").put("code","jiu ci").put("language","zh").put("frequency",2)
+        val legacy=JSONObject().put("englishCounts",JSONObject()).put("personalWords",JSONArray(listOf(entry)).toString())
+        PreferenceBundle.restore(context,PreferenceBundle.Contents(mapOf("dictionaries" to legacy)),setOf("dictionaries"))
+        assertEquals("旧词",lexicon.items().single().word);assertEquals("manual",lexicon.source("legacy_word"))
+        PreferenceBundle.restore(context,PreferenceBundle.Contents(mapOf("dictionaries" to JSONObject().put("englishCounts",JSONObject()))),setOf("dictionaries"))
+        assertEquals("旧词",lexicon.items().single().word)
+    }
+    @Test fun mismatchedOrOrphanedPersonalMetadataRejectsEvenWhenDictionariesAreNotSelected()=isolated {context->
+        val prefs=context.getSharedPreferences("preferences",0);prefs.edit().putInt("rowHeight",54).commit()
+        val lexicon=PersonalLexicon(AppPrefs(context));lexicon.addWords("hello")
+        val original=lexicon.snapshot().toString()
+        val data=PreferenceBundle.snapshot(context,setOf("dictionaries")).sections.getValue("dictionaries")
+        val mismatched=JSONObject(data.toString()).put("personalWords","[]")
+        val orphaned=JSONObject(data.toString());orphaned.getJSONObject("personalLexicon").put("sources",JSONObject().put("unknown","manual"))
+        val secret=JSONObject(data.toString());secret.getJSONObject("vocabularyReview").put("apiKey","must-never-transfer")
+        for(invalid in listOf(mismatched,orphaned,secret)){
+            mustReject {PreferenceBundle.restore(context,PreferenceBundle.Contents(mapOf("settings" to JSONObject().put("rowHeight",70),"dictionaries" to invalid)),setOf("settings"))}
+            assertEquals(54,prefs.getInt("rowHeight",0));assertEquals(original,lexicon.snapshot().toString())
+        }
+    }
+    @Test fun separateKeyGapsInheritLegacyPreferencesAndOldArchives()=isolated {context->
+        val prefs=context.getSharedPreferences("preferences",0);prefs.edit().putInt("gapDp",5).commit()
+        val settings=PreferenceBundle.snapshot(context,setOf("settings")).sections.getValue("settings")
+        assertEquals(5,settings.getInt("keyGapHorizontalDp"));assertEquals(5,settings.getInt("keyGapVerticalDp"))
+        prefs.edit().putInt("keyGapHorizontalDp",1).putInt("keyGapVerticalDp",7).commit()
+        PreferenceBundle.restore(context,PreferenceBundle.Contents(mapOf("settings" to JSONObject().put("gapDp",3))),setOf("settings"))
+        assertEquals(3,prefs.getInt("keyGapHorizontalDp",-1));assertEquals(3,prefs.getInt("keyGapVerticalDp",-1))
+    }
+    @Test fun independentKeyGapsRoundTripAndBadAxisRejectsAllSelectedGroups()=isolated {context->
+        val prefs=context.getSharedPreferences("preferences",0)
+        val settings=JSONObject().put("keyGapHorizontalDp",0).put("keyGapVerticalDp",7)
+        PreferenceBundle.restore(context,PreferenceBundle.read(encoded(PreferenceBundle.Contents(mapOf("settings" to settings))).inputStream()),setOf("settings"))
+        assertEquals(0,prefs.getInt("keyGapHorizontalDp",-1));assertEquals(7,prefs.getInt("keyGapVerticalDp",-1))
+        val store=PhraseStore(context);store.add("必须保留")
+        for(invalid in listOf(settings.toString().let(::JSONObject).put("keyGapHorizontalDp",-1),settings.toString().let(::JSONObject).put("keyGapVerticalDp",9))){
+            mustReject {PreferenceBundle.restore(context,PreferenceBundle.Contents(mapOf("settings" to invalid,"phrases" to JSONObject().put("items",JSONArray(listOf("不能写入"))))),setOf("settings","phrases"))}
+            assertEquals(0,prefs.getInt("keyGapHorizontalDp",-1));assertEquals(7,prefs.getInt("keyGapVerticalDp",-1));assertEquals(listOf("必须保留"),store.all())
+        }
+    }
     @Test fun correctionHabitsAndPermanentWeightsRoundTripAndClearWithPersonalLearning()=isolated {context->
         var time=0L;val memory=me.djyx.modularime.data.CorrectionMemory(context,now={time})
         repeat(15){time=it*86_400_000L;memory.record(listOf("sbn","tne"),true)}
@@ -113,8 +174,9 @@ class PreferenceBundleTest {
         val context=object:ContextWrapper(base){
             override fun getFilesDir()=directory
             override fun getSharedPreferences(name:String,mode:Int)=base.getSharedPreferences(prefix+name,mode).also {names+=prefix+name}
+            override fun getApplicationContext():Context=this
         }
-        try{block(context)}finally{names.forEach {base.deleteSharedPreferences(it)};check(directory.canonicalFile.parentFile==base.cacheDir.canonicalFile);directory.deleteRecursively()}
+        try{block(context)}finally{runCatching {VocabularyReviewStore(context).clear()};names.forEach {base.deleteSharedPreferences(it)};check(directory.canonicalFile.parentFile==base.cacheDir.canonicalFile);directory.deleteRecursively()}
     }
     private fun zipped(entries:Map<String,ByteArray>)=ByteArrayOutputStream().also {out->ZipOutputStream(out).use {zip->entries.forEach {(name,bytes)->zip.putNextEntry(ZipEntry(name));zip.write(bytes);zip.closeEntry()}}}.toByteArray()
     private fun entries(bytes:ByteArray):MutableMap<String,ByteArray> {
@@ -169,8 +231,17 @@ class PreferenceBundleTest {
         }
     }
     @Test fun rejectsExcessiveExpandedOrCompressedData(){
-        mustReject {PreferenceBundle.read(zipped(mapOf("phrases.json" to ByteArray(1024*1024+1){65})).inputStream())}
-        mustReject {PreferenceBundle.read(ByteArray(PreferenceBundle.MAX_ARCHIVE_BYTES+1).inputStream())}
+        val expanded=ByteArrayOutputStream().also {out->ZipOutputStream(out).use {zip->
+            zip.putNextEntry(ZipEntry("phrases.json"));val chunk=ByteArray(8192){65}
+            repeat(PreferenceBundle.MAX_ENTRY_BYTES/chunk.size){zip.write(chunk)};zip.write(65);zip.closeEntry()
+        }}.toByteArray()
+        mustReject {PreferenceBundle.read(expanded.inputStream())}
+        val compressed=object:InputStream(){
+            var remaining=PreferenceBundle.MAX_ARCHIVE_BYTES.toLong()+1
+            override fun read():Int=if(remaining-- > 0)0 else -1
+            override fun read(bytes:ByteArray,offset:Int,length:Int):Int {if(remaining<=0)return -1;val count=minOf(remaining,length.toLong()).toInt();java.util.Arrays.fill(bytes,offset,offset+count,0.toByte());remaining-=count;return count}
+        }
+        mustReject {PreferenceBundle.read(compressed)}
     }
     @Test fun invalidOrSecretSettingsAreRejectedBeforeAnyRestore()=isolated {context->
         val prefs=context.getSharedPreferences("preferences",0);prefs.edit().putString("phrases","unchanged").commit()
@@ -242,6 +313,16 @@ class PreferenceBundleTest {
         val prefs=context.getSharedPreferences("preferences",0);prefs.edit().putInt("rowHeight",54).putBoolean("aiConsent",true).putString("aiApps","com.example.allowed").commit()
         val revision=prefs.getInt("phrasesRevision",0)
         val personal=context.getSharedPreferences("personal",0);personal.edit().putInt("en.before",3).commit()
+        val lexicon=PersonalLexicon(AppPrefs(context));lexicon.addWords(listOf("hello"),source="ai")
+        val originalLexicon=lexicon.snapshot().toString()
+        val review=VocabularyReviewStore(context);review.recordConfirmed("原词","learned",true,isNew=true)
+        val originalReview=review.exportBackup().toString()
+        val replacementReview=JSONObject(originalReview).also {document->
+            val current=document.getJSONObject("current");val previous=current.getJSONArray("words").getJSONObject(0)
+            current.put("words",JSONArray(listOf(JSONObject(previous.toString()).put("word","新词"))))
+        }
+        val replacementEntry=JSONObject().put("id","replacement").put("word","新词").put("code","xin ci").put("language","zh").put("frequency",1)
+        val replacementLexicon=JSONObject().put("version",2).put("entries",JSONArray(listOf(replacementEntry))).put("sources",JSONObject().put("replacement","learned"))
         var failNext=true
         val failing=object:ContextWrapper(context){
             override fun getSharedPreferences(name:String,mode:Int):SharedPreferences {
@@ -261,12 +342,15 @@ class PreferenceBundleTest {
         val contents=PreferenceBundle.Contents(mapOf(
             "settings" to JSONObject().put("rowHeight",70),
             "phrases" to JSONObject().put("items",JSONArray(listOf("新内容\n应回滚"))),
-            "dictionaries" to JSONObject().put("englishCounts",JSONObject().put("after",5))))
+            "dictionaries" to JSONObject().put("englishCounts",JSONObject().put("after",5)).put("personalLexicon",replacementLexicon)
+                .put("personalWords",JSONArray(listOf(replacementEntry)).toString()).put("vocabularyReview",replacementReview)))
         mustReject {PreferenceBundle.restore(failing,contents,setOf("settings","phrases","dictionaries"))}
         assertEquals(original,store.all());assertEquals(revision,prefs.getInt("phrasesRevision",0))
         assertEquals(originalPhrases,PreferenceBundle.snapshot(context,setOf("phrases")).sections.getValue("phrases").toString())
         assertEquals(54,prefs.getInt("rowHeight",0));assertTrue(prefs.getBoolean("aiConsent",false));assertEquals("com.example.allowed",prefs.getString("aiApps",null))
         assertEquals(3,personal.getInt("en.before",0));assertFalse(personal.contains("en.after"))
+        assertEquals(originalLexicon,lexicon.snapshot().toString());assertEquals("ai",lexicon.sourceOf(lexicon.items().single().id))
+        assertEquals(originalReview,review.exportBackup().toString())
     }
     @Test fun ghostPreviewModeDefaultsToComposingAndRoundTripsOnlyKnownModes()=isolated {context->
         assertEquals("composing",PreferenceBundle.snapshot(context,setOf("settings")).sections.getValue("settings").getString("aiPreviewMode"))

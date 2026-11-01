@@ -47,4 +47,22 @@ class KeyboardAppearanceTest {
         assertEquals(normal*2,100-2*KeyCapGeometry.inset(100f,7f,200),.001f)
         assertTrue(KeyCapGeometry.inset(100f,7f,200)<0)
     }
+    @Test fun surfaceGapsPreserveDefaultInsetsAndAllowIndependentAxes(){
+        val x=KeyCapGeometry.inset(86f,6f,100)
+        val y=KeyCapGeometry.inset(62f,5.58f,100)
+        assertEquals(x+2f,KeyCapGeometry.surfaceInset(86f,x,2f),.001f)
+        assertEquals(y+2f,KeyCapGeometry.surfaceInset(62f,y,2f),.001f)
+        assertEquals(x+8f,KeyCapGeometry.surfaceInset(86f,x,8f),.001f)
+        assertEquals(y+1f,KeyCapGeometry.surfaceInset(62f,y,1f),.001f)
+        assertEquals(x,KeyCapGeometry.surfaceInset(86f,x,0f),.001f)
+    }
+    @Test fun extremeGapsKeepNarrowCapsVisibleWithoutClampingEnlargedCapsToTheTouchCell(){
+        for(pitch in listOf(1f,5f,10f,20f))for(percent in listOf(50,100,200)){
+            val inset=KeyCapGeometry.surfaceInset(pitch,KeyCapGeometry.inset(pitch,pitch*.09f,percent),8f)
+            assertTrue(pitch-2*inset>=1f)
+        }
+        val enlarged=KeyCapGeometry.inset(100f,7f,200)
+        assertEquals(enlarged+8f,KeyCapGeometry.surfaceInset(100f,enlarged,8f),.001f)
+        assertTrue(KeyCapGeometry.surfaceInset(100f,enlarged,8f)<0f)
+    }
 }

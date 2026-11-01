@@ -3,6 +3,8 @@ import { defaultToolbar, normalizeToolbar } from './toolbar.ts'
 import { hardwareDefaults } from './hardware.ts'
 import type { ReasoningCapability } from './assistant.ts'
 import { passiveThinkingDefaults } from './assistant.ts'
+import type { PersonalWord,PersonalWordPage,ExternalDictionary,ExternalDictionaryPreview } from './lexicon.ts'
+import type { VocabularyReviewState } from './vocabulary-review.ts'
 import type { ApiCheck,ApiCheckKind } from './connection-status.ts'
 
 export type PrefValue = string | number | boolean
@@ -12,7 +14,13 @@ export interface ResourceTask {
 }
 export interface ThemeDefinition { id: string; title: string; dark?: boolean; colors: Record<string, string> }
 export interface NativeState {
-  personalWords?: {id:string;word:string;code:string;language:string;frequency:number}[]
+  personalWords?: PersonalWord[]
+  vocabularyPage?:PersonalWordPage
+  vocabularyTab?:string
+  vocabularyStatus?:string
+  vocabularyReview?:VocabularyReviewState
+  externalDictionaries?:ExternalDictionary[]
+  externalDictionaryPreview?:ExternalDictionaryPreview
   dictionaryBusy?: boolean
   lastOperation?: {id:string;success:boolean;message:string}
   phrasePreviews?: string[]
@@ -79,9 +87,10 @@ export const defaults: Record<string, PrefValue> = {
   bottomMode: 'system', toolbar: defaultToolbar.join(','), bottomActions: 'ime,hide',
   rowHeight: 62, keyboardWidth: 100, keyboardOffset: 50, keyFontSize: 20, radiusDp: 8, borderDp: 0,
   gapDp: 2, bottomMargin: 16, bottomIconSize: 28, bottomHeight: 54, clipboardHistory: true, imageOpacity: 60, haptic: true, vibrationPolicy: 'follow_dnd', vibrationMs: 0,
+  keyGapHorizontalDp:2,keyGapVerticalDp:2,
   amplitude: 80, sound: false, volume: 25, flick: true, longPressHints: true, flickDp: 16,
   animations: true, flickMap: '', aiConsent: false,
-  apiBase: '', fimBaseUrl: '', aiCompletionMode:'chat', aiCompatibility: true, aiPartialMode: false, aiReasoningFormat:'auto', model: '', aiApps: '', aiDelay: 500, excludedApps: '', private: false,
+  apiBase: '', fimBaseUrl: '', aiCompletionMode:'chat', aiCompatibility: true, aiPartialMode: false, aiReasoningFormat:'auto', model: '', aiApps: 'me.djyx.modularime', aiDelay: 500, excludedApps: '', private: false,
   speechBackend:'local', cloudSpeechModel:'qwen3-asr-flash-realtime', speechLively:false, speechExpressionEngine:'llm',speechExpressionStyle:'emoji',
   aiPreviewMode: 'composing', aiInline: false, aiInputMode: false, aiProofread: false, aiWake: false, aiWakeWord: '小蓝',
   aiInlineDelay: 500, aiSpellDelay: 1000, aiWriteVariants: 1, aiKeywords: '', aiKeywordReview: false,
@@ -90,6 +99,7 @@ export const defaults: Record<string, PrefValue> = {
   ...passiveThinkingDefaults,
   aiReplyProfiles:'',aiPolishScenes:'',aiWriteThinking:'low',aiWriteOutput:'host',aiPolishOutput:'preview',aiTranslateOutput:'preview',aiTranslateThinking:'low',aiTranslateLanguage:'en',
   learning: true,
+  vocabularyReviewReminder:true,
   layout: 'full', splitGap: 18, oneHandSide: 'right', oneHandWidth: 75,
   keyWidthPercent: 100, keyHeightPercent: 100, fontScale: 100,
   backgroundTextColor: 'auto', backgroundAverage: '#EFF1F5', imageScale: 100, imageOffsetX: 50, imageOffsetY: 50,
@@ -133,6 +143,7 @@ export const handwritingReady = computed(() => !!state.value?.ink['zh-Hans'])
 
 window.onNativeState = next => {
   const merged = {...defaults,...next.prefs}
+  for(const key of ['keyGapHorizontalDp','keyGapVerticalDp'])if(!(key in next.prefs))merged[key]=Math.max(0,Math.min(8,Number(next.prefs.gapDp??defaults.gapDp)))
   merged.toolbar = normalizeToolbar(String(merged.toolbar)).join(',')
   for(const [key,value] of Object.entries(merged))if(prefs[key]!==value)prefs[key]=value
   state.value = next

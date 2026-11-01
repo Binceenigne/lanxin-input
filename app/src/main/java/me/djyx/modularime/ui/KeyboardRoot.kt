@@ -347,6 +347,8 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         theme=prefs.theme();slot.setBackgroundColor(theme.candidate.toInt());body.setBackgroundColor(theme.canvas.toInt());accessory.setBackgroundColor(prefs.bottomBarColor())
         fun visit(view:View){if(view is KeyView)view.updateAppearance(theme);if(view is android.view.ViewGroup)for(i in 0 until view.childCount)visit(view.getChildAt(i))}
         visit(body);visit(slot);floatingHandle.color=theme.muted.toInt();floatingResize.color=theme.accent.toInt();renderAccessory()
+        // A same-size key-cap change must rebuild the cached Glass photograph mask too.
+        loadBackground()
         if(panel.isEmpty())renderCandidateSlot()
     }
     fun renderAccessory(){
@@ -412,7 +414,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
             val caps=mutableListOf<android.graphics.RectF>()
             for(i in 0 until rows.childCount){val row=rows.getChildAt(i) as? android.view.ViewGroup?:continue
                 for(j in 0 until row.childCount){val key=row.getChildAt(j) as? KeyView?:continue;if(key.spec.action=="spacer")continue
-                    val rect=key.capBounds();val gap=prefs.number("gapDp",2).coerceIn(0,8)*d;rect.inset(gap,gap);rect.offset((row.left+key.left).toFloat(),(row.top+key.top).toFloat());caps.add(rect)
+                    val rect=key.surfaceBounds();rect.offset((row.left+key.left).toFloat(),(row.top+key.top).toFloat());caps.add(rect)
                 }
             };caps
         }.apply {resourcesDensity=d}

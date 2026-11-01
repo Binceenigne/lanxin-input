@@ -13,13 +13,14 @@ class SelectedPhraseTest {
         assertEquals("",memory.serializedWords())
         val completed=choose(history,"ni","你","")!!
         assertTrue(completed.complete);assertEquals("我爱你",completed.text)
+        assertEquals("woaini",completed.spelling)
         assertTrue(memory.learn(completed.text,true,true));assertTrue(memory.contains("我爱你"));assertFalse(history.pending)
         assertNull(choose(history,"","你",""))
     }
     @Test fun wordsAndCharactersCanMixAcrossExplicitSeparators(){
         val history=SelectedPhrase()
         assertNotNull(choose(history,"wo'ai'ni","我爱","ni"))
-        assertEquals(SelectedPhrase.Step("我爱你",true,true),choose(history,"ni","你",""))
+        assertEquals(SelectedPhrase.Step("我爱你",true,true,"wo'ai'ni"),choose(history,"ni","你",""))
         assertNull(choose(history,"nihao","你好","")) // A single whole choice is already native learning.
     }
     @Test fun rejectionAndNoLearningCannotCreateOrFinishAPhrase(){
@@ -46,7 +47,7 @@ class SelectedPhraseTest {
         val history=SelectedPhrase();choose(history,"woaini","我","aini")
         assertNull(history.advance(1,"aini",EngineFrame(raw="aini",rawCaret=1),false,false,true));assertTrue(history.pending)
         assertNull(history.advance(1,"aini",EngineFrame(raw="aini"),true,false,true));assertTrue(history.pending)
-        assertEquals(SelectedPhrase.Step("我爱你",true,true),choose(history,"aini","爱你",""))
+        assertEquals(SelectedPhrase.Step("我爱你",true,true,"woaini"),choose(history,"aini","爱你",""))
     }
     @Test fun theEphemeralWordIsBoundedAndCannotCollectLiteralOrEmojiText(){
         for(word in listOf("a","😊","我。","\uD800","我".repeat(129))){

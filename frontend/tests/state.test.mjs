@@ -92,6 +92,7 @@ test('confirmed touchpad changes retain explicit user confirmation in the native
 })
 test('offline defaults and native preference contract are preserved', () => {
   assert.equal(defaults.aiConsent, false)
+  assert.equal(defaults.aiApps,'me.djyx.modularime')
   for (const flag of ['aiInline', 'aiInputMode', 'aiProofread', 'aiWake', 'aiKeywordReview']) assert.equal(defaults[flag], false)
   assert.equal(defaults.apiBase, '')
   assert.equal(defaults.fimBaseUrl, '')

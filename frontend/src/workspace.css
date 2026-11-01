@@ -636,30 +636,6 @@ body,
   margin-top: 6px;
   font-size: 11px;
 }
-.theme-picker[data-texture="jelly"] .theme-mini-keys i {
-  background: transparent;
-  border: 0;
-  box-shadow: inset 0 -1px var(--sample-accent);
-}
-.theme-picker[data-texture="jelly"] .theme-letter {
-  color: var(--sample-accent);
-}
-.theme-picker[data-texture="material"] .theme-mini-keys i {
-  border-radius: 3px;
-  box-shadow: 0 1px 1px #00000028;
-}
-.theme-picker[data-texture="material"] .theme-mini-keys i:nth-child(3n) {
-  background: var(--sample-accent);
-}
-.theme-picker[data-texture="glass"] .theme-miniature {
-  background: color-mix(in srgb, var(--sample-bg) 85%, var(--sample-accent));
-}
-.theme-picker[data-texture="glass"] .theme-mini-keys i {
-  border-radius: 2px;
-  border: 1px solid color-mix(in srgb, var(--sample-surface) 64%, transparent);
-  background: color-mix(in srgb, var(--sample-surface) 61%, transparent);
-  box-shadow: 0 1px 1px #0000000d;
-}
 .studio-theme-system {
   margin-top: 14px;
   border-top: 1px solid var(--line);

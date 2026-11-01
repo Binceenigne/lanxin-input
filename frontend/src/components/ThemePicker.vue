@@ -6,7 +6,7 @@ import UiIcon from './UiIcon.vue'
 import BaseModal from './BaseModal.vue'
 const props = defineProps<{ compact?: boolean; manage?: boolean }>()
 const emit=defineEmits<{edit:[id:string]}>()
-const themes = computed(() => state.value?.themes.length ? state.value.themes : referenceThemes.map(t => ({ id:t.id,title:t.name,dark:t.mode==='dark',colors:{canvas:t.bg,label:t.text,accent:t.accent,fill:t.surface,candidate:t.soft} })))
+const themes = computed(() => state.value?.themes.length ? state.value.themes : referenceThemes.map(t => ({ id:t.id,title:t.name,dark:t.mode==='dark',colors:{canvas:t.bg,label:t.text,accent:t.accent,accent2:t.accent2,fill:t.surface,candidate:t.soft} })))
 const backgroundActive=computed(()=>!!(state.value?.backgroundConfigured&&prefs.backgroundEnabled))
 function selected(id: string, dark: boolean) {
   if(prefs.colorMode==='system')return prefs[dark?'themeDark':'themeLight']===id
@@ -45,12 +45,16 @@ watch(managing,value=>{if(!value)longPressed=false})
 onBeforeUnmount(stopPress)
 </script>
 <template>
-  <div class="theme-picker" :class="{compact:props.compact}" :data-texture="prefs.texture">
+  <div class="theme-picker" :class="{compact:props.compact}">
     <div v-for="dark in [false,true]" :key="String(dark)" class="theme-group">
       <div class="theme-group-label"><UiIcon :name="dark?'moon':'sun'" :size="16"/><span>{{ dark?'深色 · 夜幕之间':'浅色 · 日光之下' }}</span><span class="theme-line"></span></div>
       <div class="theme-grid">
         <button v-for="theme in themes.filter(t=>!!t.dark===dark)" :key="theme.id" class="theme-choice" :class="{selected:selected(theme.id,dark)}" :aria-pressed="selected(theme.id,dark)" :aria-label="manage&&theme.id.startsWith('custom_')?`${theme.title}，长按或按 Shift F10 编辑、删除`:theme.title" :disabled="!native || (backgroundActive&&!(manage&&theme.id.startsWith('custom_')))" @click="choose(theme.id,dark)" @pointerdown="beginPress(theme.id,$event)" @pointermove="movePress" @pointerup="stopPress" @pointercancel="stopPress" @pointerleave="stopPress" @contextmenu.prevent="openManagement(theme.id)" @keydown.shift.f10.prevent="openManagement(theme.id)">
-          <span class="theme-miniature" :style="{'--sample-bg':theme.colors.canvas,'--sample-text':theme.colors.label,'--sample-accent':theme.colors.accent,'--sample-surface':theme.colors.fill,'--sample-tint':theme.colors.candidate}"><span class="theme-letter">Aa<span>蓝</span></span><span class="theme-mini-keys"><i v-for="i in 6" :key="i"></i></span><span v-if="selected(theme.id,dark)" class="theme-selected"><UiIcon name="check" :size="14"/></span></span><span class="theme-name" :title="theme.title">{{ theme.title }}</span>
+          <span class="palette-sample" :style="{'--sample-bg':theme.colors.canvas,'--sample-text':theme.colors.label}">
+            <span class="palette-letter" aria-hidden="true">Aa<span>蓝</span></span>
+            <span class="palette-accents" role="img" :aria-label="`主强调色 ${theme.colors.accent}，辅助强调色 ${theme.colors.accent2}`"><i :style="{background:theme.colors.accent}" :title="`主强调色 ${theme.colors.accent}`" data-color-slot="accent"></i><i :style="{background:theme.colors.accent2}" :title="`辅助强调色 ${theme.colors.accent2}`" data-color-slot="accent2"></i></span>
+            <span v-if="selected(theme.id,dark)" class="palette-selected"><UiIcon name="check" :size="13"/></span>
+          </span><span class="palette-name theme-name" :title="theme.title">{{ theme.title }}</span>
         </button>
       </div>
     </div>
@@ -61,5 +65,18 @@ onBeforeUnmount(stopPress)
   </BaseModal>
 </template>
 <style scoped>
-.theme-choice{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;width:100%}.theme-name{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.theme-choice{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;width:100%}
+.palette-sample{display:grid;grid-template-rows:minmax(0,1fr) 18px;position:relative;isolation:isolate;width:100%;height:84px;overflow:hidden;border:1px solid var(--line);background:var(--sample-bg);color:var(--sample-text)}
+.palette-letter{display:flex;align-items:center;gap:5px;padding:5px 9px;font-family:var(--sans);font-size:26px;line-height:1;min-width:0}
+.palette-letter>span{font-size:14px}
+.palette-accents{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;border-top:1px solid color-mix(in srgb,var(--sample-text) 12%,transparent)}
+.palette-accents>i{display:block;min-width:0;min-height:0}
+.palette-accents>i+i{border-left:1px solid color-mix(in srgb,var(--sample-text) 12%,transparent)}
+.palette-selected{position:absolute;right:0;top:0;display:grid;place-items:center;width:19px;height:19px;background:var(--accent);color:var(--on-accent)}
+.palette-name{display:block;max-width:100%;margin-top:6px;font-size:11px;line-height:1.4;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.theme-choice.selected .palette-sample{outline:2px solid var(--accent);outline-offset:2px}
+.theme-choice.selected>.palette-name{color:var(--accent)}
+.theme-choice:focus-visible .palette-sample{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-height:620px){.palette-sample{height:46px;grid-template-rows:minmax(0,1fr) 14px}.palette-letter{font-size:20px;padding:4px 6px}.palette-letter>span{font-size:11px}.palette-name{margin-top:4px;font-size:10px}.palette-selected{width:16px;height:16px}.palette-selected>.ui-icon{width:11px;height:11px}}
+@media(max-height:340px){.palette-sample{height:36px;grid-template-rows:minmax(0,1fr) 12px}.palette-letter{font-size:16px;padding:2px 4px}.palette-letter>span{font-size:10px}.palette-name{margin-top:3px;font-size:9px}}
 </style>

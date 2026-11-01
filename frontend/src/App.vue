@@ -42,7 +42,7 @@ watch(()=>state.value?.onboarded,value=>{
 },{immediate:true})
 watch(()=>state.value?.navigation?.id,async()=>{
  const n=state.value?.navigation;if(!n?.page)return
- const map:Record<string,string>={resources:'models',speech:'speech',tools:'toolbar',backup:'backup',ai:'ai',privacy:'privacy',feedback:'keyboard'}
+ const map:Record<string,string>={resources:'models',speech:'speech',tools:'toolbar',backup:'backup',ai:'ai',privacy:'privacy',feedback:'keyboard',vocabulary:'vocabulary'}
  if(n.page==='appearance'){
   navigate('appearance')
   await nextTick()

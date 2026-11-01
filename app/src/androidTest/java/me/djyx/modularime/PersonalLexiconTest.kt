@@ -14,11 +14,11 @@ import org.junit.runner.RunWith
 class PersonalLexiconTest {
     @Test fun repeatedSuggestionsAtCapacityStayConsistentAndInvalidateAfterExternalRestore(){
         val context=InstrumentationRegistry.getInstrumentation().targetContext
-        val prefs=AppPrefs(context);val saved=prefs.text("personalWords","[]");val learning=prefs.flag("learning",true);val privateMode=prefs.flag("private")
+        val prefs=AppPrefs(context);val saved=prefs.text("personalWords","[]");val savedSnapshot=PersonalLexicon(prefs).snapshot();val learning=prefs.flag("learning",true);val privateMode=prefs.flag("private")
         val array=JSONArray((0 until 300).map {i->JSONObject().put("id","fixture_$i").put("word","词语$i").put("code","ceshi$i").put("language","zh").put("frequency",i+1)})
         try {
             prefs.put("personalWords",PersonalLexicon.validateJson(array.toString()));prefs.put("private",false);prefs.put("learning",true)
-            val lexicon=PersonalLexicon(prefs);val expected=lexicon.suggest("ce shi 299","zh")
+            val lexicon=PersonalLexicon(prefs);lexicon.warmUp();val expected=lexicon.suggest("ce shi 299","zh")
             assertEquals("词语299",expected.single().word)
             repeat(250){assertEquals(expected,lexicon.suggest("ce'shi299","zh"))}
             // Another instance represents a settings import/restore while the service retains its cache.
@@ -29,6 +29,6 @@ class PersonalLexiconTest {
             prefs.put("private",true);assertTrue(lexicon.suggest("ceshi299","zh").isEmpty())
             prefs.put("private",false);prefs.put("learning",false);assertTrue(lexicon.suggest("ceshi299","zh").isEmpty())
             prefs.put("learning",true);external.clear();assertTrue(lexicon.items().isEmpty())
-        }finally {prefs.put("personalWords",saved);prefs.put("learning",learning);prefs.put("private",privateMode)}
+        }finally {prefs.put("personalWords",saved);PersonalLexicon(prefs).restoreSnapshot(savedSnapshot);prefs.put("learning",learning);prefs.put("private",privateMode)}
     }
 }

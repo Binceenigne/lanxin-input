@@ -7,6 +7,13 @@ import org.json.JSONObject
 /** Shared native bridge / backup validation for named eight-colour palettes. */
 object AppearancePreferences {
     const val MAX_CUSTOM_THEMES=24
+    val keyGapRanges=mapOf("keyGapHorizontalDp" to Triple(0,8,2),"keyGapVerticalDp" to Triple(0,8,2))
+    /** Missing axes inherit the old common gap independently, including old backups. */
+    fun keyGapDp(key:String,number:(String,Int)->Int):Int {
+        val range=requireNotNull(keyGapRanges[key])
+        return number(key,number("gapDp",range.third).coerceIn(range.first,range.second)).coerceIn(range.first,range.second)
+    }
+    fun keyGapDp(prefs:AppPrefs,key:String)=keyGapDp(key,prefs::number)
     private val customId=Regex("custom_[A-Za-z0-9_-]{1,48}")
     fun validThemeId(id:String)=ThemeTokens.allPresets.any {it.id==id} || customId.matches(id)
     fun validateCustomThemes(value:String):String {

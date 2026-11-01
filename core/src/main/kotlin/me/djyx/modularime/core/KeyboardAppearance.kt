@@ -28,4 +28,6 @@ object SplitKeyboard {
 /** The cap changes independently from its contiguous touch pitch. */
 object KeyCapGeometry {
     fun inset(pitch:Float,baseInset:Float,percent:Int):Float=(pitch-(pitch-baseInset*2)*percent.coerceIn(50,200)/100f)/2f
+    /** Keep a visible surface on narrow caps while allowing deliberately enlarged caps. */
+    fun surfaceInset(pitch:Float,capInset:Float,gap:Float):Float=minOf(capInset+gap.coerceAtLeast(0f),(pitch-1f).coerceAtLeast(0f)/2f)
 }

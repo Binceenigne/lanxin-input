@@ -7,6 +7,7 @@ import android.view.*
 import android.view.accessibility.AccessibilityNodeInfo
 import me.djyx.modularime.core.*
 import me.djyx.modularime.data.AppPrefs
+import me.djyx.modularime.data.AppearancePreferences
 
 class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,private val prefs:AppPrefs,
               private val feedback:Feedback,private val action:(String)->Unit):View(context) {
@@ -27,8 +28,15 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
     var joystickIndicator:((Boolean,Float,Float,Float,Float)->Unit)?=null
     fun gestureJoystick(active:Boolean,startX:Float=0f,startY:Float=0f,x:Float=0f,y:Float=0f){joystickIndicator?.invoke(active,startX,startY,x,y)}
     private var capInsetX=0f;private var capInsetY=0f
+    private var capGapX=0f;private var capGapY=0f
     internal fun setCapInsets(x:Float,y:Float){capInsetX=x;capInsetY=y}
     fun capBounds()=RectF(capInsetX,capInsetY,width-capInsetX,height-capInsetY)
+    /** The exact surface is shared by native drawing and the photograph's Glass mask. */
+    fun surfaceBounds():RectF {
+        val x=KeyCapGeometry.surfaceInset(width.toFloat(),capInsetX,capGapX)
+        val y=KeyCapGeometry.surfaceInset(height.toFloat(),capInsetY,capGapY)
+        return RectF(x,y,width-x,height-y)
+    }
     var aiGhostAvailable=false;private set
     private var ghostChangedDuringPress=false
     private var baseDescription=""
@@ -37,6 +45,9 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
     private var glyphColor=theme.label.toInt()
     private var hintColor=theme.muted.toInt()
     private fun updatePaintTokens(){
+        val legacy=prefs.number("gapDp",2).coerceIn(0,8)*density
+        capGapX=if(typingKey)AppearancePreferences.keyGapDp(prefs,"keyGapHorizontalDp")*density else legacy
+        capGapY=if(typingKey)AppearancePreferences.keyGapDp(prefs,"keyGapVerticalDp")*density else legacy
         val fn=spec.action.length!=1&&spec.action!="literal:"+spec.label
         val accept=spec.action=="enter"
         surfaceBase=if(accept)theme.accent else if(fn)ThemeContrast.mix(theme.fill,theme.accent2,.15f)else theme.fill
@@ -130,14 +141,16 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
     override fun onDraw(c:Canvas){super.onDraw(c);if(spec.action=="spacer")return
         val saved=c.save();c.translate(capInsetX,capInsetY)
         val width=this.width-capInsetX*2;val height=this.height-capInsetY*2
-        val d=density;val gap=prefs.number("gapDp",2).coerceIn(0,8)*d
-        val rect=cap.apply {set(gap,gap,width-gap,height-gap)}
+        val d=density
+        val gapX=KeyCapGeometry.surfaceInset(this.width.toFloat(),capInsetX,capGapX)-capInsetX
+        val gapY=KeyCapGeometry.surfaceInset(this.height.toFloat(),capInsetY,capGapY)-capInsetY
+        val rect=cap.apply {set(gapX,gapY,width-gapX,height-gapY)}
         val radius=texture.radiusDp*d
         p.style=Paint.Style.FILL
         surface(c,rect,radius)
         if(isSelected && spec.action in setOf("ai_mode","private","night")){
-            val half=minOf(width/2f-gap,19*d);p.color=(theme.accent.toInt() and 0xffffff) or 0x30000000
-            c.drawRoundRect(RectF(width/2f-half,gap,width/2f+half,height-gap),8*d,8*d,p)
+            val half=minOf(width/2f-gapX,19*d);p.color=(theme.accent.toInt() and 0xffffff) or 0x30000000
+            c.drawRoundRect(RectF(width/2f-half,gapY,width/2f+half,height-gapY),8*d,8*d,p)
         }
         if(visual>0){p.color=(theme.label.toInt() and 0xffffff) or 0x26000000;c.drawRoundRect(rect,radius,radius,p)}
         p.textAlign=Paint.Align.CENTER;p.typeface=regularTypeface;p.textSkewX=0f;p.isFakeBoldText=false

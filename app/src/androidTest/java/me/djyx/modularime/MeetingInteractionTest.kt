@@ -321,6 +321,9 @@ class MeetingInteractionTest {
         main {assertTrue("The custom term must start outside the native menu",f.frame.candidates.none {it.text==word})}
         chooseNativePart(f,"我","ai'ni","我");chooseNativePart(f,"矮","ni","我矮");chooseNativePart(f,"泥","",word)
         main {assertTrue(memory.contains(word));assertEquals("An assembled phrase was learned more than once",1,count())}
+        waitFor("The confirmed assembled word was not added to the managed personal vocabulary"){
+            val stored=PersonalLexicon(f.prefs);stored.contains(word,"zh")&&stored.items().single {it.word==word}.code.isNotEmpty()
+        }
         for(priorUses in 1..2){
             type();waitFor("The confirmed custom word was not recalled from segmented spelling"){
                 f.frame.raw==raw&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.any {it.source==CandidateSource.MEMORY&&it.text==word}

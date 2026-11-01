@@ -50,10 +50,15 @@ class SelfAiConfigurationTest {
         apply(true)
         assertEquals(context.packageName,prefs.text("aiApps"));assertFalse(prefs.flag("aiConsent"))
     }
-    @Test fun incompleteConfigurationCannotCreateSelfGrant()=fixture {context,prefs,apply->
+    @Test fun freshInstallDefaultsOwnGrantBeforeBindingAndKeepsExplicitRevocation()=fixture {context,prefs,_->
+        assertEquals(context.packageName,prefs.text("aiApps"));assertFalse(prefs.flag("aiConsent"))
+        prefs.put("aiApps","")
+        assertEquals("",AppPrefs(context).text("aiApps"));assertFalse(prefs.flag("aiConsent"))
+    }
+    @Test fun incompleteConfigurationDoesNotEnableNetworkOrChangeTheDefaultGrant()=fixture {context,prefs,apply->
         prefs.put("apiBase","https://fixture.invalid/v1");prefs.put("model","fixture-model")
-        apply(false);assertEquals("",prefs.text("aiApps"))
+        apply(false);assertEquals(context.packageName,prefs.text("aiApps"))
         configure(context,prefs);prefs.put("apiBase","http://fixture.invalid/v1")
-        apply(false);assertEquals("",prefs.text("aiApps"));assertFalse(prefs.flag("selfAiDefaultInitialized"))
+        apply(false);assertEquals(context.packageName,prefs.text("aiApps"));assertFalse(prefs.flag("selfAiDefaultInitialized"));assertFalse(prefs.flag("aiConsent"))
     }
 }

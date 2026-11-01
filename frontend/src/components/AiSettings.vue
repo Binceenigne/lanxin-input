@@ -127,12 +127,7 @@ function chooseReasoningFormat(format:string){
   </div></div>
   <section id="ai-feature-keywords" class="ai-feature-section" tabindex="-1" :class="{ targeted: feature === 'keywords' }" aria-labelledby="ai-keywords-title">
     <div class="section-heading"><h2 id="ai-keywords-title">全局领域关键词</h2><div class="ai-section-meta"><span>由你确认</span><FeatureHelp kind="domain_keywords"/></div></div>
-    <div class="surface"><Control name="aiKeywords" label="我的领域与常用术语" kind="area" :max-length="512" placeholder="例如：自己的专业领域、产品名、常用术语" detail="最多 512 个字符，按行或逗号分隔。用于各项 AI 请求的用词参考；填写本身不会联网，不会自动上屏。"/><Control name="aiKeywordReview" label="定期整理已有词库" detail="默认关闭。开启后，仅在打开本设置页且距上次请求满 7 天时，向已配置的 AI 发送现有英文个人词频与手动保存的常用语；蓝心应用也须单独授权。建议先预览，再由你采用。没有后台输入、按键或音频记录。"/>
-      <div class="setting-field"><p class="setting-detail">可随时手动整理。不读取当前输入框，不上传中文 Rime 数据库；个人词条不足时会提示手动填写。关闭本地学习或私密输入时不请求。</p>
-        <div class="button-row"><button class="button secondary" :disabled="!canReviewKeywords" @click="send('reviewKeywords')"><RotateCcw/>{{ state?.keywordReview?.busy ? '整理中…' : '从已有词库整理' }}</button><button v-if="state?.keywordReview?.busy" class="text-button" @click="send('cancelKeywordReview')">取消</button></div>
-        <p v-if="state?.keywordReview?.status" class="setting-detail" role="status">{{ state.keywordReview.status }}</p><p v-else-if="!canTest" class="setting-detail">请先配置服务地址、模型与密钥，开启云端总授权，并允许蓝心输入法使用 AI。</p>
-        <template v-if="state?.keywordReview?.suggestion"><label class="setting-label" for="keyword-suggestion">待确认的关键词建议</label><textarea id="keyword-suggestion" :value="state.keywordReview.suggestion" rows="3" readonly/><button class="button secondary" :disabled="!native || state.keywordReview.busy" @click="send('applyKeywordSuggestion')">采用建议，更新关键词</button></template>
-      </div>
+    <div class="surface"><Control name="aiKeywords" label="我的领域与常用术语" kind="area" :max-length="512" placeholder="例如：自己的专业领域、产品名、常用术语" detail="最多 512 个字符，按行或逗号分隔。用于各项 AI 请求的用词参考；填写本身不会联网，不会自动上屏。"/><div class="setting-field"><p class="setting-detail">周期高频、新造词与场景拓展统一放在个人词库。到期只提醒，由你主动开始。</p><button class="text-button" @click="send('openVocabularyReview')">打开词库整理<ArrowRight/></button></div>
     </div>
   </section>
   <div class="ai-capture-section"><div class="section-heading"><h2>截图方式</h2><div class="ai-section-meta"><span>{{ state?.accessibilityCaptureReady ? '无障碍已连接' : '系统逐次确认' }}</span></div></div>

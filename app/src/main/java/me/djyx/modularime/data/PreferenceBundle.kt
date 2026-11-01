@@ -23,12 +23,12 @@ import java.util.zip.ZipOutputStream
 
 /** A portable, allowlisted preference bundle. No raw app directories or live Rime databases. */
 object PreferenceBundle {
-    const val MAX_ARCHIVE_BYTES=2*1024*1024
-    private const val MAX_ENTRY_BYTES=1024*1024
+    const val MAX_ARCHIVE_BYTES=64*1024*1024
+    const val MAX_ENTRY_BYTES=48*1024*1024
     val groups=setOf("settings","phrases","usage","dictionaries")
     private val filenames=groups.associateWith {"$it.json"}
-    private val booleans=mapOf("animations" to true,"clipboardHistory" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"englishWordMode" to false,"aiCompatibility" to false,"speechLively" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"backgroundEnabled" to true,"backgroundPaletteEnabled" to false,"swipeDeletePreedit" to true,"doubleSwipeDeleteAll" to false,"spaceTouchpad" to true,"spaceDoubleSwipeSelect" to true,"spaceHoldVoice" to true,"globalHandwriting" to true,"editTouchpad" to false,"touchpadEdgeRepeat" to false)
-    private val ranges=mapOf("touchpadJoystickSpeed" to Triple(50,200,100),"rowHeight" to Triple(40,76,62),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"bottomMargin" to Triple(0,64,16),"bottomIconSize" to Triple(18,38,28),"bottomHeight" to Triple(42,96,54),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiInlineDelay" to Triple(200,2000,500),"aiSpellDelay" to Triple(200,3000,1000),"aiWriteVariants" to Triple(1,3,1),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3)) + HardwareCandidates.ranges
+    private val booleans=mapOf("animations" to true,"clipboardHistory" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"englishWordMode" to false,"aiCompatibility" to false,"speechLively" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"vocabularyReviewReminder" to true,"backgroundEnabled" to true,"backgroundPaletteEnabled" to false,"swipeDeletePreedit" to true,"doubleSwipeDeleteAll" to false,"spaceTouchpad" to true,"spaceDoubleSwipeSelect" to true,"spaceHoldVoice" to true,"globalHandwriting" to true,"editTouchpad" to false,"touchpadEdgeRepeat" to false)
+    private val ranges=mapOf("touchpadJoystickSpeed" to Triple(50,200,100),"rowHeight" to Triple(40,76,62),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"bottomMargin" to Triple(0,64,16),"bottomIconSize" to Triple(18,38,28),"bottomHeight" to Triple(42,96,54),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiInlineDelay" to Triple(200,2000,500),"aiSpellDelay" to Triple(200,3000,1000),"aiWriteVariants" to Triple(1,3,1),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3)) + HardwareCandidates.ranges + AppearancePreferences.keyGapRanges
     private val appearanceRanges=mapOf("keyWidthPercent" to Triple(50,200,100),"keyHeightPercent" to Triple(50,200,100),"fontScale" to Triple(75,125,100),"splitGap" to Triple(0,40,18),"oneHandWidth" to Triple(55,90,75),"floatWidth" to Triple(45,90,70),"floatHeight" to Triple(65,125,100),"floatX" to Triple(0,100,50),"floatY" to Triple(0,100,0),"imageScale" to Triple(100,200,100),"imageOffsetX" to Triple(0,100,50),"imageOffsetY" to Triple(0,100,50))
     private val choices=mapOf("speechExpressionEngine" to listOf("llm","bailian"),"speechExpressionStyle" to listOf("emoji","kaomoji"),"aiPreviewMode" to listOf("visual","composing"),"appTheme" to listOf("system","light","dark"),"colorMode" to listOf("custom","system","light","dark"),"texture" to listOf("jelly","material","glass","lan"),"layout" to listOf("full","split","one-handed","floating"),"oneHandSide" to listOf("left","right"),"keyStyle" to listOf("bare","outline","filled"),"touchpadLocation" to listOf("space","bottom"),"touchpadMode" to listOf("follow","joystick"),"bottomMode" to listOf("system","accessory"),"vibrationPolicy" to listOf("follow_dnd","always"),"mode" to InputMode.values().map {it.name},"soundPreset" to listOf("system","soft","crisp","wood","glass","custom"),"speechLanguage" to listOf("keyboard","auto","zh","en"),"aiThinking" to AssistantPreferences.thinking) + HardwareCandidates.choices + AssistantPreferences.choices + AiPreferences.passiveThinkingChoices
     private val strings=mapOf("speechExpressionEngine" to "llm","speechExpressionStyle" to "emoji","aiPreviewMode" to "composing","appTheme" to "system","colorMode" to "custom","theme" to "porcelain","themeLight" to "porcelain","themeDark" to "ink","texture" to "jelly","customThemes" to "[]","layout" to "full","oneHandSide" to "right","backgroundTextColor" to "auto","backgroundBarColor" to "auto","backgroundAverage" to "","backgroundBottomAverage" to "","keyStyle" to "bare","touchpadLocation" to "space","touchpadMode" to "follow","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","flickMapEnglish" to "","soundPreset" to "system","speechLanguage" to "keyboard","inkColor" to "auto","aiThinking" to "low","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiScenarios" to "{}") + HardwareCandidates.strings + mapOf("model" to AiPreferences.DEFAULT_MODEL) + AssistantPreferences.texts + AiPreferences.passiveThinkingDefaults
@@ -82,6 +82,7 @@ object PreferenceBundle {
         val currentIsDark=AppearancePreferences.customThemes(prefs.getString("customThemes","[]").orEmpty()).firstOrNull {it.id==current}?.dark?:ThemeTokens.get(current).dark
         (booleans+ranges.mapValues {it.value.third}+appearanceRanges.mapValues {it.value.third}+strings).forEach {(key,default)->
             val legacyDefault=when(key){
+                in AppearancePreferences.keyGapRanges->AppearancePreferences.keyGapDp(key){k,d->prefs.getInt(k,d)}
                 "themeLight"->if(currentIsDark)"porcelain"else current
                 "themeDark"->if(prefs.contains("theme"))"dark"else"ink"
                 else->default
@@ -103,7 +104,10 @@ object PreferenceBundle {
         if("usage" in selected)result["usage"]=JSONObject().also {obj->usageKeys.forEach {obj.put(it,PaletteUsage(prefs.getString(it,"").orEmpty()).serialize())}}
         if("dictionaries" in selected){
             val counts=LocalStore(context).englishCounts();require(counts.size<=5000)
-            result["dictionaries"]=JSONObject().put("englishCounts",JSONObject(counts)).put("aiWordMemory",AiWordMemory(context).snapshot()).put("correctionMemory",CorrectionMemory(context).snapshot()).put("personalWords",PersonalLexicon.validateJson(prefs.getString("personalWords","[]").orEmpty()))
+            val lexicon=PersonalLexicon(AppPrefs(context)).snapshot()
+            result["dictionaries"]=JSONObject().put("englishCounts",JSONObject(counts)).put("aiWordMemory",AiWordMemory(context).snapshot()).put("correctionMemory",CorrectionMemory(context).snapshot())
+                .put("personalWords",PersonalLexicon.validateJson(lexicon.getJSONArray("entries").toString())).put("personalLexicon",lexicon)
+                .put("vocabularyReview",VocabularyReviewStore(context).exportBackup())
         }
         return Contents(result).also {validate(it)}
     }
@@ -119,13 +123,18 @@ object PreferenceBundle {
             }}
             "dictionaries"->{
                 val keys=obj.keys().asSequence().toSet()
-                require("englishCounts" in keys && keys.all {it in setOf("englishCounts","rimeUserDictionary","aiWordMemory","correctionMemory","personalWords")})
+                require("englishCounts" in keys && keys.all {it in setOf("englishCounts","rimeUserDictionary","aiWordMemory","correctionMemory","personalWords","personalLexicon","vocabularyReview")})
                 val words=obj.getJSONObject("englishCounts");require(words.length()<=5000)
                 words.keys().forEach {word->require(word.matches(Regex("[a-z']{1,32}")));val count=words.get(word);require(count is Int && count in 1..100000)}
                 if(obj.has("rimeUserDictionary")){require(obj.get("rimeUserDictionary") is String);RimeEngine.validateUserDictionary(obj.getString("rimeUserDictionary"))}
                 if(obj.has("aiWordMemory"))AiWordMemory.validateSnapshot(obj.getJSONObject("aiWordMemory"))
                 if(obj.has("correctionMemory")){require(obj.get("correctionMemory") is String);CorrectionMemory.validate(obj.getString("correctionMemory"))}
                 if(obj.has("personalWords")){require(obj.get("personalWords") is String);PersonalLexicon.validateJson(obj.getString("personalWords"))}
+                if(obj.has("personalLexicon")){
+                    val lexicon=obj.getJSONObject("personalLexicon");PersonalLexicon.validateSnapshot(lexicon)
+                    if(obj.has("personalWords"))require(PersonalLexicon.validateJson(obj.getString("personalWords"))==PersonalLexicon.validateJson(lexicon.getJSONArray("entries").toString())){"个人词库的新旧快照不一致"}
+                }
+                if(obj.has("vocabularyReview"))VocabularyReviewStore.validateBackup(obj.getJSONObject("vocabularyReview"))
             }
         }}
     }
@@ -134,22 +143,36 @@ object PreferenceBundle {
     fun write(contents:Contents,output:OutputStream) {
         validate(contents)
         val entries=contents.sections.mapKeys {filenames.getValue(it.key)}.mapValues {it.value.toString().toByteArray(Charsets.UTF_8)}
-        require(entries.values.all {it.size<=MAX_ENTRY_BYTES} && entries.values.sumOf {it.size}<=MAX_ARCHIVE_BYTES)
-        val manifest=JSONObject().put("format","blueheart-bset").put("version",3).put("entries",JSONObject().also {obj->entries.forEach {(name,bytes)->obj.put(name,JSONObject().put("size",bytes.size).put("sha256",digest(bytes)))}})
-        ZipOutputStream(output).use {zip->
-            (mapOf("manifest.json" to manifest.toString().toByteArray(Charsets.UTF_8))+entries).forEach {(name,bytes)->zip.putNextEntry(ZipEntry(name));zip.write(bytes);zip.closeEntry()}
+        require(entries.values.all {it.size<=MAX_ENTRY_BYTES}){"单个备份分组最多48MiB，请整理后重试；不会截断数据"}
+        val manifest=JSONObject().put("format","blueheart-bset").put("version",3).put("entries",JSONObject().also {obj->entries.forEach {(name,bytes)->obj.put(name,JSONObject().put("size",bytes.size).put("sha256",digest(bytes)))}}).toString().toByteArray(Charsets.UTF_8)
+        require(entries.values.sumOf {it.size.toLong()}+manifest.size<=MAX_ARCHIVE_BYTES){"备份解压总量最多64MiB，请减少所选分组；不会截断数据"}
+        val bounded=object:OutputStream(){
+            var written=0L
+            override fun write(value:Int){require(written+1<=MAX_ARCHIVE_BYTES){"备份文件最多64MiB"};output.write(value);written++}
+            override fun write(bytes:ByteArray,offset:Int,length:Int){require(written+length<=MAX_ARCHIVE_BYTES){"备份文件最多64MiB"};output.write(bytes,offset,length);written+=length}
+            override fun flush()=output.flush()
+            override fun close()=output.close()
+        }
+        ZipOutputStream(bounded).use {zip->
+            (mapOf("manifest.json" to manifest)+entries).forEach {(name,bytes)->zip.putNextEntry(ZipEntry(name));zip.write(bytes);zip.closeEntry()}
         }
     }
     fun read(input:InputStream):Contents {
-        // Bound compressed bytes too, before ZipInputStream can expand anything.
-        val compressed=readBounded(input,MAX_ARCHIVE_BYTES)
+        // Count compressed bytes while streaming; do not retain another full archive copy.
+        val compressed=object:InputStream(){
+            var consumed=0L
+            override fun read():Int {val value=input.read();if(value>=0){consumed++;require(consumed<=MAX_ARCHIVE_BYTES){"备份文件最多64MiB"}};return value}
+            override fun read(bytes:ByteArray,offset:Int,length:Int):Int {val count=input.read(bytes,offset,length);if(count>0){consumed+=count;require(consumed<=MAX_ARCHIVE_BYTES){"备份文件最多64MiB"}};return count}
+            // The caller owns input; the remaining compressed tail is checked after ZIP parsing.
+        }
         val entries=linkedMapOf<String,ByteArray>();var total=0
-        ZipInputStream(compressed.inputStream()).use {zip->while(true){
+        ZipInputStream(compressed).use {zip->while(true){
             val entry=zip.nextEntry?:break
             require(!entry.isDirectory && entry.name in filenames.values+"manifest.json" && entry.name !in entries && entries.size<5)
             val bytes=readBounded(zip,if(entry.name=="manifest.json")16384 else MAX_ENTRY_BYTES)
-            total+=bytes.size;require(total<=MAX_ARCHIVE_BYTES);entries[entry.name]=bytes;zip.closeEntry()
+            total+=bytes.size;require(total<=MAX_ARCHIVE_BYTES){"备份解压总量最多64MiB"};entries[entry.name]=bytes;zip.closeEntry()
         }}
+        val tail=ByteArray(8192);while(compressed.read(tail)>=0){/* Count trailing bytes too. */}
         val manifest=JSONObject(decode(entries.remove("manifest.json")?:error("Missing manifest")))
         require(manifest.getString("format")=="blueheart-bset" && manifest.get("version") in setOf(1,2,3))
         val checks=manifest.getJSONObject("entries");require(checks.keys().asSequence().toSet()==entries.keys)
@@ -164,7 +187,7 @@ object PreferenceBundle {
     }
     private fun readBounded(input:InputStream,limit:Int):ByteArray {
         val out=ByteArrayOutputStream();val buffer=ByteArray(8192);var total=0
-        while(true){val n=input.read(buffer);if(n<0)break;total+=n;require(total<=limit);out.write(buffer,0,n)}
+        while(true){val n=input.read(buffer);if(n<0)break;total+=n;require(total<=limit){"备份条目超过允许大小"};out.write(buffer,0,n)}
         return out.toByteArray()
     }
     /** Validate every section first. Writes only selected groups; never imports a secret or consent. */
@@ -174,11 +197,20 @@ object PreferenceBundle {
         val prefs=context.getSharedPreferences("preferences",Context.MODE_PRIVATE)
         val changes=linkedMapOf<String,Any>()
         restored.filter {it!="dictionaries" && it!="phrases"}.forEach {group->contents.sections.getValue(group).let {obj->obj.keys().forEach {key->changes[key]=if(group=="settings")validateSetting(key,obj.get(key))else obj.get(key)}}}
+        if("settings" in restored){
+            val old=contents.sections.getValue("settings")
+            if(old.has("gapDp"))AppearancePreferences.keyGapRanges.keys.filterNot(old::has).forEach {changes[it]=old.getInt("gapDp")}
+        }
         // Restoring automatic AI modes must require a new deliberate global authorization.
         if("settings" in restored){changes["aiConsent"]=false;changes["aiApps"]="";changes["aiPartialMode"]=false}
         if("usage" in restored)changes["paletteLearningReset"]=prefs.getInt("resetLearning",0)
         val dictionary=if("dictionaries" in restored)contents.sections.getValue("dictionaries")else null
-        if(dictionary?.has("personalWords")==true)changes["personalWords"]=PersonalLexicon.validateJson(dictionary.getString("personalWords"))
+        val lexicon=when{
+            dictionary?.has("personalLexicon")==true->dictionary.getJSONObject("personalLexicon")
+            dictionary?.has("personalWords")==true->JSONObject().put("version",2).put("entries",JSONArray(PersonalLexicon.validateJson(dictionary.getString("personalWords")))).put("sources",JSONObject())
+            else->null
+        }
+        if(lexicon!=null)changes["personalWords"]=PersonalLexicon.validateJson(lexicon.getJSONArray("entries").toString())
         val personal=context.getSharedPreferences("personal",Context.MODE_PRIVATE)
         val oldSettings=changes.keys.associateWith {prefs.all[it]}
         val oldWords=personal.all.filterKeys {it.startsWith("en.") || it==AiWordMemory.PREF_KEY || it==CorrectionMemory.PREF_KEY}
@@ -202,7 +234,9 @@ object PreferenceBundle {
                 throw error
             }
         }
-        return if("phrases" in restored)PhraseStore(context).replaceForRestore(PhraseStore.fromSnapshot(contents.sections.getValue("phrases")),::writeLocalGroups)else writeLocalGroups()
+        fun writeWithPhrases()=if("phrases" in restored)PhraseStore(context).replaceForRestore(PhraseStore.fromSnapshot(contents.sections.getValue("phrases")),::writeLocalGroups)else writeLocalGroups()
+        fun writeWithLexicon()=if(lexicon!=null)PersonalLexicon(AppPrefs(context)).replaceForRestore(lexicon,::writeWithPhrases)else writeWithPhrases()
+        return if(dictionary?.has("vocabularyReview")==true)VocabularyReviewStore(context).replaceForRestore(dictionary.getJSONObject("vocabularyReview"),::writeWithLexicon)else writeWithLexicon()
     }
     private fun putValues(prefs:SharedPreferences,values:Map<String,Any?>){
         val edit=prefs.edit()
