@@ -47,6 +47,8 @@ App/FIM截图采用明确的离线HTTPS夹具，只验证真实界面、原生�
 
 交付`dist/lanxin-ime-beta-1.0.0-beta1-voice-writing-debug.apk`，107748434字节，SHA-256`8b721ee05247fc4bd8e52c814761fe2f7dc59b2b95645369be9c848730668cb2`。v2签名、16KB ZIP对齐与双ABI原生字节链通过：[原生证明](voice-writing-controls/native-proof.json)。最终安装包摘要与交付文件另核对，同名BUILD-INFO/SHA256SUMS位于`dist/`。
 
+打包源提交`ec00c7b`，工作区干净，生产代码与`81f9fa9`一致；模拟器已安装APK与命名交付文件摘要一致。[产物记录](voice-writing-controls/artifact.json)。之后仅补充此交付记录。
+
 本轮未连接真实手机，没有新增厂商后台/录音竞争、真实网络中断后的整段识别质量或全供应商连通性结论。没有降低解码频率或改动解码器，也没有重跑输入延迟基准；187 core/179 App JVM和上述设备范围不能代替手机手感验证。
 
 ## 重点复测

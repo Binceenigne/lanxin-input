@@ -1,0 +1,12 @@
+{
+  "apk": "lanxin-ime-beta-1.0.0-beta1-voice-writing-debug.apk",
+  "apkSha256": "8b721ee05247fc4bd8e52c814761fe2f7dc59b2b95645369be9c848730668cb2",
+  "sizeBytes": 107748434,
+  "sourceCommit": "ec00c7b10be1229ad0985d8a0e26eb56eac2f1ac",
+  "sourceDirty": false,
+  "productionCommit": "81f9fa9",
+  "emulatorInstalledSha256": "8b721ee05247fc4bd8e52c814761fe2f7dc59b2b95645369be9c848730668cb2",
+  "v2SignatureVerified": true,
+  "zipAlignment16KiBVerified": true,
+  "nativeProof": "native-proof.json"
+}
