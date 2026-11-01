@@ -40,6 +40,7 @@ class NativeFeatureDemo(
     private val demoContext=object:ContextWrapper(context){override fun getSharedPreferences(name:String,mode:Int):SharedPreferences=memory}
     private val prefs=AppPrefs(demoContext)
     val keyboard=KeyboardRoot(demoContext,prefs,feedback,::action)
+    private val caption=NativeDemoStepCaption(keyboard)
     private val pointer=Pointer(context)
     val view:View=object:FrameLayout(context){
         override fun onMeasure(widthSpec:Int,heightSpec:Int){
@@ -47,13 +48,17 @@ class NativeFeatureDemo(
             // height to a wrap-content IME. Its only size is the measured keyboard.
             keyboard.measure(ViewGroup.getChildMeasureSpec(widthSpec,0,-1),ViewGroup.getChildMeasureSpec(heightSpec,0,-2))
             setMeasuredDimension(resolveSize(keyboard.measuredWidth,widthSpec),resolveSize(keyboard.measuredHeight,heightSpec))
+            // Full-screen handwriting covers the App's WebView. Keep the same live
+            // explanation inside this native overlay without increasing IME height.
+            caption.visibility=if(active&&keyboard.measuredHeight>resources.displayMetrics.heightPixels-keyboard.dp(300))View.VISIBLE else View.GONE
+            if(caption.visibility==View.VISIBLE)caption.measure(View.MeasureSpec.makeMeasureSpec((measuredWidth-keyboard.dp(24)).coerceAtLeast(1),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(measuredHeight,View.MeasureSpec.AT_MOST))
             pointer.measure(View.MeasureSpec.makeMeasureSpec(measuredWidth,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(measuredHeight,View.MeasureSpec.EXACTLY))
         }
         override fun dispatchTouchEvent(event:MotionEvent):Boolean {
             if(active){stop("已停止演示，可重新播放");return true}
             return false
         }
-    }.apply {addView(keyboard,FrameLayout.LayoutParams(-1,-2));addView(pointer,FrameLayout.LayoutParams(-1,-1))}
+    }.apply {addView(keyboard,FrameLayout.LayoutParams(-1,-2));addView(caption,FrameLayout.LayoutParams(-1,-2).apply {setMargins(keyboard.dp(12),keyboard.dp(10),keyboard.dp(12),0)});addView(pointer,FrameLayout.LayoutParams(-1,-1))}
     var active=false;private set
     private var feature=""
     private var owner:InputConnection?=null
@@ -154,8 +159,11 @@ class NativeFeatureDemo(
         val finalMessage=if(discarded)message else "$message；测试框未接受预览撤销，请检查文字"
         state(State(false,feature,"预设演示 · 不联网 · $finalMessage",if(completed)steps.size else (index-1).coerceAtLeast(0),steps.size,completed));closed()
     }
-    private fun emit(message:String){state(State(active,feature,"预设演示 · 不联网 · $message",(index-1).coerceAtLeast(0),steps.size,
-        stepMessage=stepMessage,stepPhase=stepPhase,stepStartedAt=stepStartedAt,stepDurationMs=stepDurationMs))}
+    private fun emit(message:String){
+        caption.bind(stepMessage,index,steps.size,stepPhase,stepStartedAt,stepDurationMs)
+        state(State(active,feature,"预设演示 · 不联网 · $message",(index-1).coerceAtLeast(0),steps.size,
+            stepMessage=stepMessage,stepPhase=stepPhase,stepStartedAt=stepStartedAt,stepDurationMs=stepDurationMs))
+    }
     private fun post(delay:Long,block:()->Unit){
         val ticket=serial
         handler.postDelayed({if(ticket==serial&&active){if(owns())block()else stop("输入位置已变化，已安全停止")}},delay)

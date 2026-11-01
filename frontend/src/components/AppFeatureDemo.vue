@@ -10,14 +10,14 @@ const props=defineProps<{kind:AppDemoFeature;managed?:boolean}>()
 const emit=defineEmits<{progress:[value:{active:boolean;completed:boolean;index:number;count:number;status:string}]}>()
 const root=ref<HTMLElement|null>(null),running=ref(false),completed=ref(false),index=ref(0),status=ref('')
 const pointerHost=ref<HTMLElement|null>(null),pointerAt=ref({left:0,top:0})
-const startedAt=ref(0),durationMs=ref(0),phase=ref('action')
-const captionHost=computed(()=>(pointerHost.value?.closest('dialog')??root.value?.closest('dialog'))?.querySelector<HTMLElement>(':scope > [data-demo-caption-host]')??null)
+const startedAt=ref(0),durationMs=ref(0),phase=ref('action'),captionDialog=ref<HTMLElement|null>(null)
+const captionHost=computed(()=>(captionDialog.value??root.value?.closest('dialog'))?.querySelector<HTMLElement>(':scope > [data-demo-caption-host]')??null)
 const source=ref(false),suggestion=ref(false),keywords=ref(''),intention=ref(''),palette=ref(false),refine=ref(false),accent=ref(themeExample.colors.accent),name=ref(''),applied=ref(false)
 const count=computed(()=>appDemoSteps[props.kind].length),reduced=computed(()=>!!state.value?.reduceMotion||!prefs.animations)
 let revision=0,animation:Animation|undefined
 function publish(){emit('progress',{active:running.value,completed:completed.value,index:index.value,count:count.value,status:status.value})}
 function reset(){source.value=false;suggestion.value=false;keywords.value='';intention.value='';palette.value=false;refine.value=false;accent.value=themeExample.colors.accent;name.value='';applied.value=false;index.value=0;completed.value=false}
-function stop(){revision++;animation?.cancel();animation=undefined;pointerHost.value=null;if(running.value){running.value=false;status.value='已停止本地预设演示';publish()}}
+function stop(){revision++;animation?.cancel();animation=undefined;pointerHost.value=null;captionDialog.value=null;if(running.value){running.value=false;status.value='已停止本地预设演示';publish()}}
 async function play(){
  stop();reset();const current=++revision;running.value=true;status.value='开始本地预设教学';publish();await nextTick()
  for(const [at,step] of appDemoSteps[props.kind].entries()){
@@ -32,6 +32,7 @@ async function play(){
   if(!target){running.value=false;status.value='预设控件未就绪，未继续播放';publish();return false}
   index.value=at+1;status.value=step.status;startedAt.value=Date.now();durationMs.value=1800;phase.value='action';publish();target.scrollIntoView({block:'nearest',behavior:'instant'})
   const host=target.closest<HTMLElement>('dialog')??root.value!
+  captionDialog.value=host.closest('dialog')
   const bounds=target.getBoundingClientRect(),hostBounds=host.getBoundingClientRect()
   pointerHost.value=host;pointerAt.value={left:bounds.left-hostBounds.left+bounds.width/2-12,top:bounds.top-hostBounds.top+bounds.height/2-3}
   await nextTick()
@@ -40,8 +41,12 @@ async function play(){
   if(current!==revision)return false
   if(step.action==='click')target.click()
   else {const field=target as HTMLInputElement|HTMLTextAreaElement;field.value=step.value??'';field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}))}
-  await nextTick();if(current!==revision)return false
-  if(host instanceof HTMLDialogElement&&!host.open)pointerHost.value=root.value
+  // showModal/close run in BaseModal's nextTick watcher. The explanation must
+  // follow the top layer during the resulting observation dwell, too.
+  await nextTick();await nextTick();if(current!==revision)return false
+  const top=Array.from(document.querySelectorAll<HTMLElement>('dialog[open]')).at(-1)??null
+  captionDialog.value=top
+  if(top!==host)pointerHost.value=null
   startedAt.value=Date.now();durationMs.value=1200;phase.value='observe';publish()
   await new Promise(resolve=>setTimeout(resolve,1200));if(current!==revision)return false
  }
@@ -53,7 +58,7 @@ defineExpose({play,stop})
 </script>
 <template>
  <section ref="root" class="app-feature-demo" :class="{'is-playing':running}" :data-app-demo="kind" :aria-busy="running">
-  <Teleport :to="captionHost??'body'" :disabled="!captionHost"><DemoStepCaption :active="running" :message="status" :index="index" :count="count" :started-at="startedAt" :duration-ms="durationMs" :phase="phase"/></Teleport>
+  <Teleport :to="captionHost??'body'" :disabled="!captionHost"><DemoStepCaption :active="running" :message="status" :index="index" :count="count" :started-at="startedAt" :duration-ms="durationMs" :phase="phase" :kind="kind"/></Teleport>
   <p class="app-demo-note">预设操作区 · 不保存真实设置</p>
   <div v-if="kind==='domain_keywords'" class="app-demo-workbench">
    <button class="button secondary" data-app-demo-control="source" @click="source=true">查看示例词条</button>

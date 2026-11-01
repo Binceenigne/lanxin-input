@@ -174,4 +174,4 @@ alpha02 主控实现与设备结果见 [实机记录](verification/alpha02/READM
 
 助手工作流：`data/AssistantPreferences`统一回复逐条要求、润色情景、输出位置和语言设置；Vue `AssistantSettings`、`AssistantTextField`提供独立设置与五行编辑浮层。`AssistantPromptEditor`在原生工具栏之上承载本地指令，`CommitController.TextTarget`验证选区或整段原文，直接生成只流入宿主，预览生成只进入助手卡片。`AssistantWorkspaceReplayTest`验证真实Vue—原生页面和主题请求阶段的预览保持；`AiWakeFlowTest`验证实际SSE分段到达、单一输出位置、逐条回复配置及局部/宿主焦点切换。见[助手工作流验收与复测](verification/assistant-workflows.md)。
 
-演示说明补丁：`DemoStepCaption`和`demo-timing.ts`统一展示当前动作及真实停留倒计时；`NativeFeatureDemo.State`经原生广播带出步骤阶段与时间，未知引擎等待不伪造进度。`AssistantChoicePanel`共用于真实助手和教程，四项主动助手在引导中各有独立环节。见[逐步讲解验收记录](verification/tutorial-step-guidance.md)。
+演示说明补丁：`DemoStepCaption`和`demo-timing.ts`统一展示当前动作及真实停留倒计时；`NativeFeatureDemo.State`经原生广播带出步骤阶段与时间，未知引擎等待不伪造进度。全屏手写或过高面板由`NativeDemoStepCaption`在原生窗口内显示同一说明，不增加IME测量高度。颜色选择内层弹窗打开/关闭后，说明随最上层窗口移动。`AssistantChoicePanel`共用于真实助手和教程，四项主动助手在引导中各有独立环节。见[逐步讲解验收记录](verification/tutorial-step-guidance.md)。

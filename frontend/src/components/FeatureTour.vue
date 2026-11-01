@@ -62,7 +62,7 @@ defineExpose({toggle,stop,playing,canPlay,actionLabel})
 </script>
 <template>
  <section ref="root" class="feature-tour" :class="{'is-inline':inline}" :data-demo-feature="feature" :aria-label="`${feature}使用说明`">
-  <Teleport :to="captionHost??'body'" :disabled="!captionHost"><DemoStepCaption v-if="playing&&!appKind" :active="playing" :message="pending?'正在准备本机键盘，接下来会自动操作。':current?.stepMessage||'正在准备本机键盘，接下来会自动操作。'" :index="stepIndex+1" :count="pending?0:stepCount" :started-at="pending?0:current?.stepStartedAt??0" :duration-ms="pending?0:current?.stepDurationMs??0" :phase="pending?'':current?.stepPhase??''"/></Teleport>
+  <Teleport :to="captionHost??'body'" :disabled="!captionHost"><DemoStepCaption v-if="playing&&!appKind" :active="playing" :kind="feature" :message="pending?'正在准备本机键盘，接下来会自动操作。':current?.stepMessage||'正在准备本机键盘，接下来会自动操作。'" :index="stepIndex+1" :count="pending?0:stepCount" :started-at="pending?0:current?.stepStartedAt??0" :duration-ms="pending?0:current?.stepDurationMs??0" :phase="pending?'':current?.stepPhase??''"/></Teleport>
   <template v-if="!playing"><p class="tour-intro">{{ guide.intro }}</p><ol class="tour-steps"><li v-for="(line,index) in guide.steps" :key="line"><span>{{ String(index+1).padStart(2,'0') }}</span><p>{{ line }}</p></li></ol></template>
   <div class="tour-playback-state">
    <p class="tour-scope">预设演示 · 不联网 · 不录音 · 不截图</p>

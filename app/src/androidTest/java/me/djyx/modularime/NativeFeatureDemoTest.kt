@@ -117,6 +117,8 @@ class NativeFeatureDemoTest {
             assertEquals("Teaching must inherit the user's actual row height",52,demo.keyboard.rowHeight())
             assertFalse("Teaching lost the source animation preference",demo.keyboard.prefs.flag("animations",true))
             assertTrue(demo.play("completion"));assertTrue(published)
+            demo.keyboard.panel("较高教学面板","menu",540);layout(demo)
+            assertEquals("The live caption must overlay rather than enlarge the IME",demo.keyboard.measuredHeight,demo.view.measuredHeight)
         }finally {demo.dispose();feedback.close();base.deleteSharedPreferences(name)}
     }
     private fun replay(feature:String,verify:(String,List<NativeFeatureDemo.State>)->Unit={_,_->}){
