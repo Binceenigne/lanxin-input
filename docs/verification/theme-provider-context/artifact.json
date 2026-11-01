@@ -1,0 +1,10 @@
+{
+  "apk": "lanxin-ime-beta-1.0.0-beta1-context-learning-debug.apk",
+  "apkSha256": "76ca141ea9989123bced1a87b36e0c2830b136c0e822d6f1fc14ca957ebf1728",
+  "sizeBytes": 107748434,
+  "sourceCommit": "670f168afd1a26f79b3f9ac203412e040f469370",
+  "sourceDirty": false,
+  "productionCommit": "891bdd5a3783b5381ca8fe72dd7019c8f85ec594",
+  "emulatorInstalledSha256": "76ca141ea9989123bced1a87b36e0c2830b136c0e822d6f1fc14ca957ebf1728",
+  "nativeByteChainProof": "native-proof.json"
+}

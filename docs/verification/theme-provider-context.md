@@ -79,6 +79,8 @@
 
 APK：`dist/lanxin-ime-beta-1.0.0-beta1-context-learning-debug.apk`，双ABI，107748434字节，SHA-256 `76ca141ea9989123bced1a87b36e0c2830b136c0e822d6f1fc14ca957ebf1728`。v2签名、16KB ZIP对齐、双ABI编译→合并→重现strip→APK字节链及speech AAR字节链均通过；native源码未修改，构建复用产物。已安装模拟器包摘要与交付APK复核一致。此轮未连接真实手机，不声称完成ARM手机、全部供应商或云语音质量验收。密钥仍只在本机忽略的私有配置与用户授权的内测包中，不写入版本库。
 
+打包时源提交为`670f168`，工作区干净，生产代码与`891bdd5`一致；之后只补充本交付记录。[产物及安装摘要](theme-provider-context/artifact.json)、[原生字节链](theme-provider-context/native-proof.json)，同名BUILD-INFO及SHA256SUMS位于`dist/`。
+
 ## 重点实测
 
 1. 用显式单引号逐字拼合一个自造词，重复确认几次，观察它从后位晋升首选；分别点按、空格确认，结果应一致。再测部分选词及后页候选。
