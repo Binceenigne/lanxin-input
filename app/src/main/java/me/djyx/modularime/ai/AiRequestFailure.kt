@@ -17,11 +17,13 @@ internal object AiRequestFailure {
     fun response(status: Int, retryAfter: String?, body: String, now: Long=System.currentTimeMillis()): CompletionClient.Event.Error {
         val obj=runCatching {JSONObject(body.take(16_384))}.getOrNull()
         val error=obj?.optJSONObject("error")?:obj
+        val embeddedStatus=error?.optString("code")?.toIntOrNull()?.takeIf {it in 400..599}
+        val effectiveStatus=if(status==200)embeddedStatus?:status else status
         val evidence=listOf(error?.optString("code"),error?.optString("type"),error?.optString("message"))
             .joinToString(" ").take(4096).lowercase(Locale.ROOT)
         val quota=listOf("insufficient_quota","billing_hard_limit","arrearage","account_overdue","quota_exhausted") .any {it in evidence}
-        val limited=!quota && (status==429 || listOf("rate_limit","ratelimit","throttl","limitrequests","limittokens","too many requests","rpm limit","tpm limit").any {it in evidence})
-        val retry=!quota && (limited || status in setOf(408,425,500,502,503,504))
+        val limited=!quota && (effectiveStatus==429 || listOf("rate_limit","rate limit","ratelimit","throttl","limitrequests","limittokens","too many requests","rpm limit","tpm limit").any {it in evidence})
+        val retry=!quota && (limited || effectiveStatus in setOf(408,425,500,502,503,504))
         val message=when {
             quota->"模型账户额度不足，请检查服务账户后继续"
             limited->"服务触发TPM/RPM限流"
@@ -31,7 +33,7 @@ internal object AiRequestFailure {
             retry->"模型服务暂时不可用"
             else->"模型请求失败，请检查配置或服务状态"
         }
-        val code=if(limited)429 else status
+        val code=if(limited)429 else effectiveStatus
         return CompletionClient.Event.Error("模型接口 HTTP $code；$message",code,AiRequestFailure.retryAfter(retryAfter,now),retry,limited)
     }
 }

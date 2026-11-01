@@ -230,11 +230,14 @@ class VocabularyReviewStore private constructor(private val shared: Shared) {
             .filter {it.sceneId==sceneId && sceneId.isNotBlank() || VocabularyTerms.key(it.word) in requested}
             .map {VocabularyTerms.key(it.word)}.toSet()
         require(dismissed.size+removed.count {it !in dismissed}<=MAX_EXPANDED_WORDS)
-        fun update(cp:Checkpoint):Checkpoint=cp.copy(
-            stage=if(cp.stage !in setOf("complete","cancelled"))"cancelled"else cp.stage,
-            scenes=cp.scenes.filterNot {sceneId.isNotBlank() && it.id==sceneId},
-            completedSceneIds=cp.completedSceneIds.filterNot {sceneId.isNotBlank() && it==sceneId},
-            candidates=cp.candidates.filterNot {VocabularyTerms.key(it.word) in removed},retryAt=0)
+        fun update(cp:Checkpoint):Checkpoint {
+            val removedScene=sceneId.isNotBlank()&&cp.scenes.any {it.id==sceneId}
+            return cp.copy(
+                stage=if(removedScene&&cp.stage !in setOf("complete","cancelled"))"cancelled"else cp.stage,
+                scenes=cp.scenes.filterNot {sceneId.isNotBlank() && it.id==sceneId},
+                completedSceneIds=cp.completedSceneIds.filterNot {sceneId.isNotBlank() && it==sceneId},
+                candidates=cp.candidates.filterNot {VocabularyTerms.key(it.word) in removed})
+        }
         expanded=expanded.filterNot {VocabularyTerms.key(it.word) in removed}.toMutableList()
         if(sceneId.isNotBlank())scenes=scenes.filterNot {it.id==sceneId}.toMutableList()
         checkpoint=checkpoint?.let(::update);reports=reports.map(::update).toMutableList()

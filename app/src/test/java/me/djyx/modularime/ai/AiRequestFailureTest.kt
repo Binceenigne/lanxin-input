@@ -20,6 +20,8 @@ class AiRequestFailureTest {
         assertTrue(AiRequestFailure.response(503,null,"invalid gateway html").retryable)
         val sse=AiRequestFailure.response(200,null,"""{"error":{"code":"Throttling.LimitTokens"}}""")
         assertTrue(sse.rateLimited);assertEquals(429,sse.status)
+        assertTrue(AiRequestFailure.response(200,null,"""{"error":{"code":429}}""").rateLimited)
+        assertTrue(AiRequestFailure.response(200,null,"""{"error":{"code":503}}""").retryable)
     }
     @Test fun exhaustedBillingAndRejectedCredentialsDoNotAutoRetry() {
         val quota=AiRequestFailure.response(429,null,"""{"error":{"code":"insufficient_quota"}}""")

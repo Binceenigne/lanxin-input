@@ -10,6 +10,8 @@ import me.djyx.modularime.data.AppPrefs
 import me.djyx.modularime.data.PersonalLexicon
 import me.djyx.modularime.data.SecretStore
 import me.djyx.modularime.data.VocabularyReviewStore
+import me.djyx.modularime.data.VocabularyInventory
+import me.djyx.modularime.core.VocabularyTerms
 import me.djyx.modularime.settings.BetaEnrollment
 import me.djyx.modularime.settings.ThemeGenerationClient
 import org.json.JSONObject
@@ -42,6 +44,7 @@ class VocabularyProviderTest {
         val context = ResourceTestFixtures.isolatedContext("vocabulary-provider")
         val store = VocabularyReviewStore(context)
         val lexicon = PersonalLexicon(AppPrefs(context))
+        val inventory = VocabularyInventory(context,AppPrefs(context))
         val client = VocabularyExpansionClient()
         val completed = CountDownLatch(1)
         val result = AtomicReference<VocabularyReviewStore.Checkpoint>()
@@ -49,11 +52,13 @@ class VocabularyProviderTest {
         val checkpoints = AtomicInteger()
         val start = System.nanoTime()
         try {
-            listOf("前后端联调", "持续集成", "接口测试", "代码审查").forEach { store.recordConfirmed(it, "manual", true) }
+            ResourceTestFixtures.seedDictionaries(context);inventory.verifyReady()
+            listOf("前后端联调", "持续集成", "接口测试", "代码审查").forEach { store.recordConfirmed(it, "manual", true,isNew=true) }
             val snapshot = store.snapshot()
             val checkpoint = store.beginReview(snapshot.current.id)
             client.start(config, VocabularyExpansionClient.Request(checkpoint.periodId, checkpoint.words,
-                existingWords = listOf("软件工程"), maxScenes = 2, wordsPerScene = 40, parallelism = 2), checkpoint) { event ->
+                existingWords = listOf("软件工程"), maxScenes = 2, wordsPerScene = 40, parallelism = 2,
+                keepNovel={candidates->val keys=inventory.novelKeys(candidates.map {it.word});candidates.filter {VocabularyTerms.key(it.word) in keys}}), checkpoint) { event ->
                 when (event) {
                     is VocabularyExpansionClient.Event.CheckpointSaved -> { store.saveCheckpoint(event.checkpoint); checkpoints.incrementAndGet() }
                     is VocabularyExpansionClient.Event.Completed -> { result.set(event.checkpoint); completed.countDown() }
@@ -65,7 +70,8 @@ class VocabularyProviderTest {
             assertNull("Real provider did not complete the strict schema: ${failure.get()}", failure.get())
             val value = result.get() ?: error("Missing completed checkpoint")
             assertTrue(value.scenes.isNotEmpty()); assertEquals(value.scenes.size, value.completedSceneIds.size)
-            assertTrue("Provider returned no related terms", value.candidates.isNotEmpty())
+            assertTrue("Provider returned no terms to validate", value.candidates.size+value.duplicateCount>0)
+            assertEquals(value.candidates.map {VocabularyTerms.key(it.word)}.toSet(),inventory.novelKeys(value.candidates.map {it.word}))
             assertEquals(value.candidates.size, value.candidates.map { VocabularyReviewStore.wordKey(it.word, it.language) }.distinct().size)
             assertEquals(VocabularyExpansionClient.highestThinking(ReasoningPolicy.resolve(config.baseUrl, config.model, config.reasoningFormat)), value.thinking)
             val added = lexicon.addWords(value.candidates.map { it.word }, source = "ai", learningAllowed = true)
@@ -73,7 +79,7 @@ class VocabularyProviderTest {
             store.finishReview(value, value.candidates.map { it.word })
             assertEquals("complete", store.snapshot().checkpoint!!.stage)
             assertTrue(lexicon.items().all { lexicon.sourceOf(it.id) == "ai" })
-            inst.sendStatus(2, Bundle().apply { putString("stream", "VOCABULARY_PROVIDER scenes=${value.scenes.size} terms=${value.candidates.size} checkpoints=${checkpoints.get()} thinking=${value.thinking} elapsedMs=${(System.nanoTime()-start)/1_000_000}\n") })
+            inst.sendStatus(2, Bundle().apply { putString("stream", "VOCABULARY_PROVIDER scenes=${value.scenes.size} terms=${value.candidates.size} duplicates=${value.duplicateCount} checkpoints=${checkpoints.get()} thinking=${value.thinking} elapsedMs=${(System.nanoTime()-start)/1_000_000}\n") })
         } finally { client.close(); store.flush(); ResourceTestFixtures.cleanup(context) }
     }
     @Test fun realModelUsesTheSimplifiedThemePromptAndReturnsEightColors() {

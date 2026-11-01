@@ -18,6 +18,19 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 class CompletionClientTest {
+    @Test fun rateLimitMetadataSurvivesHttpAndSseWithoutLeakingProviderDetails(){
+        server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After","2")
+            .setBody("""{"error":{"code":"Throttling.LimitTokens","message":"untrusted-private-detail"}}"""))
+        val http=Recorder();client().requestWork(config,work,http::emit)
+        val result=http.terminal() as CompletionClient.Event.Error
+        assertEquals(429,result.status);assertEquals(2000L,result.retryAfterMs);assertTrue(result.retryable);assertTrue(result.rateLimited)
+        assertFalse(result.message.contains("untrusted-private-detail"))
+        server.enqueue(stream("data: {\"error\":{\"code\":429,\"message\":\"untrusted-private-detail\"}}\n\n"))
+        val sse=Recorder();client().requestWork(config,work,sse::emit)
+        val streamed=sse.terminal() as CompletionClient.Event.Error
+        assertTrue(streamed.rateLimited);assertTrue(streamed.retryable);assertEquals(429,streamed.status)
+        assertFalse(streamed.message.contains("untrusted-private-detail"))
+    }
     @Test fun voiceWritingGetsBroadVisibleAndThinkingBudgetsAndALongDeadline(){
         val result="正文".repeat(1500)
         server.enqueue(success(result).setHeadersDelay(200,TimeUnit.MILLISECONDS))

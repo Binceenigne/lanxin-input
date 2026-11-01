@@ -7,6 +7,7 @@ import me.djyx.modularime.ai.CompletionClient
 import me.djyx.modularime.ai.VocabularyExpansionClient
 import me.djyx.modularime.data.*
 import me.djyx.modularime.settings.VocabularyWorkspace
+import me.djyx.modularime.core.VocabularyTerms
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -34,10 +35,10 @@ class VocabularyWorkspaceTest {
             override fun close()=Unit
         }},System::currentTimeMillis)
         val review=VocabularyReviewStore(context);val words=PersonalLexicon(prefs);lateinit var controller:VocabularyWorkspace
-        main {controller=VocabularyWorkspace(context,prefs,secret,{permission.get()},{},{},{acknowledgements.add(it)},client);controller.onResume();controller.handle(JSONObject().put("action","openVocabulary"))}
+        main {controller=VocabularyWorkspace(context,prefs,secret,{permission.get()},{},{},{acknowledgements.add(it)},client,novelFilter={terms->terms.map(VocabularyTerms::key).toSet()});controller.onResume();controller.handle(JSONObject().put("action","openVocabulary"))}
         try {action(controller,words,review,requests,permission,acknowledgements)}finally {main {controller.close()};review.flush();SystemClock.sleep(100);ResourceTestFixtures.cleanup(context)}
     }
-    private fun start(controller:VocabularyWorkspace,review:VocabularyReviewStore){review.recordConfirmed("软件工程","local",true);val id=review.snapshot().current.id;main {controller.handle(JSONObject().put("action","startVocabularyExpansion").put("periodId",id))}}
+    private fun start(controller:VocabularyWorkspace,review:VocabularyReviewStore){review.recordConfirmed("软件工程","local",true,isNew=true);val id=review.snapshot().current.id;main {controller.handle(JSONObject().put("action","startVocabularyExpansion").put("periodId",id))}}
     private fun scenes()=JSONObject().put("scenes",JSONArray().put(JSONObject().put("title","软件协作").put("description","软件工作中的协作词语").put("seeds",JSONArray(listOf("软件工程"))))).toString()
     private fun words()=JSONObject().put("words",JSONArray().put(JSONObject().put("word","前后端联调").put("language","zh"))).toString()
     @Test fun explicitReviewUsesHighestDepthAndAutomaticallySavesTheValidatedBatch()=fixture {controller,lexicon,review,requests,_,_->
@@ -66,5 +67,21 @@ class VocabularyWorkspaceTest {
         permission.set(false);main {controller.settingsChanged()};resumed.reply(words())
         waitFor("Revoked run did not pause"){review.snapshot().checkpoint?.stage=="paused"}
         assertFalse(lexicon.contains("前后端联调"));assertTrue(review.snapshot().expanded.none {it.accepted})
+    }
+    @Test fun deletingSceneRemovesAiWordsButKeepsManualWordsAndPeriodStatistics()=fixture {controller,lexicon,review,requests,_,acks->
+        review.recordAdded(listOf("软件工程"),"manual",true)
+        val cp=review.beginReview(review.snapshot().current.id)
+        val scene=VocabularyReviewStore.Scene("delete_scene","软件协作","固定场景",listOf("软件工程"))
+        val result=cp.copy(stage="expansion",scenes=listOf(scene),completedSceneIds=listOf(scene.id),candidates=listOf(
+            VocabularyReviewStore.Candidate("前后端联调","zh",scene.id),VocabularyReviewStore.Candidate("手动保留条目","zh",scene.id)))
+        lexicon.addWords(listOf("前后端联调"),"ai",true);lexicon.addWords(listOf("手动保留条目"),"manual",true)
+        review.saveCheckpoint(result);review.finishReview(result,result.candidates.map {it.word});val aggregates=review.snapshot().current
+        main {controller.handle(JSONObject().put("action","queryVocabularyReport").put("runId",cp.runId))}
+        waitFor("report query did not publish"){var ok=false;main {ok=controller.ui().getJSONObject("vocabularyReport").optInt("totalCandidateCount")==2};ok}
+        main {controller.handle(JSONObject().put("action","removeVocabularyScene").put("sceneId",scene.id).put("requestId","delete_scene_test"))}
+        assertTrue(acks.poll(10,TimeUnit.SECONDS)!!.getBoolean("success"))
+        assertFalse(lexicon.contains("前后端联调"));assertTrue(lexicon.contains("手动保留条目"))
+        assertEquals(aggregates,review.snapshot().current);assertTrue(review.snapshot().reports.single().candidates.isEmpty())
+        assertEquals(2,review.snapshot().dismissed.size);assertTrue(requests.isEmpty())
     }
 }

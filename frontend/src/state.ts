@@ -4,7 +4,7 @@ import { hardwareDefaults } from './hardware.ts'
 import type { ReasoningCapability } from './assistant.ts'
 import { passiveThinkingDefaults } from './assistant.ts'
 import type { PersonalWord,PersonalWordPage,ExternalDictionary,ExternalDictionaryPreview } from './lexicon.ts'
-import type { VocabularyReviewState } from './vocabulary-review.ts'
+import type { VocabularyReviewState,ReviewReport,ReviewSceneDetail } from './vocabulary-review.ts'
 import type { ApiCheck,ApiCheckKind } from './connection-status.ts'
 
 export type PrefValue = string | number | boolean
@@ -19,6 +19,8 @@ export interface NativeState {
   vocabularyTab?:string
   vocabularyStatus?:string
   vocabularyReview?:VocabularyReviewState
+  vocabularyReport?:ReviewReport
+  vocabularyScene?:ReviewSceneDetail
   externalDictionaries?:ExternalDictionary[]
   externalDictionaryPreview?:ExternalDictionaryPreview
   dictionaryBusy?: boolean

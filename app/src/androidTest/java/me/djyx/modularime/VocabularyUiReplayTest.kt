@@ -120,6 +120,74 @@ class VocabularyUiReplayTest {
             }
         }
     }
+    private fun reportReplay(active:ActivityScenario<MainActivity>,personal:PersonalLexicon,review:VocabularyReviewStore) {
+        disk {personal.addWords((1..120).map {"滚动词条$it"},"manual",true);review.recordAdded((1..160).map {"领域新增$it"},"manual",true);review.snapshot()}
+        route(active,"#/settings/vocabulary",".vocabulary-studio");hideKeyboard(active)
+        click(active,".vocab-tabs button:nth-child(1)")
+        bridge(active,JSONObject().put("action","queryVocabulary").put("source","all").put("limit",100))
+        waitFor("bounded personal component overflow"){boolean(active,"(()=>{const p=document.querySelector('.vocab-items');return p&&p.scrollHeight>p.clientHeight+40&&document.querySelectorAll('.vocab-word').length===100})()")}
+        run(active,"document.querySelector('.vocab-items').scrollTop=180")
+        click(active,".vocab-tabs button:nth-child(3)");click(active,".vocab-tabs button:nth-child(1)")
+        assertTrue("Personal scroll position lost after category switch",boolean(active,"document.querySelector('.vocab-items').scrollTop>=170"))
+        screenshot(active,"11-personal-component-scroll");horizontalFit(active,"personal-component-scroll")
+        click(active,".vocab-tabs button:nth-child(3)");click(active,".review-tabs button:nth-child(1)")
+        waitFor("real new-word aggregate overflow"){boolean(active,"(()=>{const p=[...document.querySelectorAll('.review-word-list')].find(e=>e.getClientRects().length);return p&&p.scrollHeight>p.clientHeight+40})()")}
+        run(active,"[...document.querySelectorAll('.review-word-list')].find(e=>e.getClientRects().length).scrollTop=180")
+        click(active,".review-tabs button:nth-child(2)");click(active,".review-tabs button:nth-child(1)")
+        assertTrue("New-word scroll position lost",boolean(active,"[...document.querySelectorAll('.review-word-list')].find(e=>e.getClientRects().length).scrollTop>=170"))
+        assertFalse("Readonly statistics exposed destructive word buttons",boolean(active,"!!document.querySelector('.review-word button')"))
+        val reportId=disk {
+            val cp=review.beginReview(review.snapshot().current.id)
+            val titles=listOf("接口联调","自动化测试","服务部署","词库维护","界面排版","模型连接")
+            val scenes=titles.mapIndexed {i,title->VocabularyReviewStore.Scene("replay_scene_$i",title,"固定测试词语对应的场景范围",listOf(cp.words.first {it.isNew}.word),System.currentTimeMillis())}
+            val terms=(0 until 120).map {VocabularyReviewStore.Candidate("报告拓词$it","zh",scenes[it/20].id)}
+            val complete=cp.copy(stage="expansion",scenes=scenes,completedSceneIds=scenes.map {it.id},candidates=terms,duplicateCount=73)
+            review.saveCheckpoint(complete);personal.addWords(terms.map {it.word},"ai",true);review.finishReview(complete,terms.map {it.word});cp.runId
+        }
+        bridge(active,JSONObject().put("action","refreshVocabularyReview"))
+        waitFor("saved report projection"){boolean(active,"window.__vocabularyReplayNative.vocabularyReview?.checkpoint?.runId===${JSONObject.quote(reportId)}&&window.__vocabularyReplayNative.vocabularyReview?.checkpoint?.stage==='complete'")}
+        click(active,".review-job-actions .button.secondary");dom(active,".vocabulary-report")
+        waitFor("standalone real report"){boolean(active,"location.hash==='#/settings/vocabulary-report'&&document.querySelectorAll('.report-scene-card').length===6&&document.querySelectorAll('.report-word').length===80")}
+        run(active,"document.querySelector('.report-scenes').scrollIntoView({block:'start'})")
+        screenshot(active,"12-report-six-scenes-landscape");horizontalFit(active,"report-landscape")
+        click(active,".report-pagination button:last-child")
+        waitFor("actual second report page"){boolean(active,"window.__vocabularyReplayNative.vocabularyReport?.offset===80&&document.querySelectorAll('.report-word').length===40")}
+        click(active,".report-pagination button:first-child")
+        waitFor("report first page restored"){boolean(active,"window.__vocabularyReplayNative.vocabularyReport?.offset===0")}
+        run(active,"document.querySelector('.report-word').dispatchEvent(new PointerEvent('pointerdown',{button:0,clientX:20,clientY:20,bubbles:true}))")
+        dom(active,"dialog[open] .delete-actions .button.danger")
+        assertTrue("Long press must await explicit confirmation",disk {personal.contains("报告拓词0")})
+        click(active,"dialog[open] .delete-actions .button.danger")
+        waitFor("derived word deletion saved"){boolean(active,"!document.querySelector('dialog[open]')&&window.__vocabularyReplayNative.vocabularyReport?.totalCandidateCount===119")}
+        assertFalse(disk {personal.contains("报告拓词0")})
+        val aggregates=disk {review.snapshot().current}
+        run(active,"document.querySelector('.report-scene-card').dispatchEvent(new PointerEvent('pointerdown',{button:0,clientX:20,clientY:20,bubbles:true}))")
+        dom(active,"dialog[open] .delete-actions .button.danger");click(active,"dialog[open] .delete-actions .button.danger")
+        waitFor("scene deletion saved in current report"){boolean(active,"!document.querySelector('dialog[open]')&&document.querySelectorAll('.report-scene-card').length===5&&window.__vocabularyReplayNative.vocabularyReport?.totalCandidateCount===100")}
+        disk {assertEquals(aggregates,review.snapshot().current);assertFalse(personal.contains("报告拓词1"));assertTrue(personal.contains("报告拓词20"));assertTrue(personal.contains("滚动词条1"))}
+        active.onActivity {it.requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_PORTRAIT}
+        waitFor("report portrait recreation"){var ok=false;active.onActivity {ok=it.resources.configuration.orientation==Configuration.ORIENTATION_PORTRAIT};ok};ready(active)
+        route(active,"#/settings/vocabulary-report",".vocabulary-report")
+        waitFor("persisted report after Activity recreation"){boolean(active,"document.querySelectorAll('.report-scene-card').length===5&&window.__vocabularyReplayNative.vocabularyReport?.totalCandidateCount===100")}
+        run(active,"document.querySelector('.report-scenes').scrollIntoView({block:'start'})")
+        screenshot(active,"13-report-scenes-portrait");horizontalFit(active,"report-portrait")
+        click(active,".report-return");dom(active,".vocabulary-studio")
+        click(active,".vocab-tabs button:nth-child(3)");dom(active,".review-history-scroll>button")
+        click(active,".review-history-scroll>button");dom(active,".vocabulary-report")
+        waitFor("durable historical report reopened"){boolean(active,"window.__vocabularyReplayNative.vocabularyReport?.runId===${JSONObject.quote(reportId)}&&document.querySelectorAll('.report-scene-card').length===5")}
+        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);dom(active,".vocabulary-studio")
+        click(active,".vocab-tabs button:nth-child(3)");click(active,".review-tabs button:nth-child(3)")
+        click(active,".review-scene");dom(active,"dialog[open] .review-scene-words>button")
+        run(active,"document.querySelector('dialog[open] .review-scene-words>button').dispatchEvent(new PointerEvent('pointerdown',{button:0,clientX:20,clientY:20,bubbles:true}))")
+        dom(active,"dialog[open] .delete-actions .button.danger");click(active,"dialog[open] .delete-actions .button.danger")
+        waitFor("index word deletion updated expanded history"){boolean(active,"document.querySelectorAll('dialog[open]').length===1&&window.__vocabularyReplayNative.vocabularyReview?.totalExpandedCount===99")}
+        closeModal(active)
+        run(active,"document.querySelector('.review-scene').dispatchEvent(new PointerEvent('pointerdown',{button:0,clientX:20,clientY:20,bubbles:true}))")
+        dom(active,"dialog[open] .delete-actions .button.danger");click(active,"dialog[open] .delete-actions .button.danger")
+        waitFor("index scene deletion updated report and lexicon"){boolean(active,"!document.querySelector('dialog[open]')&&document.querySelectorAll('.review-scene').length===4&&window.__vocabularyReplayNative.vocabularyReview?.totalExpandedCount===80")}
+        disk {assertEquals(aggregates,review.snapshot().current);assertEquals(80,review.snapshot().reports.single().candidates.size)}
+        evidence.put("reportComponentScroll",true).put("reportHistory",true).put("reportPagination",true).put("derivedDeletePreservesAggregates",true).put("sceneIndexLongPress",true).put("reportAndroidBack",true)
+    }
     private fun ime(scenario:ActivityScenario<MainActivity>):Boolean {
         var shown=false;scenario.onActivity {shown=ViewCompat.getRootWindowInsets(it.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime())==true};return shown
     }
@@ -149,7 +217,7 @@ class VocabularyUiReplayTest {
         File(directory,"summary.json").writeText(evidence.toString(2))
     }
     private fun horizontalFit(scenario:ActivityScenario<MainActivity>,label:String){
-        val layout=inspect(scenario,"(()=>{const selectors=['.app-topbar','.vocabulary-studio','.vocab-tabs','.vocab-filters','.vocab-items','.vocab-pagination','.vocab-external-list','.vocabulary-review','dialog[open]','.vocab-quick-add'];return {width:innerWidth,scroll:document.documentElement.scrollWidth,items:selectors.flatMap(selector=>[...document.querySelectorAll(selector)].filter(e=>e.getClientRects().length&&!e.closest('[inert]')).map(e=>{const r=e.getBoundingClientRect();return {selector,left:r.left,right:r.right,client:e.clientWidth,scroll:e.scrollWidth}}))}})()")
+        val layout=inspect(scenario,"(()=>{const selectors=['.app-topbar','.vocabulary-studio','.vocab-tabs','.vocab-filters','.vocab-items','.vocab-pagination','.vocab-external-list','.vocabulary-review','.report-cover','.report-word-scroll','.report-scene-grid','dialog[open]','.vocab-quick-add'];return {width:innerWidth,scroll:document.documentElement.scrollWidth,items:selectors.flatMap(selector=>[...document.querySelectorAll(selector)].filter(e=>e.getClientRects().length&&!e.closest('[inert]')).map(e=>{const r=e.getBoundingClientRect();return {selector,left:r.left,right:r.right,client:e.clientWidth,scroll:e.scrollWidth}}))}})()")
         evidence.put("layout-$label",layout);writeEvidence()
         assertTrue("Horizontal document overflow: $label",layout.getInt("scroll")<=layout.getInt("width")+1)
         val items=layout.getJSONArray("items")
@@ -244,6 +312,7 @@ class VocabularyUiReplayTest {
         val prefs=AppPrefs(context);val personal=PersonalLexicon(prefs);val phrases=PhraseStore(context);val review=VocabularyReviewStore(context);val external=ExternalLexiconStore(context)
         var personalBefore:JSONObject?=null;var phrasesBefore:JSONObject?=null;var reviewBefore:JSONObject?=null;var externalBefore:JSONArray?=null
         var source:ExternalLexiconStore.Source?=null;var scenario:ActivityScenario<MainActivity>?=null;var originalOrientation=ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;var dataChanged=false
+        val fixtureCode="replay"+UUID.randomUUID().toString().replace("-","")
         directory=File(context.filesDir,"vocabulary-ui-replay").apply {check(isDirectory||mkdirs())};writeEvidence()
         try {
             disk {personalBefore=personal.snapshot();phrasesBefore=phrases.snapshot();reviewBefore=review.exportBackup();external.warmUp();externalBefore=external.sourcesJson()}
@@ -263,10 +332,11 @@ class VocabularyUiReplayTest {
                 check(edit.commit());personal.clear();review.clear()
                 val temporary=File(context.cacheDir,"vocabulary-ui-${UUID.randomUUID()}.tsv")
                 try {
-                    temporary.writeText("word\tcode\tfrequency\n"+(0 until 125).joinToString("\n"){index->val suffix=index.toString().padStart(3,'0');"回放词库$suffix\thuifang$suffix\t1"})
+                    temporary.writeText("word\tcode\tfrequency\n"+(0 until 125).joinToString("\n"){index->val suffix=index.toString().padStart(3,'0');"回放词库$suffix\t$fixtureCode$suffix\t1"})
                     source=external.importText("回放临时词库-${UUID.randomUUID().toString().take(8)}.tsv",temporary.readText())
                 }finally{check(temporary.delete())}
-                assertTrue(external.suggest("huifang000").any {it.sourceId==source!!.id&&it.word=="回放词库000"})
+                val fixed=external.suggest("${fixtureCode}000")
+                assertTrue("Fixed TSV unavailable: ready=${source!!.ready}, count=${source!!.count}, learning=${prefs.flag("learning")}, private=${prefs.flag("private")}, returned=${fixed.size}, sourceMatch=${fixed.any {it.sourceId==source!!.id}}, fixtureText=${external.preview(source!!.id).getJSONArray("items").getJSONObject(0).getString("word")=="回放词库000"}",fixed.any {it.sourceId==source!!.id&&it.word=="回放词库000"})
             }
             val active=ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java).putExtra("page","authorization").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));scenario=active
             active.onActivity {originalOrientation=it.requestedOrientation;it.requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_PORTRAIT}
@@ -316,18 +386,18 @@ class VocabularyUiReplayTest {
             dom(active,"dialog[open] .button.danger");click(active,"dialog[open] .button.danger")
             waitFor("source deletion acknowledged"){boolean(active,"!document.querySelector('dialog[open]')&&![...document.querySelectorAll('.vocab-external strong')].some(e=>e.textContent===$name)")}
             disk {
-                val id=source!!.id;assertFalse(external.listSources().any {it.id==id});assertTrue(external.suggest("huifang000").none {it.sourceId==id})
+                val id=source!!.id;assertFalse(external.listSources().any {it.id==id});assertTrue(external.suggest("${fixtureCode}000").none {it.sourceId==id})
                 assertFalse(File(context.filesDir,"external-lexicons-v1").listFiles().orEmpty().any {it.name.startsWith("$id.")})
                 assertEquals(canonical(externalBefore),canonical(external.sourcesJson()))
             }
             evidence.put("externalRows",125).put("externalPages",2).put("externalSourceAndFilesDeleted",true)
             click(active,".vocab-tabs button:nth-child(3)");dom(active,".vocabulary-review")
             waitFor("real local review preview"){boolean(active,"!!window.__vocabularyReplayNative.vocabularyReview&&!window.__vocabularyReplayNative.vocabularyReview.busy")}
-            click(active,".review-tabs button:nth-child(2)")
-            waitFor("two locally aggregated new words"){boolean(active,"document.querySelectorAll('.review-tabs button')[1]?.getAttribute('aria-pressed')==='true'&&['蓝心','工作流'].every(word=>[...document.querySelectorAll('.review-word strong')].some(e=>e.textContent===word))")}
+            click(active,".review-tabs button:nth-child(1)")
+            waitFor("two locally aggregated new words"){boolean(active,"document.querySelectorAll('.review-tabs button')[0]?.getAttribute('aria-selected')==='true'&&['蓝心','工作流'].every(word=>[...document.querySelectorAll('.review-word strong')].some(e=>e.textContent===word))")}
             run(active,"document.querySelector('.review-tabs').scrollIntoView({block:'start'})")
             screenshot(active,"07-review-new-words-portrait");horizontalFit(active,"review-portrait")
-            click(active,".review-tabs button:nth-child(3)");dom(active,".review-scenes");click(active,".review-period-select button.button")
+            click(active,".review-tabs button:nth-child(3)");dom(active,".review-scenes");click(active,".review-period-select .icon-button")
             waitFor("local refresh remains idle"){boolean(active,"window.__vocabularyReplayNative.vocabularyReview?.status==='idle'&&window.__vocabularyReplayNative.vocabularyReview?.checkpoint===null")}
             assertFalse(prefs.flag("aiConsent"));assertEquals(0,factories.get());assertEquals(0,requests.get());assertTrue(disk {review.exportBackup().isNull("checkpoint")})
             evidence.put("reviewLocalPreviewOnly",true)
@@ -341,9 +411,11 @@ class VocabularyUiReplayTest {
             run(active,"const input=document.querySelector('.vocab-quick-add input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'蓝心');input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:13,bubbles:true,cancelable:true}))")
             waitFor("landscape continuous-add acknowledgement"){boolean(active,"document.querySelectorAll('.vocab-added>.saved').length===1")}
             screenshot(active,"09-continuous-add-short-landscape-ime");modalFit(active,"add-short-landscape-ime")
-            closeModal(active);hideKeyboard(active);click(active,".vocab-tabs button:nth-child(3)");dom(active,".vocabulary-review");click(active,".review-tabs button:nth-child(2)")
+            closeModal(active);hideKeyboard(active);click(active,".vocab-tabs button:nth-child(3)");dom(active,".vocabulary-review");click(active,".review-tabs button:nth-child(1)")
             screenshot(active,"10-review-short-landscape");horizontalFit(active,"review-short-landscape")
             assertFalse(prefs.flag("aiConsent"));assertEquals(0,factories.get());assertEquals(0,requests.get());assertTrue(disk {review.exportBackup().isNull("checkpoint")})
+            reportReplay(active,personal,review)
+            assertEquals(0,factories.get());assertEquals(0,requests.get())
             evidence.put("complete",true);writeEvidence()
         }catch(failure:Throwable){
             evidence.put("failureType",failure.javaClass.simpleName)

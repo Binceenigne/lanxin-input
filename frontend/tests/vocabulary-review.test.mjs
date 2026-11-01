@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { displayedReviewWords,pendingExpansionWords,pendingReviewCount,pendingReviewWords,resumableReview,reviewDateRange,reviewProgress,reviewSourceLabel,reviewStageLabel,reviewWordTotal,runningReview,selectedReviewPeriod,sortedReviewWords } from '../src/vocabulary-review.ts'
+import { displayedReviewWords,pendingExpansionWords,pendingNewCount,pendingReviewCount,pendingReviewWords,resumableReview,reviewDateRange,reviewProgress,reviewSourceLabel,reviewStageLabel,reviewWordTotal,runningReview,selectedReviewPeriod,sortedReviewWords } from '../src/vocabulary-review.ts'
 
 const word=(value={})=>({word:'蓝心',language:'zh',count:4,sources:['local'],isNew:false,reviewedCount:0,reviewedNew:false,...value})
 const current={id:'current',startAt:0,endAt:7*86400000,words:[word(),word({word:'新术语',count:0,isNew:true}),word({word:'Ready',language:'en',count:7})]}
@@ -52,4 +52,16 @@ test('cold restored checkpoints show saved stage progress even when controller c
   const checkpoint={stage:'paused',completedSceneIds:['first','second'],scenes:[{id:'first'},{id:'second'},{id:'third'}]}
   assert.deepEqual(reviewProgress({...review,status:'idle',completedScenes:0,totalScenes:0,checkpoint}),{completed:2,total:3})
   assert.deepEqual(reviewProgress({...review,busy:true,status:'analysis',completedScenes:0,totalScenes:0,checkpoint}),{completed:0,total:0})
+})
+
+test('new-word evidence takes priority over counts and bounded totals remain honest',()=>{
+  assert.equal(pendingNewCount(current),1)
+  assert.equal(pendingNewCount({...current,totalPendingNewCount:480,words:[]}),480)
+  assert.equal(pendingNewCount({...current,words:[word({isNew:true,reviewedNew:true})]}),0)
+  assert.equal(pendingNewCount(null),0)
+})
+test('scheduled retry remains active and cannot be mistaken for failed or completed',()=>{
+  assert.equal(runningReview({...review,status:'waiting'}),true)
+  assert.equal(reviewStageLabel('waiting'),'限流等待 · 自动继续')
+  assert.equal(resumableReview({...review,status:'waiting',checkpoint:{stage:'expansion'}}),false)
 })
