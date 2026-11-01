@@ -24,7 +24,7 @@ class AppPrefs(val context:Context) {
     fun flag(key:String,default:Boolean=false)=raw.getBoolean(key,default)
     fun number(key:String,default:Int)=raw.getInt(key,default)
     fun put(key:String,value:String){
-        val normalized=when(key){"toolbar"->ToolbarConfig.normalize(value).joinToString(",");"model"->AiPreferences.validateModel(value,allowEmpty=true);"fimBaseUrl"->AiPreferences.validateBaseUrl(value,allowEmpty=true);"aiCompletionMode"->AiPreferences.validateCompletionMode(value);"touchpadMode"->value.also {require(it in setOf("follow","joystick"))};else->value}
+        val normalized=when(key){"toolbar"->ToolbarConfig.normalize(value).joinToString(",");"model"->AiPreferences.validateModel(value,allowEmpty=true);"fimBaseUrl"->AiPreferences.validateBaseUrl(value,allowEmpty=true);"aiCompletionMode"->AiPreferences.validateCompletionMode(value);"aiReasoningFormat"->AiPreferences.validateReasoningFormat(value);"touchpadMode"->value.also {require(it in setOf("follow","joystick"))};else->value}
         val edit=raw.edit().putString(key,normalized)
         if(key=="apiBase"&&text(key)!=normalized)edit.putString("cloudSpeechBinding","")
         edit.apply()

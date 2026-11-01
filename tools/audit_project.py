@@ -67,7 +67,9 @@ def main():
         'AI requires normal finish and a validated result before adoption')
     check('if (current(job)) emit(event)' in ai and 'job.terminal' in ai,
         'AI queued callbacks revalidate job ownership at delivery')
-    check('listOf(work.context, work.input, work.domainKeywords, work.rawSpelling,work.instruction)' in ai and
+    supplied=re.search(r'val suppliedText\s*=\s*listOf\(([^)]*)\)',ai)
+    check(supplied is not None and {x.strip() for x in supplied.group(1).split(',')}==
+        {'work.context','work.input','work.domainKeywords','work.rawSpelling','work.instruction','work.afterContext','work.documentContext'} and
         'suppliedText.any(TextSafety::looksSecret)' in ai and 'TextSafety.looksSecret(suppliedText.joinToString(""))' in ai,
         'AI scans all supplied fields and their boundaries before network transmission')
     check('AiContracts.boundedText(full.toString(), work.maxChars,work.profile==Profile.VOICE_WRITE)' in ai,
@@ -81,7 +83,8 @@ def main():
         'Network consent defaults off and application consent uses exact nonempty package names')
     service=(java/'ime/ModularImeService.kt').read_text(encoding='utf-8')
     check('!viewVisible' in service and 'gate.accepts(s)' in service,'AI visibility and revision guards present')
-    check('InputMethodService' in service and 'WebView' not in service,'IME remains a native InputMethodService')
+    service_code=re.sub(r'/\*.*?\*/|//[^\n]*','',service,flags=re.S)
+    check('InputMethodService' in service_code and 'WebView' not in service_code,'IME remains a native InputMethodService')
     root=(java/'ui/KeyboardRoot.kt').read_text(encoding='utf-8');check('dp(42)' in root,'Candidate slot explicitly fixed at 42dp')
     check('assets/english.txt' not in service and 'assets.open("english.txt")' in service,'Real bundled English lexicon read')
     for f in (ROOT/'app/src/main').rglob('*'):

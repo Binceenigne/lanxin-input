@@ -11,6 +11,7 @@ import android.view.inputmethod.InputConnection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import me.djyx.modularime.ime.CommitController
+import me.djyx.modularime.core.EditorContext
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,6 +20,28 @@ import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class GhostCommitTest {
+    @Test fun changedRightHandTextCannotBecomeANewCompletionAnchorOrContextualCommit()=onMain {
+        val editor=Editor("前文旧后文");editor.selection(2);val writer=CommitController {editor}
+        val expected=EditorContext.capture(editor.value(),0,2,2,true)!!
+        editor.content.replace(2,5,"新后文");editor.selection(2)
+        var shown=true
+        writer.previewCompletion("建议",true,{true},expected){shown=it}
+        assertFalse(shown);assertFalse(writer.hasGhost);assertEquals(0,editor.compositions)
+        assertFalse(writer.commitObserved("建议",expected).submitted)
+        assertEquals(0,editor.commits);assertEquals("前文新后文",editor.value())
+    }
+    @Test fun asynchronousPreviewChecksTheRequestedRightHandContextBeforeWriting(){
+        val ready=CountDownLatch(1);var shown=true;lateinit var editor:Editor
+        onMain {
+            editor=Editor("前文旧后文");editor.selection(2)
+            val expected=EditorContext.capture(editor.value(),0,2,2,true)!!
+            editor.content.replace(2,5,"新后文");editor.selection(2)
+            val connection=AsyncCompletionConnection(editor);val writer=CommitController {connection}
+            writer.previewCompletion("建议",true,{true},expected){shown=it;ready.countDown()}
+        }
+        assertTrue(ready.await(3,TimeUnit.SECONDS))
+        onMain {assertFalse(shown);assertEquals(0,editor.compositions);assertEquals("前文新后文",editor.value())}
+    }
     @Test fun requestedStreamingWritesProgressivelyAndStopKeepsTheWrittenText(){
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val editor=Editor("原文：");val writer=CommitController {editor}

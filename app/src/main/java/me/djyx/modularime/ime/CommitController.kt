@@ -8,6 +8,7 @@ import android.view.inputmethod.ExtractedText
 import java.security.MessageDigest
 import java.util.ArrayDeque
 import java.util.Locale
+import me.djyx.modularime.core.EditorContext
 
 /** The only component that writes to the host editor. */
 class CommitController(private val connection:()->InputConnection?) {
@@ -342,10 +343,11 @@ class CommitController(private val connection:()->InputConnection?) {
         }finally {c.endBatchEdit()}
     }
     /** Host compatibility uses the normal commit path; only a complete exact readback permits learning. */
-    fun commitObserved(text:String):ObservedCommit {
+    fun commitObserved(text:String,expectedContext:EditorContext?=null):ObservedCommit {
         if(text.isEmpty() || hasGhost)return ObservedCommit(false,false)
         val c=connection()?:return ObservedCommit(false,false)
         val before=snapshot(c,true)
+        if(expectedContext!=null&&(before==null||!matchesContext(expectedContext,before)))return ObservedCommit(false,false)
         if(before!=null)prepareCommitAnchor(c,before)
         val owned=ownedComposition
         val range=if(before==null)null else if(composing.isEmpty())
@@ -499,14 +501,14 @@ class CommitController(private val connection:()->InputConnection?) {
     }
     /** Own-app WebViews expose an unknown cached offset on the main thread. Prepare and
      * verify on their actual input thread; dispatch=true alone never becomes a shown ghost. */
-    fun previewCompletion(text:String,hostComposition:Boolean,valid:()->Boolean,done:(Boolean)->Unit){
+    fun previewCompletion(text:String,hostComposition:Boolean,valid:()->Boolean,expectedContext:EditorContext?=null,done:(Boolean)->Unit){
         val c=connection()
-        if(c !is AsyncEditorSnapshot){done(ghost(text,hostComposition));return}
+        if(c !is AsyncEditorSnapshot){done(valid()&&ghost(text,hostComposition,expectedContext));return}
         if(text.isEmpty()||composing.isNotEmpty()||hasGhost){done(false);return}
         val state=PendingCompletion(c,c,text,valid,done);pendingCompletion=state
         readCompletion(state){before->
             if(before==null){hostGhostCheck=HostGhostCheck.NO_SNAPSHOT;completePending(state,false,true);return@readCompletion}
-            if(before.start!=before.end||!valid()){completePending(state,false,true);return@readCompletion}
+            if(before.start!=before.end||!valid()||(expectedContext!=null&&!matchesContext(expectedContext,before))){completePending(state,false,true);return@readCompletion}
             state.anchor=before
             if(!hostComposition){ghostState=Ghost(c,before,text);completePending(state,true);return@readCompletion}
             val start=before.absoluteEnd
@@ -631,13 +633,14 @@ class CommitController(private val connection:()->InputConnection?) {
             replacementObserved(state.anchor,current,state.start,state.start,state.text)
     }
     /** Pending suggestions are memory only: composing text is already host-owned text. */
-    fun ghost(text:String,hostComposition:Boolean=false):Boolean {
+    fun ghost(text:String,hostComposition:Boolean=false,expectedContext:EditorContext?=null):Boolean {
         if(hasPendingCompletion)return false
-        if(hostComposition)return if(ghostState==null)hostGhost(text)else false
+        if(hostComposition)return if(ghostState==null)hostGhost(text,expectedContext=expectedContext)else false
         if(hasHostGhost)return false
         if(text.isEmpty()||composing.isNotEmpty())return false
         val c=connection()?:return false
         val value=snapshot(c)?:return false
+        if(expectedContext!=null&&(connection()!==c||!matchesContext(expectedContext,value)))return false
         if(value.start!=value.end)return false
         val previous=ghostState
         if(previous!=null&&(previous.owner!==c||previous.anchor!=value))return false
@@ -696,13 +699,14 @@ class CommitController(private val connection:()->InputConnection?) {
         if(composing==state.text)composing=""
     }
     /** A reversible host preview; the model never owns any text outside this exact range. */
-    private fun hostGhost(text:String,color:Int?=0xff8a8f98.toInt()):Boolean {
+    private fun hostGhost(text:String,color:Int?=0xff8a8f98.toInt(),expectedContext:EditorContext?=null):Boolean {
         fun reject(reason:HostGhostCheck):Boolean {if(color!=null)hostGhostCheck=reason;return false}
         if(text.isEmpty() || (composing.isNotEmpty()&&!hasGhost))return reject(HostGhostCheck.EMPTY_OR_COMPOSING)
         val c=connection()?:return reject(HostGhostCheck.NO_CONNECTION)
         val previous=hostGhostState
         if(previous!=null && previous.owner!==c)return reject(HostGhostCheck.OWNER_CHANGED)
         val value=snapshot(c)?:return reject(HostGhostCheck.NO_SNAPSHOT)
+        if(expectedContext!=null&&(connection()!==c||!matchesContext(expectedContext,value)))return reject(HostGhostCheck.STALE_RANGE)
         val target=if(color==null&&previous==null)streamTarget else null
         if(target!=null&&(target.owner!==c||value!=target.anchor))return reject(HostGhostCheck.STALE_RANGE)
         if(value.start!=value.end&&target==null)return reject(HostGhostCheck.SELECTED)
@@ -829,4 +833,6 @@ class CommitController(private val connection:()->InputConnection?) {
         val text=connection()?.getTextBeforeCursor(limit+composing.length,0)?.toString().orEmpty()
         return if(composing.isNotEmpty() && text.endsWith(composing))text.dropLast(composing.length)else text
     }
+    private fun matchesContext(expected:EditorContext,value:Snapshot):Boolean =
+        EditorContext.capture(value.text,value.offset,value.start,value.end,value.full,composing)?.let(expected::matches)==true
 }

@@ -22,7 +22,7 @@ class ThemeGenerationClientTest {
     @Test fun acceptsCompleteNamedEightColorPalette(){val parsed=ThemeGenerationClient.parseEnvelope(envelope());assertTrue(parsed.getBoolean("dark"));assertEquals(8,parsed.getJSONObject("colors").length());assertEquals("深海",parsed.getString("name"))}
     @Test fun rejectsUnknownPaletteOrColorFields(){rejects(envelope(palette().put("explanation","extra")));val item=palette();item.getJSONObject("colors").put("ninth","#123456");rejects(envelope(item))}
     @Test fun rejectsIncompleteGenerationAndMissingColors(){rejects(envelope(finish="length"));val item=palette();item.getJSONObject("colors").remove("fill");rejects(envelope(item))}
-    @Test fun rejectsOversizedEnvelopeAndPaletteName(){rejects(envelope()+" ".repeat(65537));rejects(envelope(palette().put("name","甲".repeat(41))))}
+    @Test fun rejectsOversizedEnvelopeAndPaletteName(){rejects(envelope()+" ".repeat(ThemeGenerationClient.MAX_RESPONSE_BYTES.toInt()+1));rejects(envelope(palette().put("name","甲".repeat(41))))}
     @Test fun rejectsNonBooleanDarkAndNonStringContent(){rejects(envelope(palette().put("dark","true")));rejects(envelope(palette().put("dark",1)));val e=JSONObject(envelope());e.getJSONArray("choices").getJSONObject(0).getJSONObject("message").put("content",JSONObject());rejects(e.toString())}
     @Test fun rejectsInvalidHexAndNonStringColor(){for(value in listOf<Any>("red","#abc","#12345678",123456)){val item=palette();item.getJSONObject("colors").put("accent",value);rejects(envelope(item))}}
     @Test fun rejectsTrailingTextMarkdownAndToolCalls(){rejects(envelope()+" trailing");val e=JSONObject(envelope());val message=e.getJSONArray("choices").getJSONObject(0).getJSONObject("message");message.put("content","```json\n${palette()}\n```");rejects(e.toString());message.put("content",palette().toString()).put("tool_calls",JSONArray());rejects(e.toString())}
@@ -43,6 +43,68 @@ class ThemeGenerationClientTest {
                 assertFalse(body.getBoolean("stream"))
                 assertTrue(body.getJSONArray("messages").getJSONObject(0).getString("content").contains("2到4字"))
             }
+        }finally {client.close();server.shutdown()}
+    }
+    @Test fun themesRequestHighThinkingUsingTheSelectedPlatformsOwnParameters(){
+        val server=MockWebServer();server.start()
+        val client=ThemeGenerationClient(localTransport(server)){it()}
+        try {
+            val cases=listOf(
+                Triple("https://dashscope.aliyuncs.com/compatible-mode/v1","qwen3.7-flash","enable_thinking"),
+                Triple("https://api.deepseek.com/v1","deepseek-flash","thinking"),
+                Triple("https://api.openai.com/v1","gpt-5.1","reasoning_effort"))
+            for((base,model,field) in cases){
+                val response=JSONObject(envelope()).apply{getJSONArray("choices").getJSONObject(0).getJSONObject("message").put("reasoning_content","private model reasoning")}
+                server.enqueue(MockResponse().setHeader("Content-Type","application/json").setBody(response.toString()))
+                val done=CountDownLatch(1);val result=AtomicReference<Result<JSONObject>>()
+                client.generate(base,"local-test-fixture","合成测试意象",model=model){result.set(it);done.countDown()}
+                assertTrue(done.await(5,TimeUnit.SECONDS));assertEquals(palette().toString(),result.get().getOrThrow().toString())
+                val body=JSONObject(server.takeRequest(2,TimeUnit.SECONDS)!!.body.readUtf8())
+                assertTrue(body.has(field));assertEquals(8192,body.getInt(if(field=="thinking")"max_tokens" else "max_completion_tokens"))
+                when(field){
+                    "enable_thinking"->{assertTrue(body.getBoolean(field));assertFalse(body.has("thinking"));assertFalse(body.has("reasoning_effort"));assertTrue(body.getInt("thinking_budget")<8192)}
+                    "thinking"->{assertEquals("enabled",body.getJSONObject(field).getString("type"));assertEquals("high",body.getString("reasoning_effort"));assertFalse(body.has("enable_thinking"))}
+                    else->{assertEquals("high",body.getString(field));assertFalse(body.has("thinking"));assertFalse(body.has("enable_thinking"))}
+                }
+                if(field=="enable_thinking"){
+                    val format=body.getJSONObject("response_format");assertEquals("json_schema",format.getString("type"))
+                    val schema=format.getJSONObject("json_schema");assertTrue(schema.getBoolean("strict"))
+                    val colors=schema.getJSONObject("schema").getJSONObject("properties").getJSONObject("colors")
+                    assertFalse(colors.getBoolean("additionalProperties"));assertEquals(8,colors.getJSONArray("required").length())
+                }
+            }
+        }finally {client.close();server.shutdown()}
+    }
+    private fun stream(vararg fragments:String,finish:String="stop",done:Boolean=true)=buildString {
+        append("data: ").append(JSONObject().put("choices",JSONArray().put(JSONObject().put("index",0).put("delta",JSONObject().put("reasoning_content","not palette JSON"))))).append("\n\n")
+        for(fragment in fragments)append("data: ").append(JSONObject().put("choices",JSONArray().put(JSONObject().put("index",0).put("delta",JSONObject().put("content",fragment))))).append("\n\n")
+        append("data: ").append(JSONObject().put("choices",JSONArray().put(JSONObject().put("index",0).put("finish_reason",finish).put("delta",JSONObject())))).append("\n\n")
+        if(done)append("data: [DONE]\n\n")
+    }
+    @Test fun streamedThoughtAndSplitContentKeepTheSameStrictPaletteBoundary(){
+        val raw=palette().toString();val split=raw.length/2
+        val parsed=ThemeGenerationClient.parseStream(okio.Buffer().writeUtf8(stream(raw.substring(0,split),raw.substring(split))))
+        assertEquals(palette().toString(),parsed.toString());assertFalse(parsed.has("reasoning_content"))
+        for(invalid in listOf(stream(raw,finish="length"),stream(raw,done=false),stream("```json\n$raw\n```"),stream(raw)+"data: {}\n\n"))
+            assertThrows(Exception::class.java){ThemeGenerationClient.parseStream(okio.Buffer().writeUtf8(invalid))}
+    }
+    @Test fun typedThinkingBlocksCannotBecomePaletteFields(){
+        val e=JSONObject(envelope());val message=e.getJSONArray("choices").getJSONObject(0).getJSONObject("message")
+        message.put("content",JSONArray().put(JSONObject().put("type","thinking").put("thinking","not a palette"))
+            .put(JSONObject().put("type","text").put("text",palette().toString())))
+        assertEquals(palette().toString(),ThemeGenerationClient.parseEnvelope(e.toString()).toString())
+        message.put("content",JSONArray().put(JSONObject().put("type","tool_call").put("text",palette().toString())))
+        rejects(e.toString())
+    }
+    @Test fun streamOnlyQwenThemeUsesSseAndNeverForcesUnsupportedJsonMode(){
+        val server=MockWebServer();server.start();val client=ThemeGenerationClient(localTransport(server)){it()}
+        try {
+            server.enqueue(MockResponse().setHeader("Content-Type","text/event-stream").setBody(stream(palette().toString())))
+            val done=CountDownLatch(1);val result=AtomicReference<Result<JSONObject>>()
+            client.generate("https://dashscope.aliyuncs.com/compatible-mode/v1","local-test-fixture","合成测试意象",model="qwen3-32b"){result.set(it);done.countDown()}
+            assertTrue(done.await(5,TimeUnit.SECONDS));result.get().getOrThrow()
+            val body=JSONObject(server.takeRequest(2,TimeUnit.SECONDS)!!.body.readUtf8())
+            assertTrue(body.getBoolean("stream"));assertTrue(body.getBoolean("enable_thinking"));assertFalse(body.has("response_format"))
         }finally {client.close();server.shutdown()}
     }
     @Test fun invalidThemeModelIsRejectedBeforeAnyRequest(){

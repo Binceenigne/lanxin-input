@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { announce, native, prefs, setPref, type PrefValue } from '../state'
+import { announce, native, prefs, setPref, state, type PrefValue } from '../state'
+import { normalizeThinking,reasoningOptions } from '../assistant'
 import { normalizedModelId, normalizedServiceBase } from '../ai'
 import FeatureHelp from './FeatureHelp.vue'
 import InlineSelect from './InlineSelect.vue'
@@ -15,6 +16,9 @@ const props = withDefaults(defineProps<{
 const emit=defineEmits<{'draft-change':[value:PrefValue];'editing-change':[focused:boolean]}>()
 const id = computed(() => `pref-${props.name}`)
 const draft = ref<PrefValue>('')
+const isThinking=computed(()=>['aiThinking','aiWriteThinking','aiTranslateThinking'].includes(props.name))
+const selectOptions=computed(()=>isThinking.value?reasoningOptions(state.value?.reasoning):props.options)
+const selection=computed({get:()=>isThinking.value?normalizeThinking(draft.value,state.value?.reasoning):draft.value,set:(value:PrefValue)=>{draft.value=value}})
 const editingDraft=reactive(createSettingsTextDraft(''))
 const pendingValue=ref<PrefValue|null>(null)
 const textDraft = computed({ get: () => String(draft.value), set: value => { changeSettingsTextDraft(editingDraft,value);draft.value = value } })
@@ -47,9 +51,10 @@ function confirmMode(){if(pendingValue.value===null)return;setPref(props.name,pe
     <div v-else-if="kind === 'choice'" class="choice-group" role="group" :aria-labelledby="`${id}-label`">
       <button v-for="[value, text] of options" :key="value" :aria-pressed="draft === value" :class="{ chosen: draft === value }" :disabled="!native || disabled" @click="commit(value)">{{ text }}</button>
     </div>
-    <InlineSelect v-else-if="kind === 'select'" :id="id" v-model="draft" :label="label" :options="options" :disabled="!native || disabled" :sheet="sheet" @change="commit()"/>
+    <InlineSelect v-else-if="kind === 'select'" :id="id" v-model="selection" :label="label" :options="selectOptions" :disabled="!native || disabled || isThinking&&selectOptions.length<2" :sheet="sheet" @change="commit()"/>
     <textarea v-else-if="kind === 'area'" :id="id" v-model="textDraft" :disabled="!native || disabled" :placeholder="placeholder" rows="3" :maxlength="maxLength" spellcheck="false" :aria-describedby="detail ? `${id}-detail` : undefined" @focus="editing(true)" @blur="editing(false)" @change="commit()"></textarea>
     <input v-else :id="id" v-model="textDraft" :disabled="!native || disabled" :placeholder="placeholder" :maxlength="maxLength" spellcheck="false" autocomplete="off" :aria-describedby="detail ? `${id}-detail` : undefined" @focus="editing(true)" @blur="editing(false)" @change="commit()">
+    <p v-if="isThinking&&state?.reasoning" class="setting-detail">{{ state.reasoning.title }} · {{ state.reasoning.detail }}</p>
   </div>
   <BaseModal :open="pendingValue!==null" title="保存底栏模式并关闭触摸板？" @close="pendingValue=null"><p>当前中间工具与底栏触摸板占用同一区域。继续会保存所选模式并关闭光标触摸板，完整保留工具排列。</p><template #footer><button class="button secondary" @click="pendingValue=null">取消</button><button class="button primary" :disabled="!native" @click="confirmMode">关闭触摸板并保存</button></template></BaseModal>
 </template>

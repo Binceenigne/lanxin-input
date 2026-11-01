@@ -1,7 +1,24 @@
-export type Thinking='disabled'|'low'|'medium'|'high'
+export type Thinking='default'|'disabled'|'enabled'|'minimal'|'low'|'medium'|'high'|'xhigh'|'max'
+export type ReasoningCapability={id:string;title:string;detail:string;options:[Thinking,string][];defaultThinking:Thinking;canDisable:boolean;controllable:boolean;requiresStreaming?:boolean}
 export type ReplyProfile={instruction:string;thinking:Thinking}
 export type PolishScene=ReplyProfile&{id:string;name:string}
-export const thinkingOptions=[['disabled','不思考'],['low','轻思考'],['medium','适中'],['high','深度思考']] as const
+export const thinkingOptions=[['default','跟随模型'],['disabled','不思考'],['enabled','开启思考'],['minimal','最少思考'],['low','轻思考'],['medium','适中'],['high','深度思考'],['xhigh','更深思考'],['max','最高思考']] as const
+export function reasoningOptions(capability?:ReasoningCapability):readonly (readonly [Thinking,string])[]{return capability?.options?.length?capability.options:[['default','跟随模型（未识别能力）']]}
+export function normalizeThinking(value:unknown,capability?:ReasoningCapability):Thinking{
+ const ids=reasoningOptions(capability).map(([id])=>id),level=String(value)
+ if(ids.includes(level as Thinking))return level as Thinking
+ if(ids.length===1)return ids[0]!
+ const fallback=capability?.defaultThinking??ids.find(id=>id!=='disabled')??ids[0]!
+ if(level==='default'||level==='enabled')return fallback
+ if(level==='disabled')return ids.find(id=>id!=='disabled')??fallback
+ if(level==='minimal'&&ids.includes('low'))return 'low'
+ if(['low','medium'].includes(level)&&ids.includes('high'))return 'high'
+ if(['high','max'].includes(level)&&ids.includes('xhigh'))return 'xhigh'
+ if(['xhigh','max'].includes(level)&&ids.includes('max'))return 'max'
+ if(['xhigh','max'].includes(level)&&ids.includes('high'))return 'high'
+ if(ids.includes('enabled'))return 'enabled'
+ return fallback
+}
 export const assistantEntries=[{id:'reply',label:'回复',description:'每条回复有自己的要求与思考深度',icon:'reply'},{id:'write',label:'写作',description:'一句要求，直接输入或先预览',icon:'write'},{id:'proofread',label:'润色',description:'按情景调整表达，选文或整段都适用',icon:'proofread'},{id:'translate',label:'翻译',description:'常用语言与快捷翻译',icon:'translate'}]
 export const defaultReplies:ReplyProfile[]=[{instruction:'自然得体、简洁有礼',thinking:'disabled'},{instruction:'热情洋溢、真诚友好',thinking:'low'},{instruction:'思考周全、有分寸',thinking:'medium'}]
 export const defaultScenes:PolishScene[]=[{id:'natural',name:'自然润色',instruction:'保留原意，让表达清晰、自然、流畅',thinking:'low'},{id:'kind',name:'高情商',instruction:'有礼貌、得体，不令人尴尬，保留原意',thinking:'low'},{id:'concise',name:'精简表达',instruction:'删去冗余，简洁直接，保留全部关键信息',thinking:'low'}]

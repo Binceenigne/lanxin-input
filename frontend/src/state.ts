@@ -1,6 +1,7 @@
 import { computed, reactive, ref } from 'vue'
 import { defaultToolbar, normalizeToolbar } from './toolbar.ts'
 import { hardwareDefaults } from './hardware.ts'
+import type { ReasoningCapability } from './assistant.ts'
 
 export type PrefValue = string | number | boolean
 export interface ResourceTask {
@@ -28,6 +29,8 @@ export interface NativeState {
   largeScreen?: boolean
   imeVisible?: boolean
   apiTest?: {busy:boolean;status:string;success:boolean;revision:number;mode?:string;reason?:string;compatibility?:boolean;partialMode?:boolean;configSaved?:boolean}
+  reasoning?: ReasoningCapability
+  reasoningFormats?: [string,string][]
   cloudSpeechTest?: {busy:boolean;status:string;success:boolean;revision:number}
   cloudSpeechSupported?: boolean
   cloudSpeechConfigured?: boolean
@@ -75,7 +78,7 @@ export const defaults: Record<string, PrefValue> = {
   gapDp: 2, bottomMargin: 16, bottomIconSize: 28, bottomHeight: 54, clipboardHistory: true, imageOpacity: 60, haptic: true, vibrationPolicy: 'follow_dnd', vibrationMs: 0,
   amplitude: 80, sound: false, volume: 25, flick: true, longPressHints: true, flickDp: 16,
   animations: true, flickMap: '', aiConsent: false,
-  apiBase: '', fimBaseUrl: '', aiCompletionMode:'chat', aiCompatibility: true, aiPartialMode: false, model: '', aiApps: '', aiDelay: 500, excludedApps: '', private: false,
+  apiBase: '', fimBaseUrl: '', aiCompletionMode:'chat', aiCompatibility: true, aiPartialMode: false, aiReasoningFormat:'auto', model: '', aiApps: '', aiDelay: 500, excludedApps: '', private: false,
   speechBackend:'local', cloudSpeechModel:'qwen3-asr-flash-realtime', speechLively:false, speechExpressionStyle:'emoji',
   aiPreviewMode: 'composing', aiInline: false, aiInputMode: false, aiProofread: false, aiWake: false, aiWakeWord: '小蓝',
   aiInlineDelay: 500, aiSpellDelay: 1000, aiWriteVariants: 1, aiKeywords: '', aiKeywordReview: false,

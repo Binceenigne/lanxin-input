@@ -7,6 +7,9 @@ import org.json.JSONObject
 object AiPreferences {
     const val DEFAULT_MODEL = ""
     const val DEFAULT_COMPLETION_MODE="chat"
+    const val DEFAULT_REASONING_FORMAT="auto"
+    val reasoningFormats=me.djyx.modularime.ai.ReasoningPolicy.formats.map {it.first}
+    fun validateReasoningFormat(value:String)=me.djyx.modularime.ai.ReasoningPolicy.validateFormat(value)
     val completionModes=setOf("chat","fim","partial")
     fun validateCompletionMode(value:String)=value.also {require(it in completionModes){"请选择 Chat、FIM 或百炼前缀续写"}}
     const val MAX_MODEL_CHARS = 160

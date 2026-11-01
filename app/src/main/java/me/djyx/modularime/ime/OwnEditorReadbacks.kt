@@ -17,6 +17,8 @@ import java.util.UUID
 /** Reads on an editor's own input thread; completion writes still use the framework. */
 internal interface AsyncEditorSnapshot {
     fun readEditorSnapshot(done:(ExtractedText?)->Unit)
+    /** Context reads use a bounded extraction hint; exact ghost readbacks retain their existing semantics. */
+    fun readEditorSnapshot(maxChars:Int,done:(ExtractedText?)->Unit)=readEditorSnapshot(done)
 }
 
 /** Only the App's own editors can register here; nothing is exported or copied to disk.
@@ -55,7 +57,8 @@ internal object OwnEditorReadbacks {
     /** The captured token stays fixed: a delayed action cannot read a newly focused field.
      * An unregistered/stale own-app field returns unavailable, never a blocking IPC fallback. */
     fun wrap(framework:InputConnection,token:String?):InputConnection=object:InputConnectionWrapper(framework,false),AsyncEditorSnapshot{
-        override fun readEditorSnapshot(done:(ExtractedText?)->Unit){
+        override fun readEditorSnapshot(done:(ExtractedText?)->Unit)=readEditorSnapshot(0,done)
+        override fun readEditorSnapshot(maxChars:Int,done:(ExtractedText?)->Unit){
             val source=reader(token)?:run {done(null);return}
             val main=Handler(Looper.getMainLooper());var delivered=false
             fun deliver(value:ExtractedText?){
@@ -66,7 +69,8 @@ internal object OwnEditorReadbacks {
             // A stalled or closed renderer must not stall the IME's input queue.
             main.postDelayed({deliver(null)},1200)
             val read={
-                val value=runCatching {source.getExtractedText(ExtractedTextRequest(),0)?.let {original->
+                val request=ExtractedTextRequest().apply {if(maxChars>0){hintMaxChars=maxChars;hintMaxLines=64}}
+                val value=runCatching {source.getExtractedText(request,0)?.let {original->
                     ExtractedText().apply {
                         text=original.text?.toString();startOffset=original.startOffset
                         partialStartOffset=original.partialStartOffset;partialEndOffset=original.partialEndOffset

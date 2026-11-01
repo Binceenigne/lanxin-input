@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+`ReasoningPolicy`按Chat兼容供应商、模型与显式格式解析实际思考档位、开关/力度/预算、总Token参数和结构化输出能力；`CompletionClient.probeReasoningFormat`只在主动选择时用固定文字逐档验证，`MainActivity`保持旧配置直到验证成功。`ThemeGenerationClient`使用同一策略、严格八色Schema或JSON校验，支持流式专用模型并隔离思考内容。`EditorContext`/`EditorContextReader`在停顿后异步构造光标前后和有界文档，`CommitController`复核原位置及右侧内容，`AiTransport`分别传入Chat资料、FIM后缀与Partial背景。`CandidateWeights.rankLocal`让已确认词按现有时间权重晋升，保持Rime索引；空格复用不可变候选点选路径。见[本轮实现与实际验收](verification/theme-provider-context.md)。
+
 剪贴板采集：`ClipboardText.snapshot/plain`冻结复制项并把HTML、URI和分享文字转为可保存文本；不请求外部链接或任意内容提供者。`ModularImeService.clipboardWorker`独立于学习/候选工作，正常销毁时排空已接受快照；隐私在采集时判断，显式关闭/私密/清空仍能阻止待写任务。无编辑框TYPE_NULL仅在剪贴板链路放行，AI与学习原有门禁不变；结束的受保护字段不再误挡后续复制。`ClipboardHistory.record`在文件锁内复核清空代次，跨实例旧写入不覆盖较新的顺序与去重标记。新隐私筛选保留实际凭据保护而减少普通文档误判。见[剪贴板采集与持久化验收](verification/clipboard-capture.md)。
 
 连续刷新修复：`KeyboardRoot.pendingNativeInput/freezeCandidateBindings` 保留实际候选或工具栏的绘制内容，撤销旧触控绑定，真实结果到达后原位恢复；提交后的 `pendingCandidates` 仍负责立即清除旧词。`PendingPreedit.displayBase` 保留最近完整解码的显示结构，`PreeditProjection` 只映射确认过的分词边界与等价字形，防止源ACK造成音节区宽度反复跳变。`PreeditProjectionTest`、`PendingPreeditTest` 和 `MeetingInteractionTest` 分别覆盖格式、源ACK和真实Rime/原生控件等待状态；固定长文本性能对照不修改解码频率。见[验证与实测](verification/render-stability.md)。

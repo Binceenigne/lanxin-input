@@ -204,7 +204,7 @@ class FimTransportTest {
         val phrase=Recorder();engine.requestWork(config,complete.copy(context="界".repeat(200),task=CompletionClient.Task.PHRASE,language="zh"),phrase::emit)
         assertEquals(listOf(CompletionClient.Event.Text("前后端联调",true)),phrase.run {terminal();events})
         val next=JSONObject(server.takeRequest(1,TimeUnit.SECONDS)!!.body.readUtf8()).getString("prompt")
-        assertTrue(next.contains("中文仅2–8个汉字"));assertTrue(next.contains("界".repeat(80)));assertFalse(next.contains("界".repeat(81)))
+        assertTrue(next.contains("中文仅2–8个汉字"));assertTrue(next.contains("界".repeat(200)));assertFalse(next.contains("界".repeat(201)))
     }
     @Test fun otherTasksAndImagesAlwaysUseChatEvenWhenFimIsTheDefault(){
         val engine=client()
@@ -306,7 +306,7 @@ class FimTransportTest {
         assertEquals(2,messages.length());assertEquals(AiBindingProbe.CHAT_SYSTEM,messages.getJSONObject(0).getString("content"))
         assertEquals(AiBindingProbe.CHAT_INPUT,messages.getJSONObject(1).getString("content"))
         assertEquals("system",messages.getJSONObject(0).getString("role"));assertEquals("user",messages.getJSONObject(1).getString("role"))
-        assertEquals("disabled",body.getJSONObject("thinking").getString("type"));assertFalse(body.has("reasoning_effort"))
+        assertFalse(body.has("thinking"));assertFalse(body.has("reasoning_effort"))
         assertFalse(body.has("prompt"));assertFalse(body.has("suffix"))
     }
     @Test fun onlyExplicitDashscopeChatHostsReceiveTheOfficialThinkingBoolean(){
@@ -314,11 +314,11 @@ class FimTransportTest {
         for(host in listOf("dashscope.aliyuncs.com","workspace.cn-beijing.maas.aliyuncs.com")){
             for(thinking in listOf("disabled","enabled","high")){
                 server.enqueue(success(" there",chat=true));val result=Recorder()
-                engine.requestWork(config.copy(baseUrl="https://$host/compatible-mode/v1",compatibility=true),complete.copy(thinking=thinking),result::emit)
+                engine.requestWork(config.copy(baseUrl="https://$host/compatible-mode/v1",model="qwen3.7-flash",compatibility=true),complete.copy(thinking=thinking),result::emit)
                 assertTrue(result.terminal() is CompletionClient.Event.Text)
                 val body=JSONObject(server.takeRequest(1,TimeUnit.SECONDS)!!.body.readUtf8())
                 assertEquals(thinking!="disabled",body.getBoolean("enable_thinking"))
-                assertEquals(if(thinking=="disabled")"disabled"else"enabled",body.getJSONObject("thinking").getString("type"))
+                assertFalse(body.has("thinking"));assertFalse(body.has("reasoning_effort"))
             }
         }
         for(host in listOf("chat.fixture.example","dashscope.aliyuncs.com.evil.example","notdashscope.aliyuncs.com")){
@@ -326,18 +326,18 @@ class FimTransportTest {
             engine.requestWork(config.copy(baseUrl="https://$host/v1",compatibility=true),complete,result::emit)
             assertTrue(result.terminal() is CompletionClient.Event.Text)
             val body=JSONObject(server.takeRequest(1,TimeUnit.SECONDS)!!.body.readUtf8())
-            assertFalse(body.has("enable_thinking"));assertEquals("disabled",body.getJSONObject("thinking").getString("type"))
+            assertFalse(body.has("enable_thinking"));assertFalse(body.has("thinking"))
         }
     }
     @Test fun dashscopeProbeDisablesChatThinkingAndNeverAddsThatFieldToFim(){
-        val engine=client();val value=config.copy(baseUrl="https://workspace.cn-beijing.maas.aliyuncs.com/compatible-mode/v1")
+        val engine=client();val value=config.copy(baseUrl="https://workspace.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",model="qwen3.7-flash")
         server.enqueue(success("wrong"));assertFalse(probe(engine,value,"fim").success)
         server.enqueue(success("OK",chat=true));val result=probe(engine,value,"chat")
         assertTrue(result.success);assertEquals("chat",result.mode)
         val fim=JSONObject(server.takeRequest(1,TimeUnit.SECONDS)!!.body.readUtf8())
         assertFalse(fim.has("enable_thinking"));assertFalse(fim.has("thinking"))
         val chat=JSONObject(server.takeRequest(1,TimeUnit.SECONDS)!!.body.readUtf8())
-        assertFalse(chat.getBoolean("enable_thinking"));assertEquals("disabled",chat.getJSONObject("thinking").getString("type"))
+        assertFalse(chat.getBoolean("enable_thinking"));assertFalse(chat.has("thinking"))
     }
     @Test fun selectingAnotherProbeCancelsTheOldCallAndCancelStillStopsTheNewChatCall(){
         val engine=client()
@@ -385,7 +385,7 @@ class FimTransportTest {
         assertEquals("system",messages.getJSONObject(0).getString("role"));assertEquals("user",messages.getJSONObject(1).getString("role"))
         assertTrue(messages.getJSONObject(0).getString("content").length<300)
         assertEquals("固定术语",JSONObject(messages.getJSONObject(1).getString("content")).getString("domainKeywords"))
-        assertFalse(body.getBoolean("enable_thinking"));assertEquals("disabled",body.getJSONObject("thinking").getString("type"))
+        assertFalse(body.getBoolean("enable_thinking"));assertFalse(body.has("thinking"))
         assertFalse(body.has("reasoning_effort"));assertFalse(body.has("prompt"));assertFalse(body.has("suffix"))
         assertEquals(listOf("workspace.cn-beijing.maas.aliyuncs.com"),origins)
     }

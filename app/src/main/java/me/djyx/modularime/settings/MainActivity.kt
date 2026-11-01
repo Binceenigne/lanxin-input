@@ -32,6 +32,7 @@ import androidx.core.content.ContextCompat
 import me.djyx.modularime.BuildConfig
 import me.djyx.modularime.R
 import me.djyx.modularime.ai.CompletionClient
+import me.djyx.modularime.ai.ReasoningPolicy
 import me.djyx.modularime.ai.AccessibilityCaptureService
 import me.djyx.modularime.core.*
 import me.djyx.modularime.data.*
@@ -154,10 +155,10 @@ class MainActivity:ComponentActivity() {
     private val resourceListener:()->Unit={publish()}
     private val preferenceListener=SharedPreferences.OnSharedPreferenceChangeListener {_,key->
         if(key==null || key in setOf("apiBase","model"))ensureSelfAiDefault()
-        if((key==null || key in setOf("aiConsent","private","aiApps","excludedApps","apiBase","model","aiCompletionMode","fimBaseUrl"))&&!(key in setOf("aiCompletionMode","fimBaseUrl")&&applyingProbeMode))cancelApiTest(key==null || key in setOf("apiBase","model","aiCompletionMode","fimBaseUrl"))
+        if((key==null || key in setOf("aiConsent","private","aiApps","excludedApps","apiBase","model","aiCompletionMode","fimBaseUrl","aiReasoningFormat"))&&!(key in setOf("aiCompletionMode","fimBaseUrl","aiReasoningFormat")&&applyingProbeMode))cancelApiTest(key==null || key in setOf("apiBase","model","aiCompletionMode","fimBaseUrl","aiReasoningFormat"))
         if((key==null || key in setOf("aiConsent","private","aiApps","excludedApps","apiBase","speechBackend","cloudSpeechModel","cloudSpeechBinding"))&&!applyingCloudSpeech)cancelCloudSpeechTest(key==null||key in setOf("apiBase","cloudSpeechModel","cloudSpeechBinding"))
-        if(key==null || key in setOf("aiConsent","aiKeywordReview","private","learning","aiApps","excludedApps","apiBase","model","phrasesRevision","resetLearning","aiKeywords"))cancelKeywordReview()
-        if(key==null || key in setOf("aiConsent","private","aiApps","excludedApps","apiBase","model"))cancelThemeGeneration()
+        if(key==null || key in setOf("aiConsent","aiKeywordReview","private","learning","aiApps","excludedApps","apiBase","model","aiReasoningFormat","phrasesRevision","resetLearning","aiKeywords"))cancelKeywordReview()
+        if(key==null || key in setOf("aiConsent","private","aiApps","excludedApps","apiBase","model","aiReasoningFormat"))cancelThemeGeneration()
         // IME geometry, clipboard suppression and aggregate runtime counters are not settings state.
         if(key==null || key in flags || key in ranges || key in texts || key.startsWith("color.") ||
             key in setOf("onboardingVersion","settingsRequiredInk","phrasesRevision","personalWords","aiKeywordReviewAt","settingsAppearancePreview","aiCompletionMode","speechBackend","cloudSpeechModel","cloudSpeechBinding"))publish()
@@ -173,8 +174,8 @@ class MainActivity:ComponentActivity() {
     private val wordsImport=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)transferWords(uri,false)else {dictionaryBusy=false;publish()}}
     private val flags=mapOf("animations" to true,"clipboardHistory" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"private" to false,"learning" to true,"backgroundEnabled" to true,"backgroundPaletteEnabled" to false,"downloadWifi" to true,"swipeDeletePreedit" to true,"doubleSwipeDeleteAll" to false,"spaceTouchpad" to true,"spaceDoubleSwipeSelect" to true,"spaceHoldVoice" to true,"globalHandwriting" to true,"speechLively" to false,"editTouchpad" to false,"touchpadEdgeRepeat" to false)
     private val ranges=mapOf("rowHeight" to Triple(40,76,62),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"bottomMargin" to Triple(0,64,16),"bottomIconSize" to Triple(18,38,28),"bottomHeight" to Triple(42,96,54),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiInlineDelay" to Triple(200,2000,500),"aiSpellDelay" to Triple(200,3000,1000),"aiWriteVariants" to Triple(1,3,1),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3),"splitGap" to Triple(0,40,18),"oneHandWidth" to Triple(55,90,75),"keyWidthPercent" to Triple(50,200,100),"keyHeightPercent" to Triple(50,200,100),"fontScale" to Triple(75,125,100),"imageScale" to Triple(100,200,100),"imageOffsetX" to Triple(0,100,50),"imageOffsetY" to Triple(0,100,50),"floatWidth" to Triple(45,90,70),"floatHeight" to Triple(65,125,100),"floatX" to Triple(0,100,50),"floatY" to Triple(0,100,0)) + HardwareCandidates.ranges
-    private val choices=mapOf("speechExpressionStyle" to listOf("emoji","kaomoji"),"touchpadMode" to listOf("follow","joystick"),"touchpadLocation" to listOf("space","bottom"),"aiPreviewMode" to listOf("visual","composing"),"appTheme" to listOf("system","light","dark"),"colorMode" to listOf("custom","system","light","dark"),"keyStyle" to listOf("bare","outline","filled"),"bottomMode" to listOf("accessory","system"),"vibrationPolicy" to listOf("follow_dnd","always"),"mode" to InputMode.values().map {it.name},"aiThinking" to listOf("disabled","low","medium","high"),"texture" to listOf("jelly","material","glass","lan"),"layout" to listOf("full","split","one-handed","floating"),"oneHandSide" to listOf("left","right"),"soundPreset" to Feedback.presets.keys.toList()) + HardwareCandidates.choices + AssistantPreferences.choices
-    private val texts=mapOf("speechExpressionStyle" to "emoji","touchpadMode" to "follow","touchpadLocation" to "space","aiPreviewMode" to "composing","appTheme" to "system","colorMode" to "custom","theme" to "porcelain","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","apiBase" to "","fimBaseUrl" to "","model" to "","aiApps" to "","aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "","themeLight" to "porcelain","themeDark" to "ink","texture" to "jelly","customThemes" to "[]","layout" to "full","oneHandSide" to "right","soundPreset" to "system","backgroundTextColor" to "auto","backgroundBarColor" to "auto","backgroundAverage" to "#EFF1F5","backgroundBottomAverage" to "#EFF1F5") + HardwareCandidates.strings + AssistantPreferences.texts
+    private val choices=mapOf("speechExpressionStyle" to listOf("emoji","kaomoji"),"touchpadMode" to listOf("follow","joystick"),"touchpadLocation" to listOf("space","bottom"),"aiPreviewMode" to listOf("visual","composing"),"appTheme" to listOf("system","light","dark"),"colorMode" to listOf("custom","system","light","dark"),"keyStyle" to listOf("bare","outline","filled"),"bottomMode" to listOf("accessory","system"),"vibrationPolicy" to listOf("follow_dnd","always"),"mode" to InputMode.values().map {it.name},"aiThinking" to AssistantPreferences.thinking,"texture" to listOf("jelly","material","glass","lan"),"layout" to listOf("full","split","one-handed","floating"),"oneHandSide" to listOf("left","right"),"soundPreset" to Feedback.presets.keys.toList()) + HardwareCandidates.choices + AssistantPreferences.choices
+    private val texts=mapOf("speechExpressionStyle" to "emoji","touchpadMode" to "follow","touchpadLocation" to "space","aiPreviewMode" to "composing","appTheme" to "system","colorMode" to "custom","theme" to "porcelain","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","apiBase" to "","fimBaseUrl" to "","aiReasoningFormat" to AiPreferences.DEFAULT_REASONING_FORMAT,"model" to "","aiApps" to "","aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "","themeLight" to "porcelain","themeDark" to "ink","texture" to "jelly","customThemes" to "[]","layout" to "full","oneHandSide" to "right","soundPreset" to "system","backgroundTextColor" to "auto","backgroundBarColor" to "auto","backgroundAverage" to "#EFF1F5","backgroundBottomAverage" to "#EFF1F5") + HardwareCandidates.strings + AssistantPreferences.texts
 
     override fun onCreate(state:Bundle?) {
         setTheme(R.style.SettingsTheme)
@@ -245,6 +246,7 @@ class MainActivity:ComponentActivity() {
         val p=JSONObject();flags.forEach {(k,v)->p.put(k,prefs.flag(k,v))};ranges.forEach {(k,v)->p.put(k,prefs.number(k,v.third))};texts.forEach {(k,v)->p.put(k,prefs.text(k,v))};p.put("toolbar",prefs.toolbarItems().joinToString(","))
         val completionMode=prefs.completionMode()
         p.put("aiCompletionMode",completionMode).put("aiCompatibility",completionMode=="chat").put("aiPartialMode",completionMode=="partial")
+        p.put("aiReasoningFormat",prefs.text("aiReasoningFormat",AiPreferences.DEFAULT_REASONING_FORMAT))
         p.put("speechBackend",prefs.text("speechBackend","local").takeIf {it in setOf("local","bailian")}?:"local")
         p.put("cloudSpeechModel",prefs.text("cloudSpeechModel",CloudSpeechProbe.DEFAULT_MODEL))
         ThemeTokens.presets.forEach {theme->for(key in listOf("canvas","candidate","label","muted","accent","accent2","fill","border"))p.put("color.${theme.id}.$key",prefs.text("color.${theme.id}.$key"))}
@@ -269,6 +271,8 @@ class MainActivity:ComponentActivity() {
             .put("ink",ResourcePreparation.inkJson()).put("inkDownloading",ResourcePreparation.downloadsJson())
             .put("inkErrors",ResourcePreparation.inkErrorsJson()).put("requiredInk",JSONArray(requiredInk()))
             .put("apiKeyConfigured",getSharedPreferences("encrypted",MODE_PRIVATE).contains("apiKey"))
+            .put("reasoning",ReasoningPolicy.resolve(prefs.text("apiBase"),prefs.text("model"),prefs.text("aiReasoningFormat",AiPreferences.DEFAULT_REASONING_FORMAT)).toJson())
+            .put("reasoningFormats",JSONArray(ReasoningPolicy.formats.map {JSONArray(listOf(it.first,it.second))}))
             .put("apiTest",JSONObject().put("busy",apiTestBusy).put("success",apiTestSuccess).put("status",apiTestStatus).put("revision",apiTestRevision)
                 .put("mode",apiTestMode).put("reason",apiTestReason).put("compatibility",completionMode=="chat").put("partialMode",completionMode=="partial").put("configSaved",apiConfigurationSaved))
             .put("cloudSpeechSupported",CloudSpeechProbe.isSupportedBase(prefs.text("apiBase"))).put("cloudSpeechConfigured",cloudSpeechConfigured())
@@ -325,6 +329,7 @@ class MainActivity:ComponentActivity() {
             }
             "saveAndTestApi"->saveAndTestApi(data)
             "selectCompletionMode"->probeSavedCompletionMode(AiPreferences.validateCompletionMode(data.getString("mode")))
+            "selectReasoningFormat"->probeSavedReasoningFormat(AiPreferences.validateReasoningFormat(data.getString("format")))
             "selectSpeechBackend"->selectSpeechBackend(data)
             "cancelCloudSpeechTest"->{cancelCloudSpeechTest();publish()}
             "settingsEditorFocus"->{val editing=data.getBoolean("editing");container.editorFocusChanged(editing);if(!editing&&previewPinned&&previewRequested&&!previewSuspended)window.decorView.post {showPreviewKeyboard(force=true)}}
@@ -394,10 +399,12 @@ class MainActivity:ComponentActivity() {
             "set"->{
                 val k=data.getString("key")
                 when {
+                    k=="aiReasoningFormat"->probeSavedReasoningFormat(AiPreferences.validateReasoningFormat(data.getString("value")))
                     k in setOf("model","apiBase","fimBaseUrl")->{
                         val value=if(k=="model")AiPreferences.validateModel(data.getString("value"),allowEmpty=true)else AiPreferences.validateBaseUrl(data.getString("value"),allowEmpty=true)
                         val edit=prefs.raw.edit().putString(k,value)
                         if(k=="apiBase"&&value!=prefs.text(k))edit.putString("cloudSpeechBinding","")
+                        if(k in setOf("model","apiBase")&&value!=prefs.text(k))edit.putString("aiReasoningFormat",AiPreferences.DEFAULT_REASONING_FORMAT)
                         edit.apply()
                     }
                     k=="speechLively"->{val enabled=data.getBoolean("value");require(!enabled||prefs.text("speechBackend","local")=="bailian"&&cloudSpeechConfigured());prefs.put(k,enabled)}
@@ -529,7 +536,7 @@ class MainActivity:ComponentActivity() {
         if(selected=="fim")testClient.probeFimEndpoints(config,receive)else testClient.probeMode(config,selected,receive)
     }
     private fun completionModeTitle(mode:String)=when(mode){"fim"->"FIM ";"partial"->"百炼前缀续写";else->"Chat Completions "}
-    private fun savedAiConfig(key:String,mode:String=prefs.completionMode())=CompletionClient.Config(prefs.text("apiBase"),key,prefs.text("model"),compatibility=mode=="chat",fimBaseUrl=prefs.text("fimBaseUrl"),partialMode=mode=="partial")
+    private fun savedAiConfig(key:String,mode:String=prefs.completionMode())=CompletionClient.Config(prefs.text("apiBase"),key,prefs.text("model"),compatibility=mode=="chat",fimBaseUrl=prefs.text("fimBaseUrl"),partialMode=mode=="partial",reasoningFormat=prefs.text("aiReasoningFormat",AiPreferences.DEFAULT_REASONING_FORMAT))
     private fun probeSavedCompletionMode(mode:String){
         if(prefs.flag("private")||prefs.excluded(packageName)){apiTestStatus="当前处于隐私保护，未测试接口";publish();return}
         AiPreferences.validateBaseUrl(prefs.text("apiBase"));AiPreferences.validateModel(prefs.text("model"));AiPreferences.validateBaseUrl(prefs.text("fimBaseUrl"),allowEmpty=true)
@@ -541,6 +548,34 @@ class MainActivity:ComponentActivity() {
                 if(destroyed||revision!=apiTestRevision)return@runOnUiThread
                 saved.onSuccess {probeApiBinding(savedAiConfig(it,mode))}
                     .onFailure {apiTestBusy=false;apiTestStatus="无法读取已保存密钥，请先保存服务配置";publish()}
+            }
+        }
+    }
+    private fun probeSavedReasoningFormat(format:String){
+        if(prefs.flag("private")||prefs.excluded(packageName)){apiTestStatus="当前处于隐私保护，未测试思考参数";publish();return}
+        AiPreferences.validateBaseUrl(prefs.text("apiBase"));AiPreferences.validateModel(prefs.text("model"))
+        val base=prefs.text("apiBase");val model=prefs.text("model")
+        testClient.cancel();val revision=++apiTestRevision
+        apiTestBusy=true;apiTestSuccess=false;apiTestMode="";apiTestReason="";apiConfigurationSaved=false
+        apiTestStatus="正在用固定测试文字逐档验证思考参数，原格式保持不变…";publish()
+        io.execute {
+            val saved=runCatching {secrets.get("apiKey").also {require(it.isNotBlank())}}
+            runOnUiThread {
+                if(destroyed||revision!=apiTestRevision||base!=prefs.text("apiBase")||model!=prefs.text("model"))return@runOnUiThread
+                saved.onFailure {apiTestBusy=false;apiTestStatus="无法读取已保存密钥，请先保存服务配置";publish()}
+                saved.onSuccess {key->
+                    testClient.probeReasoningFormat(savedAiConfig(key).copy(reasoningFormat=format)){result->
+                        if(destroyed||revision!=apiTestRevision||base!=prefs.text("apiBase")||model!=prefs.text("model"))return@probeReasoningFormat
+                        apiTestBusy=false;apiTestSuccess=result.success;apiTestReason=result.reason
+                        apiTestMode=if(result.success)"reasoning"else ""
+                        if(result.success){
+                            applyingProbeMode=true
+                            try{prefs.put("aiReasoningFormat",format)}finally{applyingProbeMode=false}
+                            apiConfigurationSaved=true
+                        }
+                        apiTestStatus=result.reason;publish()
+                    }
+                }
             }
         }
     }
@@ -593,6 +628,7 @@ class MainActivity:ComponentActivity() {
         val previousFim=if(base==prefs.text("apiBase"))prefs.text("fimBaseUrl")else ""
         val fimBase=AiPreferences.validateBaseUrl(data.optString("fimBaseUrl",previousFim),allowEmpty=true)
         val key=if(data.optBoolean("useBeta")){require(supplied.isEmpty());checkNotNull(pendingBeta).credential(base,model)}else supplied
+        val reasoningFormat=if(base==prefs.text("apiBase")&&model==prefs.text("model"))prefs.text("aiReasoningFormat",AiPreferences.DEFAULT_REASONING_FORMAT)else AiPreferences.DEFAULT_REASONING_FORMAT
         pendingBeta=null
         require(key.length<=8192)
         cancelCloudSpeechTest()
@@ -601,6 +637,7 @@ class MainActivity:ComponentActivity() {
         prefs.put("apiBase",base)
         prefs.put("model",model)
         prefs.put("fimBaseUrl",fimBase)
+        prefs.put("aiReasoningFormat",reasoningFormat)
         testClient.cancel();val revision=++apiTestRevision
         apiTestBusy=true;apiTestSuccess=false;apiTestMode="";apiTestReason="";apiConfigurationSaved=false;apiTestStatus="正在加密保存并检测 Chat Completions…";publish()
         io.execute {
@@ -612,7 +649,7 @@ class MainActivity:ComponentActivity() {
                     if(prefs.flag("private")||prefs.excluded(packageName)){cancelApiTest();publish();return@onSuccess}
                     ensureSelfAiDefault(force=true)
                     if(key.isNotEmpty())prefs.put("cloudSpeechBinding","")
-                    probeApiBinding(CompletionClient.Config(base,secret,model,compatibility=true,fimBaseUrl=fimBase,partialMode=false))
+                    probeApiBinding(CompletionClient.Config(base,secret,model,compatibility=true,fimBaseUrl=fimBase,partialMode=false,reasoningFormat=reasoningFormat))
                 }
             }
         }
@@ -739,7 +776,7 @@ class MainActivity:ComponentActivity() {
                 if(destroyed||generation!=themeGeneration||!themeAllowed())return@runOnUiThread
                 if(key.isBlank()){themeBusy=false;themeStatus="请先加密保存 API Key";publish();return@runOnUiThread}
                 val swatches=if(fromBackground)JSONObject().put("average",prefs.text("backgroundAverage","#EFF1F5")).put("bottomAverage",prefs.text("backgroundBottomAverage","#EFF1F5"))else null
-                themeClient.generate(prefs.text("apiBase",texts.getValue("apiBase")),key,intention,swatches,model=prefs.text("model",texts.getValue("model"))){result->
+                themeClient.generate(prefs.text("apiBase",texts.getValue("apiBase")),key,intention,swatches,model=prefs.text("model",texts.getValue("model")),reasoningFormat=prefs.text("aiReasoningFormat",AiPreferences.DEFAULT_REASONING_FORMAT)){result->
                     if(destroyed||generation!=themeGeneration||!themeAllowed())return@generate
                     themeBusy=false
                     result.onSuccess {item->themeResult=item;themeRevision++;themeStatus="生成完成，请在真实键盘预览后命名保存"}

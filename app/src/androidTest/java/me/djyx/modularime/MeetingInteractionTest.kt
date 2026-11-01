@@ -250,7 +250,7 @@ class MeetingInteractionTest {
         }
         main {val page=field<EngineFrame>(f.service,"expandedFrame");val choice=page.candidates.first {it.source==CandidateSource.NATIVE&&it.text==word};f.action("candidate:${page.candidateVersion}:${choice.index}")}
         waitFor("Real partial choice failed to commit its prefix or preserve its suffix"){
-            f.editor.text.toString()==host&&f.frame.raw==remainder&&field<Int>(f.service,"nativePending")==0
+            f.editor.text.toString()==host&&f.frame.raw.trimStart('\'')==remainder&&field<Int>(f.service,"nativePending")==0
         }
     }
     @Test fun nativeSingleSyllableChoicesLearnTheCompletePhraseEvenWithANewerQueuedKey()=fixture(InputMode.ZH26){f->
@@ -299,6 +299,52 @@ class MeetingInteractionTest {
         waitFor("Private fragment source"){f.frame.raw=="woaini"&&field<Int>(f.service,"nativePending")==0}
         chooseNativePart(f,"我","aini","我");chooseNativePart(f,"爱","ni","我爱");chooseNativePart(f,"你","","我爱你")
         assertFalse(memory.contains("我爱你"))
+    }
+    @Test fun repeatedApostropheSeparatedCustomWordReachesFirstAndSoftSpaceCommitsThatWord()=fixture(InputMode.ZH26){f->
+        val word="我矮泥";val raw="wo'ai'ni"
+        val pinyin=f.context.assets.open("rime/han_readings.tsv").bufferedReader().useLines {lines->
+            PinyinReadingValidator(lines.mapNotNull {line->val parts=line.split('\t');if(parts.size==2&&parts[0] in word.map {it.toString()})parts[0] to parts[1].split(',')else null}.toMap())
+        }
+        assertTrue("The fixed custom spelling must match genuine dictionary readings",pinyin.matches(raw,word))
+        main {f.prefs.put("learning",true);put(f.service,"readings",pinyin)};startRime(f)
+        val catalog=me.djyx.modularime.resources.ResourceCatalog(f.context)
+        assertTrue("The regression term unexpectedly exists in the fixed vocabulary",catalog.specs.filter {it.group=="dictionary"}.none {spec->
+            catalog.destination(spec).bufferedReader().useLines {lines->lines.any {it.substringBefore('\t')==word}}
+        })
+        val memory=field<AiWordMemory>(f.service,"aiWords")
+        fun type(){main {f.clearHost();raw.forEach {f.action(if(it=='\'')"apostrophe"else it.toString())}}}
+        fun count():Int=memory.snapshot().getString("words").lineSequence().single {it.substringAfterLast('\t')==word}.substringBefore('\t').toInt()
+        type();waitFor("The explicitly segmented native spelling did not settle"){f.frame.raw==raw&&field<Int>(f.service,"nativePending")==0}
+        main {assertTrue("The custom term must start outside the native menu",f.frame.candidates.none {it.text==word})}
+        chooseNativePart(f,"我","ai'ni","我");chooseNativePart(f,"矮","ni","我矮");chooseNativePart(f,"泥","",word)
+        main {assertTrue(memory.contains(word));assertEquals("An assembled phrase was learned more than once",1,count())}
+        for(priorUses in 1..2){
+            type();waitFor("The confirmed custom word was not recalled from segmented spelling"){
+                f.frame.raw==raw&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.any {it.source==CandidateSource.MEMORY&&it.text==word}
+            }
+            main {
+                if(priorUses==1)assertEquals("A one-off word bypassed both decoder preferences",2,f.frame.candidates.indexOfFirst {it.text==word})
+                val candidate=f.frame.candidates.single {it.source==CandidateSource.MEMORY&&it.text==word}
+                f.action("candidate:${f.frame.candidateVersion}:${candidate.index}")
+            }
+            waitFor("The learned custom choice did not commit exactly once"){f.editor.text.toString()==word&&f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
+            main {assertEquals(priorUses+1,count())}
+        }
+        type();waitFor("Repeated custom word remained behind the fixed native slots"){
+            f.frame.raw==raw&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.firstOrNull()?.let {it.text==word&&it.source==CandidateSource.MEMORY}==true
+        }
+        main {f.action("space")}
+        waitFor("Soft space committed a decoder word instead of the displayed learned first choice"){
+            f.editor.text.toString()==word&&f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0
+        }
+        main {
+            assertEquals(4,count());assertEquals(AiWordHistory.Counter(),memory.counter(AiWordHistory.Kind.SPELL))
+            assertEquals(AiWordHistory.Counter(),memory.counter(AiWordHistory.Kind.INLINE))
+            f.editorOptions=EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        }
+        val before=main {memory.snapshot().toString()}
+        type();waitFor("The no-learning composition did not settle"){f.frame.raw==raw&&field<Int>(f.service,"nativePending")==0}
+        main {assertTrue(f.frame.candidates.none {it.source==CandidateSource.MEMORY&&it.text==word});assertEquals(before,memory.snapshot().toString())}
     }
     @Test fun emptyPhysicalDeleteUsesTextConnectionAndHidingRestoresScreenKeyboard()=fixture(InputMode.ZH26){f->main {
         f.editor.setText("ab");f.editor.setSelection(2)
@@ -538,6 +584,37 @@ class MeetingInteractionTest {
         waitFor("Weighted peripheral slice"){!field<Boolean>(f.service,"hardwareLoading")&&field<EngineFrame?>(f.service,"hardwareFrame")?.candidates?.getOrNull(2)?.text==wanted.text}
         main {f.press(KeyEvent.KEYCODE_3)}
         waitFor("Weighted peripheral candidate commits its real native word"){f.editor.text.toString()==wanted.text&&f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
+    }
+    @Test fun repeatedlyConfirmedNativeChoiceCanLeadExpandedAndPeripheralPagesWithItsRealIndex()=fixture(InputMode.ZH26){f->
+        main {f.prefs.put("learning",true)};startRime(f)
+        main {"nihao".forEach {f.action(it.toString())}}
+        waitFor("Real native choices for repeated confirmation"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.count {it.source==CandidateSource.NATIVE}>=4}
+        val wanted=main {f.frame.candidates.filter {it.source==CandidateSource.NATIVE}[3]}
+        main {
+            repeat(3){assertTrue(f.writer.commitObserved(wanted.text).verified);invoke(f.service,"rememberChoice",arrayOf(String::class.java,String::class.java),wanted.text,null)}
+            f.action("clear")
+        }
+        waitFor("The initial native source did not clear"){f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
+        main {f.clearHost();"nihao".forEach {f.action(it.toString())}}
+        waitFor("Repeated native word did not become the first displayed choice"){
+            f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.firstOrNull()?.text==wanted.text
+        }
+        main {assertEquals(wanted.index,f.frame.candidates.first().index);assertEquals(CandidateSource.NATIVE,f.frame.candidates.first().source);f.action("candidates")}
+        waitFor("Repeated native word did not lead the expanded iterator"){
+            field<EngineFrame?>(f.service,"expandedFrame")?.candidates?.firstOrNull()?.text==wanted.text
+        }
+        main {
+            val displayed=field<EngineFrame>(f.service,"expandedFrame").candidates.first()
+            assertEquals(wanted.index,displayed.index);assertTrue(displayed.nativeAbsolute)
+            f.action("back_panel");f.press(KeyEvent.KEYCODE_DPAD_LEFT)
+        }
+        waitFor("Repeated native word did not lead the physical candidate page"){
+            !field<Boolean>(f.service,"hardwareLoading")&&field<EngineFrame?>(f.service,"hardwareFrame")?.candidates?.firstOrNull()?.text==wanted.text
+        }
+        main {val first=field<EngineFrame>(f.service,"hardwareFrame").candidates.first();assertEquals(wanted.index,first.index);assertTrue(first.nativeAbsolute);f.press(KeyEvent.KEYCODE_SPACE)}
+        waitFor("Physical space did not select the promoted word by its real native index"){
+            f.editor.text.toString()==wanted.text&&f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0
+        }
     }
 
     private fun candidateSlot(root:KeyboardRoot)=KeyboardRoot::class.java.getDeclaredField("slot").apply {isAccessible=true}.get(root) as ViewGroup

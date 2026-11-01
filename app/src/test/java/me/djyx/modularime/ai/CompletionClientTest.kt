@@ -22,12 +22,13 @@ class CompletionClientTest {
         val result="正文".repeat(1500)
         server.enqueue(success(result).setHeadersDelay(200,TimeUnit.MILLISECONDS))
         val record=Recorder()
-        client(callTimeoutMillis=50).requestWork(config,CompletionClient.Work("","写一篇长文",CompletionClient.Task.WRITE,
+        client(callTimeoutMillis=50).requestWork(config.copy(reasoningFormat="effort"),CompletionClient.Work("","写一篇长文",CompletionClient.Task.WRITE,
             maxTokens=8192,thinking="high",maxChars=6000,profile=CompletionClient.Profile.VOICE_WRITE),record::emit)
         val final=record.terminal() as CompletionClient.Event.Text
         assertTrue(final.done);assertEquals(result,final.text)
         val request=JSONObject(server.takeRequest(1,TimeUnit.SECONDS)!!.body.readUtf8())
-        assertEquals(8192,request.getInt("max_tokens"));assertEquals("high",request.getString("reasoning_effort"))
+        assertEquals(16384,request.getInt("max_tokens"));assertEquals("high",request.getString("reasoning_effort"))
+        assertFalse(request.has("thinking"));assertFalse(request.has("enable_thinking"))
         val normal=Recorder();client().requestWork(config,work.copy(maxTokens=8192),normal::emit)
         assertTrue(normal.terminal() is CompletionClient.Event.Error)
         val wrongTask=Recorder();client().requestWork(config,work.copy(profile=CompletionClient.Profile.VOICE_WRITE),wrongTask::emit)
@@ -117,7 +118,7 @@ class CompletionClientTest {
         val body = JSONObject(request.body.readUtf8())
         assertEquals("fixture-model", body.getString("model"))
         assertTrue(body.getBoolean("stream"))
-        assertEquals("disabled", body.getJSONObject("thinking").getString("type"))
+        assertFalse(body.has("thinking")) // Unknown gateway: follow its defaults, never guess an off switch.
         assertFalse(body.has("reasoning_effort"))
     }
 
@@ -152,6 +153,73 @@ class CompletionClientTest {
             assertTrue(record.terminal() is CompletionClient.Event.Error)
         }
         assertEquals(0,server.requestCount)
+    }
+
+    @Test fun reasoningProbeChecksEveryDeclaredSettingAndPreservesTheSavedCompletionProtocol(){
+        repeat(4){server.enqueue(success(AiBindingProbe.CHAT_EXPECTED))}
+        val engine=client();val ended=CountDownLatch(1);var result:CompletionClient.BindingProbe?=null
+        engine.probeReasoningFormat(config.copy(compatibility=false,reasoningFormat="enable_budget")){result=it;ended.countDown()}
+        assertTrue(ended.await(8,TimeUnit.SECONDS));assertTrue(result!!.success);assertFalse(result!!.compatibility)
+        assertEquals("reasoning",result!!.mode)
+        val requests=(0 until 4).map {server.takeRequest(1,TimeUnit.SECONDS)!!}
+        assertTrue(requests.all {it.path=="/v1/chat/completions"})
+        val bodies=requests.map {JSONObject(it.body.readUtf8())}
+        assertFalse(bodies[0].getBoolean("enable_thinking"));assertFalse(bodies[0].has("thinking_budget"))
+        assertEquals(listOf(1024,4096,8192),bodies.drop(1).map {it.getInt("thinking_budget")})
+        assertTrue(bodies.all {!it.has("thinking")&&!it.has("reasoning_effort")})
+        assertTrue(bodies.all {it.getJSONArray("messages").getJSONObject(1).getString("content")==AiBindingProbe.CHAT_INPUT})
+    }
+
+    @Test fun failedReasoningProbeStopsWithoutTryingAnotherFormatOrSendingEditorText(){
+        server.enqueue(success(AiBindingProbe.CHAT_EXPECTED));server.enqueue(MockResponse().setResponseCode(400))
+        val ended=CountDownLatch(1);var result:CompletionClient.BindingProbe?=null
+        client().probeReasoningFormat(config.copy(reasoningFormat="enable_budget")){result=it;ended.countDown()}
+        assertTrue(ended.await(6,TimeUnit.SECONDS));assertFalse(result!!.success);assertEquals(2,server.requestCount)
+        assertTrue(result!!.reason.contains("400"));assertFalse(result!!.reason.contains("local-test-fixture"))
+    }
+
+    @Test fun cancellationInvalidatesAQueuedReasoningProbeResult(){
+        server.enqueue(success(AiBindingProbe.CHAT_EXPECTED))
+        val queued=ConcurrentLinkedQueue<()->Unit>();val engine=client(dispatch={queued.add(it)})
+        val received=mutableListOf<CompletionClient.BindingProbe>()
+        engine.probeReasoningFormat(config.copy(reasoningFormat="none"),received::add)
+        assertNotNull(server.takeRequest(2,TimeUnit.SECONDS))
+        val until=System.nanoTime()+TimeUnit.SECONDS.toNanos(3)
+        while(queued.isEmpty()&&System.nanoTime()<until)Thread.sleep(5)
+        assertFalse(queued.isEmpty());engine.cancel();while(queued.isNotEmpty())queued.poll().invoke()
+        assertTrue(received.isEmpty())
+    }
+
+    @Test fun chatAndFimKeepBothCaretSidesAndDocumentHintsWithinSeparateBounds(){
+        val after="😀".repeat(1100);val document="文".repeat(2200);val before="前".repeat(2200)
+        server.enqueue(success("插入"));val chat=Recorder()
+        client().requestWork(config,work.copy(task=CompletionClient.Task.COMPLETE,context=before,input="",afterContext=after,documentContext=document),chat::emit)
+        assertTrue(chat.terminal() is CompletionClient.Event.Text)
+        val body=JSONObject(server.takeRequest(2,TimeUnit.SECONDS)!!.body.readUtf8())
+        val messages=body.getJSONArray("messages");val payload=JSONObject(messages.getJSONObject(messages.length()-1).getString("content"))
+        assertEquals("前".repeat(2048),payload.getString("context"));assertEquals("😀".repeat(1024),payload.getString("afterContext"));assertEquals("文".repeat(2048),payload.getString("documentContext"))
+        assertTrue(messages.getJSONObject(0).getString("content").contains("光标后文"))
+        val fim=AiTransport.fimBody("fixture-model",work.copy(task=CompletionClient.Task.COMPLETE,context="前",input="",afterContext="，后文",documentContext="文档线索"),"前")
+        assertEquals("，后文",fim.getString("suffix"));assertTrue(fim.getString("prompt").contains("文档线索"))
+    }
+
+    @Test fun secretScanningCoversUntruncatedRightAndDocumentContextsAndCrossSideSecrets(){
+        val engine=client()
+        val cases=listOf(work.copy(afterContext="普通".repeat(2000)+"密码：fixture"),work.copy(documentContext="密码：fixture"+"普通".repeat(2000)),
+            work.copy(context="密",input="",afterContext="码：fixture"))
+        for(value in cases){val record=Recorder();engine.requestWork(config,value,record::emit);assertTrue(record.terminal() is CompletionClient.Event.Error)}
+        assertEquals(0,server.requestCount)
+    }
+
+    @Test fun mistralMixedThinkingAndTextTransitionOnlyEmitsVisibleText(){
+        val transition=JSONObject().put("choices",JSONArray().put(JSONObject().put("index",0).put("delta",JSONObject().put("content",JSONArray()
+            .put(JSONObject().put("type","thinking").put("thinking",JSONArray().put(JSONObject().put("text","private hidden reasoning"))))
+            .put(JSONObject().put("type","text").put("text","你好"))))))
+        server.enqueue(stream("data: $transition\n\n"+frame("，稍后确认。")+frame(finish="stop")+"data: [DONE]\n\n"))
+        val record=Recorder();client().requestWork(config,work,record::emit)
+        assertEquals(CompletionClient.Event.Text("你好，稍后确认。",true),record.terminal())
+        assertTrue(record.events.filterIsInstance<CompletionClient.Event.Text>().any {it.thinking})
+        assertFalse(record.events.filterIsInstance<CompletionClient.Event.Text>().any {"private" in it.text})
     }
 
     @Test fun eachTaskSendsItsOwnPromptAndKeepsSourceAndHintsOutOfTheSystemRole() {
@@ -210,7 +278,7 @@ class CompletionClientTest {
         assertEquals(listOf(CompletionClient.Event.Text("前后端联调", true)), phrase.events)
         val body = JSONObject(server.takeRequest(2, TimeUnit.SECONDS)!!.body.readUtf8())
         val payload = JSONObject(body.getJSONArray("messages").getJSONObject(1).getString("content"))
-        assertEquals("界".repeat(80), payload.getString("context"))
+        assertEquals("界".repeat(200), payload.getString("context"))
 
         server.enqueue(success("thank you very much"))
         val english = Recorder()
@@ -321,15 +389,16 @@ class CompletionClientTest {
         assertEquals(source, JSONObject(messages.getJSONObject(5).getString("content")).getString("context"))
     }
 
-    @Test fun imageAndEnabledEffortAreEncodedInProviderFormat() {
+    @Test fun imageUsesTheSelectedProviderFormatWithoutConflictingThinkingFields() {
         server.enqueue(success("好的。"))
         val events = Recorder()
         val fixture = byteArrayOf(0xff.toByte(), 0xd8.toByte(), 0xff.toByte(), 0xd9.toByte())
-        client().requestWork(config, work.copy(imageJpeg = fixture, thinking = "high", variant = 2), events::emit)
+        client().requestWork(config.copy(baseUrl="https://api.deepseek.com/v1",model="deepseek-v4-pro"), work.copy(imageJpeg = fixture, thinking = "high", variant = 2), events::emit)
         assertTrue(events.terminal() is CompletionClient.Event.Text)
         val body = JSONObject(server.takeRequest(2, TimeUnit.SECONDS)!!.body.readUtf8())
         assertEquals("enabled", body.getJSONObject("thinking").getString("type"))
         assertEquals("high", body.getString("reasoning_effort"))
+        assertFalse(body.has("enable_thinking"));assertFalse(body.has("thinking_budget"))
         val parts = body.getJSONArray("messages").getJSONObject(1).getJSONArray("content")
         assertEquals("text", parts.getJSONObject(0).getString("type"))
         assertEquals("data:image/jpeg;base64,/9j/2Q==", parts.getJSONObject(1).getJSONObject("image_url").getString("url"))

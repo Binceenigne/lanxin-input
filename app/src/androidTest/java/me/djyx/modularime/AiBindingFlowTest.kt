@@ -124,6 +124,39 @@ class AiBindingFlowTest {
             assertFalse(field("apiTestSuccess").getBoolean(a));assertEquals("chat",p.text("aiCompletionMode"))
         }}finally {release.countDown()}
     }
+    private fun selectReasoning(a:MainActivity,format:String){
+        inst.runOnMainSync {
+            MainActivity::class.java.getDeclaredMethod("probeSavedReasoningFormat",String::class.java).apply {isAccessible=true}.invoke(a,format)
+        }
+    }
+    @Test fun aManualReasoningProfileIsSavedOnlyAfterItsOwnProbeAndKeepsPartialTransport()=fixture(
+        {200 to chat()},model="qwen3.7-flash"
+    ){a,p,calls,_->
+        (field("secrets").get(a) as SecretStore).put("apiKey","offline-fixture")
+        inst.runOnMainSync {p.put("aiCompletionMode","partial")}
+        selectReasoning(a,"dashscope");waitFor{settled(a)}
+        assertTrue(field("apiTestSuccess").getBoolean(a));assertEquals("reasoning",field("apiTestMode").get(a))
+        assertEquals("dashscope",p.text("aiReasoningFormat"));assertEquals("partial",p.text("aiCompletionMode"))
+        assertEquals(4,calls.size);assertTrue(calls.all {it=="/v1/chat/completions"});assertFalse(p.flag("aiConsent"))
+    }
+    @Test fun aRejectedReasoningFormatDoesNotReplaceTheCurrentProfile()=fixture(
+        {400 to "{}"},model="qwen3.7-flash"
+    ){a,p,calls,_->
+        (field("secrets").get(a) as SecretStore).put("apiKey","offline-fixture")
+        inst.runOnMainSync {p.put("aiReasoningFormat","none")}
+        selectReasoning(a,"dashscope");waitFor{settled(a)}
+        assertFalse(field("apiTestSuccess").getBoolean(a));assertEquals("none",p.text("aiReasoningFormat"))
+        assertEquals("chat",p.text("aiCompletionMode"));assertEquals(1,calls.size);assertFalse(p.flag("aiConsent"))
+    }
+    @Test fun editingTheModelCancelsAnOldReasoningProfileProbe(){
+        val entered=CountDownLatch(1);val release=CountDownLatch(1)
+        try {fixture({entered.countDown();check(release.await(4,TimeUnit.SECONDS));200 to chat()},model="qwen3.7-flash"){a,p,_,_->
+            (field("secrets").get(a) as SecretStore).put("apiKey","offline-fixture")
+            selectReasoning(a,"dashscope");assertTrue(entered.await(3,TimeUnit.SECONDS))
+            inst.runOnMainSync {p.put("model","changed-model")};release.countDown();SystemClock.sleep(150);waitFor{settled(a)}
+            assertFalse(field("apiTestSuccess").getBoolean(a));assertNotEquals("dashscope",p.text("aiReasoningFormat","auto"))
+        }}finally {release.countDown()}
+    }
     @Test fun realBetaServiceSelectsOnlyTheVerifiedProtocol(){
         assumeTrue("Real provider replay requires explicit opt-in",InstrumentationRegistry.getArguments().getString("betaProviderReplay")=="true")
         val enrollment=BetaEnrollment.load(inst.targetContext)

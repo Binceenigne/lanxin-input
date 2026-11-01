@@ -23,6 +23,7 @@ import me.djyx.modularime.engine.*
 import me.djyx.modularime.handwriting.InkProvider
 import me.djyx.modularime.ime.CommitController
 import me.djyx.modularime.ime.ModularImeService
+import me.djyx.modularime.ime.EditorContextReader
 import me.djyx.modularime.speech.OfflineSpeech
 import me.djyx.modularime.ui.*
 import okhttp3.*
@@ -119,7 +120,7 @@ class AiWakeFlowTest {
         init {
             ContextWrapper::class.java.getDeclaredMethod("attachBaseContext",Context::class.java).apply {isAccessible=true}.invoke(service,context)
             check(prefs.raw.edit().putBoolean("animations",false).putBoolean("haptic",false).putBoolean("sound",false).putBoolean("learning",false)
-                .putBoolean("aiConsent",true).putString("aiApps",base.packageName).putBoolean("aiWake",true).putString("apiBase","https://fixture.invalid/v1").putString("model","vendor/fixture-model:fast").commit())
+                .putBoolean("aiConsent",true).putString("aiApps",base.packageName).putBoolean("aiWake",true).putString("apiBase","https://fixture.invalid/v1").putString("model","gpt-5.1").putString("aiReasoningFormat","openai").commit())
             secret.put("apiKey","test-fixture-only")
             put(service,"prefs",prefs);put(service,"feedback",feedback);put(service,"engine",engine);put(service,"local",local);put(service,"associationEngine",associations)
             put(service,"aiWords",AiWordMemory(context));put(service,"secrets",secret);put(service,"speech",OfflineSpeech(context));put(service,"writer",writer);put(service,"root",root)
@@ -137,6 +138,7 @@ class AiWakeFlowTest {
             field<AuxiliaryLookup>(service,"auxiliary").close();associations.close();local.close();engine.close()
             field<OfflineSpeech>(service,"speech").dispose();field<InkProvider>(service,"ink").close()
             field<CompletionClient>(service,"completion").close();field<CompletionClient>(service,"inlineCompletion").close()
+            field<EditorContextReader>(service,"aiContextReader").close();field<EditorContextReader>(service,"inlineContextReader").close()
             field<List<CompletionClient>>(service,"workClients").forEach {it.close()};field<ExecutorService>(service,"localWorker").shutdown()
             root.dispose();feedback.close();http.dispatcher.executorService.shutdown();http.connectionPool.evictAll()
             names.forEach {base.deleteSharedPreferences(it)}
@@ -160,7 +162,7 @@ class AiWakeFlowTest {
         assertEquals(2,f.requests.get())
         val fast=f.recordedRequests.single {it.getJSONArray("messages").getJSONObject(0).getString("content").contains("高情商、简单得体")}
         val deep=f.recordedRequests.single {it.getJSONArray("messages").getJSONObject(0).getString("content").contains("认真思考、有深度")}
-        assertEquals("disabled",fast.getJSONObject("thinking").getString("type"));assertEquals("high",deep.getString("reasoning_effort"))
+        assertEquals("none",fast.getString("reasoning_effort"));assertFalse(fast.has("thinking"));assertEquals("high",deep.getString("reasoning_effort"))
         main {assertEquals("原文：",f.editor.text.toString())}
     }
 
@@ -444,7 +446,7 @@ class AiWakeFlowTest {
             f.route(router.update("小蓝，我要约朋友周三下午吃炸鸡，帮我写一段邀请。",true,true),true)
         }
         waitFor("First SSE chunk was not streamed to the host"){f.editor.text.toString()=="原文：周三下午"}
-        val request=f.request.get();assertEquals("vendor/fixture-model:fast",request.getString("model"));assertEquals("high",request.getString("reasoning_effort"));assertEquals(8192,request.getInt("max_tokens"))
+        val request=f.request.get();assertEquals("gpt-5.1",request.getString("model"));assertEquals("high",request.getString("reasoning_effort"));assertEquals(16384,request.getInt("max_completion_tokens"));assertFalse(request.has("max_tokens"))
         val payload=JSONObject(request.getJSONArray("messages").getJSONObject(1).getString("content"))
         assertEquals("我要约朋友周三下午吃炸鸡，帮我写一段邀请。",payload.getString("input"))
         main {
@@ -507,7 +509,7 @@ class AiWakeFlowTest {
         waitFor("First real draft chunk was not written before EOF"){f.editor.text.toString()=="原文：周三下午"}
         main {assertTrue(field<Boolean>(f.service,"workLive"))}
         val payload=JSONObject(f.request.get().getJSONArray("messages").getJSONObject(1).getString("content"))
-        assertEquals("帮我写一段周三吃炸鸡的邀请",payload.getString("input"));assertEquals("low",f.request.get().getString("reasoning_effort"));assertEquals(4096,f.request.get().getInt("max_tokens"));f.release.countDown()
+        assertEquals("帮我写一段周三吃炸鸡的邀请",payload.getString("input"));assertEquals("low",f.request.get().getString("reasoning_effort"));assertEquals(5120,f.request.get().getInt("max_completion_tokens"));f.release.countDown()
         waitFor("Draft writing was not finalized"){f.editor.text.toString()=="原文：周三下午一起吃炸鸡吧！"&&!field<Boolean>(f.service,"workLive")}
     }
     @Test fun disabledNetworkAndPasswordGateCannotDispatchAWakeRequest()=fixture {f->
@@ -519,6 +521,44 @@ class AiWakeFlowTest {
             invoke(f.service,"startVoiceWriting",arrayOf(String::class.java),"写一段邀请")
             assertNull(f.request.get());assertEquals("原文：",f.editor.text.toString())
         }
+    }
+    @Test fun automaticCompletionIncludesEditorTextOnBothSidesAndTheBoundedFieldOverview()=fixture {f->
+        val before="风电技术讨论："+"前文".repeat(90)
+        val after="；请沿用会议文档中的技术术语。"
+        main {
+            f.editor.setText(before+after);f.editor.setSelection(before.length)
+            f.immediateCompletion="建议周五复核";f.prefs.put("aiInputMode",true);f.prefs.put("aiDelay",200)
+            put(f.service,"completion",f.client);f.root.keyboard(InputMode.EN26)
+            invoke(f.service,"scheduleAi",arrayOf(Boolean::class.javaPrimitiveType!!),false)
+        }
+        waitFor("Contextual completion was not dispatched"){f.request.get()!=null&&field<Boolean>(f.service,"aiGhostShown")}
+        val messages=f.request.get().getJSONArray("messages")
+        val payload=JSONObject(messages.getJSONObject(messages.length()-1).getString("content"))
+        assertEquals(before,payload.getString("context"));assertEquals(after,payload.getString("afterContext"))
+        assertEquals(before+after,payload.getString("documentContext"))
+    }
+    @Test fun sameLengthRightSideEditDuringGenerationRejectsTheCompletionBeforeAnyPreviewWrite()=fixture {f->
+        main {
+            f.editor.setText("前文：旧后文");f.editor.setSelection(3)
+            f.prefs.put("aiInputMode",true);f.prefs.put("aiDelay",200);put(f.service,"completion",f.client)
+            f.root.keyboard(InputMode.EN26);invoke(f.service,"scheduleAi",arrayOf(Boolean::class.javaPrimitiveType!!),false)
+        }
+        waitFor("Contextual request was not dispatched"){f.requests.get()==1}
+        main {f.editor.text.replace(3,6,"新后文");f.editor.setSelection(3)}
+        f.release.countDown()
+        waitFor("A stale right-side result was retained"){field<CompletionClient.Query?>(f.service,"aiQuery")==null}
+        main {assertEquals("前文：新后文",f.editor.text.toString());assertFalse(f.writer.hasGhost);assertEquals(0,f.composingWrites);assertEquals(0,f.commitWrites)}
+    }
+    @Test fun completionAtAMiddleCaretPreservesAnExistingSuffixExactlyOnceOnAcceptance()=fixture {f->
+        main {
+            f.editor.setText("今天。");f.editor.setSelection(2);f.immediateCompletion="天气很好。"
+            f.prefs.put("aiInputMode",true);f.prefs.put("aiDelay",200);put(f.service,"completion",f.client)
+            f.root.keyboard(InputMode.EN26);invoke(f.service,"scheduleAi",arrayOf(Boolean::class.javaPrimitiveType!!),false)
+        }
+        waitFor("Middle-caret preview was not shown"){field<Boolean>(f.service,"aiGhostShown")}
+        main {assertEquals("今天天气很好。",f.editor.text.toString());assertEquals("天气很好",field<String>(f.service,"aiText"));f.root.action("enter")}
+        waitFor("Middle-caret completion was not accepted"){!f.writer.hasGhost}
+        main {assertEquals("今天天气很好。",f.editor.text.toString())}
     }
     @Test fun aiInputDefaultsToHostComposition()=fixture {f->
         main {
@@ -638,7 +678,7 @@ class AiWakeFlowTest {
             main {
                 field<List<CompletionClient>>(f.service,"workClients").forEach {it.close()}
                 put(f.service,"workClients",listOf(CompletionClient()))
-                f.secret.put("apiKey",key);f.prefs.put("apiBase",AppPrefs(base).text("apiBase"));f.prefs.put("model",AppPrefs(base).text("model"))
+                f.secret.put("apiKey",key);f.prefs.put("apiBase",AppPrefs(base).text("apiBase"));f.prefs.put("model",AppPrefs(base).text("model"));f.prefs.put("aiReasoningFormat","auto")
                 put(f.service,"mode",InputMode.ZH26)
                 f.route(router().update("小蓝，帮我写一句简短邀请朋友周三下午出来吃炸鸡的话，只写一句中文邀请。",true,true),true)
                 assertEquals("",f.root.panel);assertNull(field<Any?>(f.service,"aiPanel"));assertNull(field<Any?>(f.service,"assistantDraft"))

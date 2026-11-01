@@ -7,7 +7,7 @@ import org.json.JSONObject
 object AssistantPreferences {
     data class Reply(val instruction:String,val thinking:String)
     data class Scene(val id:String,val name:String,val instruction:String,val thinking:String)
-    val thinking=listOf("disabled","low","medium","high")
+    val thinking=me.djyx.modularime.ai.ReasoningPolicy.thinkingValues
     val languages=linkedMapOf("en" to "英语","zh" to "简体中文","zh-Hant" to "繁体中文","ja" to "日语","ko" to "韩语", "fr" to "法语","de" to "德语","es" to "西班牙语","ru" to "俄语","pt" to "葡萄牙语","it" to "意大利语","ar" to "阿拉伯语","th" to "泰语","vi" to "越南语","id" to "印度尼西亚语","hi" to "印地语","mn" to "蒙古语","ug" to "维吾尔语","bo" to "藏语","lzh" to "文言文")
     val defaultReplies=listOf(Reply("自然得体、简洁有礼", "disabled"),Reply("热情洋溢、真诚友好","low"),Reply("思考周全、有分寸","medium"))
     val defaultScenes=listOf(Scene("natural","自然润色","保留原意，让表达清晰、自然、流畅","low"),

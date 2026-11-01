@@ -64,6 +64,11 @@ function saveKey() {
   apiKey.value='';showKey.value=false
  }
 }
+const reasoningFormats=computed<readonly (readonly [string,string])[]>(()=>state.value?.reasoningFormats??[['auto','自动识别平台与模型'],['none','跟随服务默认（不传思考参数）']])
+function chooseReasoningFormat(format:string){
+ if(!native.value||state.value?.apiTest?.busy||needsBindingSave.value||serviceKeys.some(key=>serviceDrafts[key].dirty)||!aiServiceConfigured(prefs.apiBase,prefs.model,!!state.value?.apiKeyConfigured))return
+ if(reasoningFormats.value.some(([id])=>id===format))send('selectReasoningFormat',{format})
+}
 </script>
 
 <template>
@@ -146,5 +151,6 @@ function saveKey() {
     <div class="setting-field"><div class="field-heading"><label for="api-key">API Key</label><span class="key-status">{{ state?.apiKeyConfigured ? '已加密保存' : '尚未配置' }}</span></div><div class="key-input"><input id="api-key" v-model="apiKey" :type="showKey ? 'text' : 'password'" :disabled="!native||state?.apiTest?.busy" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8192" placeholder="输入新密钥，留空复用已保存密钥"><button class="text-button" :disabled="!native" @click="showKey = !showKey">{{ showKey ? '隐藏' : '显示' }}</button></div><p class="setting-detail">通过 Android Keystore 加密保存；密钥不回传页面、不进入备份。绑定仅检测默认 Chat，不会自动改选其他接口；失败保留原接口。总授权保持独立。</p><div class="button-row"><button class="button secondary" :disabled="!canBind" @click="saveKey"><LockKeyhole/>{{ state?.apiTest?.busy?'正在检测连接…':'保存并测试连接' }}</button><button v-if="state?.apiKeyConfigured" class="text-button" :disabled="!native||state?.apiTest?.busy" @click="send('saveKey',{value:''})">清除密钥</button></div></div>
   </div>
   <CompletionModePicker :blocked="needsBindingSave||!!apiKey.trim()||serviceKeys.some(key=>serviceDrafts[key].dirty)"/>
+  <section class="surface" aria-label="思考参数格式"><div class="setting-field"><div class="field-heading"><label>思考参数格式（高级）</label><span class="setting-detail">逐档测试后保存</span></div><InlineSelect :model-value="String(prefs.aiReasoningFormat||'auto')" :options="reasoningFormats" label="思考参数格式" sheet :disabled="!native||!!state?.apiTest?.busy||needsBindingSave||!!apiKey.trim()||serviceKeys.some(key=>serviceDrafts[key].dirty)||!aiServiceConfigured(prefs.apiBase,prefs.model,!!state?.apiKeyConfigured)" @update:model-value="chooseReasoningFormat"/><p class="setting-detail">{{ state?.reasoning?.title??'未识别模型能力' }} · {{ state?.reasoning?.detail??'跟随模型默认参数。' }}</p><p class="setting-detail">默认按官方地址与模型识别。自定义网关须按其文档选择格式；测试使用固定文字逐档请求，成功后保存，失败保留原格式。测试只确认服务接受参数，不能证明推理质量。原生 Messages、Responses 接口尚未接入。</p></div></section>
 </div></div>
 </template>
