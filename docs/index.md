@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+词库后续优化：`VocabularyManager`的个人词表与`VocabularyReviewPanel`分类内滚动；`VocabularyReport`独立展示阶段、场景、等待重试、结果分页和历史报告。`VocabularyInventory`在App数据worker核对已校验基础词库、外部词库、个人词及完整片段，`VocabularyExpansionClient`负责自适应限流续跑，`VocabularyReviewStore`保存报告和删除排除表。交互、容量及实际范围见[词汇报告验收](verification/vocabulary-reports.md)。
+
 品牌落地页位于[`website/`](../website/README.md)，独立静态构建。GSAP负责桌面分段滚动与空间动效，手机采用自然流；原生四质感截图与网站配色独立切换，原图可查看。公开源码不含APK、服务Key或分析脚本。实现、浏览器检查与发布边界见[落地页验收](verification/landing-page.md)。
 
 宣传素材：测试APK的`ShowcaseActivity`提供独立原生聊天/随手记宿主，实际IME负责全部输入和工具。重新拍摄的README图片见[来源与摘要](images/README.md)，环境、实际验证和未通过的采集试验见[截图更新记录](verification/promo-capture.md)，宣传片的三个待选脚本见[分镜方案](promo/storyboards.md)。

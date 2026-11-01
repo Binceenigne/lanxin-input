@@ -1,0 +1,1754 @@
+{
+  "complete": true,
+  "syntheticWords": [
+    "蓝心",
+    "工作流"
+  ],
+  "screenshots": [
+    "01-own-authorization-portrait.png",
+    "02-palette-jelly-portrait.png",
+    "02-palette-material-portrait.png",
+    "02-palette-glass-portrait.png",
+    "02-palette-lan-portrait.png",
+    "03-continuous-add-portrait-ime.png",
+    "04-personal-words-portrait.png",
+    "05-external-preview-page-one.png",
+    "06-external-preview-page-two.png",
+    "07-review-new-words-portrait.png",
+    "08-palette-short-landscape-ime.png",
+    "09-continuous-add-short-landscape-ime.png",
+    "10-review-short-landscape.png",
+    "11-personal-component-scroll.png",
+    "12-report-six-scenes-landscape.png",
+    "13-report-scenes-portrait.png"
+  ],
+  "expansionTransportCreations": 0,
+  "expansionRequests": 0,
+  "defaultOwnGrant": true,
+  "globalNetworkConsent": false,
+  "layout-authorization-portrait": {
+    "width": 412,
+    "scroll": 412,
+    "items": [
+      {
+        "selector": ".app-topbar",
+        "left": 0,
+        "right": 412.19049072265625,
+        "client": 412,
+        "scroll": 412
+      }
+    ]
+  },
+  "palettes-jelly": {
+    "cards": [
+      {
+        "name": "月白",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(239, 241, 245)",
+        "expectedBackground": "rgb(239, 241, 245)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(39, 74, 126)",
+            "expected": "rgb(39, 74, 126)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.7619056701660156,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(123, 145, 181)",
+            "expected": "rgb(123, 145, 181)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.77381134033203,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "初樱",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(245, 238, 238)",
+        "expectedBackground": "rgb(245, 238, 238)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(133, 81, 106)",
+            "expected": "rgb(133, 81, 106)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(178, 139, 155)",
+            "expected": "rgb(178, 139, 155)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.7738037109375,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "竹青",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(238, 242, 237)",
+        "expectedBackground": "rgb(238, 242, 237)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(66, 102, 81)",
+            "expected": "rgb(66, 102, 81)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(139, 160, 143)",
+            "expected": "rgb(139, 160, 143)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.7738037109375,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "晴空",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(237, 242, 246)",
+        "expectedBackground": "rgb(237, 242, 246)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(57, 107, 133)",
+            "expected": "rgb(57, 107, 133)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(132, 170, 189)",
+            "expected": "rgb(132, 170, 189)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.773834228515625,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "墨夜",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(40, 44, 52)",
+        "expectedBackground": "rgb(40, 44, 52)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(148, 183, 237)",
+            "expected": "rgb(148, 183, 237)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.7619056701660156,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(143, 157, 175)",
+            "expected": "rgb(143, 157, 175)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.77381134033203,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "暮蓝",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(37, 41, 54)",
+        "expectedBackground": "rgb(37, 41, 54)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(173, 183, 242)",
+            "expected": "rgb(173, 183, 242)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(141, 157, 198)",
+            "expected": "rgb(141, 157, 198)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.7738037109375,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "炉火",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(48, 44, 44)",
+        "expectedBackground": "rgb(48, 44, 44)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(228, 178, 139)",
+            "expected": "rgb(228, 178, 139)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(191, 143, 121)",
+            "expected": "rgb(191, 143, 121)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.7738037109375,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "苔原",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(38, 49, 46)",
+        "expectedBackground": "rgb(38, 49, 46)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(169, 201, 173)",
+            "expected": "rgb(169, 201, 173)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(124, 165, 148)",
+            "expected": "rgb(124, 165, 148)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.773834228515625,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      }
+    ]
+  },
+  "layout-palette-jelly": {
+    "width": 412,
+    "scroll": 412,
+    "items": [
+      {
+        "selector": ".app-topbar",
+        "left": 0,
+        "right": 412.19049072265625,
+        "client": 412,
+        "scroll": 412
+      }
+    ]
+  },
+  "palettes-material": {
+    "cards": [
+      {
+        "name": "月白",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(239, 241, 245)",
+        "expectedBackground": "rgb(239, 241, 245)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(39, 74, 126)",
+            "expected": "rgb(39, 74, 126)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.7619056701660156,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(123, 145, 181)",
+            "expected": "rgb(123, 145, 181)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.77381134033203,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "初樱",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(245, 238, 238)",
+        "expectedBackground": "rgb(245, 238, 238)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(133, 81, 106)",
+            "expected": "rgb(133, 81, 106)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(178, 139, 155)",
+            "expected": "rgb(178, 139, 155)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.7738037109375,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "竹青",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(238, 242, 237)",
+        "expectedBackground": "rgb(238, 242, 237)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(66, 102, 81)",
+            "expected": "rgb(66, 102, 81)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(139, 160, 143)",
+            "expected": "rgb(139, 160, 143)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.7738037109375,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "晴空",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(237, 242, 246)",
+        "expectedBackground": "rgb(237, 242, 246)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(57, 107, 133)",
+            "expected": "rgb(57, 107, 133)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(132, 170, 189)",
+            "expected": "rgb(132, 170, 189)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.773834228515625,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "墨夜",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(40, 44, 52)",
+        "expectedBackground": "rgb(40, 44, 52)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(148, 183, 237)",
+            "expected": "rgb(148, 183, 237)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.7619056701660156,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(143, 157, 175)",
+            "expected": "rgb(143, 157, 175)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.77381134033203,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "暮蓝",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(37, 41, 54)",
+        "expectedBackground": "rgb(37, 41, 54)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(173, 183, 242)",
+            "expected": "rgb(173, 183, 242)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(141, 157, 198)",
+            "expected": "rgb(141, 157, 198)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.7738037109375,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "炉火",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(48, 44, 44)",
+        "expectedBackground": "rgb(48, 44, 44)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(228, 178, 139)",
+            "expected": "rgb(228, 178, 139)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(191, 143, 121)",
+            "expected": "rgb(191, 143, 121)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.7738037109375,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "苔原",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(38, 49, 46)",
+        "expectedBackground": "rgb(38, 49, 46)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(169, 201, 173)",
+            "expected": "rgb(169, 201, 173)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(124, 165, 148)",
+            "expected": "rgb(124, 165, 148)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.773834228515625,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      }
+    ]
+  },
+  "layout-palette-material": {
+    "width": 412,
+    "scroll": 412,
+    "items": [
+      {
+        "selector": ".app-topbar",
+        "left": 0,
+        "right": 412.19049072265625,
+        "client": 412,
+        "scroll": 412
+      }
+    ]
+  },
+  "palettes-glass": {
+    "cards": [
+      {
+        "name": "月白",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(239, 241, 245)",
+        "expectedBackground": "rgb(239, 241, 245)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(39, 74, 126)",
+            "expected": "rgb(39, 74, 126)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.7619056701660156,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(123, 145, 181)",
+            "expected": "rgb(123, 145, 181)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.77381134033203,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "初樱",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(245, 238, 238)",
+        "expectedBackground": "rgb(245, 238, 238)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(133, 81, 106)",
+            "expected": "rgb(133, 81, 106)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(178, 139, 155)",
+            "expected": "rgb(178, 139, 155)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.7738037109375,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "竹青",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(238, 242, 237)",
+        "expectedBackground": "rgb(238, 242, 237)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(66, 102, 81)",
+            "expected": "rgb(66, 102, 81)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(139, 160, 143)",
+            "expected": "rgb(139, 160, 143)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.7738037109375,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "晴空",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(237, 242, 246)",
+        "expectedBackground": "rgb(237, 242, 246)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(57, 107, 133)",
+            "expected": "rgb(57, 107, 133)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(132, 170, 189)",
+            "expected": "rgb(132, 170, 189)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.773834228515625,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "墨夜",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(40, 44, 52)",
+        "expectedBackground": "rgb(40, 44, 52)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(148, 183, 237)",
+            "expected": "rgb(148, 183, 237)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.7619056701660156,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(143, 157, 175)",
+            "expected": "rgb(143, 157, 175)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.77381134033203,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "暮蓝",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(37, 41, 54)",
+        "expectedBackground": "rgb(37, 41, 54)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(173, 183, 242)",
+            "expected": "rgb(173, 183, 242)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(141, 157, 198)",
+            "expected": "rgb(141, 157, 198)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.7738037109375,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "炉火",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(48, 44, 44)",
+        "expectedBackground": "rgb(48, 44, 44)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(228, 178, 139)",
+            "expected": "rgb(228, 178, 139)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(191, 143, 121)",
+            "expected": "rgb(191, 143, 121)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.7738037109375,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "苔原",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(38, 49, 46)",
+        "expectedBackground": "rgb(38, 49, 46)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(169, 201, 173)",
+            "expected": "rgb(169, 201, 173)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(124, 165, 148)",
+            "expected": "rgb(124, 165, 148)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.773834228515625,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      }
+    ]
+  },
+  "layout-palette-glass": {
+    "width": 412,
+    "scroll": 412,
+    "items": [
+      {
+        "selector": ".app-topbar",
+        "left": 0,
+        "right": 412.19049072265625,
+        "client": 412,
+        "scroll": 412
+      }
+    ]
+  },
+  "palettes-lan": {
+    "cards": [
+      {
+        "name": "月白",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(239, 241, 245)",
+        "expectedBackground": "rgb(239, 241, 245)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(39, 74, 126)",
+            "expected": "rgb(39, 74, 126)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.7619056701660156,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(123, 145, 181)",
+            "expected": "rgb(123, 145, 181)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.77381134033203,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "初樱",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(245, 238, 238)",
+        "expectedBackground": "rgb(245, 238, 238)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(133, 81, 106)",
+            "expected": "rgb(133, 81, 106)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(178, 139, 155)",
+            "expected": "rgb(178, 139, 155)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.7738037109375,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "竹青",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(238, 242, 237)",
+        "expectedBackground": "rgb(238, 242, 237)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(66, 102, 81)",
+            "expected": "rgb(66, 102, 81)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(139, 160, 143)",
+            "expected": "rgb(139, 160, 143)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.7738037109375,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "晴空",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(237, 242, 246)",
+        "expectedBackground": "rgb(237, 242, 246)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(57, 107, 133)",
+            "expected": "rgb(57, 107, 133)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(132, 170, 189)",
+            "expected": "rgb(132, 170, 189)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.773834228515625,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "墨夜",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(40, 44, 52)",
+        "expectedBackground": "rgb(40, 44, 52)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(148, 183, 237)",
+            "expected": "rgb(148, 183, 237)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.7619056701660156,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(143, 157, 175)",
+            "expected": "rgb(143, 157, 175)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.77381134033203,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "暮蓝",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(37, 41, 54)",
+        "expectedBackground": "rgb(37, 41, 54)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(173, 183, 242)",
+            "expected": "rgb(173, 183, 242)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(141, 157, 198)",
+            "expected": "rgb(141, 157, 198)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.7738037109375,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "炉火",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(48, 44, 44)",
+        "expectedBackground": "rgb(48, 44, 44)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(228, 178, 139)",
+            "expected": "rgb(228, 178, 139)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(191, 143, 121)",
+            "expected": "rgb(191, 143, 121)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.7738037109375,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      },
+      {
+        "name": "苔原",
+        "width": 85.54762268066406,
+        "height": 46,
+        "background": "rgb(38, 49, 46)",
+        "expectedBackground": "rgb(38, 49, 46)",
+        "font": "\"Noto Sans SC\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif",
+        "accents": [
+          {
+            "slot": "accent",
+            "color": "rgb(169, 201, 173)",
+            "expected": "rgb(169, 201, 173)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 0.76190185546875,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          },
+          {
+            "slot": "accent2",
+            "color": "rgb(124, 165, 148)",
+            "expected": "rgb(124, 165, 148)",
+            "width": 42.011905670166016,
+            "height": 13.2380952835083,
+            "left": 42.773834228515625,
+            "top": 32,
+            "opacity": "1",
+            "image": "none",
+            "filter": "none",
+            "transform": "none"
+          }
+        ]
+      }
+    ]
+  },
+  "layout-palette-lan": {
+    "width": 412,
+    "scroll": 412,
+    "items": [
+      {
+        "selector": ".app-topbar",
+        "left": 0,
+        "right": 412.19049072265625,
+        "client": 412,
+        "scroll": 412
+      }
+    ]
+  },
+  "manualEntriesPersisted": 2,
+  "modal-add-portrait-ime": {
+    "viewport": {
+      "left": 0,
+      "top": 0,
+      "width": 412.19049072265625,
+      "height": 495.23809814453125
+    },
+    "dialog": {
+      "left": 17,
+      "right": 395.19049072265625,
+      "top": 112.375,
+      "bottom": 382.8571472167969,
+      "width": 378.19049072265625,
+      "height": 270.4821472167969
+    },
+    "input": {
+      "left": 38.52381134033203,
+      "right": 329.66666412353516,
+      "top": 325.3333435058594,
+      "bottom": 369.3333435058594,
+      "width": 291.1428527832031,
+      "height": 44
+    },
+    "close": {
+      "left": 338.4285888671875,
+      "right": 382.4285888671875,
+      "top": 121.13690948486328,
+      "bottom": 165.13690948486328,
+      "width": 44,
+      "height": 44
+    },
+    "focused": true,
+    "hit": true,
+    "dialogs": 1
+  },
+  "layout-add-portrait-ime": {
+    "width": 412,
+    "scroll": 412,
+    "items": [
+      {
+        "selector": ".app-topbar",
+        "left": 0,
+        "right": 412.19049072265625,
+        "client": 412,
+        "scroll": 412
+      },
+      {
+        "selector": ".vocabulary-studio",
+        "left": 20,
+        "right": 387.23809814453125,
+        "client": 367,
+        "scroll": 367
+      },
+      {
+        "selector": ".vocab-tabs",
+        "left": 20,
+        "right": 387.23809814453125,
+        "client": 366,
+        "scroll": 366
+      },
+      {
+        "selector": ".vocab-filters",
+        "left": 20,
+        "right": 387.23809814453125,
+        "client": 367,
+        "scroll": 367
+      },
+      {
+        "selector": ".vocab-items",
+        "left": 20,
+        "right": 387.23809814453125,
+        "client": 361,
+        "scroll": 361
+      },
+      {
+        "selector": ".vocab-pagination",
+        "left": 20,
+        "right": 387.23809814453125,
+        "client": 367,
+        "scroll": 367
+      },
+      {
+        "selector": "dialog[open]",
+        "left": 17,
+        "right": 395.19049072265625,
+        "client": 377,
+        "scroll": 377
+      },
+      {
+        "selector": ".vocab-quick-add",
+        "left": 29.761905670166016,
+        "right": 382.42859268188477,
+        "client": 351,
+        "scroll": 351
+      }
+    ]
+  },
+  "layout-personal-portrait": {
+    "width": 412,
+    "scroll": 412,
+    "items": [
+      {
+        "selector": ".app-topbar",
+        "left": 0,
+        "right": 412.19049072265625,
+        "client": 412,
+        "scroll": 412
+      },
+      {
+        "selector": ".vocabulary-studio",
+        "left": 20,
+        "right": 387.23809814453125,
+        "client": 367,
+        "scroll": 367
+      },
+      {
+        "selector": ".vocab-tabs",
+        "left": 20,
+        "right": 387.23809814453125,
+        "client": 366,
+        "scroll": 366
+      },
+      {
+        "selector": ".vocab-filters",
+        "left": 20,
+        "right": 387.23809814453125,
+        "client": 367,
+        "scroll": 367
+      },
+      {
+        "selector": ".vocab-items",
+        "left": 20,
+        "right": 387.23809814453125,
+        "client": 361,
+        "scroll": 361
+      },
+      {
+        "selector": ".vocab-pagination",
+        "left": 20,
+        "right": 387.23809814453125,
+        "client": 367,
+        "scroll": 367
+      }
+    ]
+  },
+  "layout-external-preview-one": {
+    "width": 412,
+    "scroll": 412,
+    "items": [
+      {
+        "selector": ".app-topbar",
+        "left": 0,
+        "right": 412.19049072265625,
+        "client": 412,
+        "scroll": 412
+      },
+      {
+        "selector": ".vocabulary-studio",
+        "left": 20,
+        "right": 392.19049072265625,
+        "client": 372,
+        "scroll": 372
+      },
+      {
+        "selector": ".vocab-tabs",
+        "left": 20,
+        "right": 392.19049072265625,
+        "client": 371,
+        "scroll": 371
+      },
+      {
+        "selector": ".vocab-external-list",
+        "left": 20,
+        "right": 392.19049072265625,
+        "client": 372,
+        "scroll": 372
+      },
+      {
+        "selector": "dialog[open]",
+        "left": 17,
+        "right": 395.19049072265625,
+        "client": 377,
+        "scroll": 377
+      }
+    ]
+  },
+  "externalRows": 125,
+  "externalPages": 2,
+  "externalSourceAndFilesDeleted": true,
+  "layout-review-portrait": {
+    "width": 412,
+    "scroll": 412,
+    "items": [
+      {
+        "selector": ".app-topbar",
+        "left": 0,
+        "right": 412.19049072265625,
+        "client": 412,
+        "scroll": 412
+      },
+      {
+        "selector": ".vocabulary-studio",
+        "left": 20,
+        "right": 387.23809814453125,
+        "client": 367,
+        "scroll": 367
+      },
+      {
+        "selector": ".vocab-tabs",
+        "left": 20,
+        "right": 387.23809814453125,
+        "client": 366,
+        "scroll": 366
+      },
+      {
+        "selector": ".vocabulary-review",
+        "left": 20,
+        "right": 387.23809814453125,
+        "client": 367,
+        "scroll": 367
+      }
+    ]
+  },
+  "reviewLocalPreviewOnly": true,
+  "layout-palette-short-landscape": {
+    "width": 863,
+    "scroll": 863,
+    "items": [
+      {
+        "selector": ".app-topbar",
+        "left": 82,
+        "right": 863.2380981445312,
+        "client": 781,
+        "scroll": 781
+      }
+    ]
+  },
+  "modal-add-short-landscape-ime": {
+    "viewport": {
+      "left": 0,
+      "top": 0,
+      "width": 863.2380981445312,
+      "height": 136
+    },
+    "dialog": {
+      "left": 171.61904907226562,
+      "right": 691.6190490722656,
+      "top": 4,
+      "bottom": 132,
+      "width": 520,
+      "height": 128
+    },
+    "input": {
+      "left": 191.1428680419922,
+      "right": 628.0952606201172,
+      "top": 77.47618865966797,
+      "bottom": 121.47618865966797,
+      "width": 436.952392578125,
+      "height": 44
+    },
+    "close": {
+      "left": 648.857177734375,
+      "right": 680.857177734375,
+      "top": 6.761904716491699,
+      "bottom": 38.7619047164917,
+      "width": 32,
+      "height": 32
+    },
+    "focused": true,
+    "hit": true,
+    "dialogs": 1
+  },
+  "layout-add-short-landscape-ime": {
+    "width": 863,
+    "scroll": 863,
+    "items": [
+      {
+        "selector": ".app-topbar",
+        "left": 82,
+        "right": 863.2380981445312,
+        "client": 781,
+        "scroll": 781
+      },
+      {
+        "selector": ".vocabulary-studio",
+        "left": 114,
+        "right": 826.2857055664062,
+        "client": 712,
+        "scroll": 712
+      },
+      {
+        "selector": ".vocab-tabs",
+        "left": 114,
+        "right": 534,
+        "client": 418,
+        "scroll": 418
+      },
+      {
+        "selector": ".vocab-filters",
+        "left": 114,
+        "right": 826.2857055664062,
+        "client": 712,
+        "scroll": 712
+      },
+      {
+        "selector": ".vocab-items",
+        "left": 114,
+        "right": 826.2857055664062,
+        "client": 706,
+        "scroll": 706
+      },
+      {
+        "selector": ".vocab-pagination",
+        "left": 114,
+        "right": 826.2857055664062,
+        "client": 712,
+        "scroll": 712
+      },
+      {
+        "selector": "dialog[open]",
+        "left": 171.61904907226562,
+        "right": 691.6190490722656,
+        "client": 518,
+        "scroll": 518
+      },
+      {
+        "selector": ".vocab-quick-add",
+        "left": 182.38095092773438,
+        "right": 680.8571472167969,
+        "client": 497,
+        "scroll": 497
+      }
+    ]
+  },
+  "layout-review-short-landscape": {
+    "width": 863,
+    "scroll": 863,
+    "items": [
+      {
+        "selector": ".app-topbar",
+        "left": 82,
+        "right": 863.2380981445312,
+        "client": 781,
+        "scroll": 781
+      },
+      {
+        "selector": ".vocabulary-studio",
+        "left": 114,
+        "right": 826.2857055664062,
+        "client": 712,
+        "scroll": 712
+      },
+      {
+        "selector": ".vocab-tabs",
+        "left": 114,
+        "right": 534,
+        "client": 418,
+        "scroll": 418
+      },
+      {
+        "selector": ".vocabulary-review",
+        "left": 114,
+        "right": 826.2857055664062,
+        "client": 712,
+        "scroll": 712
+      }
+    ]
+  },
+  "layout-personal-component-scroll": {
+    "width": 863,
+    "scroll": 863,
+    "items": [
+      {
+        "selector": ".app-topbar",
+        "left": 82,
+        "right": 863.2380981445312,
+        "client": 781,
+        "scroll": 781
+      },
+      {
+        "selector": ".vocabulary-studio",
+        "left": 114,
+        "right": 826.2857055664062,
+        "client": 712,
+        "scroll": 712
+      },
+      {
+        "selector": ".vocab-tabs",
+        "left": 114,
+        "right": 534,
+        "client": 418,
+        "scroll": 418
+      },
+      {
+        "selector": ".vocab-filters",
+        "left": 114,
+        "right": 826.2857055664062,
+        "client": 712,
+        "scroll": 712
+      },
+      {
+        "selector": ".vocab-items",
+        "left": 114,
+        "right": 826.2857055664062,
+        "client": 706,
+        "scroll": 706
+      },
+      {
+        "selector": ".vocab-pagination",
+        "left": 114,
+        "right": 826.2857055664062,
+        "client": 712,
+        "scroll": 712
+      }
+    ]
+  },
+  "layout-report-landscape": {
+    "width": 863,
+    "scroll": 863,
+    "items": [
+      {
+        "selector": ".app-topbar",
+        "left": 82,
+        "right": 863.2380981445312,
+        "client": 781,
+        "scroll": 781
+      },
+      {
+        "selector": ".report-cover",
+        "left": 114,
+        "right": 826.2857055664062,
+        "client": 711,
+        "scroll": 711
+      },
+      {
+        "selector": ".report-word-scroll",
+        "left": 114,
+        "right": 826.2857055664062,
+        "client": 707,
+        "scroll": 707
+      },
+      {
+        "selector": ".report-scene-grid",
+        "left": 114,
+        "right": 826.2857055664062,
+        "client": 712,
+        "scroll": 712
+      }
+    ]
+  },
+  "layout-report-portrait": {
+    "width": 412,
+    "scroll": 412,
+    "items": [
+      {
+        "selector": ".app-topbar",
+        "left": 0,
+        "right": 412.19049072265625,
+        "client": 412,
+        "scroll": 412
+      },
+      {
+        "selector": ".report-cover",
+        "left": 20,
+        "right": 387.23809814453125,
+        "client": 366,
+        "scroll": 366
+      },
+      {
+        "selector": ".report-word-scroll",
+        "left": 20,
+        "right": 387.23809814453125,
+        "client": 362,
+        "scroll": 362
+      },
+      {
+        "selector": ".report-scene-grid",
+        "left": 20,
+        "right": 387.23809814453125,
+        "client": 367,
+        "scroll": 367
+      }
+    ]
+  },
+  "reportComponentScroll": true,
+  "reportHistory": true,
+  "reportPagination": true,
+  "derivedDeletePreservesAggregates": true,
+  "sceneIndexLongPress": true,
+  "reportAndroidBack": true,
+  "restored": true
+}
