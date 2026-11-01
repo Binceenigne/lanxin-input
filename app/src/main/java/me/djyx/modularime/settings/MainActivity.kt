@@ -81,10 +81,16 @@ class MainActivity:ComponentActivity() {
     private var tourStep=0
     private var tourCount=0
     private var tourCompleted=false
+    private var tourStepMessage=""
+    private var tourStepPhase=""
+    private var tourStepStartedAt=0L
+    private var tourStepDurationMs=0L
     private val tourReceiver=object:BroadcastReceiver(){override fun onReceive(context:Context,intent:Intent){
         if(intent.getIntExtra("generation",-1)!=prefs.number("settingsTourGeneration",0))return
         tourFeature=intent.getStringExtra("feature").orEmpty();tourStatus=intent.getStringExtra("status").orEmpty()
         tourActive=intent.getBooleanExtra("active",false);tourStep=intent.getIntExtra("stepIndex",0);tourCount=intent.getIntExtra("stepCount",0);tourCompleted=intent.getBooleanExtra("completed",false)
+        tourStepMessage=intent.getStringExtra("stepMessage").orEmpty();tourStepPhase=intent.getStringExtra("stepPhase").orEmpty()
+        tourStepStartedAt=intent.getLongExtra("stepStartedAt",0);tourStepDurationMs=intent.getLongExtra("stepDurationMs",0)
         // Keep the finished preset editor private until it closes, avoiding real AI requests
         // against demo content when the user's normal completion mode is enabled.
         if(!tourActive){
@@ -268,7 +274,8 @@ class MainActivity:ComponentActivity() {
             .put("cloudSpeechSupported",CloudSpeechProbe.isSupportedBase(prefs.text("apiBase"))).put("cloudSpeechConfigured",cloudSpeechConfigured())
             .put("cloudSpeechTest",JSONObject().put("busy",cloudSpeechBusy).put("success",cloudSpeechSuccess).put("status",cloudSpeechStatus).put("revision",cloudSpeechRevision))
             .put("largeScreen",resources.configuration.smallestScreenWidthDp>=600)
-            .put("nativeTour",JSONObject().put("active",tourActive).put("feature",tourFeature).put("status",tourStatus).put("stepIndex",tourStep).put("stepCount",tourCount).put("completed",tourCompleted))
+            .put("nativeTour",JSONObject().put("active",tourActive).put("feature",tourFeature).put("status",tourStatus).put("stepIndex",tourStep).put("stepCount",tourCount).put("completed",tourCompleted)
+                .put("stepMessage",tourStepMessage).put("stepPhase",tourStepPhase).put("stepStartedAt",tourStepStartedAt).put("stepDurationMs",tourStepDurationMs))
             .put("imeVisible",container.imeVisible)
             .put("accessibilityCaptureSupported",android.os.Build.VERSION.SDK_INT>=30)
             .put("accessibilityCaptureReady",AccessibilityCaptureService.ready()).put("accessibilityCaptureStatus",AccessibilityCaptureService.status())
@@ -334,6 +341,7 @@ class MainActivity:ComponentActivity() {
                 val feature=data.getString("feature");val step=data.getString("step")
                 require(feature in NativeDemoScope.features);require(step in setOf("play","stop","end"))
                 stopNativeTour();tourFeature=feature;tourStep=0;tourCount=0;tourCompleted=false
+                tourStepMessage="";tourStepPhase="";tourStepStartedAt=0;tourStepDurationMs=0
                 if(step!="play"){tourStatus="演示已停止";activateAppearancePreview(false)}
                 else {
                     val selected=Settings.Secure.getString(contentResolver,Settings.Secure.DEFAULT_INPUT_METHOD)?.startsWith("$packageName/")==true

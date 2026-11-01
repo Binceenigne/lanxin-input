@@ -1,5 +1,6 @@
-export type SetupPage = 'welcome' | 'resources' | 'enable' | 'select' | 'api-question' | 'api-config' | 'ai-enable' | 'completion-interface' | 'speech-backend' | 'speech-lively' | 'completion' | 'spelling' | 'prediction' | 'assistant' | 'accessibility' | 'size' | 'bottom' | 'keys' | 'layout' | 'feedback' | 'textures' | 'colors' | 'complete'
-export const setupPages: SetupPage[] = ['welcome','resources','enable','select','api-question','api-config','ai-enable','completion-interface','speech-backend','speech-lively','completion','spelling','prediction','assistant','accessibility','textures','colors','size','bottom','keys','layout','feedback','complete']
+export type SetupPage = 'welcome' | 'resources' | 'enable' | 'select' | 'api-question' | 'api-config' | 'ai-enable' | 'completion-interface' | 'speech-backend' | 'speech-lively' | 'completion' | 'spelling' | 'prediction' | 'assistant' | 'reply' | 'write' | 'proofread' | 'translate' | 'accessibility' | 'size' | 'bottom' | 'keys' | 'layout' | 'feedback' | 'textures' | 'colors' | 'complete'
+export const setupPages: SetupPage[] = ['welcome','resources','enable','select','api-question','api-config','ai-enable','completion-interface','speech-backend','speech-lively','completion','spelling','prediction','assistant','reply','write','proofread','translate','accessibility','textures','colors','size','bottom','keys','layout','feedback','complete']
+export const assistantSetupPages=['reply','write','proofread','translate'] as const
 export type SetupConditions={apiBound?:boolean;bailian?:boolean;cloudSpeech?:boolean}
 export function setupPageAvailable(page:SetupPage,largeScreen:boolean,conditions:SetupConditions={}){
  if(page==='layout')return largeScreen

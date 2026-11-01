@@ -148,7 +148,8 @@ open class ModularImeService:InputMethodService() {
         demo=NativeFeatureDemo(this,prefs,feedback,generation,{currentInputEditorInfo},{currentInputConnection},
             {active&&viewVisible&&!serviceDestroyed&&prefs.flag("settingsPreviewTour")&&prefs.number("settingsTourGeneration",0)==generation},
             {state->sendBroadcast(Intent("me.djyx.modularime.SETTINGS_TOUR_STATE").setPackage(packageName).putExtra("generation",generation)
-                .putExtra("active",state.active).putExtra("feature",state.feature).putExtra("status",state.status).putExtra("stepIndex",state.stepIndex).putExtra("stepCount",state.stepCount).putExtra("completed",state.completed))},
+                .putExtra("active",state.active).putExtra("feature",state.feature).putExtra("status",state.status).putExtra("stepIndex",state.stepIndex).putExtra("stepCount",state.stepCount).putExtra("completed",state.completed)
+                .putExtra("stepMessage",state.stepMessage).putExtra("stepPhase",state.stepPhase).putExtra("stepStartedAt",state.stepStartedAt).putExtra("stepDurationMs",state.stepDurationMs))},
             {if(nativeDemo===demo){nativeDemo=null;root?.let {setInputView(it);it.keyboard(mode,shift,enterLabel());it.frame(EngineFrame())}}})
         nativeDemo=demo;setInputView(demo.view)
         if(!demo.play(feature)){
@@ -631,11 +632,9 @@ open class ModularImeService:InputMethodService() {
             val translating=draftKind=="translate"
             val options=if(translating)AssistantPreferences.languages else linkedMapOf("disabled" to "不思考","low" to "轻思考","medium" to "适中","high" to "深度思考")
             val selected=if(translating)draftLanguage else draftThinking
-            val box=ui.panel("","assistant_choice",ui.keyboardHeight()+20)
-            val header=LinearLayout(this);header.addView(ui.label(if(translating)"翻译为"else"思考深度",15f),LinearLayout.LayoutParams(0,-1,1f))
-            header.addView(ui.button("返回"){restoreDraftKeyboard()},LinearLayout.LayoutParams(ui.dp(56),-1));ui.customHeader(header)
-            val list=LinearLayout(this).apply {orientation=LinearLayout.VERTICAL};val scroll=ScrollView(this).apply {addView(list)};box.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
-            options.forEach {(id,title)->list.addView(ui.button(title){if(translating)draftLanguage=id else draftThinking=id;restoreDraftKeyboard()}.apply {setTextColor(if(id==selected)ui.theme.accent.toInt()else ui.theme.label.toInt())},LinearLayout.LayoutParams(-1,ui.dp(46)))}
+            AssistantChoicePanel.show(ui,if(translating)"翻译为"else"思考深度",options,selected,::restoreDraftKeyboard){
+                if(translating)draftLanguage=it else draftThinking=it;restoreDraftKeyboard()
+            }
         }
     }
     private fun restoreDraftKeyboard(){root?.keyboard(mode,shift,enterLabel());root?.frame(frame);renderDraft()}

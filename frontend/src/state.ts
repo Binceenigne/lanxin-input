@@ -31,7 +31,7 @@ export interface NativeState {
   cloudSpeechTest?: {busy:boolean;status:string;success:boolean;revision:number}
   cloudSpeechSupported?: boolean
   cloudSpeechConfigured?: boolean
-  nativeTour?: {active:boolean;feature:string;status:string;stepIndex?:number;stepCount?:number;completed?:boolean}
+  nativeTour?: {active:boolean;feature:string;status:string;stepIndex?:number;stepCount?:number;completed?:boolean;stepMessage?:string;stepPhase?:string;stepStartedAt?:number;stepDurationMs?:number}
   ink: Record<string, boolean>
   inkDownloading: string[]
   inkErrors: Record<string, string>

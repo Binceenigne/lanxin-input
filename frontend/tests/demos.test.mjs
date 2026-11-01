@@ -45,3 +45,10 @@ test('active AI scenes and native panel actions have separate reachable coverage
  assert(demoDefinition('handwriting').steps.some(text=>text.includes('不会展示示例识别候选')))
  assert(demoDefinition('voice_wake').steps.some(text=>text.includes('不打开麦克风')))
 })
+test('new assistant settings and tutorial copy describe one writing result and both output targets',()=>{
+ for(const [setting,id] of Object.entries({aiReplyProfiles:'reply',aiWriteThinking:'write',aiWriteOutput:'write',aiPolishScenes:'proofread',aiPolishOutput:'proofread',aiTranslateLanguage:'translate',aiTranslateThinking:'translate',aiTranslateOutput:'translate'}))assert.equal(settingDemo(setting),id)
+ for(const id of ['reply','write','proofread','translate'])assert.equal(entryDemos[id],id)
+ assert(demoGuide('write').steps.some(x=>x.includes('直接流式')))
+ assert(!JSON.stringify(demoDefinition('write')).includes('多条结果'))
+ assert(demoDefinition('translate').controls.includes('快捷翻译指令栏'))
+})

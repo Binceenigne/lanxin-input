@@ -4,7 +4,7 @@ import orchid from '../brand.svg'
 import { state as ui, navigate, closeActiveModal } from '../workspace'
 import { allResourcesReady, announce, native, prefs, send, state } from '../state'
 import { aiBindingConfigured, normalizedModelId, normalizedServiceBase } from '../ai'
-import { adjacentSetupPage, chapterFor, onboardingCanFinish, setupPages, type SetupPage } from '../onboarding'
+import { adjacentSetupPage, assistantSetupPages, chapterFor, onboardingCanFinish, setupPages, type SetupPage } from '../onboarding'
 import UiIcon from '../components/UiIcon.vue'
 import BaseModal from '../components/BaseModal.vue'
 import ResourceOverview from '../components/ResourceOverview.vue'
@@ -12,6 +12,7 @@ import ThemePicker from '../components/ThemePicker.vue'
 import TexturePicker from '../components/TexturePicker.vue'
 import FeedbackPanel from '../components/FeedbackPanel.vue'
 import FeatureTour from '../components/FeatureTour.vue'
+import AssistantSettings from '../components/AssistantSettings.vue'
 import TouchpadSettings from '../components/TouchpadSettings.vue'
 import Control from '../components/SettingControl.vue'
 import HelpTip from '../components/HelpTip.vue'
@@ -48,7 +49,11 @@ const copy:Record<SetupPage,[string,string,string,string,string,string]>={
  completion:['AI / COMPLETION','顺着思路，','输入补全。','已有文字后的续写建议，可以采用、刷新或舍弃。','下一项：拼写建议','pen'],
  spelling:['AI / SPELLING','停顿一下，','看看拼写建议。','拼音与手写的云端建议，和本地候选各有自己的位置。','下一项：智能联想','sparkles'],
  prediction:['AI / PREDICTION','写完这句，','接住下一句。','文字真正上屏后，智能联想可以给出下一小段表达。','认识 AI 键','text'],
- assistant:['AI / THE AI KEY','主动叫出，','你的 AI 助手。','从键盘 AI 键进入回复、写作、润色与翻译。','了解截图选项','wand'],
+ assistant:['AI / THE AI KEY','主动叫出，','你的 AI 助手。','从键盘 AI 键进入回复、写作、润色与翻译。','下一项：回复','wand'],
+ reply:['AI / REPLY','一句回复，','也有分寸。','截取上下文后生成回复。每条要求和思考深度独立设置，点选才采用。','下一项：写作','chat'],
+ write:['AI / WRITING','写下要求，','接住正文。','指令栏保留原光标，笔形回车生成一份正文。可直接流式输入，也可先预览。','下一项：润色','pen'],
+ proofread:['AI / POLISH','选一个情景，','把话说好。','处理选中文字，没有选区时处理全文。可排序情景，第一项就是 AI 键默认。','下一项：翻译','sparkles'],
+ translate:['AI / TRANSLATION','切换语言，','保持心意。','翻译选文或全文；快捷翻译有独立指令栏，把译文直接写到保存的光标。','了解截图选项','translate'],
  accessibility:['AI / OPTIONAL CAPTURE','主动截图，','少一步确认。','可选开启无障碍截图；也可以保留 Android 的逐次确认。','继续外观设置','scan'],
  size:['APPEARANCE / SIZE','先找到，','顺手的尺度。','下面显示的是蓝心真实键盘。拖动调节层里的边缘即可改变大小。','下一步：底栏','resize'],
  bottom:['APPEARANCE / BOTTOM BAR','给拇指，','刚好的距离。','调整底栏高度、图标与底部留白。','下一步：按键与触摸板','sliders'],
@@ -59,7 +64,7 @@ const copy:Record<SetupPage,[string,string,string,string,string,string]>={
  colors:['APPEARANCE / COLOR','选一抹颜色，','留一份心意。','浅色与深色各四套，也可以随系统明暗自动切换。','下一步：尺寸','palette'],
  complete:['READY / LANXIN','一切就绪，','开始表达。','你的偏好已保存在本机，之后随时可以在设置中调整。','开始使用蓝心','check-circle'],
 }
-const info=computed(()=>copy[page.value]),appearance=computed(()=>chapter.value===3&&!hero.value&&page.value!=='complete'),tourKind=computed(()=>['completion','spelling','prediction','assistant'].includes(page.value)?page.value:'')
+const info=computed(()=>copy[page.value]),appearance=computed(()=>chapter.value===3&&!hero.value&&page.value!=='complete'),tourKind=computed(()=>['completion','spelling','prediction','assistant',...assistantSetupPages].includes(page.value)?page.value:'')
 const canFinish=computed(()=>onboardingCanFinish(allResourcesReady.value,!!state.value?.enabled,!!state.value?.selected))
 const canTestApi=computed(()=>native.value&&!state.value?.apiTest?.busy&&aiBindingConfigured(apiBase.value,apiModel.value,betaPending.value||!!apiKey.value.trim()||!!state.value?.apiKeyConfigured))
 const nextDisabled=computed(()=>!native.value||(page.value==='api-config'&&!tested.value)||(page.value==='completion-interface'&&!!state.value?.apiTest?.busy)||(page.value==='speech-backend'&&!!state.value?.cloudSpeechTest?.busy)||(page.value==='resources'&&!state.value?.onboarded&&!state.value?.resources.consented&&!allResourcesReady.value)||(page.value==='complete'&&!canFinish.value))
@@ -141,7 +146,7 @@ onBeforeUnmount(()=>{if(window.onBetaEnrollment===betaEnrollment)window.onBetaEn
      <CompletionModePicker v-else-if="page==='completion-interface'" compact/>
      <SpeechSettings v-else-if="page==='speech-backend'" :show-lively="false"/>
      <LivelySpeechSettings v-else-if="page==='speech-lively'"/>
-     <template v-else-if="tourKind"><FeatureTour :kind="tourKind" inline/><div class="card settings-list"><Control v-if="page==='completion'" name="aiInputMode" label="开启输入补全" detail="仍需云端总授权与当前应用许可。"/><Control v-else-if="page==='spelling'" name="aiProofread" label="开启拼写建议" detail="停顿后生成，点按才采用。"/><Control v-else-if="page==='prediction'" name="aiInline" label="开启智能联想" detail="文字上屏后生成，点按才采用。"/><Control v-else name="aiWake" label="允许关键词唤醒" detail="拼音与手写需点带星候选；主动语音以“小蓝/小兰”开头时进入写作。"/></div></template>
+     <template v-else-if="tourKind"><FeatureTour :kind="tourKind" inline/><div v-if="!assistantSetupPages.includes(page as typeof assistantSetupPages[number])" class="card settings-list"><Control v-if="page==='completion'" name="aiInputMode" label="开启输入补全" detail="仍需云端总授权与当前应用许可。"/><Control v-else-if="page==='spelling'" name="aiProofread" label="开启拼写建议" detail="停顿后生成，点按才采用。"/><Control v-else-if="page==='prediction'" name="aiInline" label="开启智能联想" detail="文字上屏后生成，点按才采用。"/><Control v-else-if="page==='assistant'" name="aiWake" label="允许关键词唤醒" detail="拼音与手写需点带星候选；主动语音以“小蓝/小兰”开头时进入写作。"/></div><details v-if="assistantSetupPages.includes(page as typeof assistantSetupPages[number])" class="setup-assistant-settings"><summary>调整{{ {reply:'回复',write:'写作',proofread:'润色',translate:'翻译'}[page as typeof assistantSetupPages[number]] }}设置<UiIcon name="chevron-down" :size="16"/></summary><AssistantSettings :feature="page"/></details></template>
      <template v-else-if="page==='accessibility'"><div class="setup-accessibility card"><UiIcon name="scan" :size="34"/><h2>蓝心 · 主动截图回复</h2><p>在系统无障碍中开启后，点击截屏回复才截取一张画面。服务不读取界面文字节点、不监听按键，也不持续录屏。</p><span class="tag">{{ state?.accessibilityCaptureReady?'服务已连接':'当前使用系统逐次确认' }}</span><button class="button secondary" :disabled="!native||!state?.accessibilityCaptureSupported" @click="send('openAccessibilityCapture')">{{ state?.accessibilityCaptureReady?'管理无障碍截图':'前往系统开启（可选）' }}<UiIcon name="arrow-up-right" :size="17"/></button><p class="footnote">{{ state?.accessibilityCaptureSupported?'不开启也能使用系统截图确认。':'此能力需要 Android 11 或更高版本。' }}</p></div></template>
      <template v-else-if="page==='size'"><button class="setup-choice" :disabled="!native" @click="send('appearanceAction',{tool:'resize'})"><UiIcon name="resize" :size="26"/><span><strong>调整真实键盘大小</strong><small>打开拖动调节层；上下左右都可调整</small></span><UiIcon name="arrow-right" :size="18"/></button><Control name="fontScale" label="按键字号" kind="range" :min="75" :max="125" unit="%"/></template>
      <template v-else-if="page==='bottom'"><Control name="bottomMode" label="底栏模式" kind="choice" :options="[['system','系统导航'],['accessory','自定义工具栏']]"/><button class="setup-choice" :disabled="!native" @click="send('appearanceAction',{tool:'bottom_adjust'})"><UiIcon name="sliders" :size="26"/><span><strong>在键盘里拖动底栏参数</strong><small>高度、图标大小与底部留白</small></span><UiIcon name="arrow-right" :size="18"/></button><div class="card"><Control name="bottomHeight" label="底栏高度" kind="range" :min="42" :max="96" unit="dp"/><Control name="bottomIconSize" label="图标大小" kind="range" :min="18" :max="38" unit="dp"/><Control name="bottomMargin" label="底部留白" kind="range" :min="0" :max="64" unit="dp"/></div></template>

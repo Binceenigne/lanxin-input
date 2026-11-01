@@ -31,7 +31,8 @@ class NativeFeatureDemo(
     private val editor:()->EditorInfo?,private val connection:()->InputConnection?,
     private val valid:()->Boolean,private val state:(State)->Unit,private val closed:()->Unit
 ) {
-    data class State(val active:Boolean,val feature:String,val status:String,val stepIndex:Int,val stepCount:Int,val completed:Boolean=false)
+    data class State(val active:Boolean,val feature:String,val status:String,val stepIndex:Int,val stepCount:Int,val completed:Boolean=false,
+        val stepMessage:String="",val stepPhase:String="",val stepStartedAt:Long=0,val stepDurationMs:Long=0)
     private data class Step(val message:String,val run:(()->Unit)->Unit)
     private data class EditorOwner(val pkg:String,val field:Int,val type:Int,val options:Int,val privateOptions:String?)
     private val handler=Handler(Looper.getMainLooper())
@@ -67,6 +68,10 @@ class NativeFeatureDemo(
     private var serial=0L
     private var index=0
     private var steps=emptyList<Step>()
+    private var stepMessage=""
+    private var stepPhase=""
+    private var stepStartedAt=0L
+    private var stepDurationMs=0L
     private var held:View?=null
     private var downTime=0L
     private var suggestion=""
@@ -79,6 +84,10 @@ class NativeFeatureDemo(
     private var replaceSource=""
     private var promptMode=false
     private var prompt=""
+    private var demoThinking="low"
+    private var demoTargetLanguage="en"
+    private var demoHostOutput=false
+    private var demoStreaming=false
     private var promptBar:AssistantPromptEditor?=null
     private var voicePanel:VoicePanel?=null
     private var demoLanguage="keyboard"
@@ -145,15 +154,24 @@ class NativeFeatureDemo(
         val finalMessage=if(discarded)message else "$message；测试框未接受预览撤销，请检查文字"
         state(State(false,feature,"预设演示 · 不联网 · $finalMessage",if(completed)steps.size else (index-1).coerceAtLeast(0),steps.size,completed));closed()
     }
-    private fun emit(message:String){state(State(active,feature,"预设演示 · 不联网 · $message",(index-1).coerceAtLeast(0),steps.size))}
+    private fun emit(message:String){state(State(active,feature,"预设演示 · 不联网 · $message",(index-1).coerceAtLeast(0),steps.size,
+        stepMessage=stepMessage,stepPhase=stepPhase,stepStartedAt=stepStartedAt,stepDurationMs=stepDurationMs))}
     private fun post(delay:Long,block:()->Unit){
         val ticket=serial
         handler.postDelayed({if(ticket==serial&&active){if(owns())block()else stop("输入位置已变化，已安全停止")}},delay)
     }
     private fun next(){
         if(index>=steps.size){finish(true,"演示完成，可重新播放或继续设置");return}
-        val step=steps[index++];emit(step.message)
-        step.run {post(1800,::next)}
+        val step=steps[index++]
+        stepMessage=step.message;stepPhase="action";stepStartedAt=System.currentTimeMillis();stepDurationMs=0;emit(step.message)
+        var advanced=false
+        step.run {
+            // A model/animation may finish asynchronously. Never pretend it completed
+            // on a fixed timer, nor let duplicate callbacks start overlapping steps.
+            if(!owns()||advanced)return@run
+            advanced=true;stepPhase="observe";stepStartedAt=System.currentTimeMillis();stepDurationMs=1800;emit(step.message)
+            post(stepDurationMs,::next)
+        }
     }
     private fun waitFor(message:String,condition:()->Boolean,done:()->Unit){
         val start=SystemClock.uptimeMillis()
@@ -162,6 +180,7 @@ class NativeFeatureDemo(
     }
     private fun reset(text:String,zh:Boolean,done:()->Unit){
         panelRun++;ink.cancel();inkTicket++;inkCanvas=null;inkWords=emptyList();inkStatus=null;promptMode=false;prompt="";generated="";replaceSource="";voiceStarted=false;voiceCancelled=false
+        demoThinking="low";demoTargetLanguage="en";demoHostOutput=false;demoStreaming=false
         prefs.raw.edit().putString("bottomMode","system").putString("touchpadLocation","space").putString("touchpadMode","follow").putBoolean("spaceTouchpad",true).putBoolean("touchpadEdgeRepeat",false).putBoolean("doubleSwipeDeleteAll",false).putBoolean("globalHandwriting",false).putBoolean("aiInputMode",false).apply()
         writer.discardGhost();writer.selectionMode(false);selecting=false;keyboard.setKeywordEntry(""){};keyboard.endGlobalInk();keyboard.completionPreview("");keyboard.clearAi();keyboard.setGhostAvailable(false);suggestion="";panel=null
         if(!writer.clearEditor()){stop("测试框未提供完整文本，未执行演示");return}
@@ -273,7 +292,31 @@ class NativeFeatureDemo(
         promptBar=AssistantPromptEditor(keyboard){}
         keyboard.assistantEditor(promptBar);keyboard.keyboard(InputMode.EN26,enter=if(scene=="translate")"翻译"else"写作");keyboard.frame(EngineFrame());renderPrompt()
     }
-    private fun renderPrompt(){promptBar?.let {bar->bar.editor.setText(prompt);bar.editor.setSelection(prompt.length);bar.bind(if(scene=="translate")"英语"else"轻思考",true)}}
+    private fun thinkingTitle(value:String)=when(value){"disabled"->"不思考";"medium"->"适中";"high"->"深度思考";else->"轻思考"}
+    private fun renderPrompt(){promptBar?.let {bar->bar.editor.setText(prompt);bar.editor.setSelection(prompt.length);bar.bind(if(scene=="translate")AssistantPreferences.languages[demoTargetLanguage]?:"英语"else thinkingTitle(demoThinking),true)}}
+    private fun promptOptions(){
+        val translating=scene=="translate"
+        val options=if(translating)AssistantPreferences.languages else linkedMapOf("disabled" to "不思考","low" to "轻思考","medium" to "适中","high" to "深度思考")
+        fun restore(){keyboard.keyboard(InputMode.EN26,enter=if(translating)"翻译"else"写作");keyboard.frame(EngineFrame());renderPrompt()}
+        AssistantChoicePanel.show(keyboard,if(translating)"翻译为"else"思考深度",options,if(translating)demoTargetLanguage else demoThinking,::restore){
+            if(translating)demoTargetLanguage=it else demoThinking=it;restore()
+        }
+    }
+    /** Clearly labelled, local preset chunks demonstrate timing, never a provider response. */
+    private fun streamPreset(){
+        val turn=++panelRun
+        generated=if(scene=="translate")"Hello, world."else"这是直接写入测试框的固定演示文字。"
+        demoStreaming=true;promptBar?.bind(if(scene=="translate")"英语"else thinkingTitle(demoThinking),true,"演示：思考中…")
+        var at=0
+        fun chunk(){
+            if(turn!=panelRun)return
+            if(at>=generated.length){demoStreaming=false;promptBar?.bind(if(scene=="translate")"英语"else thinkingTitle(demoThinking),true,"演示完成 · 已写入测试框");return}
+            val end=(at+4).coerceAtMost(generated.length)
+            if(!writer.commitChecked(generated.substring(at,end))){stop("测试框未接收演示片段");return}
+            at=end;promptBar?.bind(if(scene=="translate")"英语"else thinkingTitle(demoThinking),true,"演示：逐段写入测试框…");post(220,::chunk)
+        }
+        post(700,::chunk)
+    }
     private fun beginGeneration(){
         val turn=++panelRun
         generated=when(scene){"write"->"这是用于说明写作采用操作的固定演示文字。";"proofread"->"这句话表达得更清楚。";"translate"->"Hello, world.";else->"这是用于说明回复采用操作的固定演示文字。"}
@@ -350,7 +393,8 @@ class NativeFeatureDemo(
             id=="ai_prompt"||id=="ai_quick_translate"->showPrompt()
             id=="ai_prompt_cancel"->openPanel(scene)
             id=="ai_prompt_clear"->{prompt="";renderPrompt()}
-            id=="ai_prompt_send"||id=="enter"&&promptMode->{openPanel(scene);beginGeneration()}
+            id=="ai_prompt_option"->promptOptions()
+            id=="ai_prompt_send"||id=="enter"&&promptMode->{if(demoHostOutput||scene=="translate")streamPreset()else {openPanel(scene);beginGeneration()}}
             id=="ai_process"->beginGeneration()
             id=="ai_capture"->{keyboard.collapseForCapture {if(owns()){openPanel("reply");beginGeneration()}}}
             id=="ai_stop"->{panelRun++;generated="";panel?.prepare(0){};panel?.status("预设演示已停止，没有采用尚未完成的文字")}
@@ -429,18 +473,30 @@ class NativeFeatureDemo(
             val example="这是用于说明写作采用操作的固定演示文字。"
             step("准备写作演示，指令与聊天正文分开"){done->reset("",false){openPanel("write");done()}}
             step("点输入指令，切换到真实原生输入键盘"){done->expect("ai_prompt",{tapText("输入指令",it)}){checked(promptMode,"未打开指令输入",done)}}
+            step("左侧可以选择这次写作的思考深度；先打开选项"){done->expect("ai_prompt_option",{tapTag("assistant_prompt_option",it)}){checked(keyboard.panel=="assistant_choice","未打开思考深度",done)}}
+            step("选择深度思考，返回指令栏；原输入框保持不变"){done->tapTag("assistant_choice_high"){checked(demoThinking=="high"&&promptMode&&text().isEmpty(),"思考选项未保留",done)}}
             step("自动输入预设要求；此时不写入聊天框"){done->typeLetters("hello"){checked(prompt=="hello"&&text().isEmpty(),"指令隔离失败",done)}}
             step("点击指令取消，返回写作面板"){done->expect("ai_prompt_cancel",{tapKey("ai_prompt_cancel",it)}){checked(!promptMode&&panel!=null,"指令取消未完成",done)}}
             step("指令也有语音入口；这里只展示按钮状态，不开启麦克风"){done->tapText("输入指令"){expect("voice",{tapKey("voice",it)}){checked(voicePanel!=null&&text().isEmpty(),"未打开语音指令面板",done)}}}
             step("返回并打开手写指令入口；识别只用真实已下载模型"){done->tapKey("back_panel"){openPanel("write");post(100){tapText("输入指令"){expect("ink",{next->tapKey("menu"){tapTag("ink",next)}}){checked(inkCanvas!=null,"未打开手写指令",done)}}}}}
             step("返回写作，再次输入预设要求"){done->tapKey("back_panel"){openPanel("write");post(100){tapText("输入指令"){typeLetters("hello",done)}}}}
-            step("点击真实生成按钮，演示固定示例而不联网"){done->expect("enter",{tapKey("enter",it)}){waitFor("写作示例未就绪",{findText(example)!=null}){checked(text().isEmpty(),"采用前写入聊天框",done)}}}
+            step("先演示「预览框」输出：按笔形回车，结果只显示在键盘中"){done->expect("enter",{tapKey("enter",it)}){waitFor("写作示例未就绪",{findText(example)!=null}){checked(text().isEmpty(),"采用前写入聊天框",done)}}}
             step("点卡片采用，指令本身不会成为正文"){done->tapText(example){checked(text()==example,"写作采用未完成",done)}}
+            step("再看默认的「输入框」输出：保留原光标，只把要求写进指令栏"){done->reset("原文：",false){demoHostOutput=true;openPanel("write");post(100){tapText("输入指令"){typeLetters("hello"){checked(text()=="原文："&&prompt=="hello","指令抢占原光标",done)}}}}}
+            step("按笔形回车，固定教学文字逐段写到原光标；不会再生成一份预览卡"){done->tapKey("enter"){waitFor("直接写入示例未结束",{!demoStreaming}){checked(text()=="原文：这是直接写入测试框的固定演示文字。"&&panel==null,"直接输出重复或丢失",done)}}}
         }
         fun transform(id:String,title:String,source:String,example:String){
             step("准备$title 的固定练习原文"){done->reset(source,false){openPanel(id);done()}}
+            if(id=="proofread")step("润色情景只显示标题；强调色第一项是 AI 键默认，可在设置中编辑和排序"){done->checked(findText("自然润色")!=null&&findText("高情商")!=null,"润色情景未显示",done)}
             step("选择情景或语言，固定示例不会联网"){done->expect("ai_process",{tapTag(if(id=="proofread")"ai_option_natural"else"ai_option_en",it)}){waitFor("$title 示例未就绪",{findText(example)!=null}){checked(text()==source,"采用前改写了原文",done)}}}
             step("点结果卡，只替换仍匹配的练习原文"){done->tapText(example){checked(text()==example,"$title 未安全替换原文",done)}}
+            if(id=="translate"){
+                step("快捷翻译有独立输入栏；原文保留，译文追加到保存的光标"){done->reset("译文：",false){openPanel("translate");post(100){expect("ai_quick_translate",{tapText("快捷翻译",it)}){checked(promptMode,"快捷翻译输入栏未打开",done)}}}}
+                step("点指令栏左侧，打开翻译语言菜单"){done->expect("ai_prompt_option",{tapTag("assistant_prompt_option",it)}){checked(keyboard.panel=="assistant_choice","语言菜单未打开",done)}}
+                step("选择英语；这是本次翻译的目标语言"){done->tapTag("assistant_choice_en"){checked(demoTargetLanguage=="en"&&promptMode,"翻译语言未返回",done)}}
+                step("自动输入固定练习内容；不会写进原输入框"){done->typeLetters("hello"){checked(text()=="译文："&&prompt=="hello","翻译指令隔离失败",done)}}
+                step("按翻译回车，固定译文逐段追加；教学不请求翻译服务"){done->tapKey("enter"){waitFor("快捷翻译示例未结束",{!demoStreaming}){checked(text()=="译文：Hello, world."&&panel==null,"快捷翻译未写入保存位置",done)}}}
+            }
         }
         fun defaults(){
             step("准备演示专用的默认动作，已保存的设置不变"){done->reset("",false){openPanel("reply");done()}}

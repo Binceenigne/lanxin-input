@@ -65,6 +65,8 @@ class DeviceDemoAllReplayTest {
             result=JSONObject().put("active",field("tourActive")).put("feature",field("tourFeature"))
                 .put("completed",field("tourCompleted")).put("status",field("tourStatus"))
                 .put("stepIndex",field("tourStep")).put("stepCount",field("tourCount"))
+                .put("stepMessage",field("tourStepMessage")).put("stepPhase",field("tourStepPhase"))
+                .put("stepStartedAt",field("tourStepStartedAt")).put("stepDurationMs",field("tourStepDurationMs"))
         }
         return result
     }
@@ -95,12 +97,22 @@ class DeviceDemoAllReplayTest {
             assertEquals("true",evaluate(active,"(()=>{const entry=[...document.querySelectorAll('button.setting-row')].find(x=>x.querySelector('.row-label')?.textContent.trim()==='功能演示');if(!entry)return false;entry.click();return true})()"))
             click(active,"[data-demo-entry=all]");click(active,"dialog[open] [data-demo-play]")
             waitFor("native aggregate starts"){val tour=nativeTour(active);tour.optString("feature")=="all"&&tour.optBoolean("active")}
+            val explained=mutableSetOf<Int>();var animatedProgress=false
             waitFor("every native aggregate step completes",480_000){
                 val tour=nativeTour(active)
+                if(tour.optBoolean("active")&&tour.optString("stepPhase")=="observe"){
+                    assertEquals(1800L,tour.optLong("stepDurationMs"))
+                    val message=JSONObject.quote(tour.optString("stepMessage"))
+                    if(boolean(active,"(()=>{const c=document.querySelector('dialog[open] [data-demo-caption]');if(c?.querySelector('p')?.textContent!==$message)return false;const r=c.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.width>0})()")){
+                        explained.add(tour.optInt("stepIndex"))
+                        val p=evaluate(active,"Number(document.querySelector('dialog[open] [data-demo-caption] [role=progressbar]')?.getAttribute('aria-valuenow'))").toIntOrNull()?:0
+                        if(p in 1..99)animatedProgress=true
+                    }
+                }
                 val snapshots=mutableListOf<File>()
                 active.onActivity {
                     val roots=WindowInspector.getGlobalWindowViews()
-                    for((tag,name) in listOf("assistant_prompt_bar" to "native-prompt.png","ai_option_natural" to "native-scenes.png","ai_tab_reply" to "native-tabs.png")){
+                    for((tag,name) in listOf("assistant_prompt_bar" to "guided-prompt.png","ai_option_natural" to "guided-scenes.png","ai_tab_reply" to "guided-tabs.png")){
                         val target=File(directory,name)
                         if(!target.exists()&&roots.any {root->descendants(root).any {v->v.tag==tag&&v.isShown&&v.width>0&&v.height>0}}){
                             snapshots.add(target)
@@ -112,7 +124,24 @@ class DeviceDemoAllReplayTest {
                 tour.optBoolean("completed")&&!tour.optBoolean("active")&&tour.optInt("stepCount")>0&&tour.optInt("stepIndex")==tour.optInt("stepCount")
             }
             evidence.put("native",nativeTour(active))
-            waitFor("both App presets automatically complete after native aggregate",90_000){boolean(active,"(()=>{const host=document.querySelector('dialog[open] [data-app-demo=theme_generate]');const play=document.querySelector('dialog[open] [data-demo-play]');return !!host&&host.getAttribute('aria-busy')==='false'&&!!host.querySelector('.app-demo-palette.is-applied')&&play?.textContent.trim()==='再看一遍'})()")}
+            assertEquals("Some native steps never showed a visible explanation",nativeTour(active).optInt("stepCount"),explained.size)
+            assertTrue("The step duration bar never advanced",animatedProgress)
+            evidence.put("explainedNativeSteps",explained.size).put("durationBarAdvanced",animatedProgress)
+            val appExplained=mutableMapOf<String,MutableSet<Int>>()
+            waitFor("both App presets automatically complete after native aggregate",90_000){
+                val sample=JSONObject(evaluate(active,"JSON.stringify((()=>{const host=document.querySelector('dialog[open] [data-app-demo]'),c=[...document.querySelectorAll('dialog[open] [data-demo-caption]')].at(-1),r=c?.getBoundingClientRect();return {kind:host?.getAttribute('data-app-demo')??'',index:Number(c?.querySelector('.demo-caption-heading')?.textContent.match(/步骤 (\\d+)/)?.[1]??0),visible:!!r&&r.top>=0&&r.bottom<=innerHeight,message:c?.querySelector('p')?.textContent??''}})())").let {org.json.JSONTokener(it).nextValue() as String})
+                if(sample.optBoolean("visible")&&sample.optString("message").isNotBlank())appExplained.getOrPut(sample.optString("kind")){mutableSetOf()}.add(sample.optInt("index"))
+                boolean(active,"(()=>{const host=document.querySelector('dialog[open] [data-app-demo=theme_generate]');const play=document.querySelector('dialog[open] [data-demo-play]');return !!host&&host.getAttribute('aria-busy')==='false'&&!!host.querySelector('.app-demo-palette.is-applied')&&play?.textContent.trim()==='再看一遍'})()")
+            }
+            assertEquals(setOf(1,2,3,4),appExplained["domain_keywords"])
+            assertEquals((1..8).toSet(),appExplained["theme_generate"])
+            assertTrue(boolean(active,"!document.querySelector('dialog[open] [data-demo-caption]')"))
+            evidence.put("explainedAppSteps",appExplained.values.sumOf {it.size})
+            click(active,"dialog[open] [data-demo-play]")
+            waitFor("completed demo can replay with a fresh explanation"){boolean(active,"!!document.querySelector('dialog[open] [data-demo-caption]')")}
+            click(active,"dialog[open] [data-demo-play]")
+            waitFor("stop removes the explanation and its old timer"){boolean(active,"!document.querySelector('dialog[open] [data-demo-caption]')&&document.querySelector('dialog[open] [data-demo-play]')?.textContent.trim()==='再看一遍'")}
+            evidence.put("replayAndStop",true)
             assertEquals("25",evaluate(active,"document.querySelectorAll('[data-demo-entry]').length"))
             assertFalse(prefs.flag("aiConsent"))
             for((key,value)in preserved)assertEquals("The demo modified saved $key",value,prefs.raw.all[key])

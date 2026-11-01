@@ -4,11 +4,14 @@ import {prefs,state} from '../state'
 import {appDemoSteps,keywordExample,themeExample,type AppDemoFeature} from '../app-demos'
 import UiIcon from './UiIcon.vue'
 import ColorControl from './ColorControl.vue'
+import DemoStepCaption from './DemoStepCaption.vue'
 import pointerAsset from '../../../app/src/main/assets/icons/pointer.svg?url'
 const props=defineProps<{kind:AppDemoFeature;managed?:boolean}>()
 const emit=defineEmits<{progress:[value:{active:boolean;completed:boolean;index:number;count:number;status:string}]}>()
 const root=ref<HTMLElement|null>(null),running=ref(false),completed=ref(false),index=ref(0),status=ref('')
 const pointerHost=ref<HTMLElement|null>(null),pointerAt=ref({left:0,top:0})
+const startedAt=ref(0),durationMs=ref(0),phase=ref('action')
+const captionHost=computed(()=>pointerHost.value&&pointerHost.value!==root.value&&pointerHost.value!==root.value?.closest('dialog')?pointerHost.value:null)
 const source=ref(false),suggestion=ref(false),keywords=ref(''),intention=ref(''),palette=ref(false),refine=ref(false),accent=ref(themeExample.colors.accent),name=ref(''),applied=ref(false)
 const count=computed(()=>appDemoSteps[props.kind].length),reduced=computed(()=>!!state.value?.reduceMotion||!prefs.animations)
 let revision=0,animation:Animation|undefined
@@ -17,7 +20,7 @@ function reset(){source.value=false;suggestion.value=false;keywords.value='';int
 function stop(){revision++;animation?.cancel();animation=undefined;pointerHost.value=null;if(running.value){running.value=false;status.value='已停止本地预设演示';publish()}}
 async function play(){
  stop();reset();const current=++revision;running.value=true;status.value='开始本地预设教学';publish();await nextTick()
- for(const step of appDemoSteps[props.kind]){
+ for(const [at,step] of appDemoSteps[props.kind].entries()){
   if(current!==revision)return false
   let target:HTMLElement|null|undefined
   for(let frame=0;frame<30;frame++){
@@ -27,7 +30,7 @@ async function play(){
    if(current!==revision)return false
   }
   if(!target){running.value=false;status.value='预设控件未就绪，未继续播放';publish();return false}
-  status.value=step.status;publish();target.scrollIntoView({block:'nearest',behavior:'instant'})
+  index.value=at+1;status.value=step.status;startedAt.value=Date.now();durationMs.value=1800;phase.value='action';publish();target.scrollIntoView({block:'nearest',behavior:'instant'})
   const host=target.closest<HTMLElement>('dialog')??root.value!
   const bounds=target.getBoundingClientRect(),hostBounds=host.getBoundingClientRect()
   pointerHost.value=host;pointerAt.value={left:bounds.left-hostBounds.left+bounds.width/2-12,top:bounds.top-hostBounds.top+bounds.height/2-3}
@@ -37,7 +40,10 @@ async function play(){
   if(current!==revision)return false
   if(step.action==='click')target.click()
   else {const field=target as HTMLInputElement|HTMLTextAreaElement;field.value=step.value??'';field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}))}
-  await nextTick();if(current!==revision)return false;index.value++;publish()
+  await nextTick();if(current!==revision)return false
+  if(host instanceof HTMLDialogElement&&!host.open)pointerHost.value=root.value
+  startedAt.value=Date.now();durationMs.value=1200;phase.value='observe';publish()
+  await new Promise(resolve=>setTimeout(resolve,1200));if(current!==revision)return false
  }
  pointerHost.value=null;running.value=false;completed.value=true;status.value='本地预设流程已完成；没有联网或保存设置';publish();return true
 }
@@ -47,6 +53,7 @@ defineExpose({play,stop})
 </script>
 <template>
  <section ref="root" class="app-feature-demo" :class="{'is-playing':running}" :data-app-demo="kind" :aria-busy="running">
+  <Teleport :to="captionHost??'body'" :disabled="!captionHost"><DemoStepCaption :active="running" :message="status" :index="index" :count="count" :started-at="startedAt" :duration-ms="durationMs" :phase="phase"/></Teleport>
   <p class="app-demo-note">预设操作区 · 不保存真实设置</p>
   <div v-if="kind==='domain_keywords'" class="app-demo-workbench">
    <button class="button secondary" data-app-demo-control="source" @click="source=true">查看示例词条</button>

@@ -1,5 +1,5 @@
 export const entryDemos:Readonly<Record<string,string>>={
- ai:'all',enhancement:'gestures',demos:'all',completion:'completion',prediction:'inline',spelling:'spell',assistant:'panel',keywords:'text_keyword',
+ ai:'all',enhancement:'gestures',demos:'all',completion:'completion',prediction:'inline',spelling:'spell',assistant:'panel',reply:'reply',write:'write',proofread:'proofread',translate:'translate',keywords:'text_keyword',
 }
 export const entryDetails:Readonly<Record<string,string>>={
  'input-method':'这里直接查看 Android 的启用和当前选择状态，也可打开系统设置。已完成引导后无需重新走设置流程。',

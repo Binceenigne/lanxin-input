@@ -149,6 +149,12 @@ class NativeFeatureDemoTest {
                     assertTrue(feature,final!!.stepCount>0);assertEquals(feature,final.stepCount,final.stepIndex)
                     assertEquals("$feature changed persisted settings",saved,prefs.raw.all)
                     assertTrue(feature,history.all {it.status.contains("预设演示")&&it.status.contains("不联网")})
+                    val actions=history.filter {it.active&&it.stepPhase=="action"}
+                    val observations=history.filter {it.active&&it.stepPhase=="observe"}
+                    assertEquals("Every action needs a live explanation",final.stepCount,actions.map {it.stepIndex}.distinct().size)
+                    assertEquals("Every completed action needs a real timed dwell",final.stepCount,observations.map {it.stepIndex}.distinct().size)
+                    assertTrue(actions.all {it.stepMessage.isNotBlank()&&it.stepStartedAt>0&&it.stepDurationMs==0L})
+                    assertTrue(observations.all {it.stepMessage.isNotBlank()&&it.stepStartedAt>0&&it.stepDurationMs==1800L})
                     verify(editor.text.toString(),history)
                 }
             }finally {main {demo.dispose();feedback.close();base.deleteSharedPreferences(name)}}
@@ -156,9 +162,9 @@ class NativeFeatureDemoTest {
     }
     @Test fun eachAiSceneActuallyUsesItsNativeControlsAndOnlyAcceptsIntoThePracticeEditor(){
         replay("reply"){text,history->assertEquals("这是用于说明回复采用操作的固定演示文字。",text);assertTrue(history.any {it.status.contains("重试")})}
-        replay("write"){text,history->assertEquals("这是用于说明写作采用操作的固定演示文字。",text);assertTrue(history.any {it.status.contains("取消")});assertFalse(text.contains("hello"))}
+        replay("write"){text,history->assertEquals("原文：这是直接写入测试框的固定演示文字。",text);assertTrue(history.any {it.status.contains("取消")});assertTrue(history.any {it.stepMessage.contains("思考深度")});assertFalse(text.contains("hello"))}
         replay("proofread"){text,_->assertEquals("这句话表达得更清楚。",text)}
-        replay("translate"){text,_->assertEquals("Hello, world.",text)}
+        replay("translate"){text,history->assertEquals("译文：Hello, world.",text);assertTrue(history.any {it.stepMessage.contains("快捷翻译")})}
     }
     @Test fun menusDefaultsStopAndAiInputHaveActualCompletionConditions(){
         replay("panel"){text,history->assertEquals("",text);assertTrue(history.any {it.status.contains("长按更多键")})}

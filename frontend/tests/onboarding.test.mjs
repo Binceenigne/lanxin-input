@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { adjacentSetupPage, chapterFor, onboardingCanFinish, setupPageAvailable, setupPages } from '../src/onboarding.ts'
+import { adjacentSetupPage, assistantSetupPages, chapterFor, onboardingCanFinish, setupPageAvailable, setupPages } from '../src/onboarding.ts'
 import { bottomEdges, bottomTouchpadConflict } from '../src/touchpad.ts'
 
 test('phone setup retains every actual setup step and skips only the large-screen layout',()=>{
@@ -36,6 +36,11 @@ test('optional interface and speech chapters require a real saved binding and ve
 
 test('only the first chapter has a hero; later chapters open their actual controls',()=>{
   for(const [page,chapter] of [['welcome',0],['resources',0],['enable',1],['select',1],['api-question',2],['accessibility',2],['textures',3],['colors',3]])assert.equal(chapterFor(page),chapter)
+})
+test('each current assistant workflow has its own forward and backward onboarding stage',()=>{
+ let page='assistant'
+ for(const feature of assistantSetupPages){assert.equal(adjacentSetupPage(page,1,false),feature);assert.equal(adjacentSetupPage(feature,-1,false),page);assert.equal(chapterFor(feature),2);page=feature}
+ assert.equal(adjacentSetupPage(page,1,false),'accessibility')
 })
 
 test('onboarding completion requires the full resource bundle and both Android activation states',()=>{

@@ -6,6 +6,7 @@ import { demoGuide } from '../demo-guides'
 import { appDemoFeatures, isAppDemo, type AppDemoFeature } from '../app-demos'
 import AppFeatureDemo from './AppFeatureDemo.vue'
 import UiIcon from './UiIcon.vue'
+import DemoStepCaption from './DemoStepCaption.vue'
 const props=withDefaults(defineProps<{kind?:string;inline?:boolean}>(),{kind:'completion',inline:false})
 const pending=ref(false),owned=ref(''),startStatus=ref('')
 const appKind=ref<AppDemoFeature|null>(null),appRef=ref<InstanceType<typeof AppFeatureDemo>|null>(null),appPlaying=ref(false),appProgress=ref({index:0,count:0,status:''})
@@ -58,13 +59,13 @@ defineExpose({toggle,stop,playing,canPlay,actionLabel})
 </script>
 <template>
  <section class="feature-tour" :class="{'is-inline':inline}" :data-demo-feature="feature" :aria-label="`${feature}使用说明`">
-  <p class="tour-intro">{{ guide.intro }}</p>
-  <ol class="tour-steps"><li v-for="(line,index) in guide.steps" :key="line"><span>{{ String(index+1).padStart(2,'0') }}</span><p>{{ line }}</p></li></ol>
+  <DemoStepCaption v-if="playing&&!appKind" :active="playing" :message="pending?'正在准备本机键盘，接下来会自动操作。':current?.stepMessage||'正在准备本机键盘，接下来会自动操作。'" :index="stepIndex+1" :count="pending?0:stepCount" :started-at="pending?0:current?.stepStartedAt??0" :duration-ms="pending?0:current?.stepDurationMs??0" :phase="pending?'':current?.stepPhase??''"/>
+  <template v-if="!playing"><p class="tour-intro">{{ guide.intro }}</p><ol class="tour-steps"><li v-for="(line,index) in guide.steps" :key="line"><span>{{ String(index+1).padStart(2,'0') }}</span><p>{{ line }}</p></li></ol></template>
   <div class="tour-playback-state">
    <p class="tour-scope">预设演示 · 不联网 · 不录音 · 不截图</p>
    <div v-if="owned&&stepCount>0" class="tour-step-progress"><div role="progressbar" :aria-valuenow="stepIndex" :aria-valuemin="0" :aria-valuemax="stepCount" aria-label="原生演示步骤"><i :style="{transform:`scaleX(${stepIndex/stepCount})`}"></i></div><span>{{ stepIndex }} / {{ stepCount }}</span></div>
-   <p v-if="hasPlayed&&(pending||current?.status)&&!localFeature" class="tour-native-status" role="status">{{ pending?'等待本机开始演示…':current?.status }}</p>
-   <template v-if="appKind"><AppFeatureDemo :key="appKind" ref="appRef" :kind="appKind" managed @progress="appProgress=$event"/><p class="tour-native-status" role="status">{{ appProgress.status }}</p><span class="app-demo-count">本地预设已操作 {{ appProgress.index }} / {{ appProgress.count }} 步</span></template>
+   <p v-if="hasPlayed&&!playing&&current?.status&&!localFeature" class="tour-native-status" role="status">{{ current?.status }}</p>
+   <template v-if="appKind"><AppFeatureDemo :key="appKind" ref="appRef" :kind="appKind" managed @progress="appProgress=$event"/><p v-if="!appPlaying" class="tour-native-status" role="status">{{ appProgress.status }}</p></template>
   </div>
   <footer v-if="inline" class="tour-inline-actions"><button class="button secondary" data-demo-play :disabled="!canPlay" @click="toggle"><UiIcon :name="playing?'stop':'play'" :size="17"/>{{ actionLabel }}</button></footer>
  </section>
