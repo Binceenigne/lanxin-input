@@ -26,3 +26,7 @@
 截图采集期间，旧`UiRefreshReplayTest`成功截取前四页，但后续底栏滑块等待失败；重试又遇到窗口/可见性等待失败，没有计为通过，也未发布临时测试修改。本轮随后在当前App预览中实际操作并直接截取键盘、剪贴板和编辑盘，保留原图。上一轮192通过/2跳过是[独立功能基线记录](vocabulary-studio.md)，没有把本轮截图尝试混入其计数。
 
 本地日志为`.dev/github-static-final.log`、`github-unit-final.log`、`github-android-final.log`、`github-frontend-tests.log`、`github-prepare*.log`和`github-source-audit.json`。GitHub冷环境执行不由本地结果代替，实际状态查看[Actions](https://github.com/Binceenigne/lanxin-input/actions)。本机含私有内测绑定的APK没有公开上传。
+
+## 远端复核
+
+`6403125be1764c1d57fe66880edcf105cb598c19`已推送至公开仓库`main`，远端SHA与本地一致；GitHub实际Markdown接口渲染得到11张特色截图、8张表格，README blob也与本地一致。首次[托管运行41304337480](https://github.com/Binceenigne/lanxin-input/actions/runs/41304337480)因GitHub账户侧限制未启动，steps为空，未执行任何编译步骤。README因此没有展示暗示构建已通过的CI徽章，并明确暂用本地构建；工作流保留供账户恢复后手动运行。

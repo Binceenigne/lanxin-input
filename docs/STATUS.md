@@ -4,6 +4,8 @@
 
 基线`10a6cc6`，分支`codex/github-publication`，公开目标`Binceenigne/lanxin-input`。README新增11张实际界面截图及特色说明，开发指南和CI补齐语音/查词/前端准备。联想生成脚本只读取经过SHA校验的词典，修复把语法二进制或未下载模型当词典读取的首次构建失败；3项脚本回归通过，生成索引/元数据与原版字节相同。298静态、88前端、Core/App JVM及完整Android主/测试包、双ABI任务和lint通过，原生源码未改。历史凭据检查和截图来源见[GitHub发布记录](verification/github-publication.md)，远端CI以Actions实际状态为准。以下功能交付包不因文档同步而改名或替换。
 
+公开仓库main已推送并核对提交及README渲染；首轮GitHub Actions因平台账户侧限制未启动，不记为云端编译通过。本地检查与远端运行状态分开记录。
+
 ## 当前交付：个人词库、周期拓词与外观间距 · 2026-11-01
 
 基线`df9b44a`，标签`baseline/vocabulary-studio-20261101`，分支`codex/vocabulary-studio`。分轴键帽间距、固定双强调色配色卡、默认蓝心自身应用授权及精简主题提示词已接通。个人词库管理自造词/手动词/AI拓展与原有完整片段；外部Rime来源独立文件/预览/删除。周期聚合只记录经宿主确认的词与次数，主动开始后最高已知思考分析场景、两路有界拓词，阶段保存、离页暂停、增量去重；新词自动保存，未知读音不伪造。数据与文件工作在worker，键盘仍为原生、宿主写入仍经过CommitController。

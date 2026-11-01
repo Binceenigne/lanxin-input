@@ -6,7 +6,6 @@
     <img alt="Version" src="https://img.shields.io/badge/version-1.0.0--beta1-31558C">
     <img alt="Android 9 and later" src="https://img.shields.io/badge/Android-9%2B-3DDC84?logo=android&amp;logoColor=white">
     <a href="LICENSE"><img alt="GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-697586"></a>
-    <a href="https://github.com/Binceenigne/lanxin-input/actions/workflows/android.yml"><img alt="Android source build" src="https://github.com/Binceenigne/lanxin-input/actions/workflows/android.yml/badge.svg"></a>
   </p>
   <p><a href="#特色功能">特色功能</a> · <a href="#开始使用">开始使用</a> · <a href="#从源码构建">从源码构建</a> · <a href="#验证与当前边界">验证与当前边界</a></p>
 </div>
@@ -140,6 +139,8 @@
 3. 按引导明确允许下载本地资源。词库、语法及离线语音大文件不随源码或主 APK 分发，下载时保留固定摘要校验。
 4. 可跳过 AI；需要时填写自己的 HTTPS 地址、模型 ID 和 Key，连接测试成功后开启云端总授权及应用授权。
 5. 在外观页实时调整质感、配色、尺寸与工具栏，不熟悉的功能可点问号观看演示。
+
+托管CI首轮任务因GitHub账户侧限制未启动，暂请按下方文档本地构建；云端构建状态见Actions页面。
 
 ### 数据与权限
 
