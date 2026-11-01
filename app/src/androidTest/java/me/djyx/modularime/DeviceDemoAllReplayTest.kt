@@ -53,6 +53,7 @@ class DeviceDemoAllReplayTest {
         fail("Timed out: $label")
     }
     private fun boolean(scenario:ActivityScenario<MainActivity>,expression:String)=evaluate(scenario,"Boolean(($expression))")=="true"
+    private val visibleCaption="""(c)=>{if(!c)return false;const r=c.getBoundingClientRect();if(!r.width||r.top<0||r.bottom>innerHeight)return false;for(let p=c.parentElement;p;p=p.parentElement){if(/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowY)){const b=p.getBoundingClientRect();if(r.top<b.top-1||r.bottom>b.bottom+1)return false}}return true}"""
     private fun click(scenario:ActivityScenario<MainActivity>,selector:String){
         val quoted=JSONObject.quote(selector)
         waitFor("visible control $selector"){boolean(scenario,"(()=>{const t=document.querySelector($quoted);return !!t&&!t.disabled&&t.getClientRects().length>0&&!document.querySelector('.page-forward-leave-active,.page-back-leave-active')})()")}
@@ -103,7 +104,7 @@ class DeviceDemoAllReplayTest {
                 if(tour.optBoolean("active")&&tour.optString("stepPhase")=="observe"){
                     assertEquals(1800L,tour.optLong("stepDurationMs"))
                     val message=JSONObject.quote(tour.optString("stepMessage"))
-                    if(boolean(active,"(()=>{const c=document.querySelector('dialog[open] [data-demo-caption]');if(c?.querySelector('p')?.textContent!==$message)return false;const r=c.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.width>0})()")){
+                    if(boolean(active,"(()=>{const c=document.querySelector('dialog[open] [data-demo-caption]');return c?.querySelector('p')?.textContent===$message&&($visibleCaption)(c)})()")){
                         explained.add(tour.optInt("stepIndex"))
                         val p=evaluate(active,"Number(document.querySelector('dialog[open] [data-demo-caption] [role=progressbar]')?.getAttribute('aria-valuenow'))").toIntOrNull()?:0
                         if(p in 1..99)animatedProgress=true
@@ -129,7 +130,7 @@ class DeviceDemoAllReplayTest {
             evidence.put("explainedNativeSteps",explained.size).put("durationBarAdvanced",animatedProgress)
             val appExplained=mutableMapOf<String,MutableSet<Int>>()
             waitFor("both App presets automatically complete after native aggregate",90_000){
-                val sample=JSONObject(evaluate(active,"JSON.stringify((()=>{const host=document.querySelector('dialog[open] [data-app-demo]'),c=[...document.querySelectorAll('dialog[open] [data-demo-caption]')].at(-1),r=c?.getBoundingClientRect();return {kind:host?.getAttribute('data-app-demo')??'',index:Number(c?.querySelector('.demo-caption-heading')?.textContent.match(/步骤 (\\d+)/)?.[1]??0),visible:!!r&&r.top>=0&&r.bottom<=innerHeight,message:c?.querySelector('p')?.textContent??''}})())").let {org.json.JSONTokener(it).nextValue() as String})
+                val sample=JSONObject(evaluate(active,"JSON.stringify((()=>{const host=document.querySelector('dialog[open] [data-app-demo]'),c=[...document.querySelectorAll('dialog[open] [data-demo-caption]')].at(-1);return {kind:host?.getAttribute('data-app-demo')??'',index:Number(c?.querySelector('.demo-caption-heading')?.textContent.match(/步骤 (\\d+)/)?.[1]??0),visible:($visibleCaption)(c),message:c?.querySelector('p')?.textContent??''}})())").let {org.json.JSONTokener(it).nextValue() as String})
                 if(sample.optBoolean("visible")&&sample.optString("message").isNotBlank())appExplained.getOrPut(sample.optString("kind")){mutableSetOf()}.add(sample.optInt("index"))
                 boolean(active,"(()=>{const host=document.querySelector('dialog[open] [data-app-demo=theme_generate]');const play=document.querySelector('dialog[open] [data-demo-play]');return !!host&&host.getAttribute('aria-busy')==='false'&&!!host.querySelector('.app-demo-palette.is-applied')&&play?.textContent.trim()==='再看一遍'})()")
             }

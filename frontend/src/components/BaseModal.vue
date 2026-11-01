@@ -48,6 +48,7 @@ onBeforeUnmount(() => { transition++; if (dialog.value) { modalClosed(dialog.val
           <UiIcon name="x" />
         </button>
       </header>
+      <div class="modal-guidance" data-demo-caption-host></div>
       <div class="modal-body"><slot /></div>
       <footer v-if="$slots.footer" class="modal-footer">
         <slot name="footer" />

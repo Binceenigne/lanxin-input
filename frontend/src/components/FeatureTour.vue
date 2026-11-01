@@ -8,6 +8,8 @@ import AppFeatureDemo from './AppFeatureDemo.vue'
 import UiIcon from './UiIcon.vue'
 import DemoStepCaption from './DemoStepCaption.vue'
 const props=withDefaults(defineProps<{kind?:string;inline?:boolean}>(),{kind:'completion',inline:false})
+const root=ref<HTMLElement|null>(null)
+const captionHost=computed(()=>root.value?.closest('dialog')?.querySelector<HTMLElement>(':scope > [data-demo-caption-host]')??null)
 const pending=ref(false),owned=ref(''),startStatus=ref('')
 const appKind=ref<AppDemoFeature|null>(null),appRef=ref<InstanceType<typeof AppFeatureDemo>|null>(null),appPlaying=ref(false),appProgress=ref({index:0,count:0,status:''})
 let playRevision=0,allAppsStarted=false,awaitingNativeStart=false
@@ -54,12 +56,13 @@ watch(()=>state.value?.nativeTour,tour=>{
  if(feature.value==='all'&&!awaitingNativeStart&&tour.completed&&!tour.active&&!allAppsStarted&&(tour.stepCount??0)>0&&tour.stepIndex===tour.stepCount)void playAllApps(playRevision)
 },{deep:true})
 watch(()=>props.kind,()=>{stop();hasPlayed.value=false})
+watch(activeNative,async active=>{if(active&&props.inline){await nextTick();root.value?.scrollIntoView({block:'start',behavior:'instant'})}})
 onBeforeUnmount(stop)
 defineExpose({toggle,stop,playing,canPlay,actionLabel})
 </script>
 <template>
- <section class="feature-tour" :class="{'is-inline':inline}" :data-demo-feature="feature" :aria-label="`${feature}使用说明`">
-  <DemoStepCaption v-if="playing&&!appKind" :active="playing" :message="pending?'正在准备本机键盘，接下来会自动操作。':current?.stepMessage||'正在准备本机键盘，接下来会自动操作。'" :index="stepIndex+1" :count="pending?0:stepCount" :started-at="pending?0:current?.stepStartedAt??0" :duration-ms="pending?0:current?.stepDurationMs??0" :phase="pending?'':current?.stepPhase??''"/>
+ <section ref="root" class="feature-tour" :class="{'is-inline':inline}" :data-demo-feature="feature" :aria-label="`${feature}使用说明`">
+  <Teleport :to="captionHost??'body'" :disabled="!captionHost"><DemoStepCaption v-if="playing&&!appKind" :active="playing" :message="pending?'正在准备本机键盘，接下来会自动操作。':current?.stepMessage||'正在准备本机键盘，接下来会自动操作。'" :index="stepIndex+1" :count="pending?0:stepCount" :started-at="pending?0:current?.stepStartedAt??0" :duration-ms="pending?0:current?.stepDurationMs??0" :phase="pending?'':current?.stepPhase??''"/></Teleport>
   <template v-if="!playing"><p class="tour-intro">{{ guide.intro }}</p><ol class="tour-steps"><li v-for="(line,index) in guide.steps" :key="line"><span>{{ String(index+1).padStart(2,'0') }}</span><p>{{ line }}</p></li></ol></template>
   <div class="tour-playback-state">
    <p class="tour-scope">预设演示 · 不联网 · 不录音 · 不截图</p>

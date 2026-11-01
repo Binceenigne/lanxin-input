@@ -741,7 +741,10 @@
 .demo-step-caption>p{font-size:13px;line-height:1.7;color:var(--text);overflow-wrap:anywhere;margin:0}
 .demo-duration{height:3px;background:var(--soft);overflow:hidden;flex:none}.demo-duration>i{display:block;width:100%;height:100%;transform-origin:left;background:var(--accent)}
 .demo-duration.is-waiting>i{opacity:.35}
-.base-modal>.demo-step-caption{position:absolute;top:52px;left:12px;right:12px}.base-modal:has(>.demo-step-caption)>.modal-body{padding-top:112px}
+.modal-guidance:empty{display:none}.modal-guidance:not(:empty){flex:none;padding:10px 14px}.modal-guidance>.demo-step-caption{position:static}
+.base-modal:has(>.modal-guidance [data-demo-caption]) .modal-header{padding:8px 14px;min-height:40px}.base-modal:has(>.modal-guidance [data-demo-caption]) .modal-header h2{font-size:16px}
+.base-modal:has(>.modal-guidance [data-demo-caption])>.modal-body:has([data-demo-feature]):not(:has([data-app-demo])){display:none}
+.base-modal:has(>.modal-guidance [data-demo-caption])>.modal-footer{padding:8px 14px}.base-modal:has(>.modal-guidance [data-demo-caption]) .demo-modal-actions>.button{min-height:36px;padding:6px 8px}
 @media(max-height:450px){.demo-step-caption{padding:8px 11px;gap:5px}.demo-step-caption>p{font-size:12px}.demo-caption-heading{font-size:9px}}
 .app-demo-refine .color-control-value{display:none}
 .app-demo-pointer{position:absolute;z-index:8;width:36px;height:36px;pointer-events:none;filter:drop-shadow(0 1px 1px #fff);object-fit:contain}

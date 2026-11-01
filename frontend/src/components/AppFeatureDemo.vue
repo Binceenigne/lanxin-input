@@ -11,7 +11,7 @@ const emit=defineEmits<{progress:[value:{active:boolean;completed:boolean;index:
 const root=ref<HTMLElement|null>(null),running=ref(false),completed=ref(false),index=ref(0),status=ref('')
 const pointerHost=ref<HTMLElement|null>(null),pointerAt=ref({left:0,top:0})
 const startedAt=ref(0),durationMs=ref(0),phase=ref('action')
-const captionHost=computed(()=>pointerHost.value&&pointerHost.value!==root.value&&pointerHost.value!==root.value?.closest('dialog')?pointerHost.value:null)
+const captionHost=computed(()=>(pointerHost.value?.closest('dialog')??root.value?.closest('dialog'))?.querySelector<HTMLElement>(':scope > [data-demo-caption-host]')??null)
 const source=ref(false),suggestion=ref(false),keywords=ref(''),intention=ref(''),palette=ref(false),refine=ref(false),accent=ref(themeExample.colors.accent),name=ref(''),applied=ref(false)
 const count=computed(()=>appDemoSteps[props.kind].length),reduced=computed(()=>!!state.value?.reduceMotion||!prefs.animations)
 let revision=0,animation:Animation|undefined

@@ -365,8 +365,28 @@ class SettingsWorkspaceReplayTest {
             assertEquals(listOf("/v1/chat/completions","/v1/completions","/beta/completions"),paths.toList())
             assertFalse(prefs.flag("aiConsent"));screenshot(active,"fim-verified-checked")
             click(active,"[data-completion-mode=fim]");waitFor("uncheck returns to verified Chat"){prefs.completionMode()=="chat"}
+            val assistantStages=JSONArray()
+            for(page in listOf("completion","spelling","prediction","assistant","reply","write","proofread","translate")){
+                click(active,".setup-footer>.button.primary");waitDom(active,"[data-setup-page=$page]")
+                assertTrue("No automatic tutorial on $page",boolean(active,"!!document.querySelector('[data-setup-page=$page] [data-demo-play]')"))
+                if(page in listOf("reply","write","proofread","translate")){
+                    click(active,".setup-assistant-settings>summary")
+                    assertTrue("No independent settings for $page",boolean(active,"!!document.querySelector('.setup-assistant-settings[open] .assistant-settings')"))
+                    if(page=="write"){
+                        assertTrue(boolean(active,"!!document.querySelector('#pref-aiWriteThinking')&&document.querySelectorAll('[aria-labelledby=pref-aiWriteOutput-label] button').length===2"))
+                        click(active,"[data-demo-play]")
+                        waitFor("inline writing guide explains its real native step"){boolean(active,"(()=>{const c=document.querySelector('[data-demo-caption]');return !!c&&c.getBoundingClientRect().top>=document.querySelector('.setup-stage').getBoundingClientRect().top&&c.getBoundingClientRect().bottom<=document.querySelector('.setup-stage').getBoundingClientRect().bottom})()")}
+                        screenshot(active,"writing-guidance-inline")
+                        click(active,"[data-demo-play]")
+                        waitFor("inline stop clears explanation"){boolean(active,"!document.querySelector('[data-demo-caption]')")}
+                    }
+                    assistantStages.put(page)
+                }
+            }
+            click(active,".setup-footer>.button.primary");waitDom(active,"[data-setup-page=accessibility]")
             evidence.put("complete",true).put("scope","actual-vue-and-native-binding-offline-http-fixtures")
                 .put("addressFields",1).put("checkboxes",2).put("verifiedPath","/beta/completions").put("globalNetworkRemainedOff",true)
+                .put("assistantStages",assistantStages)
             writeEvidence()
         } finally {
             scenario?.close();client.close();original?.close();ResourceTestFixtures.cleanup(isolated)

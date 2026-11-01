@@ -286,7 +286,7 @@ class NativeFeatureDemo(
         if(scene=="proofread")panel?.options(AssistantPreferences.defaultScenes.map {it.id to it.name},"natural","选择情景，预览后采用",{action("ai_process")})
         if(scene=="translate")panel?.options(AssistantPreferences.languages.toList(),"en","选择语言，预览后采用",{action("ai_process")})
     }
-    private fun showTools(){panel=null;keyboard.grid("工具 · 演示","menu",Layouts.actions.filterKeys {it!="menu"}.map {it.value to it.key},4,true)}
+    private fun showTools(){panel=null;keyboard.grid("工具 · 演示","menu",Layouts.actions.filterKeys {it!="menu"}.map {it.value to it.key},4)}
     private fun showPrompt(){
         panelRun++;panel=null;promptMode=true;prompt="";chinese=false;engine.finish();ready=false
         promptBar=AssistantPromptEditor(keyboard){}
