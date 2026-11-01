@@ -21,7 +21,7 @@
   </tr>
 </table>
 
-截图来自实际运行的 Android App 和原生输入法，内容均为固定测试文字。AI 面板截图展示界面，不把预设演示文案当作真实模型回复。来源见 [截图说明](docs/images/README.md)。
+截图已在关闭模拟器系统输入法底栏后重新拍摄，保留蓝心自己的工具栏。聊天场景是仅供录制的原生演示宿主，使用固定虚构对话；键盘、候选与工具均为实际运行界面。AI 面板展示界面，不把预设文案当作模型回复。来源见 [截图说明](docs/images/README.md)。
 
 ## 特色功能
 
@@ -76,7 +76,7 @@
 <table>
   <tr>
     <td align="center" width="50%"><img src="docs/images/continuous-words.png" width="280" alt="连续回车添加词语"><br>连续录入，回车即保存</td>
-    <td align="center" width="50%"><img src="docs/images/vocabulary-review.png" width="280" alt="周期新增词与场景拓词入口"><br>先看本期词汇，再主动开始拓词</td>
+    <td align="center" width="50%"><img src="docs/images/vocabulary-review.png" width="280" alt="本地周期整理与主动拓词入口"><br>本地查看，主动开始场景拓词</td>
   </tr>
 </table>
 
@@ -115,7 +115,7 @@
 <p align="center"><img src="docs/images/tablet-split.png" width="900" alt="平板原生分离键盘"><br>大屏分离布局</p>
 
 <details>
-<summary>查看更多：剪贴板、文字编辑、外设候选与教程</summary>
+<summary>查看更多：剪贴板、文字编辑、外设候选与原生工具</summary>
 
 <table>
   <tr>
@@ -124,7 +124,7 @@
   </tr>
   <tr>
     <td align="center" width="50%"><img src="docs/images/peripheral-card.png" width="340" alt="外设卡片候选"><br>外设卡片候选</td>
-    <td align="center" width="50%"><img src="docs/images/guided-demo.png" width="260" alt="逐步解释的键盘教程"><br>真实键盘联动：步骤解释、手指指示与进度</td>
+    <td align="center" width="50%"><img src="docs/images/tools.png" width="260" alt="蓝心原生工具面板"><br>工具集中呈现，随时切换</td>
   </tr>
 </table>
 

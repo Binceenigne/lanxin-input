@@ -2,5 +2,7 @@
     <application>
         <activity android:name="me.djyx.modularime.ImeHostActivity"
             android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <activity android:name="me.djyx.modularime.ShowcaseActivity"
+            android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
     </application>
 </manifest>

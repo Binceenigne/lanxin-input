@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+宣传素材：测试APK的`ShowcaseActivity`提供独立原生聊天/随手记宿主，实际IME负责全部输入和工具。重新拍摄的README图片见[来源与摘要](images/README.md)，环境、实际验证和未通过的采集试验见[截图更新记录](verification/promo-capture.md)，宣传片的三个待选脚本见[分镜方案](promo/storyboards.md)。
+
 公开项目入口见[README](../README.md)，首次构建见[开发指南](DEVELOPMENT.md)，特色截图见[来源目录](images/README.md)。GitHub公开前检查、CI资源准备及联想生成脚本修订见[发布记录](verification/github-publication.md)。
 
 `VocabularyWorkspace`把分页、连续加词、外部来源管理和周期分析接到生产Vue桥，文件/词典读取均在worker；`VocabularyManager`用个人/外部/整理三个页签统一管理。`SelectedPhrase.Step.spelling`保留同一已确认组合的原始拼写用于自造词入库；`VocabularyReminder`在原透明区显示到期入口。`AppearancePreferences.keyGapDp`与`KeyView.surfaceBounds`统一分轴键面和Glass遮罩，配色卡同时完整展示两强调色。`VocabularyUiReplayTest`覆盖实际Vue横竖屏与持久化，`VocabularyProviderTest`以固定合成资料验证真实场景拓词/主题接口。见[总体验收](verification/vocabulary-studio.md)、[词库与备份边界](verification/vocabulary-backend.md)、[周期拓词流水线](verification/vocabulary-review-pipeline.md)。
