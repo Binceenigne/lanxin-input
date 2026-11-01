@@ -2,6 +2,8 @@
 
 基线 `df9b44a`，保存标签 `baseline/vocabulary-studio-20261101`，分支 `codex/vocabulary-studio`。
 
+生产阶段`8121b78`；验收与短屏收尾`ab6b057`。交付包为`dist/lanxin-ime-beta-1.0.0-beta1-vocabulary-studio-debug.apk`，干净打包源`ab6b057185a857b03d335a7cedf1ba80b09480e2`，107748434字节，SHA-256`758b9df8a48c5ac8f01a365d23c4754e24063b73c453ef443f78ccd8eb62e1ca`。实际安装摘要、v2签名、16KB ZIP对齐及编译→合并→复现strip→APK的双ABI原生字节链均通过，见[封装证明](vocabulary-studio-evidence/package-proof.json)。私有内测绑定资料沿用忽略的本地构建资源，没有密钥进入Git。
+
 ## 已接通的功能
 
 - 左右/上下键帽间距独立即时预览，旧gap、备份、实体绘制和Glass遮罩兼容，触控区域不随留白改变。
