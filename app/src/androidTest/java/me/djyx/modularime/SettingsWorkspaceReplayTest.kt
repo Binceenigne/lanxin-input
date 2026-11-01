@@ -319,7 +319,7 @@ class SettingsWorkspaceReplayTest {
     @Test fun onboardingFimUsesACheckboxAndFindsItsEndpointWithoutAnotherAddressField(){
         assumeTrue("Run actual onboarding with offline protocol fixtures explicitly",InstrumentationRegistry.getArguments().getString("meetingReplay")=="true")
         val context=instrumentation.targetContext;val prefs=AppPrefs(context)
-        val keys=setOf("onboardingVersion","animations","apiBase","model","fimBaseUrl","aiCompletionMode","aiConsent","aiApps","private","excludedApps","selfAiDefaultInitialized","cloudSpeechBinding")
+        val keys=setOf("onboardingVersion","animations","apiBase","model","fimBaseUrl","aiCompletionMode","aiConsent","aiApps","private","excludedApps","selfAiDefaultInitialized","speechBackend","cloudSpeechBinding")
         val saved=keys.associateWith {prefs.raw.all[it]};val isolated=ResourceTestFixtures.isolatedContext("fim-onboarding")
         val paths=java.util.Collections.synchronizedList(mutableListOf<String>())
         val http=OkHttpClient.Builder().addInterceptor {chain->

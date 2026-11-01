@@ -265,6 +265,28 @@ class AiBindingFlowTest {
         assertEquals("local",p.text("speechBackend","local"));assertEquals("",p.text("cloudSpeechBinding"));assertTrue(calls.isEmpty())
         assertTrue((field("cloudSpeechStatus").get(a) as String).contains("未读取或转发密钥"))
     }
+    @Test fun realBetaSpeechExpressionsCanDecorateSyntheticSentencesWithoutChangingTheirWords(){
+        assumeTrue("Synthetic expression live replay is opt-in",InstrumentationRegistry.getArguments().getString("betaSpeechExpressionReplay")=="true")
+        val enrollment=BetaEnrollment.load(inst.targetContext);assumeTrue("No private beta configuration",enrollment!=null)
+        val source="今天真开心。收到这个好消息我特别激动！\n今天有点难过。想安静地待一会儿。"
+        val done=CountDownLatch(1);val result=AtomicReference<String>();val failure=AtomicReference<String>()
+        val client=CompletionClient();val start=SystemClock.uptimeMillis()
+        try {
+            client.requestWork(CompletionClient.Config(enrollment!!.base,enrollment.credential(enrollment.base,enrollment.model),enrollment.model,compatibility=true),
+                CompletionClient.Work("",source,CompletionClient.Task.PROOFREAD,maxTokens=16384,thinking="disabled",maxChars=1000,
+                    instruction=me.djyx.modularime.core.SpeechExpressionPolish.instruction("emoji"))){event->when(event){
+                    is CompletionClient.Event.Error->{failure.set(event.message);done.countDown()}
+                    is CompletionClient.Event.Text->if(event.done){result.set(event.text);done.countDown()}
+                }}
+            assertTrue("Expression live test timed out",done.await(60,TimeUnit.SECONDS));assertNull(failure.get())
+            val decorated=me.djyx.modularime.core.SpeechExpressionPolish.decorate(source,result.get(),"emoji")
+            java.io.File(inst.targetContext.filesDir,"voice-expression-live-metrics.json").writeText(JSONObject().put("syntheticInput",true)
+                .put("sourcePoints",source.codePointCount(0,source.length)).put("resultPoints",result.get().codePointCount(0,result.get().length))
+                .put("validated",decorated!=null).put("changed",decorated!=source).put("completeMs",SystemClock.uptimeMillis()-start).toString(2))
+            assertNotNull("The actual model changed source words or inserted unsupported expressions",decorated)
+            assertNotEquals("The explicit emotional sample did not exercise an expression insertion",source,decorated)
+        }finally {client.close()}
+    }
     @Test fun realBetaCloudSpeechSelectionRequiresItsSessionProofAndCanReturnToLocal(){
         assumeTrue("Real cloud speech replay requires explicit opt-in",InstrumentationRegistry.getArguments().getString("betaSpeechReplay")=="true")
         val enrollment=BetaEnrollment.load(inst.targetContext);assumeTrue("No private beta configuration",enrollment!=null)

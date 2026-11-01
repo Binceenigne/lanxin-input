@@ -84,7 +84,8 @@ class AssistantWorkspaceReplayTest {
     }
     private fun snap(s:ActivityScenario<MainActivity>,name:String){
         val ready=CountDownLatch(1);s.onActivity {a->val web=views(a.window.decorView).filterIsInstance<WebView>().single();web.postVisualStateCallback(SystemClock.uptimeMillis(),object:WebView.VisualStateCallback(){override fun onComplete(id:Long){web.postOnAnimation {web.postOnAnimation {ready.countDown()}}}})}
-        assertTrue(ready.await(10,TimeUnit.SECONDS));val image=i.uiAutomation.takeScreenshot()?:error("No screenshot")
+        assertTrue(ready.await(10,TimeUnit.SECONDS));i.waitForIdleSync();SystemClock.sleep(200)
+        val image=i.uiAutomation.takeScreenshot()?:error("No screenshot")
         val folder=File(i.targetContext.filesDir,"assistant-workspace").apply{mkdirs()};File(folder,"$name.png").outputStream().use {image.compress(Bitmap.CompressFormat.PNG,100,it)};image.recycle()
     }
     private fun restore(edit:SharedPreferences.Editor,key:String,value:Any?){when(value){null->edit.remove(key);is String->edit.putString(key,value);is Boolean->edit.putBoolean(key,value);is Int->edit.putInt(key,value);is Long->edit.putLong(key,value);is Float->edit.putFloat(key,value);is Set<*>->edit.putStringSet(key,value.filterIsInstance<String>().toSet());else->error("Unexpected preference")}}
@@ -93,7 +94,7 @@ class AssistantWorkspaceReplayTest {
         assumeTrue(InstrumentationRegistry.getArguments().getString("assistantReplay")=="true")
         val context=i.targetContext;val prefs=AppPrefs(context)
         assertTrue(Settings.Secure.getString(context.contentResolver,Settings.Secure.DEFAULT_INPUT_METHOD)?.startsWith("${context.packageName}/")==true)
-        val fixture=mapOf<String,Any>("onboardingVersion" to 2,"animations" to false,"theme" to "porcelain","colorMode" to "light","texture" to "material","backgroundEnabled" to false,"private" to false,"excludedApps" to "","aiConsent" to true,"aiApps" to context.packageName,"apiBase" to "https://theme.example.test/v1","model" to "offline-fixture","aiInputMode" to false,"aiInline" to false,"aiProofread" to false,"aiWake" to false,"aiPolishScenes" to me.djyx.modularime.data.AssistantPreferences.texts.getValue("aiPolishScenes"),"aiReplyProfiles" to me.djyx.modularime.data.AssistantPreferences.texts.getValue("aiReplyProfiles"))
+        val fixture=mapOf<String,Any>("onboardingVersion" to 2,"animations" to false,"theme" to "porcelain","colorMode" to "light","texture" to "material","backgroundEnabled" to false,"private" to false,"excludedApps" to "","aiConsent" to true,"speechBackend" to "local","cloudSpeechBinding" to "","aiApps" to context.packageName,"apiBase" to "https://theme.example.test/v1","model" to "offline-fixture","aiInputMode" to false,"aiInline" to false,"aiProofread" to false,"aiWake" to false,"aiPolishScenes" to me.djyx.modularime.data.AssistantPreferences.texts.getValue("aiPolishScenes"),"aiReplyProfiles" to me.djyx.modularime.data.AssistantPreferences.texts.getValue("aiReplyProfiles"))
         val keys=fixture.keys+setOf("settingsAppearancePreview","settingsAppearancePinned","settingsHardwarePreview","settingsThemePreview","settingsPreviewWidthPx","settingsPreviewHeightPx","keyWidthPercent","keyHeightPercent")
         val old=keys.associateWith {prefs.raw.all[it]};val release=CountDownLatch(1);val request=AtomicReference<JSONObject>()
         val secretPrefs="assistant-replay-${UUID.randomUUID()}"
@@ -126,15 +127,18 @@ class AssistantWorkspaceReplayTest {
             waitFor("new scene starts at the name step"){yes(s,"!!document.querySelector('[data-polish-wizard][data-step=name] input')")&&ime(s)}
             assertEquals(scenesBefore,prefs.text("aiPolishScenes"))
             js(s,"(()=>{const e=document.querySelector('[data-polish-wizard] input');e.value='礼貌邀请';e.dispatchEvent(new Event('input',{bubbles:true}))})()")
+            waitFor("valid name rendered with an enabled next action"){yes(s,"document.querySelector('[data-polish-wizard] input').value==='礼貌邀请'&&!document.querySelector('dialog[open] .modal-footer .primary').disabled")}
             snap(s,"06-scene-name")
             click(s,"dialog[open] .modal-footer .primary")
             waitFor("next step asks for a prompt without prematurely saving"){yes(s,"!!document.querySelector('[data-polish-wizard][data-step=instruction] textarea')")}
             assertEquals(scenesBefore,prefs.text("aiPolishScenes"))
             js(s,"(()=>{const e=document.querySelector('[data-polish-wizard] textarea');e.value='保留原意，表达自然、礼貌、有分寸';e.dispatchEvent(new Event('input',{bubbles:true}))})()")
+            waitFor("prompt rendered with an enabled save action"){yes(s,"document.querySelector('[data-polish-wizard] textarea').value==='保留原意，表达自然、礼貌、有分寸'&&!document.querySelector('dialog[open] .modal-footer .primary').disabled&&document.querySelector('[data-polish-wizard] .assistant-editor-count').textContent.trim().startsWith('16')")}
             snap(s,"07-scene-prompt")
             click(s,"dialog[open] .modal-footer .primary")
             waitFor("complete new scene persisted exactly once"){prefs.text("aiPolishScenes").contains("礼貌邀请")&&yes(s,"!document.querySelector('[data-polish-wizard]')||!document.querySelector('[data-polish-wizard]').closest('dialog').open")}
             assertEquals(4,org.json.JSONArray(prefs.text("aiPolishScenes")).length())
+            assertEquals("保留原意，表达自然、礼貌、有分寸",org.json.JSONArray(prefs.text("aiPolishScenes")).getJSONObject(3).getString("instruction"))
             js(s,"location.hash='#/appearance'");waitFor("appearance IME"){yes(s,"!!document.querySelector('.native-appearance')")&&ime(s)}
             s.onActivity {a->MainActivity::class.java.getDeclaredField("themeClient").apply{isAccessible=true}.let {field->(field.get(a) as ThemeGenerationClient).close();field.set(a,ThemeGenerationClient(http){Handler(Looper.getMainLooper()).post(it)})};MainActivity::class.java.getDeclaredField("secrets").apply{isAccessible=true}.set(a,secret)}
             click(s,".studio-tabs button:nth-child(2)");waitFor("color controls"){yes(s,"!!document.querySelector('.create-theme-actions')")};click(s,".create-theme-actions button:nth-child(2)");waitFor("theme idea"){yes(s,"!!document.querySelector('#theme-intention')")}

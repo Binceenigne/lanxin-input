@@ -1,6 +1,6 @@
 # 长写作、语音等待与设置交互
 
-基线`66b49d1`，分支`codex/voice-writing-controls`。这是开发检查点；以下实现已接通，最终构建、设备结果和产物在交付时更新。
+基线`66b49d1`，分支`codex/voice-writing-controls`。生产提交`e003a29`、`81f9fa9`；后续追加的是测试、截图及交付记录。
 
 ## 本轮变化
 
@@ -19,16 +19,35 @@
 
 所有宿主变更仍通过CommitController。默认总联网关闭、逐应用授权、密码/数字/私密/禁止学习门禁不变。没有输入、按键或音频日志；云失败恢复音频仅有界保留在RAM，使用或退出后清零，不写磁盘。
 
+有效云配置遇到当前应用未授权时，仅本次使用本地，不抹掉已验证的云选择；密码等敏感字段仍禁止录音。只有绑定/凭据真实失效或服务请求失败才持久回到本地。百炼原生表情按本次实际云会话判断，不能因全局偏好仍为云端就读取旧会话内容。
+
 ## 容量依据
 
-实际请求按当前Chat兼容平台及具体型号处理，模型自身额度、最大生成长度与服务默认值仍有效，不能称为无限输出。已核实的示例：[百炼千问3.7Flash](https://help.aliyun.com/zh/model-studio/qwen3-7-flash)、[3.8Flash](https://help.aliyun.com/zh/model-studio/qwen3-8-flash)最大输出131072；[OpenAI GPT4o](https://developers.openai.com/api/docs/models/gpt-4o)16384、[GPT4.1](https://developers.openai.com/api/docs/models/gpt-4.1)32768；[GLM](https://docs.z.ai/api-reference/llm/chat-completion)、[DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion/)和[Gemini](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash)依据各自官方参数表。没有确认的型号保持服务默认，不凭相似名字捏造容量。
+实际请求按当前Chat兼容平台及具体型号处理，模型自身额度、最大生成长度与服务默认值仍有效，不能称为无限输出。已核实的示例：[百炼千问3.7Flash](https://help.aliyun.com/zh/model-studio/qwen3-7-flash)、[3.8Flash](https://help.aliyun.com/zh/model-studio/qwen3-8-flash)最大输出131072；[OpenAI GPT4o](https://developers.openai.com/api/docs/models/gpt-4o)16384、[GPT4.1](https://developers.openai.com/api/docs/models/gpt-4.1)32768、[GPT5.1官方别名及确切快照](https://developers.openai.com/api/docs/models/gpt-5.1)128000；[GLM](https://docs.z.ai/api-reference/llm/chat-completion)、[DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion/)和[Gemini](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash)依据各自官方参数表。没有确认的型号保持服务默认，不凭相似名字捏造容量。
 
-## 验证进度
+## 实际验证与迭代
 
-- 中间检查：293静态、181 core、178 App JVM、81前端及完整Vue构建通过。新增语音写回与恢复用例仍在追加，最终计数待统一复验。
+- 最终293静态、187 core、179 App JVM、81前端及完整Vue生产构建通过。完整Android主/测试包与双ABI原生任务通过；C++未修改，复用产物的字节链另核验。lint0错误/155警告。
+- Android15 x86_64模拟器最终相关232项中227通过、5显式条件跳过、0失败，248.908秒。包含精确同步/异步语音表情写回、原文变化/停止保护、重复done去重、语音写作同页状态、三档摇杆及底栏短轴、备份、真实中英ONNX样本、实际App两步情景/三级返回/横屏弹窗，以及引导FIM与语音/触摸手势演示。没有把JUnit汇总中的条件跳过记成通过。
+- 真实百炼当前模型两项单独通过：固定虚构社团文案输出8973码点、687次可见回调，首个正文12.107秒、完整88.570秒；固定情绪语句原文36码点，输出39码点，严格验证未改词字/标点，约812ms。没有发送宿主输入或真实音频，也不保存生成正文。[长文数值](voice-writing-controls/voice-writing-live-metrics.json)、[表情数值](voice-writing-controls/voice-expression-live-metrics.json)。
+- 另外显式开启模拟器持续录音验证，1项通过，40.119秒：真实AudioRecord保持35秒不提前结束，松手仅一次定稿；第二次开始后取消没有晚到结果。不注入或保存录音/转写，临时麦克风权限按原状态恢复。该项在232轮次中原为条件跳过，不能同时计算成两次新增覆盖。
 - 本机无Kotlin CLI入口，便携脚本明确提示缺失；core实际改走Gradle执行，不把脚本的未执行记成通过。
 - 初次静态检查依赖旧`BoundedLines(stream)`及旧输出预算字符串，现改为检查真实的行/事件/累计响应上限、写作与其他场景各自界限。没有移除边界或停用校验。
 - 交叉审查修复两处竞态：保存密钥后取消测试仍必须使旧云绑定失效；切换检测种类前保存被打断项目的取消状态，避免一直显示“检测中”。对应Android回归已添加。
+- 首轮121项有两条GPT5.1预算断言失败：其已确认容量未收录，保守策略省略了大请求上限。按官方数据添加两个确切别名，未扩大未确认快照匹配；随后补充单元并复验通过。扩展229项的两条旧门禁断言仍要求无云授权时立即禁止全部语音，现改为核对“本次本地可用、无云实例、保留有效云配置”，密码场景仍完全拒绝；最终232项通过上述范围。轮次有重叠，不累计成覆盖总数。
+- 弹窗实图初次采样落在输入事件后的中间绘制帧；先验证真实DOM已启用下一步/保存，再等待布局空闲与200ms绘制稳定，追加实际UI回放通过（12.486秒）。仅修改测试捕图时序，没有延迟产品交互。[检查摘要](voice-writing-controls/checks.json)。
+
+## 实图与交付
+
+| 情景名称 | 润色要求 | 横屏完整浮层 | FIM状态颜色 | 引导单一服务配置 |
+| --- | --- | --- | --- | --- |
+| [名称](voice-writing-controls/06-scene-name.png) | [要求](voice-writing-controls/07-scene-prompt.png) | [横屏](voice-writing-controls/05-landscape-edit-sheet.png) | [接口成功](voice-writing-controls/fim-verified-checked.png) | [服务表单](voice-writing-controls/main-service-address-only.png) |
+
+App/FIM截图采用明确的离线HTTPS夹具，只验证真实界面、原生键盘及请求分流，不表示当前百炼服务支持真实FIM。真实网络数据另见上面的两份数值记录。
+
+交付`dist/lanxin-ime-beta-1.0.0-beta1-voice-writing-debug.apk`，107748434字节，SHA-256`8b721ee05247fc4bd8e52c814761fe2f7dc59b2b95645369be9c848730668cb2`。v2签名、16KB ZIP对齐与双ABI原生字节链通过：[原生证明](voice-writing-controls/native-proof.json)。最终安装包摘要与交付文件另核对，同名BUILD-INFO/SHA256SUMS位于`dist/`。
+
+本轮未连接真实手机，没有新增厂商后台/录音竞争、真实网络中断后的整段识别质量或全供应商连通性结论。没有降低解码频率或改动解码器，也没有重跑输入延迟基准；187 core/179 App JVM和上述设备范围不能代替手机手感验证。
 
 ## 重点复测
 

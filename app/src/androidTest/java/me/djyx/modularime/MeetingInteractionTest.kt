@@ -149,8 +149,11 @@ class MeetingInteractionTest {
         val status:(String)->Unit={message=it};val level:(Float)->Unit={};val finish:()->Unit={ended++}
         ModularImeService::class.java.declaredMethods.single {it.name=="startSpeech"}.apply {isAccessible=true}
             .invoke(f.service,result,status,level,"auto",finish,false)
-        assertEquals(1,ended);assertEquals(0,callbacks);assertTrue(message.contains("授权"))
+        if(password){assertEquals(1,ended);assertTrue(message.contains("不允许"))}
+        assertEquals(0,callbacks)
         assertNull("A blocked field must not create a socket/recorder",field<Any?>(f.service,"cloudSpeech"))
+        assertEquals("bailian",f.prefs.text("speechBackend"))
+        assertEquals(CloudSpeechProbe.binding(config),f.prefs.text("cloudSpeechBinding"))
         assertEquals("原文保留",f.editor.text.toString())
     }}
     @Test fun cloudVoiceCannotCreateARecorderWhenGlobalNetworkConsentIsOff()=assertCloudCaptureBlocked(false,false)

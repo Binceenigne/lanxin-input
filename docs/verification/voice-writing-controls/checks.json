@@ -1,0 +1,104 @@
+{
+  "firstCritical": {
+    "started": 121,
+    "passed": 115,
+    "skipped": 4,
+    "failed": 2,
+    "summary": [
+      "Time: 26.999",
+      "Tests run: 121,  Failures: 2"
+    ]
+  },
+  "preFinal": {
+    "started": 229,
+    "passed": 222,
+    "skipped": 5,
+    "failed": 2,
+    "summary": [
+      "Time: 139.6",
+      "Tests run: 229,  Failures: 2"
+    ]
+  },
+  "verified": {
+    "started": 232,
+    "passed": 227,
+    "skipped": 5,
+    "failed": 0,
+    "summary": [
+      "Time: 248.908",
+      "OK (232 tests)"
+    ],
+    "conditionalSkips": [
+      "configuredFlashCanWriteDirectlyWithoutOpeningAnAiPanel",
+      "realBetaServiceSelectsOnlyTheVerifiedProtocol",
+      "realBetaCloudSpeechSelectionRequiresItsSessionProofAndCanReturnToLocal",
+      "realBetaWritingCanStreamBeyondThePreviousTwoThousandCharacterBoundary",
+      "heldCaptureSurvivesThirtySecondsAndOnlyFinishesOnRelease"
+    ]
+  },
+  "live": {
+    "started": 2,
+    "passed": 2,
+    "skipped": 0,
+    "failed": 0,
+    "summary": [
+      "Time: 89.607",
+      "OK (2 tests)"
+    ]
+  },
+  "uiSettled": {
+    "started": 1,
+    "passed": 1,
+    "skipped": 0,
+    "failed": 0,
+    "summary": [
+      "Time: 11.419",
+      "OK (1 test)"
+    ]
+  },
+  "local": {
+    "staticAssertions": 293,
+    "frontendTests": 81,
+    "vueProductionBuild": true,
+    "androidMainAndTestBuild": true,
+    "dualAbiNativeTasks": true,
+    "nativeSourceChanged": false,
+    "core": {
+      "tests": 187,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "appJvm": {
+      "tests": 179,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "lint": {
+      "errors": 0,
+      "warnings": 155
+    }
+  },
+  "uiCapture": {
+    "started": 1,
+    "passed": 1,
+    "skipped": 0,
+    "failed": 0,
+    "summary": [
+      "Time: 12.486",
+      "OK (1 test)"
+    ]
+  },
+  "heldCapture": {
+    "started": 1,
+    "passed": 1,
+    "skipped": 0,
+    "failed": 0,
+    "summary": [
+      "Time: 40.119",
+      "OK (1 test)"
+    ],
+    "scope": "Real emulator AudioRecord held 35s, one final on release, cancellation suppresses callbacks; audio/transcripts not logged or stored; prior microphone permission restored."
+  }
+}
