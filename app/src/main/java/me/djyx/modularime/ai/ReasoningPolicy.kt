@@ -229,6 +229,7 @@ object ReasoningPolicy {
     private fun knownOutputLimit(provider:String,m:String):Int? = when(provider){
         "openai"->when {
             listOf("gpt-6.1-sol","gpt-6-astra","gpt-6-sol","gpt-6-luna").any {m.family(it)}->128000
+            m=="gpt-5.1"||m=="gpt-5.1-2025-11-13"->128000
             m=="gpt-4.1"||m=="gpt-4.1-2025-04-14"->32768
             m=="gpt-4o"||m=="gpt-4o-2024-08-06"||m=="gpt-4o-2024-11-20"->16384
             else->null

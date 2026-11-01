@@ -260,6 +260,16 @@ class ReasoningPolicyTest {
         assertEquals(1056,fixed.requestLimit(CompletionClient.Task.WRITE,32,"disabled",probe=true))
     }
 
+    @Test fun theDocumentedGpt51AliasesKeepTheirLargeBudgetWithoutGuessingUnlistedSnapshots(){
+        for(model in listOf("gpt-5.1","gpt-5.1-2025-11-13")){
+            val known=policy("api.openai.com",model)
+            assertEquals(128000,known.maxOutputTokens)
+            assertEquals(65536,known.requestLimit(CompletionClient.Task.WRITE,32768,"high"))
+            assertEquals(40960,known.requestLimit(CompletionClient.Task.WRITE,32768,"low"))
+        }
+        assertNull(policy("api.openai.com","gpt-5.1-unlisted").maxOutputTokens)
+    }
+
     @Test fun unknownOutputCeilingsUseServerDefaultsForLargeRequestsButKeepFiniteClientBudgets(){
         val unknown=policy("gateway.example","private-model-alias")
         assertNull(unknown.maxOutputTokens);assertNull(unknown.requestLimit(CompletionClient.Task.WRITE,32768,"high"))
