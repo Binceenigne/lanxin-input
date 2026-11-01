@@ -14,6 +14,8 @@
 
 当前版本 **1.0.0-beta1**，支持 Android 9+，提供 `arm64-v8a`、`x86_64`。公开仓库提供项目源码及构建流程，不包含 API Key、内测账号、签名私钥或大型模型权重。
 
+品牌落地页使用真实原生截图与响应式交互，源码见 [website](website/README.md)，可独立本地运行和部署；[页面预览](docs/verification/landing-page/desktop.jpg)。
+
 <table>
   <tr>
     <td align="center" width="50%"><img src="docs/images/keyboard.png" width="280" alt="蓝心原生键盘"><br><b>原生键盘与可定制工具栏</b></td>

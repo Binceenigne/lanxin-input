@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+品牌落地页位于[`website/`](../website/README.md)，独立静态构建。GSAP负责桌面分段滚动与空间动效，手机采用自然流；原生四质感截图与网站配色独立切换，原图可查看。公开源码不含APK、服务Key或分析脚本。实现、浏览器检查与发布边界见[落地页验收](verification/landing-page.md)。
+
 宣传素材：测试APK的`ShowcaseActivity`提供独立原生聊天/随手记宿主，实际IME负责全部输入和工具。重新拍摄的README图片见[来源与摘要](images/README.md)，环境、实际验证和未通过的采集试验见[截图更新记录](verification/promo-capture.md)，宣传片的三个待选脚本见[分镜方案](promo/storyboards.md)。
 
 公开项目入口见[README](../README.md)，首次构建见[开发指南](DEVELOPMENT.md)，特色截图见[来源目录](images/README.md)。GitHub公开前检查、CI资源准备及联想生成脚本修订见[发布记录](verification/github-publication.md)。

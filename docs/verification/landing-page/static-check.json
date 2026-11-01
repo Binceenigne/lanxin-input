@@ -1,0 +1,19 @@
+{
+  "static": "passed",
+  "headings": "passed",
+  "localAssets": "passed",
+  "privacy": "no browser input collection or model transport",
+  "contrast": {
+    "light body": 11.17,
+    "light secondary": 5.05,
+    "light CTA": 8.43,
+    "dark body": 12.49,
+    "dark secondary": 7.7,
+    "dark CTA": 8.42,
+    "rose secondary": 5.16,
+    "rose CTA": 6,
+    "sage secondary": 5.22,
+    "sage CTA": 6.31
+  },
+  "assets": 11
+}
