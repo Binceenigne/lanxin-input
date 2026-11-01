@@ -40,6 +40,7 @@ type ServiceKey=typeof serviceKeys[number]
 const serviceDrafts=reactive({apiBase:createSettingsTextDraft(prefs.apiBase),model:createSettingsTextDraft(prefs.model)})
 const baseDraft=computed(()=>serviceDrafts.apiBase.value),modelDraft=computed(()=>serviceDrafts.model.value)
 const completionModeLabel=computed(()=>aiCompletionModeLabel(prefs.aiCompletionMode))
+const passiveThinkingDetail=computed(()=>prefs.aiCompletionMode==='chat'?'默认不思考；不能关闭时使用最低可用档。可为本功能单独调整。':'当前续写接口不提供思考深度控制；切换至 Chat 后可单独调整。')
 const needsBindingSave=ref(false),bindingRequested=ref(false),bindingStarted=ref(-1)
 watch(()=>serviceKeys.map(key=>prefs[key]),values=>{serviceKeys.forEach((key,index)=>syncSettingsTextDraft(serviceDrafts[key],values[index]))},{immediate:true,flush:'sync'})
 const allowed = computed(() => allowedApps(prefs.aiApps))
@@ -79,15 +80,15 @@ function chooseReasoningFormat(format:string){
   <nav class="ai-feature-nav" aria-label="AI 功能设置"><button v-for="[id, label] of aiFeatureOptions" :key="id" :class="{ active: feature === id }" @click="focusFeature(id)">{{ label }}</button></nav>
   <section id="ai-feature-ghost" class="ai-feature-section" tabindex="-1" :class="{ targeted: feature === 'ghost' }" aria-labelledby="ai-ghost-title">
     <div class="section-heading"><h2 id="ai-ghost-title">输入补全</h2><div class="ai-section-meta"><span>输入框内预览</span><FeatureHelp kind="completion"/></div></div>
-    <div class="surface"><Control name="aiInputMode" label="AI 输入模式" detail="灰色建议点笔形回车键采用、长按刷新，退格舍弃。默认使用输入框组合文本。"/><Control name="aiPreviewMode" label="预览方式" kind="select" :options="[['composing','输入框组合文本（默认）'],['visual','独立幽灵文本（可选）']]" detail="组合文本属于输入框内容，直接发送可能包含尚未采用的建议。独立幽灵文本仅绘制灰字，点按采用才写入。"/><Control name="aiDelay" label="输入补全停顿时间" kind="range" :min="200" :max="2000" unit="ms"/><Control name="aiLength" label="补全长度" kind="range" :min="20" :max="300" unit="字" detail="限制输入补全建议的长度。"/></div>
+    <div class="surface"><Control name="aiInputMode" label="AI 输入模式" detail="灰色建议点笔形回车键采用、长按刷新，退格舍弃。默认使用输入框组合文本。"/><Control name="aiPreviewMode" label="预览方式" kind="select" :options="[['composing','输入框组合文本（默认）'],['visual','独立幽灵文本（可选）']]" detail="组合文本属于输入框内容，直接发送可能包含尚未采用的建议。独立幽灵文本仅绘制灰字，点按采用才写入。"/><Control name="aiDelay" label="输入补全停顿时间" kind="range" :min="200" :max="2000" unit="ms"/><Control name="aiLength" label="补全长度" kind="range" :min="20" :max="300" unit="字" detail="限制输入补全建议的长度。"/><Control name="aiCompletionThinking" label="思考深度" kind="select" sheet :disabled="prefs.aiCompletionMode!=='chat'" :detail="passiveThinkingDetail"/></div>
   </section>
   <section id="ai-feature-inline" class="ai-feature-section" tabindex="-1" :class="{ targeted: feature === 'inline' }" aria-labelledby="ai-inline-title">
     <div class="section-heading"><h2 id="ai-inline-title">智能联想</h2><div class="ai-section-meta"><span>右上角短语建议</span><FeatureHelp kind="prediction"/></div></div>
-    <div class="surface"><Control name="aiInline" label="上屏后预测" detail="只在你输入或选词上屏后，生成简短短语并显示在右上角；点按才采用。不会因聚焦、幽灵文本预览或采用补全而触发，重复建议自动隐藏。"/><Control name="aiInlineDelay" label="上屏后等待时间" kind="range" :min="200" :max="2000" unit="ms"/></div>
+    <div class="surface"><Control name="aiInline" label="上屏后预测" detail="只在你输入或选词上屏后，生成简短短语并显示在右上角；点按才采用。不会因聚焦、幽灵文本预览或采用补全而触发，重复建议自动隐藏。"/><Control name="aiInlineDelay" label="上屏后等待时间" kind="range" :min="200" :max="2000" unit="ms"/><Control name="aiAssociationThinking" label="思考深度" kind="select" sheet :disabled="prefs.aiCompletionMode!=='chat'" :detail="passiveThinkingDetail"/></div>
   </section>
   <section id="ai-feature-spell" class="ai-feature-section" tabindex="-1" :class="{ targeted: feature === 'spell' }" aria-labelledby="ai-spell-title">
     <div class="section-heading"><h2 id="ai-spell-title">拼写建议</h2><div class="ai-section-meta"><span>默认停顿 1 秒</span><FeatureHelp kind="spelling"/></div></div>
-    <div class="surface"><Control name="aiProofread" label="拼写建议" detail="拼音或手写停止后，在拼写区显示云端词句建议；点选才上屏。继续输入时取消旧建议。主要依据当前音节，上下文与领域关键词仅辅助消歧。"/><Control name="aiSpellDelay" label="拼音 / 手写停顿时间" kind="range" :min="200" :max="3000" unit="ms" detail="从最后一次输入或笔画计算，默认 1000 ms。"/></div>
+    <div class="surface"><Control name="aiProofread" label="拼写建议" detail="拼音或手写停止后，在拼写区显示云端词句建议；点选才上屏。继续输入时取消旧建议。主要依据当前音节，上下文与领域关键词仅辅助消歧。"/><Control name="aiSpellDelay" label="拼音 / 手写停顿时间" kind="range" :min="200" :max="3000" unit="ms" detail="从最后一次输入或笔画计算，默认 1000 ms。"/><Control name="aiSpellingThinking" label="思考深度" kind="select" sheet :disabled="prefs.aiCompletionMode!=='chat'" :detail="passiveThinkingDetail"/></div>
   </section>
   <section id="ai-feature-write" class="ai-feature-section" tabindex="-1" :class="{ targeted: feature === 'write' }" aria-labelledby="ai-write-title">
     <div class="section-heading"><h2 id="ai-write-title">写作</h2><div class="ai-section-meta"><span>主动生成</span><FeatureHelp kind="write"/></div></div>

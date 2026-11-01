@@ -113,6 +113,7 @@ test('offline defaults and native preference contract are preserved', () => {
   assert.equal(defaults.aiLength, 60)
   assert.equal(defaults.aiVariants, 3)
   assert.equal(defaults.aiThinking, 'low')
+  for(const key of ['aiCompletionThinking','aiSpellingThinking','aiAssociationThinking'])assert.equal(defaults[key],'disabled')
   assert.equal(defaults.clipboardHistory, true)
   assert.equal(defaults.haptic, true)
   assert.equal(defaults.vibrationPolicy, 'follow_dnd')

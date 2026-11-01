@@ -8,6 +8,9 @@ object AiPreferences {
     const val DEFAULT_MODEL = ""
     const val DEFAULT_COMPLETION_MODE="chat"
     const val DEFAULT_REASONING_FORMAT="auto"
+    val passiveThinkingDefaults=mapOf("aiCompletionThinking" to "disabled","aiSpellingThinking" to "disabled","aiAssociationThinking" to "disabled")
+    val passiveThinkingChoices=passiveThinkingDefaults.mapValues {me.djyx.modularime.ai.ReasoningPolicy.thinkingValues}
+    fun validatePassiveThinking(key:String,value:String)=value.also {require(it in passiveThinkingChoices.getValue(key)){"请选择当前支持的思考深度"}}
     val reasoningFormats=me.djyx.modularime.ai.ReasoningPolicy.formats.map {it.first}
     fun validateReasoningFormat(value:String)=me.djyx.modularime.ai.ReasoningPolicy.validateFormat(value)
     val completionModes=setOf("chat","fim","partial")

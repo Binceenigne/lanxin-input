@@ -33,7 +33,8 @@ class ThemeGenerationClient internal constructor(private val client:OkHttpClient
         private val socketCleanup=java.util.concurrent.Executors.newSingleThreadExecutor {action->Thread(action,"theme-socket-cleanup").apply {isDaemon=true}}
         private class ServiceFailure(message:String):IOException(message)
         internal fun paletteResponseFormat(policy:ReasoningPolicy.Policy):JSONObject? {
-            if(!policy.supportsJsonSchema("high"))return if(policy.supportsJsonObject("high"))JSONObject().put("type","json_object")else null
+            val thinking=policy.themeThinking()
+            if(!policy.supportsJsonSchema(thinking))return if(policy.supportsJsonObject(thinking))JSONObject().put("type","json_object")else null
             val slots=me.djyx.modularime.core.ThemeTokens.colorSlots
             val colors=JSONObject().put("type","object").put("additionalProperties",false).put("required",JSONArray(slots))
                 .put("properties",JSONObject().apply {slots.forEach {put(it,JSONObject().put("type","string").put("pattern","^#[0-9a-fA-F]{6}$"))}})
@@ -117,10 +118,11 @@ class ThemeGenerationClient internal constructor(private val client:OkHttpClient
         val endpoint=if(base.encodedPath.endsWith("/chat/completions"))base else base.newBuilder().addPathSegments("chat/completions").build()
         val prompt=me.djyx.modularime.core.ThemeDesignPrompt.system
         val policy=runCatching {ReasoningPolicy.resolve(baseUrl,modelId,reasoningFormat)}.getOrElse {emit(Result.failure(it));return}
+        val thinking=runCatching {policy.themeThinking()}.getOrElse {emit(Result.failure(it));return}
         val streaming=policy.requiresStreaming
         val body=JSONObject().put("model",modelId).put("stream",streaming)
             .put("messages",JSONArray().put(JSONObject().put("role","system").put("content",prompt)).put(JSONObject().put("role","user").put("content",if(backgroundSwatches==null)intention else JSONObject().put("intention",intention).put("backgroundSwatches",backgroundSwatches).toString())))
-        policy.apply(body,"high",policy.themeLimit())
+        policy.apply(body,thinking,policy.themeLimit())
         paletteResponseFormat(policy)?.let {body.put("response_format",it)}
         val request=Request.Builder().url(endpoint).header("Authorization","Bearer $key").post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
         call=client.newCall(request).also {active->active.enqueue(object:Callback {

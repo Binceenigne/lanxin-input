@@ -377,6 +377,7 @@ open class ModularImeService:InputMethodService() {
     private val preferenceListener=android.content.SharedPreferences.OnSharedPreferenceChangeListener {_,key->
         if(!serviceDestroyed&&(key==null||key in setOf("private","clipboardHistory","excludedApps")))refreshClipboardPolicy()
         if(!serviceDestroyed&&key in setOf("apiBase","model","aiCompatibility","fimBaseUrl","aiPartialMode","aiCompletionMode")){cancelAi();cancelWork();if(captureEditor!=null)cancelCapture()}
+        if(!serviceDestroyed&&key in AiPreferences.passiveThinkingDefaults)cancelAi()
         if(!serviceDestroyed&&key in setOf("apiBase","cloudSpeechModel","cloudSpeechBinding","speechBackend","aiConsent","aiApps","private","excludedApps")){cloudSpeechConfigSignature="";cloudSpeechConfig=null;root?.refreshAvailability()}
         if(!serviceDestroyed&&key in setOf("speechLively","speechExpressionEngine","speechExpressionStyle","apiBase","model","aiConsent","aiApps","private","excludedApps")){
             val expressing=voicePanel?.working==true&&!workVoice
@@ -1773,7 +1774,7 @@ open class ModularImeService:InputMethodService() {
                 if(context.before.isBlank()||inlineAnchor!=anchor||!predictionEligibility.matches(anchor))return@read
                 val query=CompletionClient.Query(s,context.before,"",if(mode==InputMode.EN26)"en"else"zh",afterContext=context.after,documentContext=context.document)
                 inlineQuery=query;inlineContextCapture=capture
-                inlineCompletion.requestWork(aiConfig(),CompletionClient.Work(context.before,"",CompletionClient.Task.PHRASE,query.language,maxTokens=4096,thinking="disabled",maxChars=40,domainKeywords=prefs.text("aiKeywords"),afterContext=context.after,documentContext=context.document)){event->
+                inlineCompletion.requestWork(aiConfig(),CompletionClient.Work(context.before,"",CompletionClient.Task.PHRASE,query.language,maxTokens=4096,thinking=thinkingPolicy().passiveThinking(prefs.text("aiAssociationThinking","disabled")),maxChars=40,domainKeywords=prefs.text("aiKeywords"),afterContext=context.after,documentContext=context.document)){event->
                     if(!aiCanRun()||!gate.accepts(s)||generation!=inlineGeneration||inlineQuery!==query)return@requestWork
                     if(event is CompletionClient.Event.Text&&event.done){
                         inlineContextReader.read(currentInputConnection,writer.composing){current->
@@ -1860,7 +1861,7 @@ open class ModularImeService:InputMethodService() {
                 if(!spelling){aiDismissedAnchor=TextSafety.tailCodePoints(context.before,80);aiDismissedContext=context}
                 // The raw unconfirmed syllables remain the primary spelling evidence.
                 val input=if(inkBase.isNotEmpty())inkSpelling.take(6).joinToString("、")else""
-                completion.requestWork(aiConfig(),CompletionClient.Work(context.before+aiConfirmedPrefix,input,if(spelling)CompletionClient.Task.SPELL else CompletionClient.Task.COMPLETE,query.language,maxTokens=4096,thinking="disabled",maxChars=if(spelling)160 else prefs.number("aiLength",60).coerceIn(20,300),domainKeywords=prefs.text("aiKeywords"),rawSpelling=if(inkBase.isNotEmpty())inkBase else evidence?.raw.orEmpty(),afterContext=context.after,documentContext=context.document)){event->
+                completion.requestWork(aiConfig(),CompletionClient.Work(context.before+aiConfirmedPrefix,input,if(spelling)CompletionClient.Task.SPELL else CompletionClient.Task.COMPLETE,query.language,maxTokens=4096,thinking=thinkingPolicy().passiveThinking(prefs.text(if(spelling)"aiSpellingThinking"else"aiCompletionThinking","disabled")),maxChars=if(spelling)160 else prefs.number("aiLength",60).coerceIn(20,300),domainKeywords=prefs.text("aiKeywords"),rawSpelling=if(inkBase.isNotEmpty())inkBase else evidence?.raw.orEmpty(),afterContext=context.after,documentContext=context.document)){event->
                     if(!aiCanRun()||!gate.accepts(s)||generation!=aiGeneration||aiQuery!==query)return@requestWork
                     if(event is CompletionClient.Event.Text&&event.done){
                         aiContextReader.read(currentInputConnection,writer.composing){current->

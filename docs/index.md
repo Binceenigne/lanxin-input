@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+输入补全、拼写建议与智能联想的独立深度偏好由`AiPreferences.passiveThinkingDefaults`管理，设置/备份共用校验；`ReasoningPolicy.passiveThinking`默认关闭或选最低真实档位。`themeThinking`专门优先中等、其次高，避免普通档位归一化升至超高。配色提示词暂未再改，见[旧版与当前完整原文](verification/reasoning-defaults-prompts.md)。
+
 `ReasoningPolicy.requestLimit`区分功能正文预算、推理余量、已确认模型容量与固定小探测；写作/主题/长流使用更宽但有限的预算。语音快捷写作由`VoicePanel`呈现等待与实时写入；`SpeechExpressionPolish`验证模型仅按句添加表情，`CommitController.replaceTailContextual`核对原尾段后采用。`TouchpadJoystick`使用可调倍率及完整偏移渐进曲线。`ConnectionTestStatus`展示分组检测状态，`PolishSceneWizard`在两步完整确认后新增情景。见[本轮实现与验证进度](verification/voice-writing-controls.md)。
 
 `ReasoningPolicy`按Chat兼容供应商、模型与显式格式解析实际思考档位、开关/力度/预算、总Token参数和结构化输出能力；`CompletionClient.probeReasoningFormat`只在主动选择时用固定文字逐档验证，`MainActivity`保持旧配置直到验证成功。`ThemeGenerationClient`使用同一策略、严格八色Schema或JSON校验，支持流式专用模型并隔离思考内容。`EditorContext`/`EditorContextReader`在停顿后异步构造光标前后和有界文档，`CommitController`复核原位置及右侧内容，`AiTransport`分别传入Chat资料、FIM后缀与Partial背景。`CandidateWeights.rankLocal`让已确认词按现有时间权重晋升，保持Rime索引；空格复用不可变候选点选路径。见[上一轮实现与实际验收](verification/theme-provider-context.md)。

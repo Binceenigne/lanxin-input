@@ -1,4 +1,5 @@
 export type Thinking='default'|'disabled'|'enabled'|'minimal'|'low'|'medium'|'high'|'xhigh'|'max'
+export const passiveThinkingDefaults={aiCompletionThinking:'disabled',aiSpellingThinking:'disabled',aiAssociationThinking:'disabled'} as const
 export type ReasoningCapability={id:string;title:string;detail:string;options:[Thinking,string][];defaultThinking:Thinking;canDisable:boolean;controllable:boolean;requiresStreaming?:boolean}
 export type ReplyProfile={instruction:string;thinking:Thinking}
 export type PolishScene=ReplyProfile&{id:string;name:string}

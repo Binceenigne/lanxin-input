@@ -10,6 +10,31 @@ class ReasoningPolicyTest {
     private fun fields(body:JSONObject)=body.keys().asSequence().toSet()
     private fun ids(policy:ReasoningPolicy.Policy)=policy.options.map {it.first}
 
+    @Test fun passiveSuggestionsDefaultToOffOrTheLowestRealTierButRetainManualChoices(){
+        val qwen=policy("dashscope.aliyuncs.com","qwen3.7-flash")
+        assertEquals("disabled",qwen.passiveThinking());assertEquals("high",qwen.passiveThinking("high"))
+        assertEquals("low",policy("api.openai.com","gpt-6.1-sol").passiveThinking())
+        val minimal=ReasoningPolicy.Policy("fixture","fixture",listOf("high" to "高","minimal" to "最少","low" to "低"),"high","")
+        assertEquals("minimal",minimal.passiveThinking())
+        assertEquals("enabled",policy("api.moonshot.cn","kimi-k3").passiveThinking())
+        assertEquals("default",policy("unknown.example","private-model").passiveThinking())
+        val notOrdered=ReasoningPolicy.Policy("fixture","fixture",listOf("high" to "高","disabled" to "关","low" to "低"),"high","")
+        assertEquals("disabled",notOrdered.passiveThinking())
+    }
+
+    @Test fun themesPreferMediumThenHighWithoutEscalatingToUltraTiers(){
+        for(model in listOf("qwen3.7-flash","qwen3.8-flash")){
+            val p=policy("dashscope.aliyuncs.com",model)
+            assertEquals("medium",p.themeThinking());assertEquals(49152,p.themeLimit())
+        }
+        assertEquals("high",policy("api.deepseek.com","deepseek-flash").themeThinking())
+        assertEquals("medium",policy("api.openai.com","gpt-6.1-sol").themeThinking())
+        assertEquals("enabled",policy("api.moonshot.cn","kimi-k3").themeThinking())
+        assertEquals("default",policy("unknown.example","private-model").themeThinking())
+        val ultraOnly=ReasoningPolicy.Policy("fixture","fixture",listOf("xhigh" to "超高","max" to "最高"),"max","")
+        assertThrows(IllegalStateException::class.java){ultraOnly.themeThinking()}
+    }
+
     @Test fun unknownAndLookalikeHostsNeverInferParametersFromAModelName(){
         for(host in listOf("custom.example","api.openai.com.evil.invalid","dashscope.aliyuncs.com.evil.invalid","notdashscope.aliyuncs.com")){
             val p=policy(host,"gpt-6.1-sol")

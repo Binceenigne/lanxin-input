@@ -46,8 +46,8 @@ export function demoDefinition(value: unknown): DemoDefinition { return catalogB
 
 /** Settings route to the same native script as the corresponding on-keyboard action. */
 export const settingDemos: Readonly<Record<string,DemoId>> = {
- aiInputMode:'completion',aiPreviewMode:'completion',aiDelay:'completion',aiLength:'completion',
- aiProofread:'spell',aiSpellDelay:'spell',aiInline:'inline',aiInlineDelay:'inline',
+ aiInputMode:'completion',aiPreviewMode:'completion',aiDelay:'completion',aiLength:'completion',aiCompletionThinking:'completion',
+ aiProofread:'spell',aiSpellDelay:'spell',aiSpellingThinking:'spell',aiInline:'inline',aiInlineDelay:'inline',aiAssociationThinking:'inline',
  aiWriteVariants:'write',aiThinking:'write',aiVariants:'reply',aiReplyProfiles:'reply',aiWriteThinking:'write',aiWriteOutput:'write',
  aiPolishScenes:'proofread',aiPolishOutput:'proofread',aiTranslateLanguage:'translate',aiTranslateThinking:'translate',aiTranslateOutput:'translate',aiWake:'text_keyword',aiWakeRules:'text_keyword',
  aiKeywords:'domain_keywords',aiKeywordReview:'domain_keywords',backgroundPaletteEnabled:'theme_generate',

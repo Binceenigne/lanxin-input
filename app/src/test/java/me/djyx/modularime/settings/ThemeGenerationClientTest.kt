@@ -45,12 +45,13 @@ class ThemeGenerationClientTest {
             }
         }finally {client.close();server.shutdown()}
     }
-    @Test fun themesRequestHighThinkingUsingTheSelectedPlatformsOwnParameters(){
+    @Test fun themesRequestMediumOrHighUsingTheSelectedPlatformsOwnParameters(){
         val server=MockWebServer();server.start()
         val client=ThemeGenerationClient(localTransport(server)){it()}
         try {
             val cases=listOf(
                 Triple("https://dashscope.aliyuncs.com/compatible-mode/v1","qwen3.7-flash","enable_thinking"),
+                Triple("https://dashscope.aliyuncs.com/compatible-mode/v1","qwen3.8-flash","qwen_effort"),
                 Triple("https://api.deepseek.com/v1","deepseek-flash","thinking"),
                 Triple("https://api.openai.com/v1","gpt-6.1-sol","reasoning_effort"))
             for((base,model,field) in cases){
@@ -60,11 +61,13 @@ class ThemeGenerationClientTest {
                 client.generate(base,"local-test-fixture","合成测试意象",model=model){result.set(it);done.countDown()}
                 assertTrue(done.await(5,TimeUnit.SECONDS));assertEquals(palette().toString(),result.get().getOrThrow().toString())
                 val body=JSONObject(server.takeRequest(2,TimeUnit.SECONDS)!!.body.readUtf8())
-                assertTrue(body.has(field));assertEquals(65536,body.getInt(if(field=="thinking")"max_tokens" else "max_completion_tokens"))
+                assertTrue(body.has(if(field=="qwen_effort")"reasoning_effort"else field))
+                assertEquals(if(field=="thinking")65536 else 49152,body.getInt(if(field=="thinking")"max_tokens" else "max_completion_tokens"))
                 when(field){
-                    "enable_thinking"->{assertTrue(body.getBoolean(field));assertFalse(body.has("thinking"));assertFalse(body.has("reasoning_effort"));assertEquals(8192,body.getInt("thinking_budget"))}
+                    "enable_thinking"->{assertTrue(body.getBoolean(field));assertFalse(body.has("thinking"));assertFalse(body.has("reasoning_effort"));assertEquals(4096,body.getInt("thinking_budget"))}
                     "thinking"->{assertEquals("enabled",body.getJSONObject(field).getString("type"));assertEquals("high",body.getString("reasoning_effort"));assertFalse(body.has("enable_thinking"))}
-                    else->{assertEquals("high",body.getString(field));assertFalse(body.has("thinking"));assertFalse(body.has("enable_thinking"))}
+                    "qwen_effort"->{assertEquals("medium",body.getString("reasoning_effort"));assertTrue(body.getBoolean("enable_thinking"));assertFalse(body.has("thinking_budget"))}
+                    else->{assertEquals("medium",body.getString(field));assertFalse(body.has("thinking"));assertFalse(body.has("enable_thinking"))}
                 }
                 if(field=="enable_thinking"){
                     val format=body.getJSONObject("response_format");assertEquals("json_schema",format.getString("type"))

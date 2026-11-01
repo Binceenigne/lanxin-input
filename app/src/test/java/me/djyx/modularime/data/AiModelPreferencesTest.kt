@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiModelPreferencesTest {
+    @Test fun passiveTasksHaveIndependentLowLatencyDefaultsAndValidatedManualPreferences(){
+        assertEquals(setOf("aiCompletionThinking","aiSpellingThinking","aiAssociationThinking"),AiPreferences.passiveThinkingDefaults.keys)
+        AiPreferences.passiveThinkingDefaults.forEach {(key,value)->
+            assertEquals("disabled",value)
+            for(level in listOf("disabled","minimal","low","medium","high"))assertEquals(level,AiPreferences.validatePassiveThinking(key,level))
+            assertThrows(IllegalArgumentException::class.java){AiPreferences.validatePassiveThinking(key,"unlimited")}
+        }
+    }
     @Test fun onlyThreeExplicitCompletionModesCanBeSaved(){
         assertEquals("chat",AiPreferences.DEFAULT_COMPLETION_MODE)
         for(mode in listOf("chat","fim","partial"))assertEquals(mode,AiPreferences.validateCompletionMode(mode))

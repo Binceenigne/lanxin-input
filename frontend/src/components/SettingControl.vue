@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { announce, native, prefs, setPref, state, type PrefValue } from '../state'
-import { normalizeThinking,reasoningOptions } from '../assistant'
+import { normalizeThinking,reasoningOptions,passiveThinkingDefaults } from '../assistant'
 import { normalizedModelId, normalizedServiceBase } from '../ai'
 import FeatureHelp from './FeatureHelp.vue'
 import InlineSelect from './InlineSelect.vue'
@@ -16,7 +16,7 @@ const props = withDefaults(defineProps<{
 const emit=defineEmits<{'draft-change':[value:PrefValue];'editing-change':[focused:boolean]}>()
 const id = computed(() => `pref-${props.name}`)
 const draft = ref<PrefValue>('')
-const isThinking=computed(()=>['aiThinking','aiWriteThinking','aiTranslateThinking'].includes(props.name))
+const isThinking=computed(()=>props.name in passiveThinkingDefaults||['aiThinking','aiWriteThinking','aiTranslateThinking'].includes(props.name))
 const selectOptions=computed(()=>isThinking.value?reasoningOptions(state.value?.reasoning):props.options)
 const selection=computed({get:()=>isThinking.value?normalizeThinking(draft.value,state.value?.reasoning):draft.value,set:(value:PrefValue)=>{draft.value=value}})
 const editingDraft=reactive(createSettingsTextDraft(''))

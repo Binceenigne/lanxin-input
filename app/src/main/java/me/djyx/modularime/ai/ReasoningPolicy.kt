@@ -49,6 +49,18 @@ object ReasoningPolicy {
         val canDisable get() = options.any { it.first == "disabled" }
         val controllable get() = options.size > 1
 
+        /** Passive suggestions prioritize latency: off when possible, otherwise the lowest
+         * documented level. Explicit user choices still use the normal model mapping. */
+        fun passiveThinking(preference:String="disabled"):String =
+            if(preference=="disabled")listOf("disabled","minimal","low","medium","high","enabled","default","xhigh","max")
+                .first { level->options.any {it.first==level} } else normalize(preference)
+
+        /** Theme generation prefers medium, then high, and must never normalize high into
+         * an ultra tier (e.g. Qwen3.8 xhigh). Binary/fixed/unknown models keep honest controls. */
+        fun themeThinking():String = listOf("medium","high","low","minimal","enabled","default","disabled")
+            .firstOrNull { level->options.any {it.first==level} }
+            ?:error("当前模型只提供超高思考档位，不能用于主题生成")
+
         /** Preserve older saved preferences without inventing a distinct unsupported level. */
         fun normalize(value: String): String {
             val ids = options.map { it.first }
@@ -102,7 +114,7 @@ object ReasoningPolicy {
             tokenField,totalLimit,jsonMode,jsonWhileThinking,splitReasoning,requiresStreaming,jsonSchema,limit)
 
         /** Theme output stays tiny, but the model may reason before producing its JSON. */
-        fun themeLimit()=requestLimit(CompletionClient.Task.WRITE,AiContracts.DEFAULT_WRITE_TOKENS,"high")
+        fun themeLimit()=requestLimit(CompletionClient.Task.WRITE,AiContracts.DEFAULT_WRITE_TOKENS,themeThinking())
 
         /** Mutates only the request-local JSON; removes mutually exclusive parameter families. */
         fun apply(body: JSONObject, thinking: String, maxTokens: Int?): JSONObject {

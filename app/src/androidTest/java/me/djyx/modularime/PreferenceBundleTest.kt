@@ -22,6 +22,19 @@ import java.util.zip.ZipOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class PreferenceBundleTest {
+    @Test fun passiveThinkingSettingsRoundTripIndependentlyAndRejectInvalidDepthAtomically()=isolated {context->
+        val prefs=context.getSharedPreferences("preferences",0)
+        val keys=me.djyx.modularime.data.AiPreferences.passiveThinkingDefaults.keys
+        val defaults=PreferenceBundle.snapshot(context,setOf("settings")).sections.getValue("settings")
+        keys.forEach {assertEquals("disabled",defaults.getString(it))}
+        prefs.edit().putString("aiCompletionThinking","high").putString("aiSpellingThinking","medium").putString("aiAssociationThinking","low").commit()
+        val archive=encoded(PreferenceBundle.snapshot(context,setOf("settings")))
+        prefs.edit().clear().commit();PreferenceBundle.restore(context,PreferenceBundle.read(archive.inputStream()),setOf("settings"))
+        assertEquals("high",prefs.getString("aiCompletionThinking",null));assertEquals("medium",prefs.getString("aiSpellingThinking",null));assertEquals("low",prefs.getString("aiAssociationThinking",null))
+        mustReject {PreferenceBundle.restore(context,PreferenceBundle.Contents(mapOf("settings" to JSONObject().put("aiCompletionThinking","disabled").put("aiSpellingThinking","invalid"))),setOf("settings"))}
+        assertEquals("high",prefs.getString("aiCompletionThinking",null))
+        assertThrows(IllegalArgumentException::class.java){me.djyx.modularime.data.AppPrefs(context).put("aiAssociationThinking","invalid")}
+    }
     @Test fun assistantProfilesScenesAndExtendedKeySizesRoundTripAtomically()=isolated {context->
         val prefs=context.getSharedPreferences("preferences",0)
         val assistant=me.djyx.modularime.data.AssistantPreferences
