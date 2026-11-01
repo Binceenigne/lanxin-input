@@ -1,0 +1,79 @@
+[
+  {
+    "file": "keyboard.png",
+    "source": "Android 15 x86_64 emulator / adb screencap or UiAutomation",
+    "note": "本轮实际App外观页，adb screencap，原生Material键盘",
+    "sha256": "0c8df6783a178ba823592ac8e865106974f0af14fc7a1b6645106e3a6190c14d",
+    "bytes": 174765
+  },
+  {
+    "file": "appearance.png",
+    "source": "docs/verification/vocabulary-studio-evidence/02-palette-jelly-portrait.png",
+    "note": "个人词库版本实际Vue回放，配色卡与原生Jelly键盘",
+    "sha256": "606abe70abd43e7fab9d460da5887e69a410aac58fb3d82960f7c6c84142d4d2",
+    "bytes": 195678
+  },
+  {
+    "file": "assistant.png",
+    "source": "Android 15 x86_64 emulator / adb screencap or UiAutomation",
+    "note": "本轮实际IME助手界面，固定测试输入框，无模型请求",
+    "sha256": "96e91e82092389d015a2e2cdd5e702c9a7db24c99c5a9eb17ea10c574e1ecd49",
+    "bytes": 121715
+  },
+  {
+    "file": "writing-prompt.png",
+    "source": "docs/verification/assistant-workflows/native-prompt.png",
+    "note": "此前已验收的原生教程固定示例，独立指令栏",
+    "sha256": "81688b583fadcbd6cc25d8f86d3da36fba72c26fd7e0d00da16d3b5c051587a0",
+    "bytes": 221241
+  },
+  {
+    "file": "continuous-words.png",
+    "source": "docs/verification/vocabulary-studio-evidence/03-continuous-add-portrait-ime.png",
+    "note": "个人词库版本真实回放，固定两词连续录入",
+    "sha256": "100c8fb457e62251beb2c76891e9d283741b434b57ddc76742c8fced484d4d38",
+    "bytes": 191898
+  },
+  {
+    "file": "vocabulary-review.png",
+    "source": "docs/verification/vocabulary-studio-evidence/07-review-new-words-portrait.png",
+    "note": "个人词库版本真实回放，本地新增词预览",
+    "sha256": "d199bd49b2d174c9768830e0d0ed05e3cb5f8ef39e6da410c6d19a8c4c0148e6",
+    "bytes": 225474
+  },
+  {
+    "file": "tablet-split.png",
+    "source": "docs/verification/meeting/tablet/06-split.png",
+    "note": "此前已验收的平板App和分离布局，历史界面",
+    "sha256": "f7a379830ecca7a1d54d530001bbe9f722d8d59101f1496dd655cd222e503a78",
+    "bytes": 123403
+  },
+  {
+    "file": "clipboard.png",
+    "source": "Android 15 x86_64 emulator / adb screencap or UiAutomation",
+    "note": "本轮实际App预览与原生剪贴板，固定三条示例",
+    "sha256": "b26d0e0b2bbd78fe0abe47bc245f07d7f4679bf989ec0ea737f87db58beca782",
+    "bytes": 145242
+  },
+  {
+    "file": "editor.png",
+    "source": "Android 15 x86_64 emulator / adb screencap or UiAutomation",
+    "note": "本轮实际App预览与原生文字编辑盘",
+    "sha256": "0c589565371e42332aada2c24b8f2b8fe4673b200e83e3fedf2a343143f73496",
+    "bytes": 159887
+  },
+  {
+    "file": "peripheral-card.png",
+    "source": "docs/verification/input-peripheral-repair/preview-card-tuned.png",
+    "note": "此前已验收的App外设配置与真实候选预览",
+    "sha256": "c6cb85565098fc9c32997e85d3ebc39eecab1ddce80bf76537b494f20b60d330",
+    "bytes": 160476
+  },
+  {
+    "file": "guided-demo.png",
+    "source": "docs/verification/tutorial-step-guidance/01-current-step.png",
+    "note": "此前已验收的原生教程固定示例，逐步说明和进度",
+    "sha256": "bde27ff9d25a1c09580995d0c20294d0c362da8f97020ad3f12ec2d7644e45e9",
+    "bytes": 229899
+  }
+]

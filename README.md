@@ -1,132 +1,242 @@
-# 甲鱼输入法alpha · 0.1.0-alpha01
+<div align="center">
+  <img src="frontend/src/brand.svg" height="104" alt="蓝心输入法 Logo">
+  <h1>蓝心输入法 · Lanxin Input</h1>
+  <p>本地输入，随心表达。把拼音、手写、语音和 AI 放进同一块键盘。</p>
+  <p>
+    <img alt="Version" src="https://img.shields.io/badge/version-1.0.0--beta1-31558C">
+    <img alt="Android 9 and later" src="https://img.shields.io/badge/Android-9%2B-3DDC84?logo=android&amp;logoColor=white">
+    <a href="LICENSE"><img alt="GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-697586"></a>
+    <a href="https://github.com/Binceenigne/lanxin-input/actions/workflows/android.yml"><img alt="Android source build" src="https://github.com/Binceenigne/lanxin-input/actions/workflows/android.yml/badge.svg"></a>
+  </p>
+  <p><a href="#特色功能">特色功能</a> · <a href="#开始使用">开始使用</a> · <a href="#从源码构建">从源码构建</a> · <a href="#验证与当前边界">验证与当前边界</a></p>
+</div>
 
-基于已审定 v0.3 布局的 **Kotlin 原生 Android 输入法 alpha demo**。保留 InputMethodService、Rime JNI、裸键、独立拼音/AI 区域和固定候选槽。
+蓝心是一款 **Kotlin 原生 Android 输入法**。中文输入使用 Rime 与本地词库，离线语音使用 SenseVoice；AI 是可选能力，由你配置服务、选择接口、授权应用。设置工作区使用 Vue，实际键盘、候选词、手写画板和编辑工具均为原生 Android View。
 
-> **2026-10-28：已在本地 Windows 独立环境构建 Debug APK 与测试 APK。** `core:test` 的 39 项检查、73 项静态断言、两个 ABI 的 Android/NDK 编译及 `lintDebug` 均通过；Lint 保留 26 项警告。APK 签名和 16KB 静态对齐检查通过。**未进行模拟器、真机安装、真实 Rime 候选或语音/手写模型测试，不宣称达到日用质量。**
->
-> 交付：`dist/jiayu-ime-alpha-0.1.0-alpha01-debug.apk`；附 `SHA256SUMS.txt` 与 `BUILD-INFO.json`。本地环境、激活与打包方式见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)，实际能力边界见 [docs/STATUS.md](docs/STATUS.md)。本目录已初始化本地 Git 仓库，没有配置远端上传。
+当前版本 **1.0.0-beta1**，支持 Android 9+，提供 `arm64-v8a`、`x86_64`。公开仓库提供项目源码及构建流程，不包含 API Key、内测账号、签名私钥或大型模型权重。
 
-## 1. 这次实现的工程内容
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/images/keyboard.png" width="280" alt="蓝心原生键盘"><br><b>原生键盘与可定制工具栏</b></td>
+    <td align="center" width="50%"><img src="docs/images/appearance.png" width="280" alt="双色配色卡与真实键盘预览"><br><b>四种质感，实时预览</b></td>
+  </tr>
+</table>
 
-- 原生 `InputMethodService`、`InputConnection` 和独立 `CommitController`；中文 Rime 在串行工作线程执行。
-- v0.3 结构：**左拼音半透明块 / 右 AI 半透明块 → 42dp 本地候选或工具栏 → 无键帽字母区 → 可选自定义下栏**。AI 仅更新自己的 TextView。
-- 中文 26 键、实验性中文 9 键、英文 26 键、数字/符号；上滑副字符、长按副字符、长按删除、空格左右滑动光标。
-- `librime` JNI、独立 Rime schemas、白霜 `8105/base/ext/others` 精简词库构建脚本。**没有用几条硬编码汉字假装拼音引擎。** 词库和原生库须在构建时获取并编译。
-- 本地 Rime userdb；不学习的私密 schemas；小型英文起步词典与编辑距离建议，非自动替换。
-- 可调整的工具栏、扩展下栏；Emoji 常用网格、主动读取剪贴板及可选加密历史、文字编辑盘、常用语。
-- 8 套颜色预设、跟随系统深浅色、自定义 HEX 色值、裸键/描边/填充、间距/圆角/键高、背景图片、音效/振动。
-- HTTPS Chat Completions SSE 接入、API Key Keystore 加密、应用白名单、请求取消/过期拒绝、上下文核验、完成后点击采用；**不内置密钥或虚假模型结果**。
-- Android 系统语音服务：权限按需申请、离线优先但不暗中降级联网、识别预览后插入。
-- ML Kit Digital Ink：中文/英文按模式选择；用户主动下载模型后识别；键盘高度/加高半屏画板、清空和撤销。
-- Compose 设置中心、构建脚本、GitHub Actions、纯 JVM 测试、Android 仪器测试源码。
+截图来自实际运行的 Android App 和原生输入法，内容均为固定测试文字。AI 面板截图展示界面，不把预设演示文案当作真实模型回复。来源见 [截图说明](docs/images/README.md)。
 
-## 2. 明确没有交付的部分
+## 特色功能
 
-**没有真机截图、没有已验证的中文准确率/输入延迟。** 没有打包 ONNX 手写权重、Sherpa-ONNX 语音模型、全屏手写、完整 T9 读音锁定 UI、成熟英文大词典、任意脚本插件、模型微调或“永久自学习大模型”。
+### 01 · 本地输入与纠错学习
 
-白霜四组中文词库和现有英文词典随包。ML Kit 手写官方仅支持安装后动态下载语言模型；系统语音模型由设备管理。本 demo 按现有引擎范围打包，未额外接入新模型引擎。
+- **拼音与英文**：中文26键、9键、英文键盘与单词模式，上滑副字符、大小写状态、数字及符号面板。
+- **真实候选词**：Rime + 白霜词库 + 万象 Octagram 语法模型；横向滚动追加候选，展开查看更多。
+- **拼写纠错**：处理邻近键误触、相邻字符颠倒等错误；发生可验证纠错时，在音节区显示波浪线。
+- **学习自己的说法**：已确认词语、Emoji、联想和纠错采纳参与时间权重排序；逐字选完的整词也可进入个人词库。
+- **快速输入即时回显**：拼写显示与原生解码队列分开，尚未开始的连续输入可合并处理，旧 AI 结果按会话和编辑版本失效。
 
-AI 当前只适配 **Chat Completions SSE**；不是所有声称兼容 OpenAI 的接口都支持同样字段。不支持 Responses/WebSocket/本地 LLM。中文九键代码是 Rime 数字映射棱镜的初始方案，必须先跑实际 Rime 测试，不能当成成熟商业九键。
+### 02 · 三种被动 AI，各有自己的位置
 
-## 3. 构建环境
+| 能力 | 做什么 | 出现位置 |
+| --- | --- | --- |
+| **输入补全** | 根据光标两侧及有界输入框上下文，续写正在表达的内容 | 组合预览或独立幽灵文本，可采纳、刷新 |
+| **拼写建议** | 以当前拼写音节为主要线索，结合上下文与领域词，推测合适的词语 | 拼写期间的右侧 AI 区，带星标、去重 |
+| **智能联想** | 在选词后提供偏短语的后续表达 | 右侧 AI 区，与本地候选去重 |
 
-| 项目 | 本工程固定版本 |
+三项功能可分别开关、配置延迟和思考深度，默认使用最低已确认思考档位。接口不支持某项能力时如实禁用，不把请求失败伪装成建议。采纳后的可验证词语计入词频学习。
+
+### 03 · 不离开输入框的 AI 助手
+
+**回复、写作、润色、翻译**有独立设置，也可配置 AI 键在不同应用中的默认动作。
+
+- **回复**：主动截取聊天内容，生成1–3条回复；每条可分别设置要求和思考深度。
+- **写作**：在工具栏上方的指令栏输入要求，保留宿主光标；选择在键盘中预览，或将真实流式增量直接写入输入框。
+- **润色**：建立自己的情景，如“简洁得体”“工作汇报”；优先处理选区，未选择时处理输入框。情景可排序，第一项为默认。
+- **快捷翻译**：选择目标语言，使用独立指令栏，将结果流式写入保存的宿主位置；内置20种翻译目标，包含文言文等选项。
+- **语音唤醒写作**：说“小蓝”并接上要求，识别后留在语音页显示思考与写入状态，完成后回到待机。
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/images/assistant.png" width="280" alt="原生 AI 助手四项能力"><br>四项助手与简洁操作栏</td>
+    <td align="center" width="50%"><img src="docs/images/writing-prompt.png" width="280" alt="键盘上方的独立写作指令栏"><br>独立指令栏，保留宿主光标</td>
+  </tr>
+</table>
+
+服务支持 **Chat、FIM、百炼 Partial Mode**。默认 Chat，切换前做真实连通性验证；FIM 可自动探测同一服务的常用地址。思考参数按供应商、模型与已验证格式适配。截图可选择系统授权或无障碍方式，仍受 Android 系统能力与权限限制。
+
+### 04 · 我的词库，从记住名字到拓展专业词
+
+个人词、原有常用片段与外部词库在同一工作区管理，来源清楚，保留各自的数据语义。
+
+- **连续加词**：输入一个词、回车保存，再接着输入；刚加入的词显示在输入栏上方。
+- **自动构词**：同一串拼写分多个音节选字，全部完成并经宿主确认后，学习拼成的整词。
+- **个人词库**：最多5万条，支持搜索、来源筛选、编辑和分页；可靠读音自动补齐，多音或未知读音保留补充入口。
+- **外部来源**：导入受支持的 Rime `.dict.yaml` 或三列 TSV，独立列出来源、分页预览，删除来源时连同文件移除。
+- **周期整理**：每3天或7天汇总高频词和新增词，到期只提醒；主动开始后，AI 分析使用场景，按实际支持的最高思考档位、最多两路并发拓词。
+- **增量更新**：保存场景索引、阶段进度与历史结果，排除已有词；离页暂停，返回后手动继续，完成的新词经本机校验后入库。
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/images/continuous-words.png" width="280" alt="连续回车添加词语"><br>连续录入，回车即保存</td>
+    <td align="center" width="50%"><img src="docs/images/vocabulary-review.png" width="280" alt="周期新增词与场景拓词入口"><br>先看本期词汇，再主动开始拓词</td>
+  </tr>
+</table>
+
+整理只保存已确认词语的粗粒度次数与来源，不保存按键日志、录音或原始上下文。外部来源原文件目前不包含在 `.bset` 备份中，换设备需重新导入。
+
+### 05 · 离线语音、手写与表情
+
+- **本地语音默认**：下载 SenseVoice int8 模型后离线使用；支持随键盘、自动中英、普通话及英语选项。
+- **可选云语音**：可配置兼容的百炼千问 Audio 实时识别，切换前检测；服务配置变为不兼容时回退本地。
+- **语音表情**：可选由语言模型为已确认分句添加 Emoji / 颜文字；同类情绪有多种表达，单次会话内保持稳定。兼容的百炼原生情感能力另行选择。
+- **手写**：ML Kit Digital Ink 中文/英文识别，支持半屏、全屏与快捷手写，需先下载官方语言模型。
+- **连续使用**：语音完成后留在待机页，点开始再录音；手写首选可自动上屏，并继续书写或改选候选。
+
+手写模型由 Google SDK 官方分发，不能承诺所有无 GMS 或国内网络环境均可下载。固定语音、词库和语法资源采用多源回退与 SHA-256 校验，见 [资源下载记录](docs/verification/resource-download-recovery.md)。
+
+### 06 · 外观由你决定
+
+**Jelly、Material、Glass、Lan** 四种原生质感，配色与几何独立设置。
+
+- 四浅四深预设、跟随系统明暗、手动八色与照片背景。
+- **万象主题**：描述意象，由配置的 AI 设计颜色；提示词说明颜色用途和空间关系，给模型保留配色空间，生成与结果页保持真实键盘预览。
+- 配色卡始终完整展示 **两个强调色**，不随质感改变结构。
+- 键帽宽高 **50%–200%**，上下与左右 gap 分别调整；键面留白不改变触控格。
+- 工具栏长按拖动添加、点按移除，上下栏分别定制；底栏边距、图标与高度实时调整。
+- 跟手 / 摇杆触摸板、空格滑动、双击或按住选区；外圈持续移动可单独选择，摇杆速度可细调。
+
+### 07 · 手机、大屏和外设键盘
+
+标准、单手、悬浮与分离布局适配不同屏幕。外设键盘拥有独立设置和预览，继承屏幕键盘配色，几何与候选数量单独调整。
+
+- 条形 / 卡片两套候选样式，音节位置与屏幕键盘独立。
+- 根据输入框和光标位置安放候选菜单，候选较少时自动收窄。
+- Shift 切换中英文、数字选词、方向键翻页、回车提交原始音节。
+- 没有可编辑输入框时透传外设按键，避免干扰远控等场景；具体宿主兼容性仍需设备实测。
+
+<p align="center"><img src="docs/images/tablet-split.png" width="900" alt="平板原生分离键盘"><br>大屏分离布局</p>
+
+<details>
+<summary>查看更多：剪贴板、文字编辑、外设候选与教程</summary>
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/images/clipboard.png" width="260" alt="本地剪贴板历史"><br>剪贴板与常用语切换，长按进入多选</td>
+    <td align="center" width="50%"><img src="docs/images/editor.png" width="260" alt="原生文字编辑工具"><br>文字编辑、方向移动与选区</td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/images/peripheral-card.png" width="340" alt="外设卡片候选"><br>外设卡片候选</td>
+    <td align="center" width="50%"><img src="docs/images/guided-demo.png" width="260" alt="逐步解释的键盘教程"><br>真实键盘联动：步骤解释、手指指示与进度</td>
+  </tr>
+</table>
+
+剪贴板在当前输入法运行、系统允许读取时保存历史，已保存内容可跨输入法切换保留；Android 不开放任意时刻的完整系统历史，未投递的复制事件无法保证补录。教程使用固定示例，可停止、重播。
+
+</details>
+
+## 开始使用
+
+1. 从源码或成功的 [GitHub Actions](https://github.com/Binceenigne/lanxin-input/actions) 构建获取 APK。当前仓库未提供内置账号或已签名的正式发行包。
+2. 安装并打开蓝心，在系统设置中启用并切换到蓝心输入法。
+3. 按引导明确允许下载本地资源。词库、语法及离线语音大文件不随源码或主 APK 分发，下载时保留固定摘要校验。
+4. 可跳过 AI；需要时填写自己的 HTTPS 地址、模型 ID 和 Key，连接测试成功后开启云端总授权及应用授权。
+5. 在外观页实时调整质感、配色、尺寸与工具栏，不熟悉的功能可点问号观看演示。
+
+### 数据与权限
+
+- **默认云端关闭**，不配置 AI 也可使用已就绪的本地功能。新装默认勾选蓝心自身应用，其余应用由用户选择。
+- 密钥保存在 Android Keystore 保护的本地存储中，不回传设置页面，不进入设置备份。
+- 密码、禁止学习、数字、私密等字段保留隐私门禁；学习只基于宿主确认的文本。
+- 开启 AI 时，相关能力会向配置的服务发送必要的有界上下文、主动截图或明确开始整理的词汇资料。
+- 麦克风、截图、无障碍按需申请；不承诺越过系统限制。云语音、AI 和资源下载是不同的授权路径。
+- 不上传原始按键、音频或输入日志；云语音启用时按用户选择向识别服务发送音频。
+
+## 从源码构建
+
+| 工具 | 版本 |
 | --- | --- |
-| JDK | **17**（本机/Android Studio Gradle JDK 都选择它） |
-| Python | 3.10 或更高 |
+| JDK / Python | 17 / 3.10+ |
+| Node.js | 22.12+ |
 | Gradle | 8.11.1 |
 | AGP / Kotlin | 8.9.2 / 2.1.20 |
-| Android SDK | platform 35；build-tools 35.0.0 |
-| Android NDK | 27.2.12479018 |
-| CMake | 3.22.1 |
-| 最低 Android / 目标 SDK | API 28 / API 35 |
-| ABI | arm64-v8a、x86_64；暂不产出 32 位 ARM |
+| Android SDK / Build Tools | 35 / 35.0.0 |
+| Android NDK / CMake | 27.2.12479018 / 3.22.1 |
+| ABI / 最低系统 | arm64-v8a、x86_64 / API 28 |
 
-首次构建需要可访问 Google Maven、Maven Central、GitHub/codeload、Gradle 分发站。仅 Boost 与白霜两个源码归档就约 200 MB；这个 ZIP 没有把它们、SDK 或模型伪装成已打包依赖。
+首次构建需联网获取固定依赖、原生源码和小型资源，并核对 lock 中的摘要。普通构建不下载大型语音权重或语法模型；安装后由用户明确发起下载。
 
-### Windows / Android Studio
+### Windows
 
-1. 安装 Python 3.10+ 与 Android SDK command-line tools。
-2. 在项目目录运行下方命令。初始化器将 JDK、SDK/NDK/CMake 与缓存隔离在本目录；不会修改全局 PATH。已安装的本机 SDK 仅作为 command-line tools 和已接受 licenses 的复制来源。
+先安装 Android SDK command-line tools 并接受 SDK 许可，再运行：
 
 ```powershell
 python tools\setup_windows.py
 . .\tools\dev.ps1
-python tools\build.py
-python tools\package_demo.py
+.\.venv\Scripts\python.exe -m pip install pypinyin==0.54.0
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend test
+npm.cmd --prefix frontend run build
+.\.venv\Scripts\python.exe tools\build.py :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:lintDebug
+.\.venv\Scripts\python.exe tools\audit_project.py
+.\.venv\Scripts\python.exe tools\package_demo.py
 ```
-
-也可分开执行，再用 Android Studio 打开工程：
-
-```powershell
-python tools\prepare.py
-.\gradlew.bat :core:test :app:assembleDebug
-```
-
-**先 prepare，后 Gradle Sync**：CMake 配置需要已经验证/解压的 native sources。`local.properties` 也可由 Android Studio 写入 SDK 路径，不要提交该文件。
 
 ### Linux / macOS
 
-```bash
-export JAVA_HOME=/path/to/jdk-17
-export ANDROID_HOME=/path/to/Android/Sdk
-python3 tools/build.py
-```
-
-成功时输出位置：
-
-```text
-app/build/outputs/apk/debug/app-debug.apk
-```
-
-以上主 APK 本次已实际生成；`package_demo.py` 验证随包词库/原生库后复制到 `dist/`。Debug APK 使用项目内开发签名，不能替代正式发布签名。SDK、缓存、下载的词库、APK 与签名私钥均被 Git 忽略。
-
-`gradlew` / `gradlew.bat` 在本工程是显式 Python 引导器，**不是伪造的官方 wrapper.jar**。它使用已安装的固定版本 Gradle，或下载官方分发与 SHA256 校验；没有已缓存的 Gradle/依赖时不支持离线构建。你也可直接用自己的 Gradle 8.11.1。
-
-### GitHub Actions
-
-包内 `.github/workflows/android.yml` 提供在线构建配置。把源码纳入自己的仓库后，可手动执行 `Android source build`；**工作流目前仅写好，没有在本次会话中实际执行**。成功后才会出现 APK artifact；失败时保留诊断报告。没有自动上传用户输入数据的逻辑。
-
-## 4. 安装与首轮验收
-
-安装 Debug APK，打开“甲鱼输入法alpha”，依次点击“打开系统输入法设置”“选择甲鱼输入法alpha”。保留原输入法作为回退，不要直接替换成唯一输入法。
-
-先在应用自带测试框输入 `nihao`、选择“你好”，再试空格、删除、中英切换与上滑 `Q → 1`。中文初次部署可能较慢，界面不应因网络请求阻塞；引擎失败应显示错误，而不是返回演示词。
-
-九键测试 `64426` 是否能得到“你好”，并验证退格、继续输入、选词后的组合态。完整矩阵见 `docs/TESTING.md`。
-
-### 配置 AI
-
-在“AI”页保存 HTTPS Base URL（通常到 `/v1`）、模型与 API Key；打开云端授权，再将允许的宿主应用包名逐行加入白名单。应用自带测试框包名是 `me.djyx.modularime`。从键盘打开设置时可以明确添加当前来源包名。
-
-“测试流式连接”只发送代码中固定的测试句，不读取宿主文本。正常输入时最多发送光标前 80 个字符及当前组合短语；结果完成后才能点击上屏。取消、切换输入框、改变光标、隐藏键盘应废弃旧请求。
-
-### 配置手写 / 语音
-
-手写页主动通过 Wi-Fi 下载简体中文或英文模型；没有模型时显示提示，不伪造识别。语音默认仅选择系统端侧服务；设备没有此服务时会提示不可用。关闭“仅端侧”并授权“系统服务可能联网”后才调用默认系统服务。国产 ROM、无 GMS 与不同厂商服务需分别测试。
-
-## 5. 已做与未做的验证
-
-交付时的实际日志在 `docs/verification/`：
-
-- 已执行：Gradle 运行 39 项 Kotlin 核心检查；73 项工程静态断言；七个源码归档 SHA256；Android/NDK 两个 ABI 编译链接；主 APK/测试 APK 构建；Lint（0 错误、26 警告）；APK 签名与 ZIP/ELF 16KB 静态对齐检查。
-- 未执行：实际 Rime 部署/候选测试、设备仪器测试、云端 API 调用、ML Kit 语言模型下载、麦克风测试、模拟器/真机安装。历史 `kotlin-syntax.log` 仅记录源码初版的 PSI 检查。
+准备同版本的 SDK/NDK/CMake，设置 `JAVA_HOME`、`ANDROID_HOME` 后：
 
 ```bash
-# 不依赖 Android SDK；需要 Kotlin CLI + JDK
-python3 tools/test_core.py
-python3 tools/audit_project.py
-
-# 有完整依赖以后
-./gradlew :core:test :app:assembleDebug :app:lintDebug
-./gradlew :app:connectedDebugAndroidTest
-python3 tools/test_native.py  # Linux/macOS 上真实 librime host smoke
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install pypinyin==0.54.0
+npm --prefix frontend ci
+npm --prefix frontend test
+npm --prefix frontend run build
+python tools/build.py :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:lintDebug
+python tools/audit_project.py
+python tools/package_demo.py
 ```
 
-这些检查的边界和已知问题见 `docs/STATUS.md` 与 `docs/TESTING.md`。**源码存在、语法通过、测试源码存在，都不等于 Android 构建或运行通过。**
+主 APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。打包脚本核对资源和许可后输出 `dist/` 下的 APK、摘要和构建记录。资源准备、缓存与设备测试见 [开发指南](docs/DEVELOPMENT.md)。
 
-## 6. 工程导航
+`gradlew` / `gradlew.bat` 是显式 Python 引导器，使用固定版本 Gradle，下载官方分发时验证 SHA-256。Debug 包使用开发签名，正式分发需自行配置签名；GitHub 构建不含本机私有内测绑定资源。
 
-`docs/index.md` 是模块/页面索引，`docs/design.md` 是实际布局与状态合同；`docs/STATUS.md` 记录相对 v0.3 的交付差距。新增功能时维护这三份文档，而不是继续向 Service 中堆界面代码。
+## 验证与当前边界
 
-原始实现采用 GPL-3.0-or-later（见 LICENSE）；第三方引擎、词库、SDK 各自许可单独保留。ML Kit 不是开源模型权重。生产分发前还需完成第三方许可证组合与模型条款审查，本初版不宣称完成这项审查。
+最近一次功能基线验收（2026-11-01）：
+
+| 检查 | 实际结果 |
+| --- | --- |
+| 工程静态检查 | 298项通过 |
+| Core / App JVM / 前端测试 | 203 / 213 / 88项通过 |
+| Android主包、测试包、双ABI任务 | 通过；该轮未改C++，复用已编译原生产物 |
+| Lint | 0错误，162警告 |
+| 相关模拟器用例 | 192通过、2条件跳过、0最终失败 |
+| 真实模型专项 | 千问3.7 Flash：2场景/80拓展词及严格八色主题通过，包含在设备专项计数内 |
+| 安装包检查 | v2签名、16KB对齐、原生字节链与安装摘要一致 |
+
+这是固定环境与明确范围的结果，不等于所有ROM、远控软件、供应商或长期语义质量都已验收。长串声母的原生候选解码仍有延迟；控件回显不能等同于解码或屏幕帧率。模型缺失时显示真实不可用状态，下载仍受网络和上游服务影响。
+
+[当前交付状态](docs/STATUS.md) · [本轮验收与重点实测](docs/verification/vocabulary-studio.md) · [测试指南](docs/TESTING.md)。GitHub Actions 的结果以仓库页面为准，本地检查不代替云端执行。
+
+## 工程导航
+
+| 目录 | 内容 |
+| --- | --- |
+| [`app/`](app) | 原生IME、Rime JNI、语音/手写、宿主提交与设置桥 |
+| [`core/`](core) | 状态机、输入投影、词库索引、排序与纯Kotlin约束 |
+| [`frontend/`](frontend) | Vue设置、引导、主题与个人词库工作区 |
+| [`tools/`](tools) | 依赖准备、摘要验证、构建、检查与打包 |
+| [`third_party/`](third_party) | 依赖/模型lock及许可，不含下载缓存 |
+| [`docs/index.md`](docs/index.md) | 模块索引、设计合同与历史验收 |
+
+所有宿主文字写入经过 `CommitController`。有序Rime提交与AI修订使用不同失效规则；原生键盘与设置WebView分开，隐私与网络门禁在原生层再次检查。
+
+## 反馈与贡献
+
+欢迎提交 [Issue](https://github.com/Binceenigne/lanxin-input/issues)，附版本、Android/机型、场景、复现步骤与脱敏截图。请不要上传 Key、私密聊天、原始录音或个人词库。
+
+修改前阅读 [AGENTS.md](AGENTS.md)、[设计合同](docs/design.md) 和 [当前状态](docs/STATUS.md)。先做核心及静态检查，再运行完整Android构建与对应设备测试，如实记录范围。
+
+## 许可
+
+项目代码采用 **GPL-3.0-or-later**，见 [LICENSE](LICENSE)。Rime、白霜、万象、SenseVoice、ML Kit、图标等依赖遵循各自许可；固定来源和许可位于 [`third_party/`](third_party)，构建时保留随包声明。ML Kit SDK 的可用性不代表模型权重开源，分发前请核对相应条款。
