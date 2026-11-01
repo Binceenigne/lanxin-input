@@ -62,11 +62,12 @@ class CompletionClient internal constructor(
     )
     sealed class Event {
         data class Text(val text: String, val done: Boolean,val thinking:Boolean=false) : Event()
-        data class Error(val message: String) : Event()
+        data class Error(val message: String, val status: Int? = null, val retryAfterMs: Long? = null,
+                         val retryable: Boolean = false, val rateLimited: Boolean = false) : Event()
     }
 
     private class Job(val id: Long, var call: Call? = null, var terminal: Boolean = false)
-    private class StreamFailure(val userMessage: String) : IOException()
+    private class StreamFailure(val userMessage: String, val detail: Event.Error? = null) : IOException()
     private val lock = Any()
     private val serial = AtomicLong(0)
     private var active: Job? = null
@@ -290,13 +291,16 @@ class CompletionClient internal constructor(
                 override fun onFailure(call: Call, e: IOException) {
                     // OkHttp also marks its own call deadline as canceled. Only our job generation
                     // distinguishes an intentional cancellation from a timeout that needs feedback.
-                    if (current(job)) out(Event.Error("连接中断或超时；本地输入不受影响"))
+                    if (current(job)) out(Event.Error("连接中断或超时；本地输入不受影响",retryable=true))
                 }
 
                 override fun onResponse(call: Call, response: Response) {
                     response.use { r ->
                         if (!current(job)) return
-                        if (!r.isSuccessful) { out(Event.Error(httpError(r.code))); return }
+                        if (!r.isSuccessful) {
+                            val detail=runCatching { r.peekBody(16_384).string() }.getOrDefault("")
+                            out(AiRequestFailure.response(r.code, r.header("Retry-After"), detail)); return
+                        }
                         val responseBody = r.body
                         if (responseBody == null) { out(Event.Error("模型返回空响应")); return }
                         val media = responseBody.contentType()
@@ -316,7 +320,10 @@ class CompletionClient internal constructor(
                             val decoder = SseDecoder(maxEventChars=eventLimit) { payload ->
                                 if (payload.trim() == "[DONE]") { doneMarker = true; return@SseDecoder }
                                 val obj = JSONObject(payload)
-                                if (obj.has("error")) throw StreamFailure("模型服务返回错误；请检查模型与配额")
+                                if (obj.has("error")) {
+                                    val detail=AiRequestFailure.response(200,null,obj.toString())
+                                    throw StreamFailure(detail.message,detail)
+                                }
                                 val choices = obj.optJSONArray("choices")
                                     ?: throw StreamFailure("模型流式响应格式不兼容")
                                 if (choices.length() == 0) return@SseDecoder // Optional usage frame.
@@ -406,8 +413,8 @@ class CompletionClient internal constructor(
                                 else out(Event.Error("未收到完整流式结果；本次结果不可采用"))
                             }
                         } catch (error: Exception) {
-                            if (current(job)) out(Event.Error((error as? StreamFailure)?.userMessage
-                                ?: "流式协议不兼容或连接中断；本次结果不可采用"))
+                            if (current(job)) out((error as? StreamFailure)?.detail ?: Event.Error((error as? StreamFailure)?.userMessage
+                                ?: "流式协议不兼容或连接中断；本次结果不可采用",retryable=error is IOException && error !is StreamFailure))
                         } finally {
                             synchronized(lock) { if (active === job&&job.call===call) job.call = null }
                         }

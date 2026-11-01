@@ -84,6 +84,11 @@ class ExternalLexiconStore(context: Context, private val now: () -> Long = Syste
     }
     fun listSources(): List<Source> = synchronized(lock) { current().values.map { it.source } }
     fun sourcesJson() = JSONArray(listSources().map { it.json() })
+    /** Explicit App review worker only, never a per-key whole-source scan. */
+    fun matchingWords(keys: Set<String>): Set<String> = synchronized(lock) {
+        current().values.asSequence().flatMap { it.entries.asSequence() }
+            .map { me.djyx.modularime.core.VocabularyTerms.key(it.word) }.filter { it in keys }.toSet()
+    }
     fun importText(name: String, text: String): Source {
         val label = name.trim(); require(label.isNotBlank() && label.length <= 120 && label.none { it.isISOControl() }) { "词库文件名须为1至120字且不含控制字符" }
         val parsed = ExternalLexiconParser.parse(text) // Validate the complete source before any file write.

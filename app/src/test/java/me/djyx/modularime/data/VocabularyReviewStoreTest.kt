@@ -254,4 +254,55 @@ class VocabularyReviewStoreTest {
         assertTrue(repeated.expanded.single().accepted)
         assertThrows(IllegalArgumentException::class.java) { f.store.finishReview(cp.copy(candidates = emptyList())) }
     }
+    @Test fun completedReportsSurviveReloadAndExposeBoundedSceneDetails() {
+        val f=Fixture();f.store.recordAdded(listOf("新增术语"),"manual",true)
+        val cp=f.completed().let {it.copy(candidates=(1..180).map {n->Candidate("拓展词$n","zh","scene_one")})}
+        f.store.saveCheckpoint(cp);f.store.finishReview(cp,cp.candidates.map {it.word})
+        val reloaded=VocabularyReviewStore(f.memory){f.now}
+        assertEquals(1,reloaded.snapshot(f.now).reports.size)
+        val page=reloaded.report(cp.runId,"scene_one",80,80)
+        assertEquals(180,page.getInt("totalCandidateCount"));assertEquals(80,page.getJSONArray("candidates").length())
+        assertEquals(80,page.getInt("offset"));assertTrue(page.getBoolean("hasMore"))
+        assertEquals(8,page.getJSONObject("scenePreviews").getJSONArray("scene_one").length())
+        assertEquals(180,reloaded.sceneWords("scene_one").getInt("total"))
+        assertFalse(reloaded.snapshot(f.now).toJson().getJSONArray("reports").getJSONObject(0).has("words"))
+    }
+    @Test fun deletionRemovesOnlyDerivedRowsAcrossReportsAndPreservesConfirmedAggregates() {
+        val f=Fixture();f.store.recordConfirmed("新增线索","custom",true,isNew=true)
+        val cp=f.completed();f.store.saveCheckpoint(cp);f.store.finishReview(cp,listOf("需求评审"))
+        val before=f.snapshot().current
+        f.store.removeExpanded(listOf("需求评审"))
+        val removed=f.snapshot()
+        assertEquals(before,removed.current);assertTrue(removed.expanded.isEmpty());assertTrue(removed.reports.single().candidates.isEmpty())
+        assertEquals(listOf("需求评审"),removed.dismissed)
+        assertEquals(1,removed.scenes.size)
+        f.store.removeExpanded(sceneId="scene_one")
+        assertTrue(f.snapshot().scenes.isEmpty());assertTrue(f.snapshot().reports.single().scenes.isEmpty())
+        assertEquals(before,f.snapshot().current)
+        assertEquals(listOf("需求评审"),VocabularyReviewStore(f.memory){f.now}.snapshot(f.now).dismissed)
+    }
+    @Test fun finalInventoryRecheckCannotLeaveDiscardedProvisionalTermsInSceneIndex() {
+        val f=Fixture();f.store.recordAdded(listOf("新增线索"),"manual",true)
+        val cp=f.completed();f.store.saveCheckpoint(cp)
+        assertEquals(1,f.snapshot().expanded.size)
+        f.store.finishReview(cp.copy(candidates=emptyList(),duplicateCount=1))
+        assertTrue(f.snapshot().expanded.isEmpty());assertTrue(f.snapshot().reports.single().candidates.isEmpty())
+    }
+    @Test fun legacyBackupMigratesLocallyAndRetryControlsRoundTripWithoutAutomaticNetwork() {
+        val f=Fixture();f.store.recordAdded(listOf("新增线索"),"manual",true)
+        val cp=f.store.beginReview(f.snapshot().current.id).copy(stage="paused",parallelism=5,retryAttempt=3,retryAt=f.now+20000,rateLimitCount=2,duplicateCount=12)
+        f.store.saveCheckpoint(cp)
+        val saved=f.store.exportBackup();assertEquals(2,saved.getInt("version"))
+        val restored=Fixture();restored.store.restoreBackup(saved)
+        assertEquals(cp,restored.snapshot().checkpoint)
+        val legacy=JSONObject(saved.toString()).put("version",1);legacy.remove("reports");legacy.remove("dismissed")
+        val oldCp=legacy.getJSONObject("checkpoint")
+        for(key in listOf("parallelism","retryAttempt","retryAt","rateLimitCount","duplicateCount"))oldCp.remove(key)
+        val upgraded=Fixture();upgraded.store.restoreBackup(legacy)
+        assertEquals(10,upgraded.snapshot().checkpoint!!.parallelism)
+        assertTrue(upgraded.snapshot().reports.isEmpty());assertEquals(2,upgraded.store.exportBackup().getInt("version"))
+        val invalid=JSONObject(saved.toString());invalid.getJSONObject("checkpoint").put("parallelism",11)
+        assertThrows(IllegalArgumentException::class.java){VocabularyReviewStore.validateBackup(invalid)}
+    }
+
 }

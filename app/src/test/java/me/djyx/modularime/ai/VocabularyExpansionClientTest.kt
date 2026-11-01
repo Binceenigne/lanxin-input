@@ -26,8 +26,8 @@ class VocabularyExpansionClientTest {
             override fun cancel() { cancellations++ }
             override fun close() = Unit
         } }, { now })
-        val word = WordCount("蓝心", count = 8, sources = listOf("local"))
-        val request = VocabularyExpansionClient.Request("period_one", listOf(word), existingWords = listOf("已有词"), previouslyExpanded = listOf(Candidate("历史词", "zh", "old_scene")), wordsPerScene = 100)
+        val word = WordCount("蓝心", count = 8, sources = listOf("local"), isNew = true)
+        val request = VocabularyExpansionClient.Request("period_one", listOf(word), existingWords = listOf("已有词"), previouslyExpanded = listOf(Candidate("历史词", "zh", "old_scene")), wordsPerScene = 100, parallelism = 2)
         val checkpoint = Checkpoint("run_one", "period_one", "analysis", listOf(word), startedAt = now, updatedAt = now)
         val config = CompletionClient.Config("https://api.openai.com/v1", "synthetic-test-key", "gpt-6.1-sol")
         fun start(cp: Checkpoint = checkpoint) = client.start(config, request, cp) { events.add(it) }
@@ -135,7 +135,7 @@ class VocabularyExpansionClientTest {
         assertEquals("default", VocabularyExpansionClient.highestThinking(ReasoningPolicy.resolve("https://custom.example/v1", "unknown")))
         assertEquals("enabled", VocabularyExpansionClient.highestThinking(ReasoningPolicy.resolve("https://api.deepseek.com/v1", "deepseek-r1")))
         val existing = Scene("stable_scene", "技术交流", "技术概念", listOf("蓝心"))
-        val parsed = VocabularyExpansionClient.parseScenes("{\"scenes\":[{\"title\":\"技术交流\",\"description\":\"本期技术相关概念\",\"seeds\":[\"蓝心\"]}]}", listOf(WordCount("蓝心")), listOf(existing), 6, 1)
+        val parsed = VocabularyExpansionClient.parseScenes("{\"scenes\":[{\"title\":\"技术交流\",\"description\":\"本期技术相关概念\",\"seeds\":[\"蓝心\"]}]}", listOf(WordCount("蓝心", isNew=true)), listOf(existing), 6, 1)
         assertEquals("stable_scene", parsed.single().id)
     }
 
