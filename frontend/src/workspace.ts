@@ -51,11 +51,16 @@ export function navigate(page: string, section = 'root') {
   if(page!==state.nav||target!==state.settingPage)closeNativeToolbar()
   state.navigationDirection=page===state.nav?(routeDepth(target)<routeDepth(state.settingPage)?'back':'forward'):['home','appearance','settings'].indexOf(page)<['home','appearance','settings'].indexOf(state.nav)?'back':'forward'
   state.nav = page; state.settingPage = target
-  const hash = `#/${page}${state.settingPage === 'root' ? '' : `/${state.settingPage}`}`
+  const reportQuery=page==='settings'&&target==='vocabulary-report'&&state.vocabularyReportId?`?run=${encodeURIComponent(state.vocabularyReportId)}`:''
+  const hash = `#/${page}${state.settingPage === 'root' ? '' : `/${state.settingPage}`}${reportQuery}`
   if (typeof location !== 'undefined' && location.hash !== hash) location.hash = hash
 }
 export function initRouter() {
-  const read = () => { if (location.hash.startsWith('#/')) { const [page, section] = location.hash.slice(2).split('/'); navigate(page, section) } }
+  const read = () => { if (location.hash.startsWith('#/')) {
+    const [page, segment] = location.hash.slice(2).split('/'),[section,query]=(segment??'root').split('?')
+    if(section==='vocabulary-report'){const id=new URLSearchParams(query).get('run')??'';state.vocabularyReportId=/^[A-Za-z0-9_-]{1,80}$/.test(id)?id:''}
+    navigate(page, section)
+  } }
   window.addEventListener('hashchange', read); read()
   return () => window.removeEventListener('hashchange', read)
 }

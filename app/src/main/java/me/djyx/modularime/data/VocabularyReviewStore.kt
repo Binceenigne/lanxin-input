@@ -52,7 +52,7 @@ class VocabularyReviewStore private constructor(private val shared: Shared) {
         val candidates: List<Candidate> = emptyList(), val startedAt: Long, val updatedAt: Long,
         val thinking: String = "default", val error: String = "",
         val parallelism: Int = 10, val retryAttempt: Int = 0, val retryAt: Long = 0,
-        val duplicateCount: Int = 0, val rateLimitCount: Int = 0
+        val duplicateCount: Int = 0, val rateLimitCount: Int = 0, val rejectedCount: Int = 0
     ) {
         fun toJson() = JSONObject().put("runId", runId).put("periodId", periodId).put("stage", stage)
             .put("words", JSONArray(words.map { it.toJson() })).put("scenes", JSONArray(scenes.map { it.toJson() }))
@@ -60,6 +60,7 @@ class VocabularyReviewStore private constructor(private val shared: Shared) {
             .put("startedAt", startedAt).put("updatedAt", updatedAt).put("thinking", thinking).put("error", error)
             .put("parallelism", parallelism).put("retryAttempt", retryAttempt).put("retryAt", retryAt)
             .put("duplicateCount", duplicateCount).put("rateLimitCount", rateLimitCount)
+            .put("rejectedCount", rejectedCount)
     }
     data class Period(
         val id: String, val startAt: Long, val endAt: Long, val words: List<WordCount> = emptyList(),
@@ -480,7 +481,7 @@ class VocabularyReviewStore private constructor(private val shared: Shared) {
             return Period(id(string(json, "id")), start, end, words, count(json, "reviewedAt"), count(json, "overflowCount", MAX_COUNT))
         }
         private fun checkpoint(json: JSONObject): Checkpoint {
-            val extras = setOf("parallelism", "retryAttempt", "retryAt", "duplicateCount", "rateLimitCount")
+            val extras = setOf("parallelism", "retryAttempt", "retryAt", "duplicateCount", "rateLimitCount", "rejectedCount")
             require(json.keys().asSequence().toSet() - extras == setOf("runId", "periodId", "stage", "words", "scenes", "completedSceneIds", "candidates", "startedAt", "updatedAt", "thinking", "error"))
             return Checkpoint(id(string(json, "runId")), id(string(json, "periodId")), string(json, "stage"),
                 list(json, "words", MAX_CHECKPOINT_WORDS, ::word), list(json, "scenes", MAX_RUN_SCENES, ::scene), strings(json, "completedSceneIds", MAX_RUN_SCENES),
@@ -489,10 +490,11 @@ class VocabularyReviewStore private constructor(private val shared: Shared) {
                 if(json.has("retryAttempt"))count(json,"retryAttempt",10000).toInt() else 0,
                 if(json.has("retryAt"))count(json,"retryAt") else 0,
                 if(json.has("duplicateCount"))count(json,"duplicateCount",MAX_COUNT).toInt() else 0,
-                if(json.has("rateLimitCount"))count(json,"rateLimitCount",10000).toInt() else 0).also(::validateCheckpoint)
+                if(json.has("rateLimitCount"))count(json,"rateLimitCount",10000).toInt() else 0,
+                if(json.has("rejectedCount"))count(json,"rejectedCount",MAX_COUNT).toInt() else 0).also(::validateCheckpoint)
         }
         private fun validateCheckpoint(value: Checkpoint) {
-            require(value.parallelism in 1..10 && value.retryAttempt in 0..10000 && value.retryAt >= 0 && value.duplicateCount >= 0 && value.rateLimitCount in 0..10000)
+            require(value.parallelism in 1..10 && value.retryAttempt in 0..10000 && value.retryAt >= 0 && value.duplicateCount >= 0 && value.rateLimitCount in 0..10000 && value.rejectedCount>=0)
             id(value.runId); id(value.periodId); require(value.stage in stages && value.startedAt >= 0 && value.updatedAt >= value.startedAt)
             require(value.thinking in setOf("default", "disabled", "enabled", "minimal", "low", "medium", "high", "xhigh", "max"))
             require(value.error.length <= 300 && value.error.none(Char::isISOControl) && !TextSafety.looksSecret(value.error))

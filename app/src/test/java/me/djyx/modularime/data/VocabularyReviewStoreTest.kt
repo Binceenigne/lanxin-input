@@ -290,14 +290,14 @@ class VocabularyReviewStoreTest {
     }
     @Test fun legacyBackupMigratesLocallyAndRetryControlsRoundTripWithoutAutomaticNetwork() {
         val f=Fixture();f.store.recordAdded(listOf("新增线索"),"manual",true)
-        val cp=f.store.beginReview(f.snapshot().current.id).copy(stage="paused",parallelism=5,retryAttempt=3,retryAt=f.now+20000,rateLimitCount=2,duplicateCount=12)
+        val cp=f.store.beginReview(f.snapshot().current.id).copy(stage="paused",parallelism=5,retryAttempt=3,retryAt=f.now+20000,rateLimitCount=2,duplicateCount=12,rejectedCount=3)
         f.store.saveCheckpoint(cp)
         val saved=f.store.exportBackup();assertEquals(2,saved.getInt("version"))
         val restored=Fixture();restored.store.restoreBackup(saved)
         assertEquals(cp,restored.snapshot().checkpoint)
         val legacy=JSONObject(saved.toString()).put("version",1);legacy.remove("reports");legacy.remove("dismissed")
         val oldCp=legacy.getJSONObject("checkpoint")
-        for(key in listOf("parallelism","retryAttempt","retryAt","rateLimitCount","duplicateCount"))oldCp.remove(key)
+        for(key in listOf("parallelism","retryAttempt","retryAt","rateLimitCount","duplicateCount","rejectedCount"))oldCp.remove(key)
         val upgraded=Fixture();upgraded.store.restoreBackup(legacy)
         assertEquals(10,upgraded.snapshot().checkpoint!!.parallelism)
         assertTrue(upgraded.snapshot().reports.isEmpty());assertEquals(2,upgraded.store.exportBackup().getInt("version"))

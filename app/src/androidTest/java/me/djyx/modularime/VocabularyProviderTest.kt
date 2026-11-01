@@ -23,6 +23,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import java.util.Collections
 
 /** Explicit network opt-in. Only fixed synthetic terms/intention; never user aggregates or host text. */
 @RunWith(AndroidJUnit4::class)
@@ -45,7 +46,25 @@ class VocabularyProviderTest {
         val store = VocabularyReviewStore(context)
         val lexicon = PersonalLexicon(AppPrefs(context))
         val inventory = VocabularyInventory(context,AppPrefs(context))
-        val client = VocabularyExpansionClient()
+        val shapes=Collections.synchronizedList(mutableListOf<JSONObject>())
+        val client = VocabularyExpansionClient({object:VocabularyExpansionClient.Transport {
+            private val transport=CompletionClient()
+            override fun request(config:CompletionClient.Config,work:CompletionClient.Work,emit:(CompletionClient.Event)->Unit){
+                transport.requestWork(config,work){event->
+                    if(event is CompletionClient.Event.Text&&event.done){
+                        // Fixed synthetic probe only: structural counters, never response text.
+                        val shape=JSONObject().put("analysis",work.input.contains("个人词库使用场景索引"))
+                        val value=runCatching {JSONObject(event.text)}.getOrNull();shape.put("json",value!=null)
+                        value?.optJSONArray("words")?.let {words->var invalid=0;var oversized=0
+                            for(i in 0 until words.length()){val row=words.optJSONObject(i);val text=row?.optString("word").orEmpty();if(!VocabularyReviewStore.validWord(text,row?.optString("language").orEmpty()))invalid++;if(text.codePointCount(0,text.length)>40)oversized++}
+                            shape.put("rows",words.length()).put("invalid",invalid).put("oversized",oversized)
+                        };shapes.add(shape)
+                    };emit(event)
+                }
+            }
+            override fun cancel()=transport.cancel()
+            override fun close()=transport.close()
+        }},System::currentTimeMillis)
         val completed = CountDownLatch(1)
         val result = AtomicReference<VocabularyReviewStore.Checkpoint>()
         val failure = AtomicReference<String>()
@@ -67,7 +86,7 @@ class VocabularyProviderTest {
                 }
             }
             assertTrue("Synthetic vocabulary provider timeout", completed.await(300, TimeUnit.SECONDS))
-            assertNull("Real provider did not complete the strict schema: ${failure.get()}", failure.get())
+            assertNull("Real provider did not complete the strict schema: ${failure.get()}; shape=$shapes", failure.get())
             val value = result.get() ?: error("Missing completed checkpoint")
             assertTrue(value.scenes.isNotEmpty()); assertEquals(value.scenes.size, value.completedSceneIds.size)
             assertTrue("Provider returned no terms to validate", value.candidates.size+value.duplicateCount>0)

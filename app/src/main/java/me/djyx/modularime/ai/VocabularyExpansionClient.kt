@@ -67,7 +67,9 @@ class VocabularyExpansionClient internal constructor(
         override fun cancel() = client.cancel()
         override fun close() = client.close()
     }
-    private class Job(val id: String, val input: () -> String, val complete: (String) -> Unit) { var retries = 0 }
+    private class Job(val id: String, val input: () -> String, val complete: (String) -> Unit) {
+        var retries = 0;var formatRetries = 0;var correction = ""
+    }
     private class Session(
         val generation: Long, val config: CompletionClient.Config, val request: Request,
         var checkpoint: Checkpoint, val emit: (Event) -> Unit, val excluded: MutableSet<String>, val thinking: String
@@ -156,14 +158,15 @@ class VocabularyExpansionClient internal constructor(
         if(!current(s))return
         for(scene in s.checkpoint.scenes.filter {it.id !in s.checkpoint.completedSceneIds}) {
             s.jobs.putIfAbsent(scene.id,Job(scene.id,{expansionInput(scene,s.request)}) {text->
-                val parsed=parseCandidates(text,scene.id,s.request.wordsPerScene)
+                val batch=parseCandidateBatch(text,scene.id,s.request.wordsPerScene);val parsed=batch.words
                 val offered=parsed.filter {VocabularyTerms.key(it.word) !in s.excluded}
                 val checked=s.request.keepNovel?.invoke(offered)?:offered
                 require(checked.all {it in offered})
                 if(!current(s))return@Job
                 val fresh=checked.filter {s.excluded.add(VocabularyTerms.key(it.word))}
                 save(s,s.checkpoint.copy(stage="expansion",completedSceneIds=s.checkpoint.completedSceneIds+scene.id,
-                    candidates=s.checkpoint.candidates+fresh,duplicateCount=s.checkpoint.duplicateCount+parsed.size-fresh.size,
+                    candidates=s.checkpoint.candidates+fresh,duplicateCount=s.checkpoint.duplicateCount+batch.duplicates+parsed.size-fresh.size,
+                    rejectedCount=s.checkpoint.rejectedCount+batch.rejected,
                     updatedAt=maxOf(clock(),s.checkpoint.startedAt)))
             })
         }
@@ -191,7 +194,7 @@ class VocabularyExpansionClient internal constructor(
         if(s.running.isNotEmpty())progress(s,if("analysis" in s.running)"analysis"else"expansion",if("analysis" in s.running)"正在以新增词分析本期专业场景"else"正在按场景拓展相关词语")
     }
     private fun dispatch(s:Session,job:Job){
-        val input=job.input();require(input.codePointCount(0,input.length)<=AiContracts.MAX_REQUEST_INPUT_CHARS)
+        val input=job.input()+job.correction;require(input.codePointCount(0,input.length)<=AiContracts.MAX_REQUEST_INPUT_CHARS)
         val t=factory();val nonce=++s.nonce;s.running[job.id]=nonce
         val work=CompletionClient.Work("",input,CompletionClient.Task.WRITE,maxTokens=AiContracts.DEFAULT_WRITE_TOKENS,maxChars=32000,thinking=s.thinking)
         synchronized(transportLock){
@@ -206,11 +209,22 @@ class VocabularyExpansionClient internal constructor(
                             is CompletionClient.Event.Error->{release(t);s.running.remove(job.id);retry(s,job,event)}
                             is CompletionClient.Event.Text->if(event.done){
                                 release(t);s.running.remove(job.id);s.jobs.remove(job.id)
-                                if(++s.successful>=2&&s.limit<s.request.parallelism){s.limit++;s.successful=0}
-                                job.complete(event.text);pump(s)
+                                job.complete(event.text)
+                                if(current(s)&&++s.successful>=2&&s.limit<s.request.parallelism){s.limit++;s.successful=0}
+                                pump(s)
                             }else if(event.thinking)progress(s,if(job.id=="analysis")"analysis"else"expansion",if(job.id=="analysis")"正在分析本期新增词场景"else"正在思考相关术语",true)
                         }
-                    }catch(_:Exception){release(t);fail(s,"模型结果格式或阶段保存未通过校验；已保留完成阶段，可继续重试。")}
+                    }catch(failure:Exception){
+                        release(t)
+                        val schemaFailure=failure.stackTrace.any {it.className==Companion::class.java.name&&it.methodName.substringBefore('$') in setOf("json","checkedText","exactKeys","parseScenes","parseCandidates","parseCandidateBatch")}
+                        if(schemaFailure&&current(s)&&job.formatRetries<2){
+                            job.formatRetries++;s.retries=(s.retries+1).coerceAtMost(10000);s.running.remove(job.id);s.jobs[job.id]=job
+                            job.correction="\n请重新生成本任务的完整JSON。上次返回未通过结构或词条校验。严格遵守字段、证据来源、语言、字符、长度与数量上限；不要代码围栏或说明，也不要重复无效格式。"
+                            save(s,s.checkpoint.copy(updatedAt=maxOf(clock(),s.checkpoint.startedAt)))
+                            pump(s)
+                            progress(s,if(job.id=="analysis")"analysis"else"expansion","模型格式校验未通过，正在自动重新生成（${job.formatRetries}/2）")
+                        }else fail(s,if(schemaFailure)"模型连续返回不合规的${if(job.id=="analysis")"场景"else"词条"}格式；已保留完成阶段，可继续重试。"else"本地去重或阶段保存未完成；已保留进度，请检查词库和存储后继续。")
+                    }
                 }}
             }
         }
@@ -276,13 +290,13 @@ class VocabularyExpansionClient internal constructor(
                 "优先场景高相关的常用词、专业词、规范专名与自然短语，可包含中文和英文；覆盖多个相关子话题，避免只做词缀或同义排列。" +
                 "不得编造术语、品牌、人名或用同音字拼凑；不要完整句子、宣传句、解释、拼音、编码、词频或思考过程。证据不足时宁可少给。" +
                 "去除seedWords、alreadyExpanded与本次重复项。词语最多40个字符，英文最多6个单词；language仅zh或en，中文包含汉字，英文以英文字母起始。" +
+                "字符只用汉字或字母数字、空格、间隔点·、英文句点、英文单引号、加号、井号和连字符；不要斜杠、冒号、括号、下划线或句末标点。遇CI/CD等写法改用规范中文术语，不用拼音代替。" +
                 "只输出无额外字段的完整JSON对象：{\"words\":[{\"word\":\"真实相关词语\",\"language\":\"zh\"}]}，最多${request.wordsPerScene}项，确实没有新词可输出空数组。" +
                 "禁止代码围栏、编号、开场白或结尾说明。资料：" + data
         }
         private fun exactKeys(value: JSONObject, expected: Set<String>) { require(value.keys().asSequence().toSet() == expected) { "结果包含未允许的字段" } }
         private fun json(text: String, root: String): JSONObject {
             require(text.length <= 64_000 && text.trim() == text && text.startsWith('{') && text.endsWith('}'))
-            require(!TextSafety.looksSecret(text))
             val tokenizer = JSONTokener(text)
             val value = tokenizer.nextValue()
             require(value is JSONObject && tokenizer.nextClean() == '\u0000') { "JSON 后仍有额外内容" }
@@ -310,15 +324,22 @@ class VocabularyExpansionClient internal constructor(
             require(scenes.distinctBy { it.id }.size == scenes.size)
             return scenes
         }
-        internal fun parseCandidates(text: String, sceneId: String, max: Int): List<Candidate> {
+        internal data class CandidateBatch(val words:List<Candidate>,val rejected:Int,val duplicates:Int)
+        internal fun parseCandidates(text: String, sceneId: String, max: Int): List<Candidate> = parseCandidateBatch(text,sceneId,max).words
+        internal fun parseCandidateBatch(text: String, sceneId: String, max: Int): CandidateBatch {
             val array = json(text, "words").getJSONArray("words"); require(array.length() <= max)
-            val words = (0 until array.length()).map { index ->
+            val words = (0 until array.length()).mapNotNull { index ->
                 val item = array.getJSONObject(index); exactKeys(item, setOf("word", "language"))
-                val word = checkedText(item.get("word"), 40); val language = item.get("language")
-                require(language is String && VocabularyReviewStore.validWord(word, language))
+                val word = item.get("word"); val language = item.get("language")
+                require(word is String && language is String)
+                // A well-shaped list can contain one unsupported term. Retain only words
+                // passing the complete local/secret/Unicode gate; never import that row.
+                if(!VocabularyReviewStore.validWord(word,language))return@mapNotNull null
                 Candidate(word, language, sceneId)
             }
-            return words.distinctBy { VocabularyReviewStore.wordKey(it.word, it.language) }
+            require(array.length()==0||words.isNotEmpty()) { "没有通过校验的词条" }
+            val distinct=words.distinctBy { VocabularyReviewStore.wordKey(it.word, it.language) }
+            return CandidateBatch(distinct,array.length()-words.size,words.size-distinct.size)
         }
     }
 }

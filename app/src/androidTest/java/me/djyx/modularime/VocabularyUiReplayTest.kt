@@ -147,7 +147,7 @@ class VocabularyUiReplayTest {
         bridge(active,JSONObject().put("action","refreshVocabularyReview"))
         waitFor("saved report projection"){boolean(active,"window.__vocabularyReplayNative.vocabularyReview?.checkpoint?.runId===${JSONObject.quote(reportId)}&&window.__vocabularyReplayNative.vocabularyReview?.checkpoint?.stage==='complete'")}
         click(active,".review-job-actions .button.secondary");dom(active,".vocabulary-report")
-        waitFor("standalone real report"){boolean(active,"location.hash==='#/settings/vocabulary-report'&&document.querySelectorAll('.report-scene-card').length===6&&document.querySelectorAll('.report-word').length===80")}
+        waitFor("standalone real report"){boolean(active,"location.hash.startsWith('#/settings/vocabulary-report')&&document.querySelectorAll('.report-scene-card').length===6&&document.querySelectorAll('.report-word').length===80")}
         run(active,"document.querySelector('.report-scenes').scrollIntoView({block:'start'})")
         screenshot(active,"12-report-six-scenes-landscape");horizontalFit(active,"report-landscape")
         click(active,".report-pagination button:last-child")

@@ -27,19 +27,20 @@ function query(offset=0){send('queryVocabularyReport',{runId:workspace.vocabular
 function chooseScene(value:string){scene.value=value;query();if(wordPane.value)wordPane.value.scrollTop=0}
 function showScene(id:string){if(!press.clickAllowed())return;chooseScene(id);document.querySelector('.report-detail')?.scrollIntoView({block:'start',behavior:workspace.reducedMotion?'instant':'smooth'})}
 function deleteWord(word:string){target.value={kind:'word',id:word,title:word}}
-function resume(){workspace.vocabularyReportId='';send('resumeVocabularyExpansion')}
-function startNext(){workspace.vocabularyReportId='';send('startVocabularyExpansion',{periodId:review.value?.current.id})}
+function resume(){workspace.vocabularyReportId='';navigate('settings','vocabulary-report');send('resumeVocabularyExpansion')}
+function startNext(){workspace.vocabularyReportId='';navigate('settings','vocabulary-report');send('startVocabularyExpansion',{periodId:review.value?.current.id})}
 function preview(id:string){return report.value?.scenePreviews?.[id]??[]}
 onMounted(()=>{send('openVocabulary');query();timer=setInterval(()=>now.value=Date.now(),1000)})
 onBeforeUnmount(()=>{clearInterval(timer);send('closeVocabulary')})
 watch(()=>report.value?.runId,(id,old)=>{if(id!==old){showAllSeeds.value=false;if(wordPane.value)wordPane.value.scrollTop=0}})
+watch(()=>workspace.vocabularyReportId,()=>{scene.value='';query()})
 </script>
 <template>
  <section class="vocabulary-report" aria-labelledby="report-heading">
   <header class="report-cover"><p class="report-kicker">{{ range }} · 词汇报告</p><h2 id="report-heading">让新的词，找到它的场景。</h2><p>以本期新增词为主，相关高频词作辅助，跳过日常口语。</p><div class="report-numbers"><div><strong>{{ primary.length }}</strong><span>本次新增词证据</span></div><div><strong>{{ scenes.length }}</strong><span>使用场景</span></div><div><strong>{{ total }}</strong><span>去重后拓展词</span></div><div><strong>{{ report?.duplicateCount??0 }}</strong><span>已过滤重复词</span></div></div></header>
   <div v-if="active" class="report-live" aria-live="polite">
    <div class="report-live-heading"><span :class="['report-dot',{moving:running}]" aria-hidden="true"></span><strong>{{ reviewStageLabel(status) }}</strong><span v-if="scenes.length">{{ done }} / {{ scenes.length }} 场景</span></div>
-   <p>{{ review?.message||'每个场景完成后会更新到这份报告。' }}</p>
+   <p>{{ review?.message||'每个场景完成后会更新到这份报告。' }}</p><p v-if="report?.rejectedCount" class="report-footnote">已忽略 {{ report.rejectedCount }} 条不符合导入要求的词，合格结果仍会保留。</p>
    <progress v-if="running&&scenes.length" :max="scenes.length" :value="done" aria-label="场景完成进度"/>
    <div v-if="running" class="report-network"><span>并发 {{ review?.activeRequests??0 }} / 上限 {{ review?.parallelism??10 }}</span><span v-if="review?.retryAttempt">已自动重试 {{ review.retryAttempt }} 次</span><span v-if="status==='waiting'">{{ waitSeconds?`${waitSeconds} 秒后自动继续`:'正在恢复请求…' }}</span></div>
    <div class="report-actions"><template v-if="running"><button class="button secondary" @click="send('pauseVocabularyExpansion')"><UiIcon name="pause" :size="16"/>暂停</button><button class="text-button" @click="send('cancelVocabularyExpansion')">结束本次</button></template><button v-else-if="resumableReview(review)" class="button primary" :disabled="!native" @click="resume">继续已保存的整理</button><button v-else-if="pendingNewCount(review?.current)>0" class="button primary" :disabled="!native" @click="startNext">整理本期新增量</button><span v-if="!running&&status==='complete'" class="report-saved"><UiIcon name="check" :size="16"/>已加入 {{ accepted }} 词 · 报告已保存在本机</span></div>

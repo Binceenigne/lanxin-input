@@ -89,12 +89,25 @@ class VocabularyExpansionClientTest {
     @Test fun malformedSceneDoesNotStartExpansionOrInventReplacementOutput() {
         val f = Fixture()
         try {
-            f.start(); f.call().reply("{\"scenes\":[{\"title\":\"技术讨论\",\"description\":\"词汇\",\"seeds\":[\"模型自造的输入证据\"]}]}")
+            f.start()
+            repeat(3){f.call().reply("{\"scenes\":[{\"title\":\"技术讨论\",\"description\":\"词汇\",\"seeds\":[\"模型自造的输入证据\"]}]}")}
             val failure = f.event<VocabularyExpansionClient.Event.Failed>()
             assertTrue(failure.checkpoint.scenes.isEmpty())
             assertTrue(failure.checkpoint.candidates.isEmpty())
             assertNull(f.calls.poll(80, TimeUnit.MILLISECONDS))
         } finally { f.client.close() }
+    }
+
+    @Test fun invalidCandidateFormatGetsBoundedCorrectionRetryWithoutRelaxingImportValidation() {
+        val f=Fixture()
+        try {
+            f.start();f.call().reply(f.scenes(1));f.call().reply(f.words("CI/CD"))
+            val correction=f.call();assertTrue(correction.work.input.contains("请重新生成本任务的完整JSON"))
+            correction.reply(f.words("持续集成流水线"))
+            val result=f.event<VocabularyExpansionClient.Event.Completed>().checkpoint
+            assertEquals(listOf("持续集成流水线"),result.candidates.map {it.word});assertEquals(1,result.retryAttempt)
+            assertFalse(result.candidates.any {it.word=="CI/CD"})
+        }finally {f.client.close()}
     }
 
     @Test fun checkpointSaveFailureStopsBeforeAnyNetworkRequest() {
@@ -129,6 +142,16 @@ class VocabularyExpansionClientTest {
         val result = VocabularyExpansionClient.parseCandidates("{\"words\":[{\"word\":\"OpenAPI\",\"language\":\"en\"},{\"word\":\"openapi\",\"language\":\"en\"}]}", "scene", 100)
         assertEquals(1, result.size)
         assertEquals("OpenAPI", result.single().word)
+    }
+
+    @Test fun mixedValidListDropsUnsafeOrUnsupportedRowsWithoutStoringTheirContents() {
+        val blocked="sk-"+"x".repeat(16)
+        val entries=listOf("联调观测" to "zh","CI/CD" to "en","验证码" to "zh","" to "en",blocked to "en","联调观测" to "zh")
+        val raw=JSONObject().put("words",JSONArray(entries.map {(word,language)->JSONObject().put("word",word).put("language",language)})).toString()
+        val batch=VocabularyExpansionClient.parseCandidateBatch(raw,"scene",100)
+        assertEquals(listOf("联调观测"),batch.words.map {it.word});assertEquals(4,batch.rejected);assertEquals(1,batch.duplicates)
+        assertFalse(batch.words.toString().contains(blocked))
+        assertThrows(IllegalArgumentException::class.java){VocabularyExpansionClient.parseCandidates("""{"words":[{"word":"安全词","language":"zh","apiKey":"untrusted"}]}""","scene",100)}
     }
 
     @Test fun highestDepthKeepsUnknownFixedAndModelSpecificCapabilityBoundaries() {
