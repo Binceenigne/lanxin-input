@@ -40,7 +40,7 @@ class ThemeGenerationClientTest {
                 assertEquals("/v1/chat/completions",request.path)
                 val body=JSONObject(request.body.readUtf8())
                 assertEquals(model.trim(),body.getString("model"))
-                assertFalse(body.getBoolean("stream"))
+                assertFalse(body.getBoolean("stream"));assertFalse(body.has("max_tokens"));assertFalse(body.has("max_completion_tokens"))
                 assertTrue(body.getJSONArray("messages").getJSONObject(0).getString("content").contains("2到4字"))
             }
         }finally {client.close();server.shutdown()}
@@ -52,7 +52,7 @@ class ThemeGenerationClientTest {
             val cases=listOf(
                 Triple("https://dashscope.aliyuncs.com/compatible-mode/v1","qwen3.7-flash","enable_thinking"),
                 Triple("https://api.deepseek.com/v1","deepseek-flash","thinking"),
-                Triple("https://api.openai.com/v1","gpt-5.1","reasoning_effort"))
+                Triple("https://api.openai.com/v1","gpt-6.1-sol","reasoning_effort"))
             for((base,model,field) in cases){
                 val response=JSONObject(envelope()).apply{getJSONArray("choices").getJSONObject(0).getJSONObject("message").put("reasoning_content","private model reasoning")}
                 server.enqueue(MockResponse().setHeader("Content-Type","application/json").setBody(response.toString()))
@@ -60,9 +60,9 @@ class ThemeGenerationClientTest {
                 client.generate(base,"local-test-fixture","合成测试意象",model=model){result.set(it);done.countDown()}
                 assertTrue(done.await(5,TimeUnit.SECONDS));assertEquals(palette().toString(),result.get().getOrThrow().toString())
                 val body=JSONObject(server.takeRequest(2,TimeUnit.SECONDS)!!.body.readUtf8())
-                assertTrue(body.has(field));assertEquals(8192,body.getInt(if(field=="thinking")"max_tokens" else "max_completion_tokens"))
+                assertTrue(body.has(field));assertEquals(65536,body.getInt(if(field=="thinking")"max_tokens" else "max_completion_tokens"))
                 when(field){
-                    "enable_thinking"->{assertTrue(body.getBoolean(field));assertFalse(body.has("thinking"));assertFalse(body.has("reasoning_effort"));assertTrue(body.getInt("thinking_budget")<8192)}
+                    "enable_thinking"->{assertTrue(body.getBoolean(field));assertFalse(body.has("thinking"));assertFalse(body.has("reasoning_effort"));assertEquals(8192,body.getInt("thinking_budget"))}
                     "thinking"->{assertEquals("enabled",body.getJSONObject(field).getString("type"));assertEquals("high",body.getString("reasoning_effort"));assertFalse(body.has("enable_thinking"))}
                     else->{assertEquals("high",body.getString(field));assertFalse(body.has("thinking"));assertFalse(body.has("enable_thinking"))}
                 }

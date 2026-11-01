@@ -1,6 +1,16 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {defaultReplies,defaultScenes,replyProfiles,polishScenes,moveScene,languageOptions,normalizeThinking,reasoningOptions} from '../src/assistant.ts'
+import {defaultReplies,defaultScenes,replyProfiles,polishScenes,moveScene,languageOptions,normalizeThinking,reasoningOptions,sceneDraftError} from '../src/assistant.ts'
+
+test('scene creation validates its name before prompting and accepts only a complete bounded draft',()=>{
+ assert.equal(sceneDraftError('高情商','','name'),'')
+ assert.notEqual(sceneDraftError('六个字的名称','','name'),'')
+ assert.notEqual(sceneDraftError('高情商','','instruction'),'')
+ assert.equal(sceneDraftError(' 高情商 ',' 保留原意\n礼貌表达 '),'')
+ assert.notEqual(sceneDraftError('高情商','a'.repeat(1001)),'')
+ assert.notEqual(sceneDraftError('新\n名字','保留原意'),'')
+ assert.equal(sceneDraftError('😀😀😀😀😀','保留原意'),'')
+})
 test('each reply owns its instruction and thinking rather than inheriting another row',()=>{
  const profiles=replyProfiles(JSON.stringify([{instruction:'高情商',thinking:'disabled'},{instruction:'周全',thinking:'high'}]))
  assert.equal(profiles[0].thinking,'disabled');assert.equal(profiles[1].thinking,'high');assert.equal(profiles[2].instruction,defaultReplies[2].instruction)

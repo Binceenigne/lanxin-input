@@ -5,9 +5,14 @@ import java.util.Locale
 /** Android-free contracts shared by AI entry points and their tests. No text is persisted here. */
 object AiContracts {
     enum class Scenario { REPLY, WRITE }
-    const val MAX_RESULT_CHARS = 2000
-    const val MAX_VOICE_WRITE_CHARS = 6000
-    const val MAX_VOICE_WRITE_TOKENS = 8192
+    const val MAX_RESULT_CHARS = 16000
+    const val MAX_WRITE_CHARS = 64000
+    const val DEFAULT_WRITE_TOKENS = 32768
+    const val MAX_REQUEST_TOKENS = 65536
+    const val MAX_REQUEST_INPUT_CHARS = 64000
+    // Existing callers remain source compatible; all writing entry points share one boundary.
+    const val MAX_VOICE_WRITE_CHARS = MAX_WRITE_CHARS
+    const val MAX_VOICE_WRITE_TOKENS = DEFAULT_WRITE_TOKENS
     const val MAX_IMAGE_BYTES = 4 * 1024 * 1024
     const val MAX_DOMAIN_KEYWORD_CHARS = 1000
     const val MAX_RAW_SPELLING_CHARS = 4000

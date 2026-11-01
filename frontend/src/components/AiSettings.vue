@@ -9,6 +9,7 @@ import { native, prefs, send, setPref, state } from '../state'
 import { aiBindingConfigured, aiCompletionModeLabel, aiFeatureOptions, aiServiceConfigured, allowedApps, defaultWakeRules, serializeWakeRules, wakeActionOptions, wakeRules, type WakeRule } from '../ai'
 import { changeSettingsTextDraft,createSettingsTextDraft,focusSettingsTextDraft,syncSettingsTextDraft } from '../settings-draft'
 import CompletionModePicker from './CompletionModePicker.vue'
+import ConnectionTestStatus from './ConnectionTestStatus.vue'
 
 const props = defineProps<{ feature?: string; navigationId?: number; pageScoped?: boolean }>()
 const emit=defineEmits<{feature:[feature:string]}>()
@@ -34,10 +35,10 @@ onMounted(() => { if(!props.pageScoped)void focusFeature(); if (native.value) se
 watch(() => [props.feature, props.navigationId], () => { if(!props.pageScoped)void focusFeature() })
 watch(() => prefs.aiKeywordReview, value => { if (value && native.value) send('aiSettingsOpened') })
 const apiKey = ref(''), showKey = ref(false)
-const serviceKeys=['apiBase','model','fimBaseUrl'] as const
+const serviceKeys=['apiBase','model'] as const
 type ServiceKey=typeof serviceKeys[number]
-const serviceDrafts=reactive({apiBase:createSettingsTextDraft(prefs.apiBase),model:createSettingsTextDraft(prefs.model),fimBaseUrl:createSettingsTextDraft(prefs.fimBaseUrl)})
-const baseDraft=computed(()=>serviceDrafts.apiBase.value),modelDraft=computed(()=>serviceDrafts.model.value),fimDraft=computed(()=>serviceDrafts.fimBaseUrl.value)
+const serviceDrafts=reactive({apiBase:createSettingsTextDraft(prefs.apiBase),model:createSettingsTextDraft(prefs.model)})
+const baseDraft=computed(()=>serviceDrafts.apiBase.value),modelDraft=computed(()=>serviceDrafts.model.value)
 const completionModeLabel=computed(()=>aiCompletionModeLabel(prefs.aiCompletionMode))
 const needsBindingSave=ref(false),bindingRequested=ref(false),bindingStarted=ref(-1)
 watch(()=>serviceKeys.map(key=>prefs[key]),values=>{serviceKeys.forEach((key,index)=>syncSettingsTextDraft(serviceDrafts[key],values[index]))},{immediate:true,flush:'sync'})
@@ -47,7 +48,7 @@ const canTest = computed(() => native.value && prefs.aiConsent && !prefs.private
   allowed.value.includes('me.djyx.modularime') && !excluded.value.includes('me.djyx.modularime'))
 const canReviewKeywords = computed(() => canTest.value && !!prefs.learning && !state.value?.keywordReview?.busy)
 const canBind=computed(()=>native.value&&!state.value?.apiTest?.busy&&!prefs.private&&!excluded.value.includes('me.djyx.modularime')&&
- aiBindingConfigured(baseDraft.value,modelDraft.value,!!apiKey.value.trim()||!!state.value?.apiKeyConfigured,fimDraft.value))
+ aiBindingConfigured(baseDraft.value,modelDraft.value,!!apiKey.value.trim()||!!state.value?.apiKeyConfigured))
 function changedBinding(){needsBindingSave.value=true;if(state.value?.apiTest?.busy)send('cancelAi')}
 function serviceDraftChanged(key:ServiceKey,value:unknown){changeSettingsTextDraft(serviceDrafts[key],value);if(serviceDrafts[key].dirty)changedBinding()}
 function serviceEditingChanged(key:ServiceKey,focused:boolean){focusSettingsTextDraft(serviceDrafts[key],focused)}
@@ -60,7 +61,7 @@ watch(()=>state.value?.apiTest,test=>{
 function saveKey() {
  if(!canBind.value)return
  bindingStarted.value=state.value?.apiTest?.revision??-1;bindingRequested.value=true
- if(send('saveAndTestApi',{key:apiKey.value,base:baseDraft.value,model:modelDraft.value,fimBaseUrl:fimDraft.value})){
+ if(send('saveAndTestApi',{key:apiKey.value,base:baseDraft.value,model:modelDraft.value})){
   apiKey.value='';showKey.value=false
  }
 }
@@ -106,7 +107,7 @@ function chooseReasoningFormat(format:string){
   </section>
   <section id="ai-feature-wake" class="ai-feature-section" tabindex="-1" :class="{ targeted: feature === 'wake' }" aria-labelledby="ai-wake-title">
     <div class="section-heading"><h2 id="ai-wake-title">关键词唤醒</h2><div class="ai-section-meta"><span>统一动作规则</span><FeatureHelp kind="text_keyword"/></div></div>
-    <div class="surface"><div class="setting-row"><div class="row-copy"><span class="setting-label">语音“小蓝 / 小兰”</span><span class="setting-detail">主动录音开头说出名字，松手后按指令写作；不在后台监听。</span></div><FeatureHelp kind="voice_wake"/></div><Control name="aiWake" label="允许关键词唤醒" detail="拼音或手写在候选首位提供带星标的 AI 入口，点按后才激活。主动语音以“小蓝/小兰”开头时固定进入写作，结束后返回键盘并直接流式输入正文，不进入 AI 面板；指令不写入聊天框。仍需当前应用的 AI 授权。"/>
+    <div class="surface"><div class="setting-row"><div class="row-copy"><span class="setting-label">语音“小蓝 / 小兰”</span><span class="setting-detail">主动录音开头说出名字，松手后按指令写作；不在后台监听。</span></div><FeatureHelp kind="voice_wake"/></div><Control name="aiWake" label="允许关键词唤醒" detail="拼音或手写在候选首位提供带星标的 AI 入口，点按后才激活。主动语音以“小蓝/小兰”开头时固定进入写作，识别后在语音页显示思考与实时写入，完成回语音待机，不进入 AI 面板；指令不写入聊天框。仍需当前应用的 AI 授权。"/>
       <div class="setting-field"><p class="setting-detail">下方动作规则用于拼音/手写入口，仍需点按候选。语音“小蓝/小兰”固定写作，使用高思考与更高输出预算，停止保留已输入文字；对应名字规则可关闭，不在后台监听。</p>
         <div v-for="(rule, index) of wakeDraft" :key="index" class="wake-rule">
           <label class="sr-only" :for="`wake-word-${index}`">唤醒词 {{ index + 1 }}</label><input :id="`wake-word-${index}`" v-model="rule.word" :disabled="!native" maxlength="24" placeholder="唤醒词" autocomplete="off">
@@ -147,10 +148,9 @@ function chooseReasoningFormat(format:string){
   <div class="surface">
     <Control name="apiBase" label="HTTPS Base URL" kind="text" :max-length="2048" placeholder="https://你的服务地址/v1" detail="主服务地址用于 Chat Completions，FIM 默认共用此地址。不含账号、查询参数或片段。" @draft-change="serviceDraftChanged('apiBase',$event)" @editing-change="serviceEditingChanged('apiBase',$event)"/>
     <Control name="model" label="模型 ID" kind="text" :max-length="160" placeholder="按服务商提供的模型 ID 填写" detail="补全接口默认 Chat，可在下方独立选择 FIM 或百炼前缀续写。每次只检测你点选的接口；写作、图像等功能仍用普通 Chat。" @draft-change="serviceDraftChanged('model',$event)" @editing-change="serviceEditingChanged('model',$event)"/>
-    <Control name="fimBaseUrl" label="FIM 服务地址（高级，可选）" kind="text" :max-length="2048" placeholder="留空自动检测常用地址" detail="选择 FIM 时会自动检测；服务商另有独立地址时可在此指定。只接受 HTTPS，服务地址不进入备份。" @draft-change="serviceDraftChanged('fimBaseUrl',$event)" @editing-change="serviceEditingChanged('fimBaseUrl',$event)"/>
-    <div class="setting-field"><div class="field-heading"><label for="api-key">API Key</label><span class="key-status">{{ state?.apiKeyConfigured ? '已加密保存' : '尚未配置' }}</span></div><div class="key-input"><input id="api-key" v-model="apiKey" :type="showKey ? 'text' : 'password'" :disabled="!native||state?.apiTest?.busy" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8192" placeholder="输入新密钥，留空复用已保存密钥"><button class="text-button" :disabled="!native" @click="showKey = !showKey">{{ showKey ? '隐藏' : '显示' }}</button></div><p class="setting-detail">通过 Android Keystore 加密保存；密钥不回传页面、不进入备份。绑定仅检测默认 Chat，不会自动改选其他接口；失败保留原接口。总授权保持独立。</p><div class="button-row"><button class="button secondary" :disabled="!canBind" @click="saveKey"><LockKeyhole/>{{ state?.apiTest?.busy?'正在检测连接…':'保存并测试连接' }}</button><button v-if="state?.apiKeyConfigured" class="text-button" :disabled="!native||state?.apiTest?.busy" @click="send('saveKey',{value:''})">清除密钥</button></div></div>
+    <div class="setting-field"><div class="field-heading"><label for="api-key">API Key</label><span class="key-status">{{ state?.apiKeyConfigured ? '已加密保存' : '尚未配置' }}</span></div><div class="key-input"><input id="api-key" v-model="apiKey" :type="showKey ? 'text' : 'password'" :disabled="!native||state?.apiTest?.busy" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8192" placeholder="输入新密钥，留空复用已保存密钥"><button class="text-button" :disabled="!native" @click="showKey = !showKey">{{ showKey ? '隐藏' : '显示' }}</button></div><p class="setting-detail">通过 Android Keystore 加密保存；密钥不回传页面、不进入备份。绑定仅检测默认 Chat，不会自动改选其他接口；失败保留原接口。总授权保持独立。</p><div class="button-row"><button class="button secondary" :disabled="!canBind" @click="saveKey"><LockKeyhole/>{{ state?.apiTest?.busy?'正在检测连接…':'保存并测试连接' }}</button><button v-if="state?.apiKeyConfigured" class="text-button" :disabled="!native||state?.apiTest?.busy" @click="send('saveKey',{value:''})">清除密钥</button></div><ConnectionTestStatus :test="state?.apiChecks?.binding" label="模型服务"/></div>
   </div>
   <CompletionModePicker :blocked="needsBindingSave||!!apiKey.trim()||serviceKeys.some(key=>serviceDrafts[key].dirty)"/>
-  <section class="surface" aria-label="思考参数格式"><div class="setting-field"><div class="field-heading"><label>思考参数格式（高级）</label><span class="setting-detail">逐档测试后保存</span></div><InlineSelect :model-value="String(prefs.aiReasoningFormat||'auto')" :options="reasoningFormats" label="思考参数格式" sheet :disabled="!native||!!state?.apiTest?.busy||needsBindingSave||!!apiKey.trim()||serviceKeys.some(key=>serviceDrafts[key].dirty)||!aiServiceConfigured(prefs.apiBase,prefs.model,!!state?.apiKeyConfigured)" @update:model-value="chooseReasoningFormat"/><p class="setting-detail">{{ state?.reasoning?.title??'未识别模型能力' }} · {{ state?.reasoning?.detail??'跟随模型默认参数。' }}</p><p class="setting-detail">默认按官方地址与模型识别。自定义网关须按其文档选择格式；测试使用固定文字逐档请求，成功后保存，失败保留原格式。测试只确认服务接受参数，不能证明推理质量。原生 Messages、Responses 接口尚未接入。</p></div></section>
+  <section class="surface" aria-label="思考参数格式"><div class="setting-field"><div class="field-heading"><label>思考参数格式（高级）</label><span class="setting-detail">逐档测试后保存</span></div><InlineSelect :model-value="String(prefs.aiReasoningFormat||'auto')" :options="reasoningFormats" label="思考参数格式" sheet :disabled="!native||!!state?.apiTest?.busy||needsBindingSave||!!apiKey.trim()||serviceKeys.some(key=>serviceDrafts[key].dirty)||!aiServiceConfigured(prefs.apiBase,prefs.model,!!state?.apiKeyConfigured)" @update:model-value="chooseReasoningFormat"/><p class="setting-detail">{{ state?.reasoning?.title??'未识别模型能力' }} · {{ state?.reasoning?.detail??'跟随模型默认参数。' }}</p><p class="setting-detail">默认按官方地址与模型识别。自定义网关须按其文档选择格式；测试使用固定文字逐档请求，成功后保存，失败保留原格式。测试只确认服务接受参数，不能证明推理质量。原生 Messages、Responses 接口尚未接入。</p><ConnectionTestStatus :test="state?.apiChecks?.reasoning" label="思考参数"/></div></section>
 </div></div>
 </template>

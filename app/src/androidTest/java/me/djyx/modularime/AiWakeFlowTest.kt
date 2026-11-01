@@ -99,6 +99,8 @@ class AiWakeFlowTest {
         val request=AtomicReference<JSONObject>();val requests=AtomicInteger();val deliveries=AtomicInteger();val release=CountDownLatch(1);val pipe=Pipe(16384)
         @Volatile var immediateCompletion:String?=null
         @Volatile var thinkingFirst=false
+        @Volatile var firstChunk="周三下午"
+        @Volatile var lastChunk="一起吃炸鸡吧！"
         val firstTokenRelease=CountDownLatch(1)
         val recordedRequests=java.util.concurrent.CopyOnWriteArrayList<JSONObject>()
         private val http=OkHttpClient.Builder().addInterceptor {chain->
@@ -113,9 +115,9 @@ class AiWakeFlowTest {
                 runCatching {pipe.sink.buffer().use {sink->
                     if(thinkingFirst){sink.writeUtf8("data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"fixed hidden thinking\"}}]}\n\n");sink.flush();check(firstTokenRelease.await(20,TimeUnit.SECONDS))}
                     fun emit(text:String){sink.writeUtf8("data: "+JSONObject().put("choices",org.json.JSONArray().put(JSONObject().put("delta",JSONObject().put("content",text)))).toString()+"\n\n");sink.flush()}
-                    emit("周三下午")
+                    emit(firstChunk)
                     check(release.await(20,TimeUnit.SECONDS))
-                    emit("一起吃炸鸡吧！")
+                    emit(lastChunk)
                     sink.writeUtf8("data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n");sink.flush()
                 }}
             }.apply {isDaemon=true;start()}
@@ -123,7 +125,7 @@ class AiWakeFlowTest {
                 .body(object:ResponseBody(){val source=pipe.source.buffer();override fun contentType()="text/event-stream".toMediaType();override fun contentLength()=-1L;override fun source()=source}).build()
         }.build()
         val client=CompletionClient(http,{task->Handler(Looper.getMainLooper()).post {task();deliveries.incrementAndGet()}},{SystemClock.uptimeMillis()})
-        val voice=VoicePanel(root,{"auto"},{},{},{})
+        val voice=VoicePanel(root,{"auto"},{},{},{},stopAssistant={invoke(service,"stopVoiceAssistant")})
         var pending:WakeTriggers.Rule?=null
         fun enableReplyClients(){put(service,"workClients",listOf(client,CompletionClient(http,{task->Handler(Looper.getMainLooper()).post(task)},{SystemClock.uptimeMillis()}),CompletionClient(http,{task->Handler(Looper.getMainLooper()).post(task)},{SystemClock.uptimeMillis()})))}
         fun enableInlineClient(){
@@ -152,6 +154,7 @@ class AiWakeFlowTest {
             field<OfflineSpeech>(service,"speech").dispose();field<InkProvider>(service,"ink").close()
             field<CompletionClient>(service,"completion").close();field<CompletionClient>(service,"inlineCompletion").close()
             field<EditorContextReader>(service,"aiContextReader").close();field<EditorContextReader>(service,"inlineContextReader").close()
+            field<CompletionClient>(service,"speechExpressionClient").close();field<EditorContextReader>(service,"speechExpressionReader").close()
             field<List<CompletionClient>>(service,"workClients").forEach {it.close()};field<ExecutorService>(service,"localWorker").shutdown()
             root.dispose();feedback.close();http.dispatcher.executorService.shutdown();http.connectionPool.evictAll()
             names.forEach {base.deleteSharedPreferences(it)}
@@ -506,6 +509,100 @@ class AiWakeFlowTest {
         assertNull(field<Any?>(f.service,"holdVoice"));assertNull(f.request.get())
     }}
 
+    @Test fun localFinalDictationGetsOneModelExpressionPassForMultipleSentencesAndDuplicateDoneCannotDuplicateWords()=fixture {f->
+        val raw="今天开心。谢谢你！"
+        main {
+            f.prefs.put("speechLively",true);f.prefs.put("speechExpressionEngine","llm");f.prefs.put("speechBackend","local")
+            f.firstChunk="今天开心。";f.lastChunk="😊谢谢你！🙏"
+            field<CompletionClient>(f.service,"speechExpressionClient").close();put(f.service,"speechExpressionClient",f.client)
+            f.route(WakeTriggers.Route.Transcribe("今天"),false);f.route(WakeTriggers.Route.Transcribe(raw),false)
+            assertEquals(0,f.requests.get());f.route(WakeTriggers.Route.Transcribe(raw),true);f.route(WakeTriggers.Route.Transcribe(raw),true)
+            assertEquals("原文：$raw",f.editor.text.toString())
+        }
+        waitFor("Final local dictation did not dispatch its expression request"){f.requests.get()==1}
+        main {assertEquals("原文：$raw",f.editor.text.toString());assertTrue(f.voice.working)}
+        f.release.countDown()
+        waitFor("The two finalized sentences did not receive their verified expressions"){f.editor.text.toString()=="原文：今天开心。😊谢谢你！🙏"&&!f.voice.working}
+        val messages=f.request.get().getJSONArray("messages");val payload=JSONObject(messages.getJSONObject(messages.length()-1).getString("content"))
+        assertEquals(raw,payload.getString("input"));assertTrue(messages.getJSONObject(0).getString("content").contains("逐字保留"))
+        main {assertEquals(1,f.requests.get());assertEquals("voice",f.root.panel)}
+    }
+    @Test fun duplicateFinalAfterModelExpressionsCannotReplaceTheDecoratedTextOrStartAnotherRequest()=fixture {f->
+        val raw="今天开心。谢谢你！"
+        main {
+            f.prefs.put("speechLively",true);f.prefs.put("speechExpressionEngine","llm");f.immediateCompletion="今天开心。😊谢谢你！🙏"
+            field<CompletionClient>(f.service,"speechExpressionClient").close();put(f.service,"speechExpressionClient",f.client)
+            f.route(WakeTriggers.Route.Transcribe(raw),true)
+        }
+        waitFor("Expressions were not adopted"){f.editor.text.toString()=="原文：今天开心。😊谢谢你！🙏"&&!f.voice.working}
+        main {repeat(3){f.route(WakeTriggers.Route.Transcribe(raw),true)};assertEquals("原文：今天开心。😊谢谢你！🙏",f.editor.text.toString());assertEquals(1,f.requests.get())}
+    }
+    @Test fun malformedExpressionOutputKeepsTheOriginalDictation()=fixture {f->
+        val raw="今天开心。谢谢你！"
+        main {
+            f.prefs.put("speechLively",true);f.prefs.put("speechExpressionEngine","llm");f.immediateCompletion="今天非常开心。😊谢谢你！🙏"
+            field<CompletionClient>(f.service,"speechExpressionClient").close();put(f.service,"speechExpressionClient",f.client)
+            f.route(WakeTriggers.Route.Transcribe(raw),true)
+        }
+        waitFor("Changed words were not rejected"){f.requests.get()==1&&!f.voice.working}
+        main {assertEquals("原文：$raw",f.editor.text.toString())}
+    }
+    @Test fun disablingExpressionsCancelsAnInFlightModelAndReturnsTheVoicePanelToIdleImmediately()=fixture {f->
+        val raw="今天开心。谢谢你！"
+        main {
+            f.prefs.put("speechLively",true);f.prefs.put("speechExpressionEngine","llm")
+            field<CompletionClient>(f.service,"speechExpressionClient").close();put(f.service,"speechExpressionClient",f.client)
+            f.route(WakeTriggers.Route.Transcribe(raw),true)
+        }
+        waitFor("Expression request was not dispatched"){f.requests.get()==1&&f.voice.working}
+        main {
+            f.prefs.put("speechLively",false)
+            field<android.content.SharedPreferences.OnSharedPreferenceChangeListener>(f.service,"preferenceListener").onSharedPreferenceChanged(f.prefs.raw,"speechLively")
+            assertFalse(f.voice.working);assertEquals("原文：$raw",f.editor.text.toString())
+        }
+        f.release.countDown();SystemClock.sleep(120)
+        main {assertEquals("原文：$raw",f.editor.text.toString());assertEquals("voice",f.root.panel)}
+    }
+    @Test fun nativeExpressionChoiceAndMissingNetworkNeverSilentlyUseTheGenericModel()=fixture {f->main {
+        f.prefs.put("speechLively",true);f.prefs.put("speechExpressionEngine","bailian");f.prefs.put("speechBackend","local")
+        field<CompletionClient>(f.service,"speechExpressionClient").close();put(f.service,"speechExpressionClient",f.client)
+        f.route(WakeTriggers.Route.Transcribe("今天开心。"),true)
+        assertEquals(0,f.requests.get());assertEquals("原文：今天开心。",f.editor.text.toString())
+        f.prefs.put("speechExpressionEngine","llm");f.prefs.put("aiConsent",false)
+        f.route(WakeTriggers.Route.Transcribe("谢谢你！"),true)
+        assertEquals(0,f.requests.get());assertEquals("原文：今天开心。谢谢你！",f.editor.text.toString());assertFalse(f.voice.working)
+    }}
+    @Test fun aStaleCloudBindingFallsBackToLocalWithoutLeavingTheVoiceButtonDisabled()=fixture {f->main {
+        f.prefs.put("apiBase","https://another-provider.invalid/v1")
+        f.prefs.put("speechBackend","bailian");f.prefs.put("cloudSpeechBinding","stale-fixture-binding")
+        val before=f.prefs.text("speechExpressionEngine","llm")
+        val ready=invoke(f.service,"voiceReady") as Boolean
+        assertEquals("local",f.prefs.text("speechBackend"));assertEquals("",f.prefs.text("cloudSpeechBinding"))
+        assertEquals(me.djyx.modularime.settings.ResourcePreparation.speech||me.djyx.modularime.speech.SpeechModel.ready,ready)
+        assertEquals(before,f.prefs.text("speechExpressionEngine","llm"));assertEquals(0,f.requests.get())
+    }}
+    @Test fun passwordAndAnUnapprovedAppUseOnlyLocalReadinessWithoutErasingAValidCloudBinding()=fixture {f->main {
+        val aggregate=me.djyx.modularime.settings.ResourcePreparation::class.java.getDeclaredField("speech").apply {isAccessible=true}
+        val prior=aggregate.getBoolean(null)
+        try {
+            // Availability fixture only: no microphone/model output or network is invoked.
+            aggregate.setBoolean(null,true)
+            val base="https://dashscope.aliyuncs.com/compatible-mode/v1"
+            val model=me.djyx.modularime.speech.CloudSpeechProbe.DEFAULT_MODEL
+            f.prefs.put("apiBase",base);f.prefs.put("cloudSpeechModel",model)
+            val binding=me.djyx.modularime.speech.CloudSpeechProbe.binding(me.djyx.modularime.speech.CloudSpeechProbe.Config(base,f.secret.get("apiKey"),model))
+            f.prefs.raw.edit().putString("cloudSpeechBinding",binding).putString("speechBackend","bailian").commit()
+            for(password in listOf(true,false)){
+                f.inputType=if(password)InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_CLASS_TEXT
+                f.prefs.put("aiApps",if(password)f.base.packageName else "")
+                assertFalse((invoke(f.service,"privacy") as PrivacyDecision).network)
+                assertTrue(invoke(f.service,"voiceReady") as Boolean)
+                assertEquals("bailian",f.prefs.text("speechBackend"));assertEquals(binding,f.prefs.text("cloudSpeechBinding"))
+                assertEquals(!password,invoke(f.service,"featureAvailable",arrayOf(String::class.java),"voice"))
+                assertFalse(field<Boolean>(f.service,"speechUsesCloud"));assertNull(field<Any?>(f.service,"cloudSpeech"));assertEquals(0,f.requests.get())
+            }
+        }finally {aggregate.setBoolean(null,prior)}
+    }}
     @Test fun voicePrefixBuffersThenSendsOnlyTheInstructionAndStreamsBeforeDone()=fixture {f->
         val router=router()
         main {
@@ -517,11 +614,12 @@ class AiWakeFlowTest {
             f.route(router.update("小蓝，我要约朋友周三下午吃炸鸡，帮我写一段邀请。",true,true),true)
         }
         waitFor("First SSE chunk was not streamed to the host"){f.editor.text.toString()=="原文：周三下午"}
-        val request=f.request.get();assertEquals("gpt-5.1",request.getString("model"));assertEquals("high",request.getString("reasoning_effort"));assertEquals(16384,request.getInt("max_completion_tokens"));assertFalse(request.has("max_tokens"))
+        val request=f.request.get();assertEquals("gpt-5.1",request.getString("model"));assertEquals("high",request.getString("reasoning_effort"));assertEquals(65536,request.getInt("max_completion_tokens"));assertFalse(request.has("max_tokens"))
         val payload=JSONObject(request.getJSONArray("messages").getJSONObject(1).getString("content"))
         assertEquals("我要约朋友周三下午吃炸鸡，帮我写一段邀请。",payload.getString("input"))
         main {
-            assertTrue(f.writer.hasHostGhost);assertEquals("",f.root.panel);assertEquals(InputMode.EN26,field<InputMode>(f.service,"mode"))
+            assertTrue(f.writer.hasHostGhost);assertEquals("voice",f.root.panel);assertEquals(InputMode.EN26,field<InputMode>(f.service,"mode"));assertTrue(f.voice.working)
+            f.root.action("literal:误触");f.root.action("back_panel");assertEquals("原文：周三下午",f.editor.text.toString());assertEquals("voice",f.root.panel)
             assertNull(field<Any?>(f.service,"assistantDraft"));assertNull(field<Any?>(f.service,"aiPanel"));assertEquals(1,field<List<String>>(f.service,"workResults").size)
             val generation=field<Long>(f.service,"workGeneration")
             f.service.onUpdateSelection(3,3,7,7,3,7)
@@ -529,7 +627,7 @@ class AiWakeFlowTest {
         }
         f.release.countDown()
         waitFor("Final chunk was not finalized"){f.editor.text.toString()=="原文：周三下午一起吃炸鸡吧！"&&!field<Boolean>(f.service,"workLive")}
-        main {assertFalse(f.writer.hasGhost);assertEquals("",f.writer.composing)}
+        main {assertFalse(f.writer.hasGhost);assertEquals("",f.writer.composing);assertEquals("voice",f.root.panel);assertFalse(f.voice.working);assertTrue(views(f.root).filterIsInstance<TextView>().any {it.text.toString()=="开始录音"})}
     }
     @Test fun stopRetainsPartialWritingAndRejectsTheLateFinalChunk()=fixture {f->
         val r=router();main {f.route(r.update("小兰，写一段邀请",true,true),true)}
@@ -580,7 +678,7 @@ class AiWakeFlowTest {
         waitFor("First real draft chunk was not written before EOF"){f.editor.text.toString()=="原文：周三下午"}
         main {assertTrue(field<Boolean>(f.service,"workLive"))}
         val payload=JSONObject(f.request.get().getJSONArray("messages").getJSONObject(1).getString("content"))
-        assertEquals("帮我写一段周三吃炸鸡的邀请",payload.getString("input"));assertEquals("low",f.request.get().getString("reasoning_effort"));assertEquals(5120,f.request.get().getInt("max_completion_tokens"));f.release.countDown()
+        assertEquals("帮我写一段周三吃炸鸡的邀请",payload.getString("input"));assertEquals("low",f.request.get().getString("reasoning_effort"));assertEquals(40960,f.request.get().getInt("max_completion_tokens"));f.release.countDown()
         waitFor("Draft writing was not finalized"){f.editor.text.toString()=="原文：周三下午一起吃炸鸡吧！"&&!field<Boolean>(f.service,"workLive")}
     }
     @Test fun disabledNetworkAndPasswordGateCannotDispatchAWakeRequest()=fixture {f->
@@ -770,7 +868,7 @@ class AiWakeFlowTest {
                 f.secret.put("apiKey",key);f.prefs.put("apiBase",AppPrefs(base).text("apiBase"));f.prefs.put("model",AppPrefs(base).text("model"));f.prefs.put("aiReasoningFormat","auto")
                 put(f.service,"mode",InputMode.ZH26)
                 f.route(router().update("小蓝，帮我写一句简短邀请朋友周三下午出来吃炸鸡的话，只写一句中文邀请。",true,true),true)
-                assertEquals("",f.root.panel);assertNull(field<Any?>(f.service,"aiPanel"));assertNull(field<Any?>(f.service,"assistantDraft"))
+                assertEquals("voice",f.root.panel);assertNull(field<Any?>(f.service,"aiPanel"));assertNull(field<Any?>(f.service,"assistantDraft"))
             }
             waitFor("Provider did not finish direct writing",175000){
                 !field<Boolean>(f.service,"workLive")&&field<List<String>>(f.service,"workResults").firstOrNull()?.isNotBlank()==true
@@ -778,7 +876,7 @@ class AiWakeFlowTest {
             main {
                 val output=f.editor.text.toString().removePrefix("原文：")
                 assertTrue(output.isNotBlank());assertFalse(output.contains("小蓝"));assertFalse(output.contains("帮我写一句"))
-                assertEquals("",f.root.panel);assertFalse(f.writer.hasGhost)
+                assertEquals("voice",f.root.panel);assertFalse(f.writer.hasGhost)
                 instrumentation.sendStatus(2,android.os.Bundle().apply {putString("stream","Synthetic voice-direct provider finalized: chars=${output.codePointCount(0,output.length)}; no AI panel\n")})
             }
         }

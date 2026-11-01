@@ -2,6 +2,13 @@ export type Thinking='default'|'disabled'|'enabled'|'minimal'|'low'|'medium'|'hi
 export type ReasoningCapability={id:string;title:string;detail:string;options:[Thinking,string][];defaultThinking:Thinking;canDisable:boolean;controllable:boolean;requiresStreaming?:boolean}
 export type ReplyProfile={instruction:string;thinking:Thinking}
 export type PolishScene=ReplyProfile&{id:string;name:string}
+export function sceneDraftError(name:string,instruction:string,step:'name'|'instruction'='instruction'):string {
+ const title=name.trim(),prompt=instruction.trim()
+ if(!title||Array.from(title).length>5||/[\u0000-\u001f\u007f-\u009f]/u.test(title))return '名称请填写1–5个字'
+ if(step==='name')return ''
+ if(!prompt||Array.from(prompt).length>1000||/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/u.test(prompt))return '润色要求请填写1–1000字'
+ return ''
+}
 export const thinkingOptions=[['default','跟随模型'],['disabled','不思考'],['enabled','开启思考'],['minimal','最少思考'],['low','轻思考'],['medium','适中'],['high','深度思考'],['xhigh','更深思考'],['max','最高思考']] as const
 export function reasoningOptions(capability?:ReasoningCapability):readonly (readonly [Thinking,string])[]{return capability?.options?.length?capability.options:[['default','跟随模型（未识别能力）']]}
 export function normalizeThinking(value:unknown,capability?:ReasoningCapability):Thinking{

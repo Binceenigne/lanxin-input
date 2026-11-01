@@ -303,7 +303,7 @@ class ShortcutGestureTest {
             f.event(pad,MotionEvent.ACTION_DOWN,90f,24f,100);f.event(pad,MotionEvent.ACTION_MOVE,70f,24f,180);count=f.actions.size
         }
         SystemClock.sleep(550);ui {
-            assertTrue("Joystick did not move while displaced",f.actions.size>=count+4)
+            assertTrue("The slower default joystick did not move on both surfaces",f.actions.size>=count+2)
             f.event(key,MotionEvent.ACTION_MOVE,60f,40f,800);f.event(pad,MotionEvent.ACTION_MOVE,90f,24f,800);count=f.actions.size
         }
         SystemClock.sleep(300);ui {
@@ -326,6 +326,47 @@ class ShortcutGestureTest {
         SystemClock.sleep(480);ui {
             assertEquals(listOf("cursor_begin","cursor_end","cursor_select_begin"),f.actions)
             f.event(pad,MotionEvent.ACTION_MOVE,70f,24f,800);assertEquals("cursor_left",f.actions.last());f.event(pad,MotionEvent.ACTION_UP,70f,24f,830)
+        }
+    }
+    @Test fun joystickSpeedSettingControlsRealSpaceAndBottomRepeatWithoutReleaseSteps()=fixture {f->
+        lateinit var key:KeyView;lateinit var pad:CursorTouchpad
+        ui {
+            f.prefs.put("touchpadMode","joystick");key=f.key("space");pad=CursorTouchpad(f.root,true){f.actions.add(it)}
+            pad.measure(View.MeasureSpec.makeMeasureSpec(f.dp(180),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(f.dp(48),View.MeasureSpec.EXACTLY));pad.layout(0,0,pad.measuredWidth,pad.measuredHeight)
+        }
+        val repeats=mutableListOf<Int>()
+        for((iteration,speed) in listOf(50,100,200).withIndex()){
+            val time=iteration*2000L
+            ui {
+                f.prefs.put("touchpadJoystickSpeed",speed)
+                f.event(key,MotionEvent.ACTION_DOWN,100f,40f,time);f.event(key,MotionEvent.ACTION_MOVE,200f,40f,time+80)
+                f.event(pad,MotionEvent.ACTION_DOWN,90f,24f,time+100);f.event(pad,MotionEvent.ACTION_MOVE,0f,24f,time+180)
+                f.actions.clear()
+            }
+            SystemClock.sleep(650);ui {
+                repeats.add(f.actions.count {it=="cursor_right"||it=="cursor_left"})
+                f.event(key,MotionEvent.ACTION_CANCEL,200f,40f,time+900);f.event(pad,MotionEvent.ACTION_CANCEL,0f,24f,time+900)
+                assertFalse(f.actions.any {it.startsWith("space_tap:")||it.startsWith("hold_voice_")})
+            }
+        }
+        assertTrue("Minimum speed failed to repeat on both surfaces",repeats[0]>=2)
+        assertTrue("Default speed did not increase the minimum rate",repeats[1]>=repeats[0]+4)
+        assertTrue("Maximum speed did not increase the default rate",repeats[2]>=repeats[1]+6)
+        val stopped=IntArray(1);ui {stopped[0]=f.actions.size};SystemClock.sleep(450);ui {assertEquals("Cancelled repeats survived release",stopped[0],f.actions.size)}
+    }
+    @Test fun joystickCanUseTheLastFewVerticalDpWithoutStartingAStationaryHold()=fixture {f->
+        lateinit var key:KeyView;lateinit var pad:CursorTouchpad
+        ui {
+            f.prefs.put("touchpadMode","joystick");key=f.key("space");pad=CursorTouchpad(f.root,true){f.actions.add(it)}
+            pad.measure(View.MeasureSpec.makeMeasureSpec(f.dp(180),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(f.dp(48),View.MeasureSpec.EXACTLY));pad.layout(0,0,pad.measuredWidth,pad.measuredHeight)
+            f.event(key,MotionEvent.ACTION_DOWN,100f,97f,0);f.event(key,MotionEvent.ACTION_MOVE,100f,99f,80)
+            f.event(pad,MotionEvent.ACTION_DOWN,90f,45f,100);f.event(pad,MotionEvent.ACTION_MOVE,90f,47f,180)
+            assertEquals("A short vertical range never activated the actual views",2,f.actions.count {it=="cursor_down"})
+        }
+        SystemClock.sleep(450);ui {
+            assertFalse("A moving short-axis joystick was mistaken for stationary selection",f.actions.contains("cursor_select_begin"))
+            assertFalse("A moving space joystick was mistaken for stationary voice",f.actions.contains("hold_voice_start"))
+            f.event(key,MotionEvent.ACTION_CANCEL,100f,99f,800);f.event(pad,MotionEvent.ACTION_CANCEL,90f,47f,800)
         }
     }
     @Test fun followHasNoIndicatorAndActiveSpaceJoystickIsAboveTheKeyCaps()=fixture {f->ui {

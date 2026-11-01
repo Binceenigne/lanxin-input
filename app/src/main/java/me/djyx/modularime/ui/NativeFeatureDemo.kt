@@ -340,7 +340,7 @@ class NativeFeatureDemo(
         slowGeneration=false
     }
     private fun showVoice(){
-        panel=null;voicePanel=VoicePanel(keyboard,{demoLanguage},{demoLanguage=it},{voicePanel?.began();voicePanel?.status("演示按钮状态 · 麦克风未启用，也不产生识别结果")},{voicePanel?.ended();voicePanel?.status("演示已停止 · 没有录音或识别结果")})
+        panel=null;voicePanel=VoicePanel(keyboard,{demoLanguage},{demoLanguage=it},{voicePanel?.began();voicePanel?.status("演示按钮状态 · 麦克风未启用，也不产生识别结果")},{voicePanel?.ended();voicePanel?.status("演示已停止 · 没有录音或识别结果")},stopAssistant={voicePanel?.idle("演示已停止 · 正式写作会保留已写入正文")})
         voicePanel?.status("预设演示 · 不开启麦克风，仅说明语义分流")
     }
     private fun showInk(full:Boolean){
@@ -541,10 +541,12 @@ class NativeFeatureDemo(
             step("点开始和说完，只展示真实控件状态；麦克风始终关闭"){done->tapText("开始录音"){checked(voicePanel?.recording==true,"开始按钮未切换"){tapText("说完了"){checked(voicePanel?.recording==false&&text().isEmpty(),"停止按钮未切换",done)}}}}
             step("预设“小蓝，写一封请假信”经真实语义规则分流到写作"){done->
                 val route=WakeTriggers.VoiceSession(WakeTriggers.voiceRules(listOf(WakeTriggers.Rule("小蓝","reply")))).update("小蓝，写一封请假信",true,true)
-                if(route !is WakeTriggers.Route.Prompt||route.match.rule.action!="write")stop("语音语义规则未匹配")else {voicePanel?.assistantPrompt("预设文字：${route.match.prompt}（不是识别结果）");voicePanel?.status("预设分流：小蓝/小兰 → 写作；没有录音或网络请求");checked(text().isEmpty(),"预设要求进入聊天框",done)}
+                if(route !is WakeTriggers.Route.Prompt||route.match.rule.action!="write")stop("语音语义规则未匹配")else {voicePanel?.assistantWork("预设思考中 · 本演示没有网络请求","预设文字：${route.match.prompt}（不是识别结果）");checked(voicePanel?.working==true&&keyboard.panel=="voice"&&text().isEmpty(),"预设要求进入聊天框或等待页被关闭",done)}
             }
+            step("同页显示思考与正在写入；正式正文随真实网络增量上屏"){done->voicePanel?.assistantWork("预设正在写入 · 此处仅演示状态，不生成正文");checked(voicePanel?.working==true&&text().isEmpty(),"同页写入状态未保留",done)}
+            step("点真实停止按钮回待机，正式使用时保留已写入的正文"){done->tapText("停止"){checked(voicePanel?.working==false&&keyboard.panel=="voice"&&text().isEmpty(),"停止后没有回语音待机",done)}}
             step("普通语音则回正文；这里只说明路由，不产生 STT 输出"){done->val route=WakeTriggers.VoiceSession(emptyList()).update("预设普通语句",true,true);voicePanel?.status("普通语音 → 正文；本演示未录音、未写入任何转写");checked(route is WakeTriggers.Route.Transcribe&&text().isEmpty(),"普通语音路由示意失败",done)}
-            step("返回键盘，正式语音写作会直接写正文并可停止"){done->tapKey("back_panel"){checked(findKey("space")!=null&&text().isEmpty(),"语音返回未完成",done)}}
+            step("点返回退出演示；正式写作完成后会留在语音页待机"){done->tapKey("back_panel"){checked(findKey("space")!=null&&text().isEmpty(),"语音返回未完成",done)}}
         }
         fun spaceVoice(){
             val source="按住语音不会插入空格。"

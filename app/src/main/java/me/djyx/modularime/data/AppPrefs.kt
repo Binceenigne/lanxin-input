@@ -24,9 +24,9 @@ class AppPrefs(val context:Context) {
     fun flag(key:String,default:Boolean=false)=raw.getBoolean(key,default)
     fun number(key:String,default:Int)=raw.getInt(key,default)
     fun put(key:String,value:String){
-        val normalized=when(key){"toolbar"->ToolbarConfig.normalize(value).joinToString(",");"model"->AiPreferences.validateModel(value,allowEmpty=true);"fimBaseUrl"->AiPreferences.validateBaseUrl(value,allowEmpty=true);"aiCompletionMode"->AiPreferences.validateCompletionMode(value);"aiReasoningFormat"->AiPreferences.validateReasoningFormat(value);"touchpadMode"->value.also {require(it in setOf("follow","joystick"))};else->value}
+        val normalized=when(key){"toolbar"->ToolbarConfig.normalize(value).joinToString(",");"model"->AiPreferences.validateModel(value,allowEmpty=true);"fimBaseUrl"->AiPreferences.validateBaseUrl(value,allowEmpty=true);"aiCompletionMode"->AiPreferences.validateCompletionMode(value);"aiReasoningFormat"->AiPreferences.validateReasoningFormat(value);"speechExpressionEngine"->value.also {require(it in setOf("llm","bailian"))};"touchpadMode"->value.also {require(it in setOf("follow","joystick"))};else->value}
         val edit=raw.edit().putString(key,normalized)
-        if(key=="apiBase"&&text(key)!=normalized)edit.putString("cloudSpeechBinding","")
+        if(key=="apiBase"&&text(key)!=normalized)edit.putString("cloudSpeechBinding","").putString("speechBackend","local")
         edit.apply()
     }
     fun put(key:String,value:Boolean){raw.edit().putBoolean(key,value).apply()}
@@ -40,6 +40,8 @@ class AppPrefs(val context:Context) {
         .split(',').map {it.trim()}.filter {it in Layouts.actions}.let {if(key=="bottomActions")it else it.distinct()}.take(max).ifEmpty {default}
     fun spaceTouchpad()=flag("spaceTouchpad",true)&&text("touchpadLocation","space")!="bottom"
     fun touchpadMode()=TouchpadJoystick.Mode.fromPreference(text("touchpadMode","follow"))
+    fun touchpadJoystickSpeed()=number("touchpadJoystickSpeed",TouchpadJoystick.DEFAULT_SPEED_PERCENT)
+        .coerceIn(TouchpadJoystick.MIN_SPEED_PERCENT,TouchpadJoystick.MAX_SPEED_PERCENT)
     /** Conflicting imported or partially updated preferences must never cover center tools. */
     fun bottomTouchpad()=flag("spaceTouchpad",true)&&text("touchpadLocation","space")=="bottom"&&
         text("bottomMode","system")=="accessory"&&actionList("bottomActions",listOf("ime","hide"),6).size<=2

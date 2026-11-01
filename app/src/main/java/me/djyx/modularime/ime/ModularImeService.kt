@@ -195,6 +195,18 @@ open class ModularImeService:InputMethodService() {
     private var lastInputWasInk=false
     private lateinit var speech:OfflineSpeech
     private var cloudSpeech:CloudSpeech?=null
+    private var speechUsesCloud=false
+    private var voicePanel:VoicePanel?=null
+    private var workVoice=false
+    private val speechExpressionClient=CompletionClient()
+    private val speechExpressionReader=EditorContextReader()
+    private var speechExpressionRevision=0L
+    private var speechExpressionAccepting=false
+    private var speechExpressionCancellation:Long?=null
+    private var speechExpressionFinal=""
+    private var speechFinalTranscript:String?=null
+    private var cloudSpeechConfigSignature=""
+    private var cloudSpeechConfig:CloudSpeechProbe.Config?=null
     private val ink=InkProvider()
     private var active=false
     private var viewVisible=false
@@ -365,6 +377,12 @@ open class ModularImeService:InputMethodService() {
     private val preferenceListener=android.content.SharedPreferences.OnSharedPreferenceChangeListener {_,key->
         if(!serviceDestroyed&&(key==null||key in setOf("private","clipboardHistory","excludedApps")))refreshClipboardPolicy()
         if(!serviceDestroyed&&key in setOf("apiBase","model","aiCompatibility","fimBaseUrl","aiPartialMode","aiCompletionMode")){cancelAi();cancelWork();if(captureEditor!=null)cancelCapture()}
+        if(!serviceDestroyed&&key in setOf("apiBase","cloudSpeechModel","cloudSpeechBinding","speechBackend","aiConsent","aiApps","private","excludedApps")){cloudSpeechConfigSignature="";cloudSpeechConfig=null;root?.refreshAvailability()}
+        if(!serviceDestroyed&&key in setOf("speechLively","speechExpressionEngine","speechExpressionStyle","apiBase","model","aiConsent","aiApps","private","excludedApps")){
+            val expressing=voicePanel?.working==true&&!workVoice
+            cancelSpeechExpression()
+            if(expressing&&root?.panel=="voice")voicePanel?.idle("设置或授权已变化，已保留语音原文")
+        }
         if(key!=null&&!serviceDestroyed){
             when {
                 key in setOf("floatX","floatY","floatWidth","floatHeight")->root?.refreshLayoutGeometry()
@@ -499,9 +517,12 @@ open class ModularImeService:InputMethodService() {
     }
     private fun cancelWork():Boolean {
         val live=workLive
+        val wasVoice=workVoice;workVoice=false
         workLiveTask?.let(main::removeCallbacks);workLiveTask=null;workLiveText="";workLive=false
         workGeneration++;workClients.forEach {it.cancel()};workStamp=null;workStreaming=false;workResults.clear();workReady.clear();workReplace="";workSelection="";workTarget=null;writer.cancelStreamReplacement()
-        return if(writer.hasGhost&&!aiGhostShown)if(live)writer.finishStream()else writer.discardGhost()else true
+        val kept=if(writer.hasGhost&&!aiGhostShown)if(live)writer.finishStream()else writer.discardGhost()else true
+        if(wasVoice&&root?.panel=="voice")voicePanel?.idle("已停止，已保留写入的文字")
+        return kept
     }
     private fun validWork(ticket:Long,stamp:SessionStamp)=active&&viewVisible&&privacy().network&&ticket==workGeneration&&gate.accepts(stamp)&&
         (if(workLive&&writer.hasStream)writer.ownsStream()else writer.context(1000)==workAnchor&&writer.selected()==workSelection)
@@ -694,25 +715,26 @@ open class ModularImeService:InputMethodService() {
     private fun startAssistantWork(task:CompletionClient.Task,input:String,image:ByteArray?=null,streamHost:Boolean=false,options:AssistantRunOptions=AssistantRunOptions()){
         if(!privacy().network||!active||!viewVisible)return
         root?:return
+        cancelSpeechExpression()
         cancelAi();cancelWork()
-        fun report(message:String){draftStatus=message;renderDraft();aiPanel?.status(message)}
+        fun report(message:String){draftStatus=message;renderDraft();if(options.voice)voicePanel?.assistantWork(message,input)else aiPanel?.status(message)}
         if(writer.hasGhost){report("编辑器拒绝撤销，请先处理预览文字");return}
         if(streamHost&&options.target==null&&writer.selected().isNotEmpty()){report("请先取消选区，再生成写作内容");return}
         val anchor=writer.context(1000);val selection=writer.selected()
         if(TextSafety.looksSecret(anchor+input+selection+options.instruction)){report("内容可能包含敏感凭据，未发送");return}
         if(options.target!=null&&(!writer.targetCurrent(options.target)||streamHost&&!writer.prepareStreamReplacement(options.target))){report("原文已变化，未替换");return}
         val ticket=workGeneration;val stamp=gate.stamp();workStamp=stamp;workAnchor=anchor;workSelection=selection
-        workStreaming=streamHost;workLive=streamHost;workLiveLast=0;workTarget=options.target
+        workStreaming=streamHost;workLive=streamHost;workVoice=options.voice;workLiveLast=0;workTarget=options.target
         workReplace=options.target?.text.orEmpty();workReplaceSelected=selection.isNotEmpty()
         val count=if(task==CompletionClient.Task.REPLY)prefs.number("aiVariants",3).coerceIn(1,3)else 1
         workResults=MutableList(count){""};workReady=MutableList(count){false}
         if(!streamHost)aiPanel?.prepare(count){adoptWork(it)}
-        report(if(streamHost)"正在连接，正文将直接输入"else"正在生成，完成后点按采用")
+        report(if(options.voice)"思考中…正在连接写作模型"else if(streamHost)"正在连接，正文将直接输入"else"正在生成，完成后点按采用")
         repeat(count){index->
             val reply=AssistantPreferences.reply(prefs,index)
             val thinking=if(options.voice)"high"else options.thinking?:if(task==CompletionClient.Task.REPLY)reply.thinking else prefs.text("aiWriteThinking",prefs.text("aiThinking","low"))
-            val limit=if(options.voice)AiContracts.MAX_VOICE_WRITE_CHARS else if(task==CompletionClient.Task.REPLY)160 else AiContracts.MAX_RESULT_CHARS
-            val tokens=if(options.voice)AiContracts.MAX_VOICE_WRITE_TOKENS else if(task==CompletionClient.Task.REPLY&&thinking=="disabled")512 else 4096
+            val limit=if(task==CompletionClient.Task.WRITE)AiContracts.MAX_WRITE_CHARS else if(task==CompletionClient.Task.REPLY)160 else AiContracts.MAX_RESULT_CHARS
+            val tokens=when(task){CompletionClient.Task.WRITE->AiContracts.DEFAULT_WRITE_TOKENS;CompletionClient.Task.REPLY->8192;CompletionClient.Task.PROOFREAD,CompletionClient.Task.TRANSLATE->16384;else->4096}
             workClients[index].requestWork(aiConfig(),CompletionClient.Work(anchor,input,task,options.language?:if(mode==InputMode.EN26)"en"else"zh",image,index,tokens,thinking,limit,
                 domainKeywords=prefs.text("aiKeywords"),profile=if(options.voice)CompletionClient.Profile.VOICE_WRITE else CompletionClient.Profile.STANDARD,
                 instruction=if(task==CompletionClient.Task.REPLY)reply.instruction else options.instruction)){event->
@@ -725,7 +747,7 @@ open class ModularImeService:InputMethodService() {
                         if(event.thinking){if(streamHost)report("思考中…")else {draftStatus="思考中…";renderDraft();aiPanel?.result(index,"思考中…",false);aiPanel?.status("正在思考")};return@requestWork}
                         workResults[index]=event.text;workReady[index]=event.done
                         if(streamHost&&event.text.isNotEmpty()){
-                            draftStatus="正在写入…";renderDraft();publishLiveWork(ticket,stamp,event.text,event.done)
+                            draftStatus="正在写入…";renderDraft();if(workVoice)voicePanel?.assistantWork("正在写入…",input);publishLiveWork(ticket,stamp,event.text,event.done)
                         }else {
                             draftStatus=if(event.done)""else"正在生成预览…";renderDraft()
                             aiPanel?.result(index,event.text,event.done)
@@ -740,7 +762,7 @@ open class ModularImeService:InputMethodService() {
             }
         }
     }
-    private fun liveWritingStatus(message:String){draftStatus=message;renderDraft();if(promptEditor==null){if(aiPanel!=null)aiPanel?.status(message)else if(active&&viewVisible)root?.notice(message)}}
+    private fun liveWritingStatus(message:String){draftStatus=message;renderDraft();if(root?.panel=="voice"&&voicePanel!=null){if(workVoice&&workStreaming)voicePanel?.assistantWork(message)else voicePanel?.idle(message)}else if(promptEditor==null){if(aiPanel!=null)aiPanel?.status(message)else if(active&&viewVisible)root?.notice(message)}}
     /** Actual server deltas, coalesced only for bounded Binder edits; no replay after completion. */
     private fun publishLiveWork(ticket:Long,stamp:SessionStamp,text:String,done:Boolean){
         workLiveText=text
@@ -752,7 +774,7 @@ open class ModularImeService:InputMethodService() {
             if(!validWork(ticket,stamp)){cancelWork();liveWritingStatus("输入位置或授权已变化，已停止写入");return@Runnable}
             if(!writer.stream(workLiveText)){cancelWork();liveWritingStatus("编辑器拒绝继续写入，已保留已有文字");return@Runnable}
             workLiveLast=android.os.SystemClock.uptimeMillis()
-            if(done){val accepted=writer.finishStream();workLive=false;workStreaming=false;workStamp=null;liveWritingStatus(if(accepted)"已写入，点按指令栏继续"else"已停止，请检查当前文字")}
+            if(done){val accepted=writer.finishStream();val voice=workVoice;workVoice=false;workLive=false;workStreaming=false;workStamp=null;liveWritingStatus(if(accepted)if(voice)"写作已完成，点击开始录音"else"已写入，点按指令栏继续"else"已停止，请检查当前文字")}
         }
         if(done)write.run()else {workLiveTask=write;main.postDelayed(write,(80-(android.os.SystemClock.uptimeMillis()-workLiveLast)).coerceAtLeast(0))}
     }
@@ -780,7 +802,7 @@ open class ModularImeService:InputMethodService() {
         if(prompt.isBlank()||assistantDraftFocused)return@withAiConsent
         if(assistantDraft!=null)closeDraft(false)
         cancelAi();cancelWork();clearAssociations();writer.finish();aiPanel=null;inkSpelling=emptyList()
-        ui.keyboard(mode,shift,enterLabel());ui.frame(frame)
+        if(ui.panel!="voice"||voicePanel==null)voicePanel=VoicePanel(ui,{prefs.text("speechLanguage","keyboard")},{id->prefs.put("speechLanguage",id);prewarmSpeech()},{showVoice()},{stopSpeech()},stopAssistant={stopVoiceAssistant()})
         startWork(CompletionClient.Task.WRITE,prompt,streamHost=true,liveHost=true)
     }}
     private fun triggerRules()=wakeRules().map {WakeTriggers.Rule(it.word,it.action)}
@@ -965,9 +987,10 @@ open class ModularImeService:InputMethodService() {
             chinese()&&!voiceOwnsEditor()&&!inkOwnsEditor()&&writer.consumeNativeCompositionAck(newStart,newEnd,candidatesStart,candidatesEnd)
         if(ownNativePreedit)nativePreeditClearPending=false
         writer.selectionChanged(newStart,newEnd)
+        speechExpressionCancellation?.let {generation->if(writer.consumeCompletionCancellationAck(generation,newStart,newEnd))return}
         inlineCancellationGeneration?.let {generation->if(writer.consumeCompletionCancellationAck(generation,newStart,newEnd))return}
         if(workLive&&workStreaming&&writer.consumeStreamAck(newStart,newEnd))return
-        if((aiGhostShown||inlineCancellationGeneration!=null)&&writer.defersCompletionAck(newStart,newEnd))return
+        if((aiGhostShown||inlineCancellationGeneration!=null||speechExpressionAccepting)&&writer.defersCompletionAck(newStart,newEnd))return
         val previewQuery=aiQuery
         if(aiGhostShown&&writer.verifyHostGhostAck(newStart,newEnd){valid->
             if(!valid&&aiQuery===previewQuery){cancelAi();gate.edit()}
@@ -1040,6 +1063,7 @@ open class ModularImeService:InputMethodService() {
         root?.completionCursor(if(atEnd)info else null)
     }
     override fun onKeyDown(keyCode:Int,event:KeyEvent?):Boolean {
+        if(workVoice&&workStreaming){if(keyCode==KeyEvent.KEYCODE_ESCAPE)stopVoiceAssistant();return true}
         if(nativeDemo!=null){nativeDemo?.stop();return true}
         if(phraseDraft!=null&&keyCode==KeyEvent.KEYCODE_BACK){cancelPhraseDraft();return true}
         if(phraseDraft!=null&&event!=null&&isPhysicalEvent(event)){
@@ -1236,9 +1260,9 @@ open class ModularImeService:InputMethodService() {
         (if(run.cursor!=null)writer.cursorRange()==run.cursor else gate.accepts(run.stamp))
     private fun startHoldVoice(){
         val ui=root?:return
+        if(writer.hasPendingCompletion){ui.notice("正在确认上次文字，请稍后录音");return}
         if(privacy().sensitive){ui.notice("私密输入中禁用语音");return}
         if(!voiceReady()){ui.notice(speechUnavailableMessage());return}
-        if(cloudSpeechSelected()&&!privacy().network){ui.notice("云语音需要总联网授权及当前应用允许；可在设置切回本地语音");return}
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){startActivity(Intent(this,MicrophonePermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return}
         cancelHoldVoice();cancelAi();cancelWork();finishGlobalInk();holdRequested=true
         flushThen {
@@ -1268,7 +1292,7 @@ open class ModularImeService:InputMethodService() {
         holdVoice=null;holdRequested=false;root?.overlay?.remove(run.overlay);speechRevision++;closeSpeech()
         when(routed){
             is WakeTriggers.Route.Prompt->{if(routed.match.prompt.isNotBlank())startVoiceWriting(routed.match.prompt)else root?.notice("已识别小蓝，请同时说出写作要求")}
-            is WakeTriggers.Route.Transcribe->{if(routed.text.isNotBlank()){changed();writer.commit(display);markCommitted()}else root?.notice("未识别到语音")}
+            is WakeTriggers.Route.Transcribe->{if(routed.text.isNotBlank()){changed();writer.commit(display);markCommitted();addSpeechExpression(routed.text)}else root?.notice("未识别到语音")}
             WakeTriggers.Route.Wait->root?.notice("未识别到语音")
         }
     }
@@ -1330,30 +1354,116 @@ open class ModularImeService:InputMethodService() {
     }
     private fun pkg()=currentInputEditorInfo?.packageName.orEmpty()
     private fun cloudSpeechSelected()=prefs.text("speechBackend","local")=="bailian"
-    private fun voiceReady()=if(cloudSpeechSelected())prefs.text("cloudSpeechBinding").isNotEmpty()&&
-        CloudSpeechProbe.isSupportedBase(prefs.text("apiBase"))&&runCatching {CloudSpeechProbe.validateModel(prefs.text("cloudSpeechModel",CloudSpeechProbe.DEFAULT_MODEL))}.isSuccess
-        else ResourcePreparation.speech||SpeechModel.ready
-    private fun speechUnavailableMessage()=if(cloudSpeechSelected())"云语音配置已变化或未验证，请在设置重新验证；也可切回本地语音"else"离线语音模型未就绪，请在 App 下载完成后使用"
-    private fun prewarmSpeech(){if(!cloudSpeechSelected())speech.prewarm(speechLanguage())}
+    private fun verifiedCloudSpeechConfig():CloudSpeechProbe.Config? {
+        val base=prefs.text("apiBase");val model=prefs.text("cloudSpeechModel",CloudSpeechProbe.DEFAULT_MODEL);val binding=prefs.text("cloudSpeechBinding")
+        val signature=base+"\u0000"+model+"\u0000"+binding
+        if(signature==cloudSpeechConfigSignature)return cloudSpeechConfig
+        cloudSpeechConfigSignature=signature
+        cloudSpeechConfig=if(binding.isBlank())null else runCatching {CloudSpeechProbe.Config(base,secrets.get("apiKey"),model).takeIf {CloudSpeechProbe.binding(it)==binding}}.getOrNull()
+        return cloudSpeechConfig
+    }
+    private fun fallbackLocalSpeech(){
+        if(cloudSpeechSelected())prefs.raw.edit().putString("speechBackend","local").putString("cloudSpeechBinding","").apply()
+        cloudSpeechConfigSignature="";cloudSpeechConfig=null;speech.prewarm(speechLanguage())
+    }
+    private fun voiceReady():Boolean {
+        if(cloudSpeechSelected()){
+            if(verifiedCloudSpeechConfig()!=null){if(privacy().network)return true}
+            else fallbackLocalSpeech()
+        }
+        return ResourcePreparation.speech||SpeechModel.ready
+    }
+    private fun speechUnavailableMessage()=if(cloudSpeechSelected()&&verifiedCloudSpeechConfig()==null)"云语音配置已变化或未验证，请在设置重新验证；也可切回本地语音"else"离线语音模型未就绪，请在 App 下载完成后使用"
+    private fun prewarmSpeech(){if(!privacy().sensitive&&(!cloudSpeechSelected()||!privacy().network||verifiedCloudSpeechConfig()==null))speech.prewarm(speechLanguage())}
     private fun stopSpeech(){speech.stop();cloudSpeech?.stop()}
-    private fun closeSpeech(){speech.close();cloudSpeech?.close()}
-    private fun disposeSpeech(){speech.dispose();cloudSpeech?.dispose();cloudSpeech=null}
+    private fun closeSpeech(){speechUsesCloud=false;speech.close();cloudSpeech?.close()}
+    private fun disposeSpeech(){cancelSpeechExpression();speechExpressionClient.close();speechExpressionReader.close();speech.dispose();cloudSpeech?.dispose();cloudSpeech=null}
     private fun startSpeech(result:(String,Boolean)->Unit,status:(String)->Unit,level:(Float)->Unit,language:String="auto",ended:()->Unit={},holdToTalk:Boolean=false){
-        if(!cloudSpeechSelected()){speech.start(result,status,level,language,ended,holdToTalk);return}
-        val config=runCatching {CloudSpeechProbe.Config(prefs.text("apiBase"),secrets.get("apiKey"),prefs.text("cloudSpeechModel",CloudSpeechProbe.DEFAULT_MODEL))}.getOrNull()
+        cancelSpeechExpression();speechExpressionFinal="";speechFinalTranscript=null;speechUsesCloud=false
+        if(privacy().sensitive||!active||!viewVisible){status("当前输入框不允许语音识别");ended();return}
+        if(!cloudSpeechSelected()||!privacy().network){speech.start(result,status,level,language,ended,holdToTalk);return}
+        val config=verifiedCloudSpeechConfig()
         val binding=prefs.text("cloudSpeechBinding")
         if(config==null||binding.isEmpty()||runCatching {CloudSpeechProbe.binding(config)==binding}.getOrDefault(false).not()){
-            status(speechUnavailableMessage());ended();return
+            fallbackLocalSpeech();status("云语音配置已失效，已切回本地识别")
+            speech.start(result,status,level,language,ended,holdToTalk);return
         }
         val owner=currentInputConnection;val epoch=gate.epoch
         fun allowed()=active&&viewVisible&&gate.epoch==epoch&&currentInputConnection===owner&&cloudSpeechSelected()&&
             prefs.text("cloudSpeechBinding")==binding&&prefs.text("apiBase")==config.baseUrl&&privacy().network
-        if(!allowed()){status("云语音需要总联网授权及当前应用允许；可在设置切回本地语音");ended();return}
+        if(!allowed()){status("本次使用本地识别，云语音配置保持不变");speech.start(result,status,level,language,ended,holdToTalk);return}
         val cloud=cloudSpeech?:CloudSpeech(this).also {cloudSpeech=it}
-        cloud.start(config,::allowed,result,status,level,language,ended,holdToTalk)
+        speechUsesCloud=true
+        cloud.start(config,::allowed,result,status,level,language,ended,holdToTalk){message,audio,prior->
+            speechUsesCloud=false
+            fun localAllowed()=active&&viewVisible&&gate.epoch==epoch&&currentInputConnection===owner&&!privacy().sensitive
+            if(!localAllowed()){audio?.fill(0f);ended();return@start}
+            if(verifiedCloudSpeechConfig()==null||cloudSpeechSelected()&&privacy().network)fallbackLocalSpeech()else prewarmSpeech()
+            root?.refreshAvailability()
+            if(audio!=null&&(ResourcePreparation.speech||SpeechModel.ready)){
+                speech.recover(audio,prior,language,::localAllowed,result,status,ended)
+            }else {
+                audio?.fill(0f)
+                if(prior.isNotBlank())result(prior,true)
+                status("$message · 已切回本地，已保留此前转写；点击开始可重新录音")
+                ended()
+            }
+        }
     }
-    private fun speechDisplay(raw:String)=if(!hasLocalDraft()&&cloudSpeechSelected()&&prefs.flag("speechLively"))
+    private fun speechDisplay(raw:String)=if(!hasLocalDraft()&&speechUsesCloud&&prefs.flag("speechLively")&&prefs.text("speechExpressionEngine","llm")=="bailian")
         cloudSpeech?.displayTranscript(raw,prefs.text("speechExpressionStyle","emoji"))?:raw else raw
+    private fun cancelSpeechExpression(){
+        speechExpressionRevision++;speechExpressionClient.cancel();speechExpressionReader.cancel();speechExpressionAccepting=false
+        if(speechExpressionCancellation!=null&&!writer.hasPendingCompletion){speechExpressionCancellation=null;writer.clearCompletionCancellationAcknowledgements()}
+    }
+    private fun stopVoiceAssistant(){cancelSpeechExpression();cancelWork();voicePanel?.idle("已停止，已保留已有文字")}
+    private fun addSpeechExpression(raw:String,voice:VoicePanel?=voicePanel){
+        if(!prefs.flag("speechLively")||hasLocalDraft()||raw.isBlank()||speechExpressionFinal==raw)return
+        if(root?.panel=="voice"&&voice!=null)voicePanel=voice
+        speechExpressionFinal=raw
+        if(prefs.text("speechExpressionEngine","llm")=="bailian"){
+            if(!speechUsesCloud)voice?.status("百炼原生表情当前不可用，已保留原文")
+            return
+        }
+        if(!privacy().network||aiConfig().key.isBlank()){voice?.status("未获联网授权或未配置模型，已保留语音原文");return}
+        if(TextSafety.looksSecret(raw)){voice?.status("本次语音不适合发送，已保留原文");return}
+        val source=SpeechExpressionPolish.boundedSource(raw,AiContracts.MAX_RESULT_CHARS-1024)
+        if(source.isBlank()){voice?.status("本次语音较长，已保留原文");return}
+        val revision=++speechExpressionRevision;val session=gate.stamp();var stamp:SessionStamp?=null;val owner=currentInputConnection
+        val style=prefs.text("speechExpressionStyle","emoji")
+        fun valid()=active&&viewVisible&&revision==speechExpressionRevision&&gate.sameEditor(session)&&(stamp?.let(gate::accepts)?:true)&&currentInputConnection===owner&&privacy().network&&prefs.flag("speechLively")&&prefs.text("speechExpressionEngine","llm")=="llm"&&prefs.text("speechExpressionStyle","emoji")==style
+        fun finish(message:String){speechExpressionAccepting=false;if(speechExpressionCancellation!=null&&!writer.hasPendingCompletion){speechExpressionCancellation=null;writer.clearCompletionCancellationAcknowledgements()};if(root?.panel=="voice")voice?.idle(message)else root?.notice(message)}
+        voice?.assistantWork("正在添加语气表情…")
+        speechExpressionReader.read(owner,writer.composing){capture->
+            if(!valid())return@read
+            if(capture==null||!capture.context.before.endsWith(TextSafety.tailCodePoints(source,EditorContext.BEFORE_POINTS))){finish("原文或位置已变化，已保留语音原文");return@read}
+            stamp=gate.stamp()
+            speechExpressionClient.requestWork(aiConfig(),CompletionClient.Work("",source,CompletionClient.Task.PROOFREAD,
+                maxTokens=16384,thinking="disabled",maxChars=AiContracts.MAX_RESULT_CHARS,instruction=SpeechExpressionPolish.instruction(style))){event->
+                if(!valid()){if(revision==speechExpressionRevision&&gate.sameEditor(session)&&currentInputConnection===owner)finish("原文或位置已变化，已保留语音原文");return@requestWork}
+                when(event){
+                    is CompletionClient.Event.Error->finish("${event.message} · 已保留语音原文")
+                    is CompletionClient.Event.Text->if(event.done){
+                        val decorated=SpeechExpressionPolish.decorate(source,event.text,style)
+                        if(decorated==null){finish("模型改动了原词语，已保留语音原文");return@requestWork}
+                        if(decorated==source){finish("语音已完成，保留原文更合适");return@requestWork}
+                        speechExpressionReader.read(owner,writer.composing){current->
+                            if(!valid())return@read
+                            if(!sameAiContext(capture,current)){finish("原文或位置已变化，未添加表情");return@read}
+                            speechExpressionAccepting=true
+                            val cancellation=writer.beginCompletionCancellationAcknowledgements();speechExpressionCancellation=cancellation
+                            writer.replaceTailContextual(source,decorated,capture.context,::valid){accepted->
+                                speechExpressionAccepting=false
+                                if(speechExpressionCancellation==cancellation){speechExpressionCancellation=null;writer.clearCompletionCancellationAcknowledgements()}
+                                if(revision!=speechExpressionRevision||!gate.sameEditor(session)||currentInputConnection!==owner)return@replaceTailContextual
+                                finish(if(accepted)"语音表情已添加，点击开始录音"else"编辑器未确认添加，已保留语音原文")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     private fun recordVoiceReadiness(source:String){
         val restricted=privacy().sensitive
         VoiceReadinessLog.changed(this,source,VoiceReadinessLog.State(voiceReady()&&!restricted,SpeechModel.ready,
@@ -1409,7 +1519,7 @@ open class ModularImeService:InputMethodService() {
         }
     }
     private fun restartInputState(){cancelAsync();writer.finish();writer.forgetCommitAcknowledgements();en="";frame=EngineFrame();gate.newSession();beginEngine();root?.keyboard(mode,shift,enterLabel());root?.frame(frame)}
-    private fun changed():SessionStamp {horizontalRequest++;horizontalLoading=false;auxiliary.cancel();aiDismissedAnchor=null;aiDismissedContext=null;inlineAnchor=null;predictionEligibility.clear();root?.clearAiCandidate();cancelAi();cancelWork();if(captureEditor!=null)cancelCapture();return gate.edit()}
+    private fun changed():SessionStamp {cancelSpeechExpression();horizontalRequest++;horizontalLoading=false;auxiliary.cancel();aiDismissedAnchor=null;aiDismissedContext=null;inlineAnchor=null;predictionEligibility.clear();root?.clearAiCandidate();cancelAi();cancelWork();if(captureEditor!=null)cancelCapture();return gate.edit()}
     private fun command(op:Int,value:Int=0,after:((EngineFrame)->Unit)?=null) {
         if(!engineAvailable && !engine.busy){root?.notice(lastEngineError.ifEmpty {"中文引擎未就绪"});return}
         val selectingNative=when(op){
@@ -1614,7 +1724,7 @@ open class ModularImeService:InputMethodService() {
             }
         }
     }
-    private fun cancelAsync(keepDraft:Boolean=false){pendingPreedit.clear();horizontalRequest++;horizontalLoading=false;resetHardwareCandidates();nativeCommitAcknowledged=false;cancelGestureState();auxiliary.cancel();correctionIntents.clear();correctionSession.clear();selectionRequests.clear();selectedPhrase.clear();selectedTail=null;candidateSnapshot=null;expandedSnapshot=null;expandedFrame=null;clipboardRequest++;clipboardSelecting=false;clipboardSelected.clear();clearAssociations();predictionEligibility.clear();inlineAnchor=null;root?.clearAiCandidate();inkSpelling=emptyList();cancelAi();cancelWork();if(captureResumed||(captureEditor!=null&&captureToken==null))cancelCapture();if(assistantDraft!=null&&!keepDraft)closeDraft(false);if(phraseDraft!=null&&!keepDraft)closePhraseDraft(false);speechRevision++;closeSpeech();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null}
+    private fun cancelAsync(keepDraft:Boolean=false){cancelSpeechExpression();pendingPreedit.clear();horizontalRequest++;horizontalLoading=false;resetHardwareCandidates();nativeCommitAcknowledged=false;cancelGestureState();auxiliary.cancel();correctionIntents.clear();correctionSession.clear();selectionRequests.clear();selectedPhrase.clear();selectedTail=null;candidateSnapshot=null;expandedSnapshot=null;expandedFrame=null;clipboardRequest++;clipboardSelecting=false;clipboardSelected.clear();clearAssociations();predictionEligibility.clear();inlineAnchor=null;root?.clearAiCandidate();inkSpelling=emptyList();cancelAi();cancelWork();if(captureResumed||(captureEditor!=null&&captureToken==null))cancelCapture();if(assistantDraft!=null&&!keepDraft)closeDraft(false);if(phraseDraft!=null&&!keepDraft)closePhraseDraft(false);speechRevision++;closeSpeech();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null}
     private fun aiContext()=TextSafety.tailCodePoints(writer.context(160),80)
     private fun markCommitted(origin:CommitOrigin=CommitOrigin.KEYBOARD){
         val context=aiContext()
@@ -1663,7 +1773,7 @@ open class ModularImeService:InputMethodService() {
                 if(context.before.isBlank()||inlineAnchor!=anchor||!predictionEligibility.matches(anchor))return@read
                 val query=CompletionClient.Query(s,context.before,"",if(mode==InputMode.EN26)"en"else"zh",afterContext=context.after,documentContext=context.document)
                 inlineQuery=query;inlineContextCapture=capture
-                inlineCompletion.requestWork(aiConfig(),CompletionClient.Work(context.before,"",CompletionClient.Task.PHRASE,query.language,maxTokens=128,thinking="disabled",maxChars=40,domainKeywords=prefs.text("aiKeywords"),afterContext=context.after,documentContext=context.document)){event->
+                inlineCompletion.requestWork(aiConfig(),CompletionClient.Work(context.before,"",CompletionClient.Task.PHRASE,query.language,maxTokens=4096,thinking="disabled",maxChars=40,domainKeywords=prefs.text("aiKeywords"),afterContext=context.after,documentContext=context.document)){event->
                     if(!aiCanRun()||!gate.accepts(s)||generation!=inlineGeneration||inlineQuery!==query)return@requestWork
                     if(event is CompletionClient.Event.Text&&event.done){
                         inlineContextReader.read(currentInputConnection,writer.composing){current->
@@ -1750,7 +1860,7 @@ open class ModularImeService:InputMethodService() {
                 if(!spelling){aiDismissedAnchor=TextSafety.tailCodePoints(context.before,80);aiDismissedContext=context}
                 // The raw unconfirmed syllables remain the primary spelling evidence.
                 val input=if(inkBase.isNotEmpty())inkSpelling.take(6).joinToString("、")else""
-                completion.requestWork(aiConfig(),CompletionClient.Work(context.before+aiConfirmedPrefix,input,if(spelling)CompletionClient.Task.SPELL else CompletionClient.Task.COMPLETE,query.language,maxTokens=512,thinking="disabled",maxChars=if(spelling)160 else prefs.number("aiLength",60).coerceIn(20,300),domainKeywords=prefs.text("aiKeywords"),rawSpelling=if(inkBase.isNotEmpty())inkBase else evidence?.raw.orEmpty(),afterContext=context.after,documentContext=context.document)){event->
+                completion.requestWork(aiConfig(),CompletionClient.Work(context.before+aiConfirmedPrefix,input,if(spelling)CompletionClient.Task.SPELL else CompletionClient.Task.COMPLETE,query.language,maxTokens=4096,thinking="disabled",maxChars=if(spelling)160 else prefs.number("aiLength",60).coerceIn(20,300),domainKeywords=prefs.text("aiKeywords"),rawSpelling=if(inkBase.isNotEmpty())inkBase else evidence?.raw.orEmpty(),afterContext=context.after,documentContext=context.document)){event->
                     if(!aiCanRun()||!gate.accepts(s)||generation!=aiGeneration||aiQuery!==query)return@requestWork
                     if(event is CompletionClient.Event.Text&&event.done){
                         aiContextReader.read(currentInputConnection,writer.composing){current->
@@ -1837,6 +1947,7 @@ open class ModularImeService:InputMethodService() {
         val tap=if(request.startsWith("space_tap:"))request.substringAfter(':').toLongOrNull()else null
         val id=if(tap!=null)"space"else request
         if(!active||!viewVisible)return
+        if(workVoice&&workStreaming&&id !in setOf("ai_stop","hide"))return
         if(id!="accept_phrase"&&(writer.hasPendingCompletion || (aiGhostShown&&writer.hasHostGhost&&currentInputConnection is AsyncEditorSnapshot&&
             id !in setOf("enter","accept_ai","backspace","dismiss_ai")))){deferCompletionAction(request);return}
         if(phraseDraft!=null){
@@ -1869,7 +1980,7 @@ open class ModularImeService:InputMethodService() {
             "ai_prompt_option"->{draftOptions();return}
             "ai_prompt_option_back"->{restoreDraftKeyboard();return}
             "ai_prompt_clear"->{clearDraft();return}
-            "ai_stop"->{val live=workLive;val removed=cancelWork();cancelCapture();val message=if(live)"已停止，已保留写入的文字"else if(removed)"已停止，未完成的内容已撤销"else"编辑器拒绝撤销，请检查预览文字";if(live)liveWritingStatus(message)else {draftStatus="";renderDraft();aiPanel?.status(message)};return}
+            "ai_stop"->{cancelSpeechExpression();val live=workLive;val removed=cancelWork();cancelCapture();val message=if(live)"已停止，已保留写入的文字"else if(removed)"已停止，未完成的内容已撤销"else"编辑器拒绝撤销，请检查预览文字";if(live)liveWritingStatus(message)else {draftStatus="";renderDraft();aiPanel?.status(message)};return}
             "ai_mode"->{
                 fun toggle(){prefs.put("aiInputMode",!prefs.flag("aiInputMode"));cancelAi(false);backPanel();root?.notice(if(prefs.flag("aiInputMode"))"AI 输入已开启：点笔采用，长按刷新"else"AI 输入已关闭");scheduleAi()}
                 if(prefs.flag("aiInputMode"))toggle()else withAiConsent {toggle()};return
@@ -2377,12 +2488,12 @@ open class ModularImeService:InputMethodService() {
     private fun showVoice(){val ui=root?:return;inkSpelling=emptyList();auxiliary.cancel();clearAssociations();predictionEligibility.clear();inlineAnchor=null;cancelAi()
         if(privacy().sensitive){ui.notice("私密输入中禁用语音服务");return}
         if(!voiceReady()){ui.notice(speechUnavailableMessage());return}
-        if(cloudSpeechSelected()&&!privacy().network){ui.notice("云语音需要总联网授权及当前应用允许；可在设置切回本地语音");return}
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){startActivity(Intent(this,MicrophonePermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return}
         speechRevision++;closeSpeech();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null;writer.finish();ui.resetGhosts()
         lateinit var voice:VoicePanel
         var pendingPrompt:WakeTriggers.Rule?=null
         fun begin(){
+            if(writer.hasPendingCompletion){voice.status("正在确认上次文字，请稍后录音");return}
             cancelWork();val ticket=++speechRevision;val session=gate.stamp();val anchor=writer.context(160)
             val continued=pendingPrompt
             val wake=WakeTriggers.VoiceSession(if(wakeEnabled())WakeTriggers.voiceRules(triggerRules())else emptyList())
@@ -2395,10 +2506,12 @@ open class ModularImeService:InputMethodService() {
 
             }},{msg->if(valid())voice.status(msg)},{level->if(valid())voice.level(level)},language=speechLanguage(),ended={if(valid())finishVoiceRecognition(voice)})
         }
-        voice=VoicePanel(ui,{prefs.text("speechLanguage","keyboard")},{id->prefs.put("speechLanguage",id);prewarmSpeech()},{begin();if(pendingPrompt!=null)voice.assistantPrompt("")},{stopSpeech()},{pendingPrompt=null;speechRevision++;closeSpeech();writer.finish();voice.transcription()})
+        voice=VoicePanel(ui,{prefs.text("speechLanguage","keyboard")},{id->prefs.put("speechLanguage",id);prewarmSpeech()},{begin();if(pendingPrompt!=null)voice.assistantPrompt("")},{stopSpeech()},{pendingPrompt=null;speechRevision++;closeSpeech();writer.finish();voice.transcription()},{stopVoiceAssistant()})
+        voicePanel=voice
         begin()
     }
     private fun finishVoiceRecognition(voice:VoicePanel){
+        if(workVoice&&workStreaming||voice.working)return
         // A final transcription already finished its composition. Error/stop completion
         // still finalizes a partial once, without another host mutation on ended().
         if(writer.composing.isNotEmpty())writer.finish()
@@ -2408,10 +2521,13 @@ open class ModularImeService:InputMethodService() {
     private fun consumeVoiceRoute(route:WakeTriggers.Route,done:Boolean,voice:VoicePanel,pending:(WakeTriggers.Rule?)->Unit){
         when(route){
             is WakeTriggers.Route.Transcribe->{
+                if(done&&speechFinalTranscript==route.text)return
+                if(done)speechFinalTranscript=route.text
                 voice.transcription()
                 if(route.text.isNotBlank()||done)writer.compose(speechDisplay(route.text))
                 renderDraft();if(done){
                     if(writer.composing.isNotEmpty())writer.finish()
+                    addSpeechExpression(route.text,voice)
                     if(assistantDraft!=null){
                         renderDraft()
                     }
@@ -2423,6 +2539,7 @@ open class ModularImeService:InputMethodService() {
                 voice.assistantPrompt(route.match.prompt)
                 if(route.first)root?.let {feedback.tap(it,"flick")}
                 if(route.done){
+                    voicePanel=voice
                     writer.finish();voice.ended();speechRevision++;closeSpeech()
                     if(route.match.prompt.isBlank()){pending(route.match.rule);voice.awaitPrompt()}
                     else {pending(null);startVoiceWriting(route.match.prompt)}

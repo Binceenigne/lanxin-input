@@ -9,6 +9,7 @@ import java.security.MessageDigest
 import java.util.ArrayDeque
 import java.util.Locale
 import me.djyx.modularime.core.EditorContext
+import me.djyx.modularime.core.AiContracts
 
 /** The only component that writes to the host editor. */
 class CommitController(private val connection:()->InputConnection?) {
@@ -383,6 +384,36 @@ class CommitController(private val connection:()->InputConnection?) {
             }
         }
     }
+    /** A finalized dictation tail may receive model-selected expressions only while
+     * its exact original bytes and the caller's revision still belong to this editor. */
+    fun replaceTailContextual(expected:String,replacement:String,expectedContext:EditorContext,valid:()->Boolean,done:(Boolean)->Unit){
+        val c=connection()
+        if(c !is AsyncEditorSnapshot){
+            val before=c?.let {snapshot(it)}
+            done(before!=null&&valid()&&matchesContext(expectedContext,before)&&replaceTail(expected,replacement,expectedContext));return
+        }
+        if(expected.isEmpty()||hasGhost||composing.isNotEmpty()||!valid()){done(false);return}
+        val state=PendingCompletion(c,c,replacement,valid,done,accepting=true);pendingCompletion=state
+        readCompletion(state){before->
+            val last=before?.absoluteEnd?:0;val first=last-expected.length
+            if(before==null||before.start!=before.end||!valid()||!matchesContext(expectedContext,before)||!before.rangeMatches(first,last,expected)){
+                completePending(state,false,true);return@readCompletion
+            }
+            state.anchor=before
+            recordCompletionCancellation(c,first,last,first+replacement.length)
+            if(!c.setSelection(first,last)){completePending(state,false);return@readCompletion}
+            readCompletion(state,before){selected->
+                val owned=selected!=null&&selected.offset==before.offset&&selected.text==before.text&&selected.absoluteStart==first&&selected.absoluteEnd==last
+                if(!owned||!valid()){
+                    restoreTailSelection(c,before,first,last)
+                    completePending(state,false,true);return@readCompletion
+                }
+                state.written=true
+                if(!c.commitText(replacement,1)){restoreTailSelection(c,before,first,last);completePending(state,false);return@readCompletion}
+                readCompletion(state,selected){after->completePending(state,replacementObserved(selected!!,after,first,last,replacement))}
+            }
+        }
+    }
     fun finish(){if(hasGhost){discardGhost();return};val c=connection();if(c?.finishComposingText()==true)nativeSpan?.takeIf {it.owner===c}?.let {nativeAck(c,it.last)};nativeSpan=null;composing="";ownedComposition=null}
     fun forget(){clearCompletionCancellationAcknowledgements();streamTarget=null;pendingCompletion?.let {completePending(it,false)};clearCommitAcks();compositionAcks.clear();nativeAcks.clear();nativeSpan=null;composing="";ownedComposition=null;tapSpace=null;ghostState=null;hostGhostState=null;streamAcks.clear();selectionMode(false)}
     fun delete(){val c=connection()?:return
@@ -503,9 +534,11 @@ class CommitController(private val connection:()->InputConnection?) {
         val ack=completionCancellationAck?:return false
         return completionCancellationGeneration==generation&&ack.generation==generation&&connection()===ack.owner&&ack.positions.remove(start to end)
     }
-    private fun recordCompletionCancellation(c:InputConnection,start:Int,last:Int){
+    private fun recordCompletionCancellation(c:InputConnection,start:Int,last:Int,resultEnd:Int=start){
         val generation=completionCancellationGeneration?:return
-        completionCancellationAck=CompletionCancellationAck(c,generation,mutableSetOf(start to last,start to start))
+        val positions=mutableSetOf(start to last,resultEnd to resultEnd)
+        if(resultEnd!=start)positions.add(last to last)
+        completionCancellationAck=CompletionCancellationAck(c,generation,positions)
     }
     val hasPendingCompletion get()=pendingCompletion!=null
     private var ghostState:Ghost?=null
@@ -707,7 +740,7 @@ class CommitController(private val connection:()->InputConnection?) {
     }
     fun discardGhost():Boolean {ghostState=null;return if(hasHostGhost)discardHostGhost()else true}
     /** An explicitly requested assistant write is host text; ordinary AI completion stays visual. */
-    fun stream(text:String):Boolean=if(!hasPendingCompletion&&ghostState==null&&(hostGhostState==null||hostGhostState?.live==true))hostGhost(text,null)else false
+    fun stream(text:String):Boolean=if(text.codePointCount(0,text.length)<=AiContracts.MAX_WRITE_CHARS&&!hasPendingCompletion&&ghostState==null&&(hostGhostState==null||hostGhostState?.live==true))hostGhost(text,null)else false
     fun finishStream():Boolean {
         streamTarget=null
         val state=hostGhostState?.takeIf {it.live}?:return false
@@ -834,28 +867,49 @@ class CommitController(private val connection:()->InputConnection?) {
             return true
         }finally{c.endBatchEdit()}
     }
-    fun replaceTail(expected:String,replacement:String):Boolean {
+    fun replaceTail(expected:String,replacement:String,expectedContext:EditorContext?=null):Boolean {
         val c=connection()?:return false
         if(expected.isEmpty() || hasGhost)return false
         val value=snapshot(c)?:return false
+        if(expectedContext!=null&&!matchesContext(expectedContext,value))return false
         val last=value.absoluteEnd;val first=last-expected.length
         if(value.start!=value.end || !value.rangeMatches(first,last,expected))return false
+        var restoreSelection=false
         c.beginBatchEdit()
         try {
             if(!c.finishComposingText())return false
             composing=""
             val current=snapshot(c)?:return false
+            if(expectedContext!=null&&(current.text!=value.text||current.offset!=value.offset))return false
             if(current.absoluteStart!=last || current.absoluteEnd!=last || !current.rangeMatches(first,last,expected))return false
+            restoreSelection=expectedContext!=null
             if(!c.setSelection(first,last))return false
             val selected=snapshot(c)?:return false
+            if(expectedContext!=null&&(selected.text!=current.text||selected.offset!=current.offset))return false
             if(selected.absoluteStart!=first || selected.absoluteEnd!=last ||
                 !selected.rangeMatches(first,last,expected) || c.getSelectedText(0)?.toString()!=expected)return false
             // One replacement operation keeps the original intact when the host refuses it.
             val committed=c.commitText(replacement,1)
             val observed=committed && replacementObserved(selected,snapshot(c),first,last,replacement)
-            if(!observed)c.setSelection(last,last)
+            if(observed)restoreSelection=false else if(expectedContext==null)c.setSelection(last,last)
             return observed
-        }finally{c.endBatchEdit()}
+        }finally{if(restoreSelection)restoreTailSelection(c,value,first,last);c.endBatchEdit()}
+    }
+    /** Reposition only an actually observed selection still containing our original
+     * range and unchanged visible text. A refused read never licenses guessed offsets. */
+    private fun restoreTailSelection(c:InputConnection,before:Snapshot,first:Int,last:Int){
+        if(connection()!==c)return
+        val current=runCatching {snapshot(c)}.getOrNull()?:if(android.os.Build.VERSION.SDK_INT>=31)runCatching {
+            c.getSurroundingText(128,128,0)?.let {value->
+                val text=value.text.toString()
+                if(value.offset<0||value.selectionStart !in 0..text.length||value.selectionEnd !in 0..text.length)null
+                else Snapshot(text,value.offset,value.selectionStart,value.selectionEnd,false)
+            }
+        }.getOrNull()else null
+        if(current==null||current.absoluteStart!=first||current.absoluteEnd!=last)return
+        val relative=current.offset-before.offset
+        if(relative<0||relative+current.text.length>before.text.length||!before.text.regionMatches(relative,current.text,0,current.text.length))return
+        if(connection()===c)c.setSelection(before.absoluteStart,before.absoluteEnd)
     }
     fun selected():String=connection()?.getSelectedText(0)?.toString().orEmpty()
     fun replaceSelected(expected:String,replacement:String):Boolean {

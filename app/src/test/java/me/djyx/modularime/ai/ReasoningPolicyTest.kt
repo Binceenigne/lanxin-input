@@ -239,4 +239,35 @@ class ReasoningPolicyTest {
         assertTrue(ReasoningPolicy.hasReasoning(JSONObject().put("reasoning","private reasoning fixture")))
         assertEquals("visible",ReasoningPolicy.visibleContent("visible"))
     }
+
+    @Test fun writingReservesVisibleTextAndThoughtTokensWhileKnownSmallerModelsStayWithinTheirCap(){
+        val qwen=policy("dashscope.aliyuncs.com","qwen3.7-flash")
+        assertEquals(131072,qwen.maxOutputTokens)
+        assertEquals(65536,qwen.requestLimit(CompletionClient.Task.WRITE,32768,"high"))
+        assertEquals(32768,qwen.requestLimit(CompletionClient.Task.WRITE,256,"disabled"))
+        val older=policy("api.openai.com","gpt-4o")
+        assertEquals(16384,older.requestLimit(CompletionClient.Task.WRITE,32768,"disabled"))
+        assertEquals(32768,policy("api.openai.com","gpt-4.1").requestLimit(CompletionClient.Task.WRITE,32768,"disabled"))
+        assertEquals(65536,policy("api.openai.com","gpt-6.1-sol").requestLimit(CompletionClient.Task.WRITE,32768,"max"))
+    }
+
+    @Test fun probesKeepTheirSmallExplicitBudgetInsteadOfNormalTaskFloors(){
+        val qwen=policy("dashscope.aliyuncs.com","qwen3.7-flash")
+        assertEquals(32,qwen.requestLimit(CompletionClient.Task.WRITE,32,"disabled",probe=true))
+        assertEquals(8224,qwen.requestLimit(CompletionClient.Task.WRITE,32,"high",probe=true))
+        assertEquals(65536,qwen.requestLimit(CompletionClient.Task.WRITE,32,"high"))
+        val fixed=policy("api.openai.com","gpt-6.1-sol")
+        assertEquals(1056,fixed.requestLimit(CompletionClient.Task.WRITE,32,"disabled",probe=true))
+    }
+
+    @Test fun unknownOutputCeilingsUseServerDefaultsForLargeRequestsButKeepFiniteClientBudgets(){
+        val unknown=policy("gateway.example","private-model-alias")
+        assertNull(unknown.maxOutputTokens);assertNull(unknown.requestLimit(CompletionClient.Task.WRITE,32768,"high"))
+        val body=unknown.apply(JSONObject().put("max_tokens",12),"high",unknown.themeLimit())
+        assertFalse(body.has("max_tokens"));assertFalse(body.has("max_completion_tokens"))
+        assertEquals(4096,unknown.requestLimit(CompletionClient.Task.COMPLETE,128,"disabled"))
+        assertEquals(32,unknown.requestLimit(CompletionClient.Task.WRITE,32,"disabled",probe=true))
+        assertTrue(me.djyx.modularime.core.AiContracts.MAX_WRITE_CHARS>me.djyx.modularime.core.AiContracts.MAX_RESULT_CHARS)
+        assertEquals(65536,me.djyx.modularime.core.AiContracts.MAX_REQUEST_TOKENS)
+    }
 }

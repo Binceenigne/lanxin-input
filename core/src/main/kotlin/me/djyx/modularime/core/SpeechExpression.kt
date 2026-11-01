@@ -22,6 +22,7 @@ object SpeechExpression {
     private val serious=listOf("去世","逝世","葬礼","死亡","急救","救命","报警","自杀","手术","重病",
         "suicide","emergency","passed away","funeral","surgery")
     private val alreadyDecorated=(emoji.values+faces.values).flatten().toSet()
+    fun suffixes(style:String):List<String> = (if(style=="kaomoji")faces else emoji).values.flatten().distinct()
 
     /** Stable within a recognition run; later partials cannot reshuffle finalized sentences. */
     class Variation(private val random:(Int)->Int={Random.nextInt(it)}) {

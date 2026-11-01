@@ -4,6 +4,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
+import me.djyx.modularime.core.AiContracts
 
 /** Chat Completions parameters only. A provider profile never changes the saved transport,
  * endpoint, origin or credential. The closed model rules are documented, not a live capability
@@ -42,7 +43,8 @@ object ReasoningPolicy {
         private val jsonMode: Boolean = false, private val jsonWhileThinking: Boolean = jsonMode,
         private val splitReasoning: Boolean = false,
         val requiresStreaming: Boolean = false,
-        private val jsonSchema: Boolean = false
+        private val jsonSchema: Boolean = false,
+        val maxOutputTokens: Int? = null
     ) {
         val canDisable get() = options.any { it.first == "disabled" }
         val controllable get() = options.size > 1
@@ -69,22 +71,49 @@ object ReasoningPolicy {
         /** Work.maxTokens is the existing visible-text budget. Add a bounded thought allowance
          * for APIs whose completion limit also counts hidden reasoning. Theme generation can
          * instead pass its explicit hard limit directly to apply(). */
-        fun completionLimit(visibleTokens: Int, thinking: String): Int {
+        fun completionLimit(visibleTokens: Int, thinking: String, probe:Boolean=false): Int {
             val level = normalize(thinking)
             return if (!totalLimit || level in setOf("disabled", "default")) visibleTokens
-            else (visibleTokens + (budget[level] ?: 4096)).coerceAtMost(24576)
+            else (visibleTokens + (if(probe)budget[level] ?: 4096 else when(level){
+                "minimal"->2048;"low"->8192;"medium","enabled"->16384;else->32768
+            })).coerceAtMost(AiContracts.MAX_REQUEST_TOKENS)
         }
 
+        /** Requested tokens describe visible output, independently from the bounded editor text.
+         * Unknown model limits are never fabricated: large requests omit the max parameter and
+         * remain constrained by response bytes, result characters and the call deadline. */
+        fun requestLimit(task:CompletionClient.Task,requestedTokens:Int,thinking:String,probe:Boolean=false):Int? {
+            require(requestedTokens in 1..AiContracts.MAX_REQUEST_TOKENS)
+            val desired=if(probe)requestedTokens else maxOf(requestedTokens,when(task){
+                CompletionClient.Task.WRITE->AiContracts.DEFAULT_WRITE_TOKENS
+                CompletionClient.Task.PROOFREAD,CompletionClient.Task.TRANSLATE->16384
+                CompletionClient.Task.REPLY->8192
+                else->4096
+            })
+            val combined=completionLimit(desired,thinking,probe)
+            return when {
+                maxOutputTokens!=null->combined.coerceAtMost(maxOutputTokens)
+                probe||combined<=8192->combined
+                else->null
+            }
+        }
+
+        internal fun withCapacity(limit:Int?)=Policy(id,title,options,defaultThinking,detail,encoding,switch,offEffort,
+            tokenField,totalLimit,jsonMode,jsonWhileThinking,splitReasoning,requiresStreaming,jsonSchema,limit)
+
+        /** Theme output stays tiny, but the model may reason before producing its JSON. */
+        fun themeLimit()=requestLimit(CompletionClient.Task.WRITE,AiContracts.DEFAULT_WRITE_TOKENS,"high")
+
         /** Mutates only the request-local JSON; removes mutually exclusive parameter families. */
-        fun apply(body: JSONObject, thinking: String, maxTokens: Int): JSONObject {
-            require(maxTokens in 1..32768)
+        fun apply(body: JSONObject, thinking: String, maxTokens: Int?): JSONObject {
+            require(maxTokens==null||maxTokens in 1..AiContracts.MAX_REQUEST_TOKENS)
             val level = normalize(thinking)
             val enabled = level != "disabled"
-            if(enabled&&encoding==Encoding.THINKING_BUDGET)require(maxTokens>=1025){"思考预算需至少1024 Token，且小于总输出上限"}
-            if(enabled&&encoding==Encoding.BUDGET&&totalLimit)require(maxTokens>=129){"思考预算需小于总输出上限"}
+            if(enabled&&encoding==Encoding.THINKING_BUDGET&&maxTokens!=null)require(maxTokens>=1025){"思考预算需至少1024 Token，且小于总输出上限"}
+            if(enabled&&encoding==Encoding.BUDGET&&totalLimit&&maxTokens!=null)require(maxTokens>=129){"思考预算需小于总输出上限"}
             listOf("thinking", "enable_thinking", "thinking_budget", "reasoning_effort", "reasoning", "reasoning_split",
                 "max_tokens", "max_completion_tokens").forEach(body::remove)
-            body.put(tokenField, maxTokens)
+            if(maxTokens!=null)body.put(tokenField, maxTokens)
             fun putSwitch(name: String) {
                 if (name == "thinking") body.put("thinking", JSONObject().put("type", if (enabled) "enabled" else "disabled"))
                 else if (name == "enable_thinking") body.put("enable_thinking", enabled)
@@ -100,14 +129,15 @@ object ReasoningPolicy {
                     if (switch.isNotEmpty()) putSwitch(switch)
                     if (enabled) {
                         val requested = budget[level] ?: 4096
-                        body.put("thinking_budget", if(totalLimit && requested>=maxTokens)
+                        body.put("thinking_budget", if(totalLimit && maxTokens!=null && requested>=maxTokens)
                             (maxTokens-minOf(1024,maxTokens-128)).coerceAtLeast(128) else requested)
                     }
                 }
                 Encoding.THINKING_BUDGET -> {
                     body.put("thinking", JSONObject().put("type", if (enabled) "enabled" else "disabled").apply {
-                        if (enabled) put("budget_tokens", (budget[level] ?: 4096).coerceAtLeast(1024)
-                            .coerceAtMost(maxTokens-minOf(1024,maxTokens-1024)))
+                        if (enabled) put("budget_tokens", (budget[level] ?: 4096).coerceAtLeast(1024).let {
+                            if(maxTokens==null)it else it.coerceAtMost(maxTokens-minOf(1024,maxTokens-1024))
+                        })
                     })
                 }
                 Encoding.ROUTER -> body.put("reasoning", JSONObject().apply {
@@ -124,6 +154,7 @@ object ReasoningPolicy {
         fun toJson() = JSONObject().put("id", id).put("title", title).put("detail", detail)
             .put("options", JSONArray(options.map { JSONArray(listOf(it.first, it.second)) }))
             .put("defaultThinking", defaultThinking).put("canDisable", canDisable).put("controllable", controllable).put("requiresStreaming", requiresStreaming)
+            .put("maxOutputTokens",maxOutputTokens?:JSONObject.NULL)
     }
 
     fun validateFormat(value: String) = value.also { require(formats.any { it.first == value }) { "请选择受支持的思考参数格式" } }
@@ -165,7 +196,7 @@ object ReasoningPolicy {
             else -> "none"
         }
         val m = model.trim().lowercase(Locale.ROOT)
-        return when (selected) {
+        val result=when (selected) {
             "openai" -> openai(m)
             "gemini" -> gemini(m)
             "anthropic" -> anthropic(m)
@@ -190,6 +221,24 @@ object ReasoningPolicy {
             "thinking_budget" -> policy("manual-thinking-budget", "自定义 · 思考预算", listOf("disabled", "low", "medium", "high"), Encoding.THINKING_BUDGET)
             else -> unknown(if (format == "none") "服务默认参数" else "未识别平台或模型")
         }
+        return result.withCapacity(knownOutputLimit(selected,m))
+    }
+
+    /** Conservative output ceilings from primary model/API docs, not context-window sizes.
+     * Unlisted snapshots/hosted variants deliberately retain server-default output limits. */
+    private fun knownOutputLimit(provider:String,m:String):Int? = when(provider){
+        "openai"->when {
+            listOf("gpt-6.1-sol","gpt-6-astra","gpt-6-sol","gpt-6-luna").any {m.family(it)}->128000
+            m=="gpt-4.1"||m=="gpt-4.1-2025-04-14"->32768
+            m=="gpt-4o"||m=="gpt-4o-2024-08-06"||m=="gpt-4o-2024-11-20"->16384
+            else->null
+        }
+        "dashscope"->if(listOf("qwen3.7-max","qwen3.7-plus","qwen3.7-flash","qwen3.8-flash").any {m.family(it)})131072 else null
+        "deepseek"->if(m=="deepseek-flash"||m=="deepseek-v4-pro")393216 else null
+        "zai"->if(listOf("glm-5.3","glm-5.2","glm-5.1","glm-5","glm-4.7","glm-4.6").any {m.family(it)})131072 else null
+        "gemini"->if(m=="gemini-3.8-flash")65536 else null
+        "anthropic"->if(m=="claude-sonnet-4-5"||m=="claude-sonnet-4-5-20250929")64000 else null
+        else->null
     }
 
     private fun openai(m: String): Policy {

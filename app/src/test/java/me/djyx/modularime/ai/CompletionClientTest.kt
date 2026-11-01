@@ -18,23 +18,54 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 class CompletionClientTest {
-    @Test fun voiceWritingHasItsOwnLongBudgetAndDeadlineWhileNormalBudgetsStayBounded(){
+    @Test fun voiceWritingGetsBroadVisibleAndThinkingBudgetsAndALongDeadline(){
         val result="正文".repeat(1500)
         server.enqueue(success(result).setHeadersDelay(200,TimeUnit.MILLISECONDS))
         val record=Recorder()
-        client(callTimeoutMillis=50).requestWork(config.copy(reasoningFormat="effort"),CompletionClient.Work("","写一篇长文",CompletionClient.Task.WRITE,
+        client(callTimeoutMillis=50).requestWork(config.copy(baseUrl="https://api.openai.com/v1",model="gpt-6.1-sol"),CompletionClient.Work("","写一篇长文",CompletionClient.Task.WRITE,
             maxTokens=8192,thinking="high",maxChars=6000,profile=CompletionClient.Profile.VOICE_WRITE),record::emit)
         val final=record.terminal() as CompletionClient.Event.Text
         assertTrue(final.done);assertEquals(result,final.text)
         val request=JSONObject(server.takeRequest(1,TimeUnit.SECONDS)!!.body.readUtf8())
-        assertEquals(16384,request.getInt("max_tokens"));assertEquals("high",request.getString("reasoning_effort"))
+        assertEquals(65536,request.getInt("max_completion_tokens"));assertEquals("high",request.getString("reasoning_effort"))
         assertFalse(request.has("thinking"));assertFalse(request.has("enable_thinking"))
-        val normal=Recorder();client().requestWork(config,work.copy(maxTokens=8192),normal::emit)
+        val normal=Recorder();client().requestWork(config,work.copy(maxTokens=AiContracts.MAX_REQUEST_TOKENS+1),normal::emit)
         assertTrue(normal.terminal() is CompletionClient.Event.Error)
         val wrongTask=Recorder();client().requestWork(config,work.copy(profile=CompletionClient.Profile.VOICE_WRITE),wrongTask::emit)
         assertTrue(wrongTask.terminal() is CompletionClient.Event.Error);assertEquals(1,server.requestCount)
         assertFalse(AiPrompts.system(AiPrompts.Task.WRITE,"en",6000,extendedWriting=true).contains("under 80 English words"))
-        assertTrue(AiPrompts.system(AiPrompts.Task.WRITE,"en",1000).contains("under 80 English words"))
+        assertFalse(AiPrompts.system(AiPrompts.Task.WRITE,"en",1000).contains("under 80 English words"))
+    }
+
+    @Test fun ordinaryWritingAcceptsALongUnicodeSingleFrameAndUnknownModelsKeepServerLimits(){
+        val text="😀".repeat(40000)
+        server.enqueue(success(text).setHeadersDelay(120,TimeUnit.MILLISECONDS))
+        val record=Recorder();client(callTimeoutMillis=50).requestWork(config,CompletionClient.Work("","写完整的长篇文案",CompletionClient.Task.WRITE,
+            maxTokens=32768,maxChars=AiContracts.MAX_WRITE_CHARS),record::emit)
+        assertEquals(CompletionClient.Event.Text(text,true),record.terminal())
+        val body=JSONObject(server.takeRequest(1,TimeUnit.SECONDS)!!.body.readUtf8())
+        assertFalse(body.has("max_tokens"));assertFalse(body.has("max_completion_tokens"))
+        assertFalse(body.getJSONArray("messages").getJSONObject(0).getString("content").contains("80 English words"))
+    }
+
+    @Test fun completionGetsTokenHeadroomWithoutRelaxingItsTextLimit(){
+        val value=config.copy(baseUrl="https://api.openai.com/v1",model="gpt-6.1-sol")
+        server.enqueue(success("短语"));val accepted=Recorder()
+        client().requestWork(value,work.copy(task=CompletionClient.Task.COMPLETE,input="",context="今天",maxTokens=128,maxChars=20),accepted::emit)
+        assertTrue(accepted.terminal() is CompletionClient.Event.Text)
+        assertEquals(12288,JSONObject(server.takeRequest(1,TimeUnit.SECONDS)!!.body.readUtf8()).getInt("max_completion_tokens"))
+        server.enqueue(success("甲".repeat(21)));val overflow=Recorder()
+        client().requestWork(value,work.copy(task=CompletionClient.Task.COMPLETE,input="",context="今天",maxChars=20),overflow::emit)
+        assertTrue(overflow.terminal() is CompletionClient.Event.Error)
+    }
+
+    @Test fun accumulatedReasoningTrafficHasAFiniteBoundaryEvenWhenVisibleOutputIsEmpty(){
+        val reasoningFrame=frame(reasoning="考".repeat(2048))
+        server.enqueue(stream(buildString {repeat(2800){append(reasoningFrame)};append(frame("结果"));append(frame(finish="stop"));append("data: [DONE]\n\n")}))
+        val record=Recorder();client().requestWork(config,work,record::emit)
+        assertTrue(record.terminal() is CompletionClient.Event.Error)
+        assertTrue((record.events.last() as CompletionClient.Event.Error).message.contains("安全总量"))
+        assertFalse(record.events.filterIsInstance<CompletionClient.Event.Text>().any {it.done||"考" in it.text})
     }
     @Test fun voiceWritingCannotAcceptOutputBeyondItsRaisedLimit(){
         server.enqueue(success("甲".repeat(6001)))
@@ -167,7 +198,18 @@ class CompletionClientTest {
         assertFalse(bodies[0].getBoolean("enable_thinking"));assertFalse(bodies[0].has("thinking_budget"))
         assertEquals(listOf(1024,4096,8192),bodies.drop(1).map {it.getInt("thinking_budget")})
         assertTrue(bodies.all {!it.has("thinking")&&!it.has("reasoning_effort")})
+        assertTrue(bodies.all {it.getInt("max_tokens")==32})
         assertTrue(bodies.all {it.getJSONArray("messages").getJSONObject(1).getString("content")==AiBindingProbe.CHAT_INPUT})
+    }
+
+    @Test fun chatBindingProbeNeverReceivesTheOrdinaryWritingBudgetFloor(){
+        server.enqueue(success(AiBindingProbe.CHAT_EXPECTED))
+        val done=CountDownLatch(1);var result:CompletionClient.BindingProbe?=null
+        client().probeBinding(config.copy(baseUrl="https://dashscope.aliyuncs.com/compatible-mode/v1",model="qwen3.7-flash")){result=it;done.countDown()}
+        assertTrue(done.await(6,TimeUnit.SECONDS));assertTrue(result!!.success)
+        val body=JSONObject(server.takeRequest(1,TimeUnit.SECONDS)!!.body.readUtf8())
+        assertEquals(32,body.getInt("max_completion_tokens"));assertFalse(body.getBoolean("enable_thinking"))
+        assertEquals(AiBindingProbe.CHAT_INPUT,body.getJSONArray("messages").getJSONObject(1).getString("content"))
     }
 
     @Test fun failedReasoningProbeStopsWithoutTryingAnotherFormatOrSendingEditorText(){

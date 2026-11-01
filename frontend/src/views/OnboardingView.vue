@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConnectionTestStatus from '../components/ConnectionTestStatus.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import orchid from '../brand.svg'
 import { state as ui, navigate, closeActiveModal } from '../workspace'
@@ -140,7 +141,7 @@ onBeforeUnmount(()=>{if(window.onBetaEnrollment===betaEnrollment)window.onBetaEn
       <p class="setting-detail">FIM 地址会在勾选后自动检测，无需填写。</p>
       <label for="setup-api-key">API Key<span class="key-status">{{ betaPending?'内测密钥已填入':state?.apiKeyConfigured?'已加密保存，可直接重测':'等待配置' }}</span></label><div class="key-input"><input id="setup-api-key" v-model="apiKey" :type="showKey?'text':'password'" :disabled="!native||state?.apiTest?.busy" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8192" :placeholder="betaPending?'内测密钥已填入，保存后加密':state?.apiKeyConfigured?'留空使用已保存的密钥':'粘贴密钥，或输入内测码'"><button class="text-button" @click="showKey=!showKey">{{ showKey?'隐藏':'显示' }}</button></div>
       <p class="setting-detail">密钥由 Android Keystore 加密，不回传网页、不进入备份。此按钮只发出固定合成探测；蓝心默认获得自用许可，总授权在下一步决定。</p>
-      <button class="button primary" :disabled="!canTestApi" @click="testApi"><UiIcon :name="tested?'check':'globe'" :size="17"/>{{ state?.apiTest?.busy?'正在真实测试…':tested?'连接成功，重新测试':'保存并测试连接' }}</button><p v-if="state?.apiTest?.status" class="setup-test-result" :class="{success:tested}" role="status">{{ state.apiTest.status }}</p>
+      <button class="button primary" :disabled="!canTestApi" @click="testApi"><UiIcon :name="tested?'check':'globe'" :size="17"/>{{ state?.apiTest?.busy?'正在真实测试…':tested?'连接成功，重新测试':'保存并测试连接' }}</button><ConnectionTestStatus :test="state?.apiChecks?.binding" label="模型服务"/>
      </div><button class="text-button" @click="skipApi">暂时跳过 AI 配置<UiIcon name="arrow-right" :size="16"/></button></template>
      <template v-else-if="page==='ai-enable'"><p v-if="state?.apiTest?.success" class="setup-test-result success" role="status">{{ state.apiTest.status }}</p><div class="card settings-list"><Control name="aiConsent" label="允许云端 AI" detail="蓝心配置后默认允许自用；其他应用仍须逐个授权，总授权由你开启。"/></div><div class="setup-boundary"><UiIcon name="shield" :size="21"/><p>密码、数字、验证码、私密与禁止学习字段始终拦截。没有输入、按键或音频日志。应用授权可在设置中逐个选择。</p></div></template>
      <CompletionModePicker v-else-if="page==='completion-interface'" compact/>

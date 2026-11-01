@@ -92,6 +92,22 @@ class OfflineSpeech(context:Context){
     }
     @Volatile private var current:Run?=null
     fun prewarm(language:String="auto"){SpeechModel.prewarm(app,language)}
+    /** Reuse captured cloud PCM after a failed session; never open another recorder
+     * or persist audio. A conflicting decoder revision retains the prior transcript. */
+    fun recover(samples:FloatArray,prior:String,language:String,allowed:()->Boolean,result:(String,Boolean)->Unit,status:(String)->Unit,ended:()->Unit){
+        val ticket=generation.get()
+        status("云语音不可用，正在用本地模型恢复本次录音…")
+        SpeechModel.worker.execute {
+            val recovered=runCatching {if(generation.get()==ticket)SpeechModel.recognize(app,samples,language)else ""}.getOrDefault("")
+            samples.fill(0f)
+            main.post {if(generation.get()==ticket&&allowed()){
+                val kept=SpeechRecoveryBuffer.preserve(prior,recovered)
+                result(kept,true)
+                status(if(recovered.isNotBlank()&&kept==recovered)"本次录音已由本地识别恢复"else"本地恢复未能确认新文字，已保留此前转写")
+                ended()
+            }}
+        }
+    }
     fun start(result:(String,Boolean)->Unit,status:(String)->Unit,level:(Float)->Unit,language:String="auto",ended:()->Unit={},holdToTalk:Boolean=false){
         close();val run=Run(generation.get());current=run
         fun valid()=current===run && generation.get()==run.ticket

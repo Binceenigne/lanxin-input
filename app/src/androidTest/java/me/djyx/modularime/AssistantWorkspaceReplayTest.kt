@@ -93,7 +93,7 @@ class AssistantWorkspaceReplayTest {
         assumeTrue(InstrumentationRegistry.getArguments().getString("assistantReplay")=="true")
         val context=i.targetContext;val prefs=AppPrefs(context)
         assertTrue(Settings.Secure.getString(context.contentResolver,Settings.Secure.DEFAULT_INPUT_METHOD)?.startsWith("${context.packageName}/")==true)
-        val fixture=mapOf<String,Any>("onboardingVersion" to 2,"animations" to false,"theme" to "porcelain","colorMode" to "light","texture" to "material","backgroundEnabled" to false,"private" to false,"excludedApps" to "","aiConsent" to true,"aiApps" to context.packageName,"apiBase" to "https://theme.example.test/v1","model" to "offline-fixture","aiInputMode" to false,"aiInline" to false,"aiProofread" to false,"aiWake" to false,"aiReplyProfiles" to me.djyx.modularime.data.AssistantPreferences.texts.getValue("aiReplyProfiles"))
+        val fixture=mapOf<String,Any>("onboardingVersion" to 2,"animations" to false,"theme" to "porcelain","colorMode" to "light","texture" to "material","backgroundEnabled" to false,"private" to false,"excludedApps" to "","aiConsent" to true,"aiApps" to context.packageName,"apiBase" to "https://theme.example.test/v1","model" to "offline-fixture","aiInputMode" to false,"aiInline" to false,"aiProofread" to false,"aiWake" to false,"aiPolishScenes" to me.djyx.modularime.data.AssistantPreferences.texts.getValue("aiPolishScenes"),"aiReplyProfiles" to me.djyx.modularime.data.AssistantPreferences.texts.getValue("aiReplyProfiles"))
         val keys=fixture.keys+setOf("settingsAppearancePreview","settingsAppearancePinned","settingsHardwarePreview","settingsThemePreview","settingsPreviewWidthPx","settingsPreviewHeightPx","keyWidthPercent","keyHeightPercent")
         val old=keys.associateWith {prefs.raw.all[it]};val release=CountDownLatch(1);val request=AtomicReference<JSONObject>()
         val secretPrefs="assistant-replay-${UUID.randomUUID()}"
@@ -121,6 +121,20 @@ class AssistantWorkspaceReplayTest {
             js(s,"(()=>{const el=document.querySelector('dialog[open] textarea');el.value='高情商、有礼貌且简洁';el.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('dialog[open] .modal-footer .primary').click()})()")
             waitFor("reply setting saved"){prefs.text("aiReplyProfiles").contains("高情商、有礼貌且简洁")}
             route(s,"proofread");snap(s,"02-polish-scenes")
+            val scenesBefore=prefs.text("aiPolishScenes")
+            tap(s,".assistant-section-title button")
+            waitFor("new scene starts at the name step"){yes(s,"!!document.querySelector('[data-polish-wizard][data-step=name] input')")&&ime(s)}
+            assertEquals(scenesBefore,prefs.text("aiPolishScenes"))
+            js(s,"(()=>{const e=document.querySelector('[data-polish-wizard] input');e.value='礼貌邀请';e.dispatchEvent(new Event('input',{bubbles:true}))})()")
+            snap(s,"06-scene-name")
+            click(s,"dialog[open] .modal-footer .primary")
+            waitFor("next step asks for a prompt without prematurely saving"){yes(s,"!!document.querySelector('[data-polish-wizard][data-step=instruction] textarea')")}
+            assertEquals(scenesBefore,prefs.text("aiPolishScenes"))
+            js(s,"(()=>{const e=document.querySelector('[data-polish-wizard] textarea');e.value='保留原意，表达自然、礼貌、有分寸';e.dispatchEvent(new Event('input',{bubbles:true}))})()")
+            snap(s,"07-scene-prompt")
+            click(s,"dialog[open] .modal-footer .primary")
+            waitFor("complete new scene persisted exactly once"){prefs.text("aiPolishScenes").contains("礼貌邀请")&&yes(s,"!document.querySelector('[data-polish-wizard]')||!document.querySelector('[data-polish-wizard]').closest('dialog').open")}
+            assertEquals(4,org.json.JSONArray(prefs.text("aiPolishScenes")).length())
             js(s,"location.hash='#/appearance'");waitFor("appearance IME"){yes(s,"!!document.querySelector('.native-appearance')")&&ime(s)}
             s.onActivity {a->MainActivity::class.java.getDeclaredField("themeClient").apply{isAccessible=true}.let {field->(field.get(a) as ThemeGenerationClient).close();field.set(a,ThemeGenerationClient(http){Handler(Looper.getMainLooper()).post(it)})};MainActivity::class.java.getDeclaredField("secrets").apply{isAccessible=true}.set(a,secret)}
             click(s,".studio-tabs button:nth-child(2)");waitFor("color controls"){yes(s,"!!document.querySelector('.create-theme-actions')")};click(s,".create-theme-actions button:nth-child(2)");waitFor("theme idea"){yes(s,"!!document.querySelector('#theme-intention')")}

@@ -3,6 +3,7 @@ import {computed} from 'vue'
 import {announce,native,prefs,send,state} from '../state'
 import {aiServiceConfigured,completionModeCommand,completionModeOptions,normalizedCompletionMode} from '../ai'
 import UiIcon from './UiIcon.vue'
+import ConnectionTestStatus from './ConnectionTestStatus.vue'
 const props=defineProps<{blocked?:boolean;compact?:boolean}>()
 const selected=computed(()=>normalizedCompletionMode(prefs.aiCompletionMode))
 function choose(mode:string){
@@ -19,7 +20,7 @@ function choose(mode:string){
     <button v-for="item in completionModeOptions.filter(item=>item.id!=='chat')" :key="item.id" type="button" role="checkbox" :data-completion-mode="item.id" :aria-checked="selected===item.id" :disabled="!native||state?.apiTest?.busy" @click="choose(selected===item.id?'chat':item.id)"><span class="completion-checkbox" aria-hidden="true"><UiIcon v-if="selected===item.id" name="check" :size="14"/></span><span><strong>{{ item.id==='fim'?'启用 FIM 补全':item.label }}</strong><small>{{ item.id==='fim'?'自动检测服务地址，无需填写':item.hint }}</small></span></button>
    </div>
    <div v-else class="choice-group" role="group" aria-label="选择并检测补全接口"><button v-for="item in completionModeOptions" :key="item.id" :data-completion-mode="item.id" :class="{chosen:selected===item.id}" :aria-pressed="selected===item.id" :disabled="!native||state?.apiTest?.busy" @click="choose(item.id)"><strong>{{ item.label }}</strong><small>{{ item.hint }}</small></button></div>
-   <p v-if="state?.apiTest?.status" class="setting-detail" role="status">{{ state.apiTest.status }}</p><button v-if="state?.apiTest?.busy" class="text-button" @click="send('cancelAi')">取消检测</button>
+   <ConnectionTestStatus :test="state?.apiChecks?.completion" label="补全接口"/><button v-if="state?.apiTest?.busy&&state.apiTest.kind==='completion'" class="text-button" @click="send('cancelAi')">取消检测</button>
   </div>
  </section>
 </template>

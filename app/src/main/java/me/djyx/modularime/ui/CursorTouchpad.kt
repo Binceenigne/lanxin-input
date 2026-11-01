@@ -25,6 +25,7 @@ class CursorTouchpad(private val ui:KeyboardRoot,private val compact:Boolean=fal
         if(pointer<0||!joystick.displaced)return
         if(joystick.mode!=ui.prefs.touchpadMode()){finishPointer();return}
         if(joystick.mode==TouchpadJoystick.Mode.FOLLOW&&!ui.prefs.flag("touchpadEdgeRepeat",false)){joystick.repeatEnabled=false;return}
+        joystick.speedPercent=ui.prefs.touchpadJoystickSpeed()
         dispatch(joystick.tick());scheduleMovement()
     }}
     private fun dispatch(step:Pair<Int,Int>){
@@ -38,10 +39,11 @@ class CursorTouchpad(private val ui:KeyboardRoot,private val compact:Boolean=fal
     private fun movePointer(px:Float,py:Float){
         x=px;y=py
         if(!ui.prefs.flag("touchpadEdgeRepeat",false))joystick.repeatEnabled=false
+        joystick.speedPercent=ui.prefs.touchpadJoystickSpeed()
         val outer=joystick.displaced;val step=joystick.update((x-startX)/d,(y-startY)/d)
         if(outer!=joystick.displaced)ui.feedback.lightHaptic()
         rootIndicator=ui.showCursorJoystick(this,joystick.mode==TouchpadJoystick.Mode.JOYSTICK,startX,startY,x,y)
-        if(abs(x-startX)>4*d||abs(y-startY)>4*d||!inside()){moved=true;handler.removeCallbacks(hold)}
+        if(joystick.mode==TouchpadJoystick.Mode.JOYSTICK&&joystick.displaced||abs(x-startX)>4*d||abs(y-startY)>4*d||!inside()){moved=true;handler.removeCallbacks(hold)}
         dispatch(step);scheduleMovement()
     }
     init{contentDescription="触摸板，跟手或摇杆移动，按住400毫秒后滑动选择；双击后滑动也可选择";isClickable=true;isFocusable=true}
@@ -67,7 +69,7 @@ class CursorTouchpad(private val ui:KeyboardRoot,private val compact:Boolean=fal
     }
     override fun onTouchEvent(e:MotionEvent):Boolean {
         when(e.actionMasked){
-            MotionEvent.ACTION_DOWN->{finishPointer();x=e.x;y=e.y;if(!inside())return false;pointer=e.getPointerId(0);startX=x;startY=y;joystick.reset();joystick.mode=ui.prefs.touchpadMode();joystick.repeatEnabled=ui.prefs.flag("touchpadEdgeRepeat",false);joystick.geometry(width/d,height/d,startX/d,startY/d)
+            MotionEvent.ACTION_DOWN->{finishPointer();x=e.x;y=e.y;if(!inside())return false;pointer=e.getPointerId(0);startX=x;startY=y;joystick.reset();joystick.mode=ui.prefs.touchpadMode();joystick.speedPercent=ui.prefs.touchpadJoystickSpeed();joystick.repeatEnabled=ui.prefs.flag("touchpadEdgeRepeat",false);joystick.geometry(width/d,height/d,startX/d,startY/d)
                 rootIndicator=ui.showCursorJoystick(this,joystick.mode==TouchpadJoystick.Mode.JOYSTICK,startX,startY,x,y)
                 selecting=ui.prefs.flag("spaceDoubleSwipeSelect",true)&&e.eventTime-lastTap in 1..320
                 action(if(selecting)"cursor_select_begin"else"cursor_begin");if(!selecting)handler.postDelayed(hold,400);parent?.requestDisallowInterceptTouchEvent(true)}

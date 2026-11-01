@@ -61,7 +61,8 @@ def main():
     java=ROOT/'app/src/main/java/me/djyx/modularime'
     ai=(java/'ai/CompletionClient.kt').read_text(encoding='utf-8')
     check('followRedirects(false)' in ai and 'followSslRedirects(false)' in ai,'AI refuses cross-host redirects')
-    check('BoundedLines(stream)' in ai,'SSE line memory cap used in production')
+    check('BoundedLines(stream,eventLimit)' in ai and 'SseDecoder(maxEventChars=eventLimit)' in ai and
+          'receivedBytes>responseLimit' in ai,'SSE line, event and cumulative response caps used in production')
     check(bool(re.search(r'base\.scheme\s*!=\s*"https"',ai)),'AI validates HTTPS before issuing a request')
     check('choice.optString("finish_reason") != "stop"' in ai and 'stopped && result != null' in ai,
         'AI requires normal finish and a validated result before adoption')
@@ -72,12 +73,13 @@ def main():
         {'work.context','work.input','work.domainKeywords','work.rawSpelling','work.instruction','work.afterContext','work.documentContext'} and
         'suppliedText.any(TextSafety::looksSecret)' in ai and 'TextSafety.looksSecret(suppliedText.joinToString(""))' in ai,
         'AI scans all supplied fields and their boundaries before network transmission')
-    check('AiContracts.boundedText(full.toString(), work.maxChars,work.profile==Profile.VOICE_WRITE)' in ai,
+    check('AiContracts.boundedText(full.toString(), work.maxChars,work.task==Task.WRITE)' in ai,
         'AI final text uses the shared Unicode and output-limit validator')
     check('work.profile==Profile.VOICE_WRITE&&work.task!=Task.WRITE' in ai,
           'Extended voice budget cannot be used by other AI tasks')
-    check('else AiContracts.MAX_RESULT_CHARS' in ai and 'else 4096' in ai,
-          'Standard AI output budgets remain bounded independently of voice writing')
+    check('else AiContracts.MAX_RESULT_CHARS' in ai and 'AiContracts.MAX_WRITE_CHARS' in ai and
+          'work.maxTokens !in 1..AiContracts.MAX_REQUEST_TOKENS' in ai,
+          'Writing and other AI tasks retain explicit Unicode and request safety boundaries')
     prefs=(java/'data/AppPrefs.kt').read_text(encoding='utf-8')
     check('fun flag(key:String,default:Boolean=false)' in prefs and 'it==pkg && it.isNotEmpty()' in prefs,
         'Network consent defaults off and application consent uses exact nonempty package names')

@@ -303,6 +303,7 @@ class SettingsWorkspaceReplayTest {
             for(i in 0..2){val r=cards.getJSONArray("cards").getJSONObject(i);assertTrue(r.getDouble("left")>=-1&&r.getDouble("right")<=cards.getInt("width")+1&&r.getDouble("height")>=32)}
             click(active,"[data-completion-mode=fim]");SystemClock.sleep(200)
             assertEquals("chat",prefs.text("aiCompletionMode"));assertTrue(boolean(active,"document.querySelector('[data-completion-mode=chat]')?.getAttribute('aria-pressed')==='true'"))
+            assertFalse(boolean(active,"!!document.querySelector('[name=fimBaseUrl],#pref-fimBaseUrl')"))
             screenshot(active,"manual-completion-modes")
             route(active,"#/settings/speech",".speech-backend-settings")
             click(active,"[data-speech-backend=bailian]");SystemClock.sleep(200)
@@ -363,7 +364,9 @@ class SettingsWorkspaceReplayTest {
             click(active,"[data-completion-mode=fim]")
             waitFor("verified FIM checkbox and saved discovered URL"){prefs.completionMode()=="fim"&&prefs.text("fimBaseUrl")=="https://fim-ui.invalid/beta/completions"&&boolean(active,"document.querySelector('[data-completion-mode=fim]').getAttribute('aria-checked')==='true'")}
             assertEquals(listOf("/v1/chat/completions","/v1/completions","/beta/completions"),paths.toList())
-            assertFalse(prefs.flag("aiConsent"));screenshot(active,"fim-verified-checked")
+            assertFalse(prefs.flag("aiConsent"))
+            assertTrue(boolean(active,"!!document.querySelector('.completion-mode-picker [data-test-kind=completion][data-test-phase=success].is-success')"))
+            screenshot(active,"fim-verified-checked")
             click(active,"[data-completion-mode=fim]");waitFor("uncheck returns to verified Chat"){prefs.completionMode()=="chat"}
             val assistantStages=JSONArray()
             for(page in listOf("completion","spelling","prediction","assistant","reply","write","proofread","translate")){

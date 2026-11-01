@@ -5,14 +5,15 @@ import android.view.View
 import android.widget.*
 
 /** Recording and language selection share one stable panel; completion never navigates away. */
-class VoicePanel(private val ui:KeyboardRoot,private val language:()->String,private val choose:(String)->Unit,private val start:()->Unit,private val stop:()->Unit,private val pause:()->Unit={}){
+class VoicePanel(private val ui:KeyboardRoot,private val language:()->String,private val choose:(String)->Unit,private val start:()->Unit,private val stop:()->Unit,private val pause:()->Unit={},private val stopAssistant:()->Unit={}){
     private val box=ui.panel("","voice")
     private val content=LinearLayout(ui.context).apply {orientation=LinearLayout.VERTICAL}
     private val status=ui.label("点击开始录音",13f).apply {gravity=Gravity.CENTER}
     private val wave=VoiceWaveView(ui.context,ui.theme.label.toInt())
     private val prompt=ui.label("",15f).apply {maxLines=3;visibility=View.GONE;setPadding(ui.dp(16),ui.dp(4),ui.dp(16),ui.dp(4))}
     private var assistant=false
-    private val control=ui.button("开始录音"){if(recording){controlStop()}else start()}
+    private val control=ui.button("开始录音"){if(working)stopAssistant()else if(recording){controlStop()}else start()}
+    var working=false;private set
     var recording=false;private set
     private val languages=linkedMapOf("keyboard" to "随键盘","auto" to "自动","zh" to "普通话","en" to "English")
     init {box.addView(content,LinearLayout.LayoutParams(-1,-1));showContent()}
@@ -23,6 +24,7 @@ class VoicePanel(private val ui:KeyboardRoot,private val language:()->String,pri
         content.addView(wave,LinearLayout.LayoutParams(-1,0,1f));content.addView(control,LinearLayout.LayoutParams(-1,ui.dp(48)));header()
     }
     private fun showLanguages(){
+        if(working)return
         // Changing language is deliberate and must not restart the microphone.
         if(recording){pause();ended();status.text="点击开始录音"}
         content.removeAllViews()
@@ -32,9 +34,16 @@ class VoicePanel(private val ui:KeyboardRoot,private val language:()->String,pri
         languages.forEach {(id,label)->list.addView(ui.button(label){choose(id);showContent()}.apply {isSelected=id==language();if(isSelected)setTextColor(ui.theme.accent2.toInt())},LinearLayout.LayoutParams(-1,ui.dp(52)))}
     }
     private fun controlStop(){control.isEnabled=false;control.text="正在完成…";stop()}
-    fun began(){transcription();recording=true;control.isEnabled=true;control.text="说完了";status.text="准备识别"}
-    fun ended(){recording=false;wave.level(0f);control.isEnabled=true;control.text="开始录音"}
-    fun status(text:String){status.text=text}
+    fun began(){working=false;transcription();recording=true;control.isEnabled=true;control.text="说完了";status.text="准备识别"}
+    fun ended(){if(working)return;recording=false;wave.level(0f);control.isEnabled=true;control.text="开始录音"}
+    fun status(text:String){if(!working)status.text=text}
+    fun assistantWork(message:String,request:String=""){
+        working=true;recording=false;wave.level(0f);control.isEnabled=true;control.text="停止"
+        assistantPrompt(request);status.text=message
+    }
+    fun idle(message:String="点击开始录音"){
+        working=false;ended();transcription();status.text=message
+    }
     fun level(value:Float){wave.level(value)}
     fun awaitPrompt(){ended();assistantPrompt("");control.text="继续说要求"}
     fun assistantPrompt(text:String){

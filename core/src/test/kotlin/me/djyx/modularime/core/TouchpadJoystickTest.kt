@@ -15,7 +15,8 @@ class TouchpadJoystickTest {
         val joystick=TouchpadJoystick().apply {mode=TouchpadJoystick.Mode.JOYSTICK;geometry(180f,48f,90f,24f)}
         joystick.update(10f,0f);val slow=joystick.repeatDelayMillis
         joystick.update(70f,0f);assertTrue(joystick.repeatDelayMillis<slow)
-        joystick.update(0f,-22f);assertEquals(0 to -1,joystick.tick());assertTrue(joystick.repeatDelayMillis<=80)
+        joystick.update(0f,-22f);assertEquals(0 to -1,joystick.tick());assertTrue(joystick.repeatDelayMillis>120)
+        joystick.update(0f,-24f);assertEquals(120L,joystick.repeatDelayMillis)
         joystick.reset();assertEquals(0 to 0,joystick.tick());joystick.update(20f,0f);joystick.update(Float.POSITIVE_INFINITY,0f);assertFalse(joystick.displaced)
     }
     @Test fun switchingModesStopsOldRepeatsAndUnknownPreferencesKeepFollowDefault(){
@@ -68,5 +69,51 @@ class TouchpadJoystickTest {
         val joystick=TouchpadJoystick().apply {repeatEnabled=true};joystick.geometry(300f,180f,150f,90f)
         joystick.update(100f,60f);assertFalse(joystick.displaced);assertEquals(0 to 0,joystick.tick())
         joystick.update(125f,0f);assertEquals(1 to 0,joystick.tick())
+    }
+    @Test fun defaultJoystickHalvesTheFormerMaximumAndTheSpeedRangeIncludesFineAndOriginalRates(){
+        val joystick=TouchpadJoystick().apply {mode=TouchpadJoystick.Mode.JOYSTICK;geometry(300f,60f,150f,30f)}
+        assertEquals(100,joystick.speedPercent);joystick.update(150f,0f)
+        assertEquals("Default maximum should be half the former 60ms repeat rate",120L,joystick.repeatDelayMillis)
+        joystick.speedPercent=50;assertEquals("Minimum should retain about15% of the former rate",400L,joystick.repeatDelayMillis)
+        joystick.speedPercent=200;assertEquals("Maximum should recover the former maximum",60L,joystick.repeatDelayMillis)
+        assertEquals(.15f,TouchpadJoystick.speedMultiplier(50),.0001f)
+        assertEquals(.5f,TouchpadJoystick.speedMultiplier(100),.0001f)
+        assertEquals(1f,TouchpadJoystick.speedMultiplier(200),.0001f)
+        joystick.speedPercent=0;assertEquals(50,joystick.speedPercent)
+        joystick.speedPercent=300;assertEquals(200,joystick.speedPercent)
+        assertEquals(0 to 0,joystick.update(150f,0f));assertEquals(1 to 0,joystick.tick())
+    }
+    @Test fun joystickAccelerationLeavesFineControlNearTheCenterAndUsesTheFullAvailableTravel(){
+        val joystick=TouchpadJoystick().apply {mode=TouchpadJoystick.Mode.JOYSTICK;geometry(212f,60f,106f,30f)}
+        assertFalse(joystick.outsideDeadZone(6f,0f));assertEquals(0 to 0,joystick.update(6f,0f))
+        val delays=listOf(7f,31f,56f,81f,105f,106f).map {joystick.update(it,0f);joystick.repeatDelayMillis}
+        assertTrue("A near-center displacement lost its slow adjustment range",delays[1]>=450L)
+        assertTrue(delays.zipWithNext().all {it.first>it.second});assertEquals(120L,delays.last())
+        joystick.update(95f,0f);assertTrue("The old90% endpoint still saturates too soon",joystick.repeatDelayMillis>120L)
+        joystick.geometry(600f,60f,300f,30f);joystick.update(120f,0f)
+        assertTrue("A wide pad still caps its acceleration travel at120dp",joystick.repeatDelayMillis>300L)
+        joystick.update(300f,0f);assertEquals(120L,joystick.repeatDelayMillis)
+    }
+    @Test fun aFewDpAtTheBottomRetainADeadZoneAndAProgressiveVerticalRange(){
+        val joystick=TouchpadJoystick().apply {mode=TouchpadJoystick.Mode.JOYSTICK;geometry(180f,48f,90f,45f)}
+        assertFalse(joystick.outsideDeadZone(0f,.5f));assertEquals(0 to 0,joystick.update(0f,.5f))
+        assertTrue(joystick.outsideDeadZone(0f,1f));assertEquals(0 to 1,joystick.update(0f,1f))
+        val fine=joystick.repeatDelayMillis;joystick.update(0f,2f);val middle=joystick.repeatDelayMillis
+        joystick.update(0f,3f);assertTrue(fine>middle);assertTrue(middle>joystick.repeatDelayMillis);assertEquals(120L,joystick.repeatDelayMillis)
+        joystick.update(0f,0f);assertEquals(0 to 0,joystick.tick())
+        assertFalse(joystick.outsideDeadZone(0f,Float.NaN));assertFalse(joystick.outsideDeadZone(Float.POSITIVE_INFINITY,0f))
+        joystick.update(0f,-5f);assertEquals("The roomy opposite direction lost its normal dead zone",0 to 0,joystick.tick())
+        joystick.update(0f,-45f);assertEquals(0 to -1,joystick.tick());assertEquals(120L,joystick.repeatDelayMillis)
+    }
+    @Test fun joystickSpeedDoesNotChangeFollowDeltasOrOptionalOuterRepeat(){
+        val slow=TouchpadJoystick().apply {speedPercent=50;repeatEnabled=true;geometry(180f,48f,90f,24f)}
+        val fast=TouchpadJoystick().apply {speedPercent=200;repeatEnabled=true;geometry(180f,48f,90f,24f)}
+        for((x,y) in listOf(10f to 18f,30f to 36f,85f to 23f,150f to -80f,0f to 0f)){
+            assertEquals(slow.update(x,y),fast.update(x,y));assertEquals(slow.tick(),fast.tick())
+            assertEquals(slow.repeatDelayMillis,fast.repeatDelayMillis)
+        }
+        slow.mode=TouchpadJoystick.Mode.JOYSTICK;slow.update(90f,0f);assertEquals(400L,slow.repeatDelayMillis)
+        slow.reset();assertEquals(0 to 0,slow.tick());assertEquals(50,slow.speedPercent)
+        slow.mode=TouchpadJoystick.Mode.FOLLOW;assertEquals(120L,slow.repeatDelayMillis)
     }
 }

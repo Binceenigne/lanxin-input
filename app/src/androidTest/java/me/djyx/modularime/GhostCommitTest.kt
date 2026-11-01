@@ -20,6 +20,63 @@ import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class GhostCommitTest {
+    @Test fun finalizedDictationExpressionsReplaceOnlyTheirVerifiedAsyncTail(){
+        val ready=CountDownLatch(1);var accepted=false;lateinit var editor:Editor
+        onMain {
+            val raw="今天开心。谢谢！";editor=Editor("前：$raw：后");editor.selection(2+raw.length)
+            val context=EditorContext.capture(editor.value(),0,2+raw.length,2+raw.length,true)!!
+            val connection=AsyncCompletionConnection(editor);val writer=CommitController {connection}
+            writer.replaceTailContextual(raw,"今天开心。😊谢谢！🙏",context,{true}){accepted=it;ready.countDown()}
+        }
+        assertTrue(ready.await(3,TimeUnit.SECONDS))
+        onMain {assertTrue(accepted);assertEquals("前：今天开心。😊谢谢！🙏：后",editor.value());assertEquals(1,editor.commits)}
+    }
+    @Test fun aRightSideEditBetweenAsyncSelectionAndExpressionWritePreservesAllForeignText(){
+        val ready=CountDownLatch(1);var accepted=true;lateinit var editor:Editor
+        onMain {
+            val raw="今天开心。";editor=Editor("前：$raw：后");editor.selection(2+raw.length)
+            val context=EditorContext.capture(editor.value(),0,2+raw.length,2+raw.length,true)!!
+            val connection=AsyncCompletionConnection(editor)
+            connection.afterSelection={connection.afterSelection=null;editor.content.replace(editor.content.length-1,editor.content.length,"改")}
+            val writer=CommitController {connection}
+            writer.replaceTailContextual(raw,"今天开心。😊",context,{true}){accepted=it;ready.countDown()}
+        }
+        assertTrue(ready.await(3,TimeUnit.SECONDS))
+        onMain {assertFalse(accepted);assertEquals("前：今天开心。：改",editor.value());assertEquals(0,editor.commits)}
+    }
+    @Test fun stoppingAnAsyncExpressionStepBeforeCommitRestoresItsCaretAndKeepsTheRawWords(){
+        val ready=CountDownLatch(1);var accepted=true;lateinit var editor:Editor
+        onMain {
+            val raw="今天开心。";editor=Editor("前：$raw：后");editor.selection(2+raw.length);var allowed=true
+            val context=EditorContext.capture(editor.value(),0,2+raw.length,2+raw.length,true)!!
+            val connection=AsyncCompletionConnection(editor)
+            connection.afterSelection={connection.afterSelection=null;allowed=false}
+            val writer=CommitController {connection}
+            writer.replaceTailContextual(raw,"今天开心。😊",context,{allowed}){accepted=it;ready.countDown()}
+        }
+        assertTrue(ready.await(3,TimeUnit.SECONDS))
+        onMain {assertFalse(accepted);assertEquals("前：今天开心。：后",editor.value());assertEquals(7,Selection.getSelectionEnd(editor.content));assertEquals(0,editor.commits)}
+    }
+    @Test fun streamAcceptsTheWideWritingLimitAndRejectsOverflowWithoutClipping()=onMain {
+        val editor=Editor("前文");val writer=CommitController {editor};val text="甲".repeat(me.djyx.modularime.core.AiContracts.MAX_WRITE_CHARS)
+        assertTrue(writer.stream(text));assertEquals("前文"+text,editor.value())
+        assertFalse(writer.stream(text+"乙"));assertEquals("前文"+text,editor.value());assertTrue(writer.finishStream())
+    }
+    @Test fun aRefusedSelectedSnapshotRestoresOnlyTheActuallyObservedOriginalSelection()=onMain {
+        if(android.os.Build.VERSION.SDK_INT<31)return@onMain
+        val raw="今天开心。";val editor=Editor("前：$raw：后").apply {nullSelectedSnapshot=true};editor.selection(2+raw.length)
+        val expected=EditorContext.capture(editor.value(),0,2+raw.length,2+raw.length,true)!!;val writer=CommitController {editor}
+        var accepted=true;writer.replaceTailContextual(raw,"今天开心。😊",expected,{true}){accepted=it}
+        assertFalse(accepted);assertEquals(7,Selection.getSelectionStart(editor.content));assertEquals(7,Selection.getSelectionEnd(editor.content))
+        assertEquals("前：今天开心。：后",editor.value());writer.commit("新");assertEquals("前：今天开心。新：后",editor.value())
+    }
+    @Test fun failedExpressionVerificationCannotRestoreACaretOverAForeignEdit()=onMain {
+        val raw="今天开心。";val editor=Editor("前：$raw：后");editor.selection(2+raw.length)
+        val expected=EditorContext.capture(editor.value(),0,2+raw.length,2+raw.length,true)!!;val writer=CommitController {editor}
+        editor.afterSelect={editor.afterSelect=null;editor.content.replace(editor.content.length-1,editor.content.length,"改")}
+        var accepted=true;writer.replaceTailContextual(raw,"今天开心。😊",expected,{true}){accepted=it}
+        assertFalse(accepted);assertEquals("前：今天开心。：改",editor.value());assertEquals(2,Selection.getSelectionStart(editor.content));assertEquals(7,Selection.getSelectionEnd(editor.content));assertEquals(0,editor.commits)
+    }
     @Test fun changedRightHandTextCannotBecomeANewCompletionAnchorOrContextualCommit()=onMain {
         val editor=Editor("前文旧后文");editor.selection(2);val writer=CommitController {editor}
         val expected=EditorContext.capture(editor.value(),0,2,2,true)!!
@@ -102,6 +159,8 @@ class GhostCommitTest {
         var ignoreComposing=false
         var rejectFinish=false
         var nullSnapshot=false
+        var nullSelectedSnapshot=false
+        var afterSelect:(()->Unit)?=null
         var afterFinish:(()->Unit)?=null
         var commits=0
         var deletions=0
@@ -109,7 +168,7 @@ class GhostCommitTest {
         var compositions=0
         override fun getEditable():Editable=content
         override fun getExtractedText(request:ExtractedTextRequest?,flags:Int):ExtractedText=ExtractedText().apply {
-            text=if(nullSnapshot)null else content.toString()
+            text=if(nullSnapshot||nullSelectedSnapshot&&Selection.getSelectionStart(content)!=Selection.getSelectionEnd(content))null else content.toString()
             startOffset=0
             partialStartOffset=-1;partialEndOffset=-1
             selectionStart=Selection.getSelectionStart(content);selectionEnd=Selection.getSelectionEnd(content)
@@ -117,7 +176,7 @@ class GhostCommitTest {
         override fun setSelection(start:Int,end:Int):Boolean = when {
             rejectSelection->false
             ignoreSelection->true
-            else->super.setSelection(start,end)
+            else->super.setSelection(start,end).also {if(start!=end)afterSelect?.invoke()}
         }
         override fun commitText(text:CharSequence?,newCursorPosition:Int):Boolean {
             commits++

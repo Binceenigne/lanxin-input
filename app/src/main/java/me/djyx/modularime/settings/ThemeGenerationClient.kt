@@ -26,9 +26,9 @@ class ThemeGenerationClient internal constructor(private val client:OkHttpClient
     companion object {
         // The result remains a small eight-colour object. Hidden reasoning has a separate,
         // bounded allowance and must never become palette text or a host-editor write.
-        internal const val MAX_RESPONSE_BYTES=262144L
-        internal const val GENERATION_TOKENS=8192
-        private fun newClient()=OkHttpClient.Builder().connectTimeout(15,TimeUnit.SECONDS).readTimeout(90,TimeUnit.SECONDS).callTimeout(150,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
+        internal const val MAX_RESPONSE_BYTES=8L*1024*1024
+        internal const val GENERATION_TOKENS=32768
+        private fun newClient()=OkHttpClient.Builder().connectTimeout(15,TimeUnit.SECONDS).readTimeout(180,TimeUnit.SECONDS).callTimeout(600,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
         private fun mainDispatcher():(()->Unit)->Unit {val handler=Handler(Looper.getMainLooper());return {handler.post(it);Unit}}
         private val socketCleanup=java.util.concurrent.Executors.newSingleThreadExecutor {action->Thread(action,"theme-socket-cleanup").apply {isDaemon=true}}
         private class ServiceFailure(message:String):IOException(message)
@@ -120,7 +120,7 @@ class ThemeGenerationClient internal constructor(private val client:OkHttpClient
         val streaming=policy.requiresStreaming
         val body=JSONObject().put("model",modelId).put("stream",streaming)
             .put("messages",JSONArray().put(JSONObject().put("role","system").put("content",prompt)).put(JSONObject().put("role","user").put("content",if(backgroundSwatches==null)intention else JSONObject().put("intention",intention).put("backgroundSwatches",backgroundSwatches).toString())))
-        policy.apply(body,"high",GENERATION_TOKENS)
+        policy.apply(body,"high",policy.themeLimit())
         paletteResponseFormat(policy)?.let {body.put("response_format",it)}
         val request=Request.Builder().url(endpoint).header("Authorization","Bearer $key").post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
         call=client.newCall(request).also {active->active.enqueue(object:Callback {

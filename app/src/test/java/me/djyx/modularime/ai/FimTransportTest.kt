@@ -77,7 +77,8 @@ class FimTransportTest {
         assertEquals(listOf("https://api.deepseek.com/completions","https://api.deepseek.com/v1/completions",
             "https://api.deepseek.com/beta/completions"),FimEndpoints.candidates(config.copy(baseUrl="https://api.deepseek.com")))
         val explicit=FimEndpoints.candidates(value.copy(fimBaseUrl="https://explicit.example/edge"))
-        assertEquals("https://explicit.example/edge/completions",explicit.first());assertEquals(4,explicit.size)
+        assertEquals(FimEndpoints.candidates(value),explicit)
+        assertTrue(explicit.all {it.startsWith("https://proxy.example:9443/")})
         for(url in listOf("http://proxy.example/v1","https://user:pass@proxy.example/v1","https://proxy.example/v1?key=value"))
             assertTrue(runCatching {FimEndpoints.candidates(config.copy(baseUrl=url))}.isFailure)
     }
@@ -386,7 +387,7 @@ class FimTransportTest {
         assertTrue(messages.getJSONObject(0).getString("content").length<300)
         assertEquals("固定术语",JSONObject(messages.getJSONObject(1).getString("content")).getString("domainKeywords"))
         assertFalse(body.getBoolean("enable_thinking"));assertFalse(body.has("thinking"))
-        assertEquals(complete.maxTokens,body.getInt("max_completion_tokens"));assertFalse(body.has("max_tokens"))
+        assertEquals(4096,body.getInt("max_completion_tokens"));assertFalse(body.has("max_tokens"))
         assertFalse(body.has("reasoning_effort"));assertFalse(body.has("prompt"));assertFalse(body.has("suffix"))
         assertEquals(listOf("workspace.cn-beijing.maas.aliyuncs.com"),origins)
     }

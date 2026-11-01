@@ -5,11 +5,19 @@ import org.junit.Test
 
 class AiContractsTest {
     @org.junit.Test fun extendedWritingRaisesOnlyItsOwnUnicodeOutputBudget(){
-        val long="甲".repeat(3000)
-        org.junit.Assert.assertNull(AiContracts.boundedText(long,6000))
-        org.junit.Assert.assertEquals(long,AiContracts.boundedText(long,6000,true))
+        val long="甲".repeat(AiContracts.MAX_RESULT_CHARS+1)
+        org.junit.Assert.assertNull(AiContracts.boundedText(long,AiContracts.MAX_WRITE_CHARS))
+        org.junit.Assert.assertEquals(long,AiContracts.boundedText(long,AiContracts.MAX_WRITE_CHARS,true))
         org.junit.Assert.assertNull(AiContracts.boundedText("甲".repeat(6001),6000,true))
         org.junit.Assert.assertNull(AiContracts.boundedText("甲\uD83D",6000,true))
+    }
+    @Test fun broadWritingStillRejectsOverflowAndMalformedUnicodeRatherThanTruncating(){
+        val long="😀".repeat(AiContracts.MAX_WRITE_CHARS)
+        assertEquals(long,AiContracts.boundedText(long,AiContracts.MAX_WRITE_CHARS,true))
+        assertNull(AiContracts.boundedText(long+"甲",AiContracts.MAX_WRITE_CHARS,true))
+        assertNull(AiContracts.boundedText("甲",AiContracts.MAX_WRITE_CHARS+1,true))
+        assertNull(AiContracts.boundedText("甲\uD83D",AiContracts.MAX_WRITE_CHARS,true))
+        assertEquals(32768,AiContracts.DEFAULT_WRITE_TOKENS)
     }
     @Test fun wakePrefixAcceptsBothNamesAndKeepsOrdinaryDictation() {
         assertEquals("你好小蓝", AiContracts.wakePrefix(" 你好小蓝，帮我回复"))

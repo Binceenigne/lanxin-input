@@ -29,9 +29,17 @@ class AiPromptsTest {
         assertTrue(text.contains("问句也当主题"))
         assertTrue(text.contains("“今天过得怎么样”应写今天的经历与感受"))
         assertTrue(text.contains("绝不作助手式回答"))
-        assertTrue(text.contains("默认一段短文"))
+        assertTrue(text.contains("篇幅与段落按要求"));assertFalse(text.contains("默认一段短文"))
         assertTrue(text.contains("不编具体日程、人物或数字"))
         assertTrue(text.contains("缺失事实用简短占位"))
+    }
+    @Test fun ordinaryAndVoiceWritingBothAllowFullEnglishDraftsWithinTheExplicitCharacterBoundary(){
+        for(voice in listOf(false,true)){
+            val text=AiPrompts.system(AiPrompts.Task.WRITE,"en",AiContracts.MAX_WRITE_CHARS,extendedWriting=voice)
+            assertFalse(text.contains("80 English words"));assertFalse(text.contains("默认一段短文"))
+            assertTrue(text.contains("最多64000个字符"));assertTrue(text.contains("可分段"))
+        }
+        assertTrue(prompt(AiPrompts.Task.COMPLETE,100).contains("单行"))
     }
 
     @Test fun completionIsOnlyAnAppendableSuffixWithEnglishSpacing() {

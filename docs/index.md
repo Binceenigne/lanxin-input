@@ -1,6 +1,8 @@
 # 组件与页面索引
 
-`ReasoningPolicy`按Chat兼容供应商、模型与显式格式解析实际思考档位、开关/力度/预算、总Token参数和结构化输出能力；`CompletionClient.probeReasoningFormat`只在主动选择时用固定文字逐档验证，`MainActivity`保持旧配置直到验证成功。`ThemeGenerationClient`使用同一策略、严格八色Schema或JSON校验，支持流式专用模型并隔离思考内容。`EditorContext`/`EditorContextReader`在停顿后异步构造光标前后和有界文档，`CommitController`复核原位置及右侧内容，`AiTransport`分别传入Chat资料、FIM后缀与Partial背景。`CandidateWeights.rankLocal`让已确认词按现有时间权重晋升，保持Rime索引；空格复用不可变候选点选路径。见[本轮实现与实际验收](verification/theme-provider-context.md)。
+`ReasoningPolicy.requestLimit`区分功能正文预算、推理余量、已确认模型容量与固定小探测；写作/主题/长流使用更宽但有限的预算。语音快捷写作由`VoicePanel`呈现等待与实时写入；`SpeechExpressionPolish`验证模型仅按句添加表情，`CommitController.replaceTailContextual`核对原尾段后采用。`TouchpadJoystick`使用可调倍率及完整偏移渐进曲线。`ConnectionTestStatus`展示分组检测状态，`PolishSceneWizard`在两步完整确认后新增情景。见[本轮实现与验证进度](verification/voice-writing-controls.md)。
+
+`ReasoningPolicy`按Chat兼容供应商、模型与显式格式解析实际思考档位、开关/力度/预算、总Token参数和结构化输出能力；`CompletionClient.probeReasoningFormat`只在主动选择时用固定文字逐档验证，`MainActivity`保持旧配置直到验证成功。`ThemeGenerationClient`使用同一策略、严格八色Schema或JSON校验，支持流式专用模型并隔离思考内容。`EditorContext`/`EditorContextReader`在停顿后异步构造光标前后和有界文档，`CommitController`复核原位置及右侧内容，`AiTransport`分别传入Chat资料、FIM后缀与Partial背景。`CandidateWeights.rankLocal`让已确认词按现有时间权重晋升，保持Rime索引；空格复用不可变候选点选路径。见[上一轮实现与实际验收](verification/theme-provider-context.md)。
 
 剪贴板采集：`ClipboardText.snapshot/plain`冻结复制项并把HTML、URI和分享文字转为可保存文本；不请求外部链接或任意内容提供者。`ModularImeService.clipboardWorker`独立于学习/候选工作，正常销毁时排空已接受快照；隐私在采集时判断，显式关闭/私密/清空仍能阻止待写任务。无编辑框TYPE_NULL仅在剪贴板链路放行，AI与学习原有门禁不变；结束的受保护字段不再误挡后续复制。`ClipboardHistory.record`在文件锁内复核清空代次，跨实例旧写入不覆盖较新的顺序与去重标记。新隐私筛选保留实际凭据保护而减少普通文档误判。见[剪贴板采集与持久化验收](verification/clipboard-capture.md)。
 

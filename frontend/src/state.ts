@@ -2,6 +2,7 @@ import { computed, reactive, ref } from 'vue'
 import { defaultToolbar, normalizeToolbar } from './toolbar.ts'
 import { hardwareDefaults } from './hardware.ts'
 import type { ReasoningCapability } from './assistant.ts'
+import type { ApiCheck,ApiCheckKind } from './connection-status.ts'
 
 export type PrefValue = string | number | boolean
 export interface ResourceTask {
@@ -28,7 +29,8 @@ export interface NativeState {
     bytesDownloaded?: number; bytesTotal?: number; percent?: number; source?: string; current?: string; pauseNotice?: string; tasks?: ResourceTask[] }
   largeScreen?: boolean
   imeVisible?: boolean
-  apiTest?: {busy:boolean;status:string;success:boolean;revision:number;mode?:string;reason?:string;compatibility?:boolean;partialMode?:boolean;configSaved?:boolean}
+  apiTest?: ApiCheck
+  apiChecks?: Partial<Record<ApiCheckKind,ApiCheck>>
   reasoning?: ReasoningCapability
   reasoningFormats?: [string,string][]
   cloudSpeechTest?: {busy:boolean;status:string;success:boolean;revision:number}
@@ -79,7 +81,7 @@ export const defaults: Record<string, PrefValue> = {
   amplitude: 80, sound: false, volume: 25, flick: true, longPressHints: true, flickDp: 16,
   animations: true, flickMap: '', aiConsent: false,
   apiBase: '', fimBaseUrl: '', aiCompletionMode:'chat', aiCompatibility: true, aiPartialMode: false, aiReasoningFormat:'auto', model: '', aiApps: '', aiDelay: 500, excludedApps: '', private: false,
-  speechBackend:'local', cloudSpeechModel:'qwen3-asr-flash-realtime', speechLively:false, speechExpressionStyle:'emoji',
+  speechBackend:'local', cloudSpeechModel:'qwen3-asr-flash-realtime', speechLively:false, speechExpressionEngine:'llm',speechExpressionStyle:'emoji',
   aiPreviewMode: 'composing', aiInline: false, aiInputMode: false, aiProofread: false, aiWake: false, aiWakeWord: '小蓝',
   aiInlineDelay: 500, aiSpellDelay: 1000, aiWriteVariants: 1, aiKeywords: '', aiKeywordReview: false,
   aiWakeRules: '[{"word":"小蓝","action":"panel","enabled":true},{"word":"小兰","action":"panel","enabled":true},{"word":"写作","action":"write","enabled":true},{"word":"回复","action":"reply","enabled":true}]',
@@ -91,7 +93,7 @@ export const defaults: Record<string, PrefValue> = {
   backgroundTextColor: 'auto', backgroundAverage: '#EFF1F5', imageScale: 100, imageOffsetX: 50, imageOffsetY: 50,
   floatWidth: 70, floatX: 50, floatY: 0, downloadWifi: true,
   swipeDeletePreedit: true, doubleSwipeDeleteAll: false, spaceTouchpad: true, spaceDoubleSwipeSelect: true,
-  spaceHoldVoice: true, globalHandwriting: true, editTouchpad: false, soundPreset: 'system', touchpadLocation:'space', touchpadMode:'follow', touchpadEdgeRepeat:false,
+  spaceHoldVoice: true, globalHandwriting: true, editTouchpad: false, soundPreset: 'system', touchpadLocation:'space', touchpadMode:'follow', touchpadEdgeRepeat:false, touchpadJoystickSpeed:100,
   backgroundEnabled: true, backgroundPaletteEnabled: false, backgroundBarColor: 'auto', backgroundBottomAverage: '#EFF1F5', floatHeight: 100,
 }
 export const prefs = reactive<Record<string, PrefValue>>({ ...defaults })
