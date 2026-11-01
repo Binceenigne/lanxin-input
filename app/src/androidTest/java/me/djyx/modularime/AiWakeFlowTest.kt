@@ -68,10 +68,19 @@ class AiWakeFlowTest {
         val context=object:ContextWrapper(base){override fun getSharedPreferences(name:String,mode:Int)=base.getSharedPreferences(prefix+name,mode).also {names+=prefix+name}}
         val editor=EditText(context).apply {setText("原文：");setSelection(text.length)}
         var composingWrites=0;var finishWrites=0;var commitWrites=0;var partialReadback=false
+        val hostReads=AtomicInteger()
         private val ordinary=editor.onCreateInputConnection(EditorInfo())!!
         val connection=object:InputConnectionWrapper(ordinary,false){
-            override fun getExtractedText(request:android.view.inputmethod.ExtractedTextRequest?,flags:Int)=super.getExtractedText(request,flags)?.apply {
-                if(partialReadback)partialEndOffset=text.length
+            override fun getTextBeforeCursor(length:Int,flags:Int):CharSequence? {hostReads.incrementAndGet();return super.getTextBeforeCursor(length,flags)}
+            override fun getTextAfterCursor(length:Int,flags:Int):CharSequence? {hostReads.incrementAndGet();return super.getTextAfterCursor(length,flags)}
+            override fun getSelectedText(flags:Int):CharSequence? {hostReads.incrementAndGet();return super.getSelectedText(flags)}
+            override fun getSurroundingText(beforeLength:Int,afterLength:Int,flags:Int):android.view.inputmethod.SurroundingText? {
+                hostReads.incrementAndGet()
+                return if(android.os.Build.VERSION.SDK_INT>=31)super.getSurroundingText(beforeLength,afterLength,flags)else null
+            }
+            override fun getExtractedText(request:android.view.inputmethod.ExtractedTextRequest?,flags:Int):android.view.inputmethod.ExtractedText? {
+                hostReads.incrementAndGet()
+                return super.getExtractedText(request,flags)?.apply {if(partialReadback)partialEndOffset=text.length}
             }
             override fun setComposingText(text:CharSequence?,newCursorPosition:Int):Boolean {composingWrites++;return super.setComposingText(text,newCursorPosition)}
             override fun finishComposingText():Boolean {finishWrites++;return super.finishComposingText()}
@@ -651,6 +660,24 @@ class AiWakeFlowTest {
         }
         SystemClock.sleep(700)
         main {assertEquals(1,f.requests.get());assertEquals(1,f.composingWrites);assertEquals(original,f.editor.text.toString())}
+    }
+    @Test fun rapidAiRevisionsDoNotReadTheHostBeforeDebounceAndRequestOnlyTheLatestRevision()=fixture {f->
+        val latest=main {
+            f.immediateCompletion="，一起散步吧。";f.prefs.put("aiInputMode",true);f.prefs.put("aiInline",false);f.prefs.put("aiDelay",500)
+            put(f.service,"completion",f.client);f.root.keyboard(InputMode.EN26);f.hostReads.set(0)
+            val gate=field<SessionGate>(f.service,"gate")
+            repeat(100){gate.edit();invoke(f.service,"scheduleAi",arrayOf(Boolean::class.javaPrimitiveType!!),false)}
+            assertEquals("Rapid scheduling synchronously read editor context or selection",0,f.hostReads.get())
+            assertEquals("A request escaped the typing debounce",0,f.requests.get())
+            gate.stamp()
+        }
+        waitFor("The final paused revision did not produce its single completion"){f.requests.get()==1&&field<Boolean>(f.service,"aiGhostShown")&&f.writer.hasHostGhost}
+        main {
+            assertEquals(latest,field<CompletionClient.Query>(f.service,"aiQuery").stamp);assertTrue(f.hostReads.get()>0)
+            repeat(100){invoke(f.service,"scheduleAi",arrayOf(Boolean::class.javaPrimitiveType!!),false)}
+        }
+        SystemClock.sleep(600)
+        main {assertEquals("An unaccepted ghost started another request",1,f.requests.get());assertTrue(f.writer.hasHostGhost)}
     }
     @Test fun repeatedSchedulesCannotRestartAnAutomaticCompletionAlreadyInFlight()=fixture {f->
         main {

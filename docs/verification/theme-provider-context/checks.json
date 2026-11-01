@@ -1,0 +1,88 @@
+{
+  "first": {
+    "started": 125,
+    "passed": 119,
+    "skipped": 3,
+    "failed": 3,
+    "runnerSummary": [
+      "Tests run: 125,  Failures: 3"
+    ]
+  },
+  "preReview": {
+    "started": 188,
+    "passed": 177,
+    "skipped": 11,
+    "failed": 0,
+    "runnerSummary": [
+      "OK (188 tests)"
+    ]
+  },
+  "critical": {
+    "started": 9,
+    "passed": 9,
+    "skipped": 0,
+    "failed": 0,
+    "runnerSummary": [
+      "OK (9 tests)"
+    ]
+  },
+  "verified": {
+    "started": 179,
+    "passed": 175,
+    "skipped": 4,
+    "failed": 0,
+    "runnerSummary": [
+      "OK (179 tests)"
+    ]
+  },
+  "livePartial": {
+    "started": 1,
+    "passed": 1,
+    "skipped": 0,
+    "failed": 0,
+    "runnerSummary": [
+      "OK (1 test)"
+    ]
+  },
+  "liveChat": {
+    "started": 2,
+    "passed": 2,
+    "skipped": 0,
+    "failed": 0,
+    "runnerSummary": [
+      "OK (2 tests)"
+    ]
+  },
+  "latestOnlyDiagnostic": {
+    "started": 1,
+    "passed": 1,
+    "skipped": 0,
+    "failed": 0,
+    "scope": "100 revisions cause no synchronous reads; one final request after debounce; no repeat while gray completion unaccepted"
+  },
+  "physicalLandscapeReplay": {
+    "started": 1,
+    "passed": 1,
+    "skipped": 0,
+    "failed": 0,
+    "seconds": 33.293,
+    "keyboardBoundary": "Native root screen position plus solidTop; transparent preedit region remains usable by host."
+  },
+  "local": {
+    "staticAssertions": 292,
+    "coreTests": 175,
+    "appJvmTests": 168,
+    "frontendChecks": 78,
+    "frontendProductionBuild": true,
+    "androidMainAndTestBuild": true,
+    "dualAbiTasks": true,
+    "nativeSourceChanged": false,
+    "lintErrors": 0,
+    "lintWarnings": 152
+  },
+  "iterationNotes": [
+    "First device fixtures assumed invented reasoning fields on unknown models; corrected explicit synthetic provider/model fixtures, then rerun.",
+    "Extra viewport review hit stalled emulator rendering/SurfaceFlinger restarts and two Windows emulator access violations (0xc0000005), independent of application assertions. Cold host rendering recovered.",
+    "An extra physical-boundary assertion initially used the top of the intentionally transparent preedit overlay; corrected to the real solidTop boundary, then actual portrait/landscape workflow passed. No production UI change in this iteration."
+  ]
+}

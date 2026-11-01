@@ -61,12 +61,34 @@ class AssistantWorkspaceReplayTest {
     }
     private fun route(s:ActivityScenario<MainActivity>,page:String){js(s,"location.hash=${JSONObject.quote("#/settings/$page")}");waitFor("settings $page"){yes(s,"!!document.querySelector('[data-settings-page=$page]')&&!document.querySelector('.page-forward-leave-active,.page-back-leave-active')")}}
     private fun ime(s:ActivityScenario<MainActivity>):Boolean {var value=false;s.onActivity {value=ViewCompat.getRootWindowInsets(it.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime())==true};return value}
+    private fun sheetAboveActualKeyboard(s:ActivityScenario<MainActivity>):Boolean {
+        if(android.os.Build.VERSION.SDK_INT<29)return false
+        val metrics=JSONObject(JSONTokener(js(s,"JSON.stringify((()=>{const d=document.querySelector('dialog[open].modal-sheet');if(!d)return {};const r=d.getBoundingClientRect(),t=d.querySelector('textarea').getBoundingClientRect(),f=d.querySelector('.modal-footer').getBoundingClientRect();return {width:innerWidth,innerHeight,visualHeight:visualViewport?.height,visualTop:visualViewport?.offsetTop??0,bottom:r.bottom,textareaTop:t.top,textareaBottom:t.bottom,footerBottom:f.bottom}})())")).nextValue() as String)
+        if(!metrics.has("bottom"))return false
+        var okay=false
+        s.onActivity {a->
+            val web=views(a.window.decorView).filterIsInstance<WebView>().single();val at=IntArray(2);web.getLocationOnScreen(at)
+            val keyboard=android.view.inspector.WindowInspector.getGlobalWindowViews().asSequence().flatMap {views(it)}
+                .filterIsInstance<me.djyx.modularime.ui.KeyboardRoot>().firstOrNull {it.isShown&&it.isAttachedToWindow}
+            val keyAt=IntArray(2);keyboard?.getLocationOnScreen(keyAt)
+            // The root starts at the transparent preedit overlay. The solid boundary
+            // is also what InputMethodService exposes to Android's content insets.
+            val solidTop=if(keyboard==null)-1 else keyAt[1]+keyboard.solidTop
+            metrics.put("webTopPx",at[1]).put("webHeightPx",web.height).put("keyboardSolidTopPx",solidTop)
+            val scale=web.width/metrics.getDouble("width")
+            okay=keyboard!=null&&at[1]+(metrics.getDouble("bottom")-metrics.getDouble("visualTop"))*scale<=solidTop+2
+            File(a.filesDir,"assistant-workspace").mkdirs()
+            File(a.filesDir,"assistant-workspace/landscape-viewport.json").writeText(metrics.toString(2))
+        }
+        return okay
+    }
     private fun snap(s:ActivityScenario<MainActivity>,name:String){
         val ready=CountDownLatch(1);s.onActivity {a->val web=views(a.window.decorView).filterIsInstance<WebView>().single();web.postVisualStateCallback(SystemClock.uptimeMillis(),object:WebView.VisualStateCallback(){override fun onComplete(id:Long){web.postOnAnimation {web.postOnAnimation {ready.countDown()}}}})}
         assertTrue(ready.await(10,TimeUnit.SECONDS));val image=i.uiAutomation.takeScreenshot()?:error("No screenshot")
         val folder=File(i.targetContext.filesDir,"assistant-workspace").apply{mkdirs()};File(folder,"$name.png").outputStream().use {image.compress(Bitmap.CompressFormat.PNG,100,it)};image.recycle()
     }
     private fun restore(edit:SharedPreferences.Editor,key:String,value:Any?){when(value){null->edit.remove(key);is String->edit.putString(key,value);is Boolean->edit.putBoolean(key,value);is Int->edit.putInt(key,value);is Long->edit.putLong(key,value);is Float->edit.putFloat(key,value);is Set<*>->edit.putStringSet(key,value.filterIsInstance<String>().toSet());else->error("Unexpected preference")}}
+    @androidx.test.filters.SdkSuppress(minSdkVersion=29)
     @Test fun settingsSheetsBackChainAndThemeGenerationKeepTheRealKeyboard(){
         assumeTrue(InstrumentationRegistry.getArguments().getString("assistantReplay")=="true")
         val context=i.targetContext;val prefs=AppPrefs(context)
@@ -88,7 +110,9 @@ class AssistantWorkspaceReplayTest {
         try {
             i.runOnMainSync {val edit=prefs.raw.edit();fixture.forEach {(key,value)->restore(edit,key,value)};check(edit.commit())}
             val s=ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));scenario=s
+            s.onActivity {a->a.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)}
             waitFor("actual settings assets"){var ready=false;s.onActivity {a->ready=views(a.window.decorView).filterIsInstance<WebView>().singleOrNull()?.url?.substringBefore('#')=="https://appassets.androidplatform.net/assets/settings/index.html"};ready}
+            waitFor("initial native Vue route is mounted"){yes(s,"!!document.querySelector('.home-dashboard')&&!document.querySelector('.prototype-label,.native-connect,.is-onboarding')")}
             route(s,"spelling");s.onActivity {it.onBackPressedDispatcher.onBackPressed()};waitFor("system back to AI directory"){yes(s,"!!document.querySelector('[data-settings-page=ai]')")}
             route(s,"write");assertFalse(yes(s,"document.querySelector('[name=aiWriteVariants]')!==null"));s.onActivity {it.onBackPressedDispatcher.onBackPressed()};waitFor("system back to assistant directory"){yes(s,"!!document.querySelector('[data-settings-page=assistant]')")}
             route(s,"reply");tap(s,"button[aria-label='编辑回复要求']");waitFor("accent editing sheet and actual keyboard"){yes(s,"!!document.querySelector('dialog[open].modal-sheet textarea')")&&ime(s)}
@@ -113,6 +137,7 @@ class AssistantWorkspaceReplayTest {
             s.onActivity {it.requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE}
             waitFor("landscape Activity"){var wide=false;s.onActivity {wide=it.resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE};wide}
             route(s,"reply");tap(s,"button[aria-label='编辑回复要求']");waitFor("landscape editor sheet"){yes(s,"!!document.querySelector('dialog[open].modal-sheet textarea')")&&ime(s)}
+            waitFor("landscape sheet above the actual native keyboard"){sheetAboveActualKeyboard(s)}
             assertTrue("Landscape sheet or its controls were clipped",yes(s,"(()=>{const d=document.querySelector('dialog[open]'),r=d.getBoundingClientRect(),h=d.querySelector('.modal-header').getBoundingClientRect(),f=d.querySelector('.modal-footer').getBoundingClientRect(),t=d.querySelector('textarea').getBoundingClientRect();return r.top>=-1&&r.bottom<=innerHeight+1&&h.top>=r.top&&f.bottom<=r.bottom&&t.top>=h.bottom-1&&t.bottom<=f.top+1&&t.height>=28})()"));snap(s,"05-landscape-edit-sheet")
             File(context.filesDir,"assistant-workspace/summary.json").writeText(JSONObject().put("complete",true).put("themeTransport","explicit-offline-HTTPS-fixture").put("realNativeIme",true).put("systemBack",true).put("portraitLandscapeSheets",true).toString(2))
         }catch(error:Throwable){scenario?.let {runCatching {snap(it,"failed-step")}};throw error}finally {
