@@ -6,6 +6,8 @@
 
 304静态、214 Core JVM／229 App JVM、完整Android主／测试包、双ABI任务及lint通过（native未改并复用产物，0错误／174警告）。相关模拟器85项及5项显式App编辑回放通过，真实供应商用例未启用；0／512学习记录的两次97键压测通过，512条时控件回显p95约8–9ms，前台权重读取p95约0.024ms。原生候选ACK及约120ms的个别尖峰仍单独记录，没有实体手机或物理帧率验收。详见[根因、对照与验证](verification/memory-contention.md)。
 
+交付 `dist/lanxin-ime-beta-1.0.0-beta1-typing-memory-fix-debug.apk`，生产源 `0603c2d`，107748434字节；SHA-256 `a6e5a6d812b60244fa17af3b8d5eed95f9e252de60e68135ea90d4ac584de5e6`。v2签名、16KB对齐、双ABI字节链及模拟器实际安装摘要一致。
+
 ## Trigger／Flat 原生质感 · 2026-11-02
 
 新增Trigger新拟物键帽与Flat极简纯色块，设置／引导页六张卡实时连接原生IME，备份可保存恢复。Trigger采用有上限的共享凸面／内凹图集；Flat无边框无阴影并按用户要求沿用既有撞色规则。横屏压缩预览空间时收紧页头，卡片组件内部滚动；符号平面网格保留。

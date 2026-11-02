@@ -33,6 +33,12 @@
 
 这些是隔离测试数据，未读取、删除或记录用户的键入／上下文／音频；固定拼写和统计仅在测试APK使用。没有实体手机连接，没有新增实体机帧率保证或真实云服务验收。源码中已有其他任务的宣传片编辑保留。日志位于忽略目录 `.dev/memory-contention-{static,unit,build,before,snapshot,device,app-editors,burst-0,burst-512}.log`。
 
+## 安装包
+
+`dist/lanxin-ime-beta-1.0.0-beta1-typing-memory-fix-debug.apk`，生产源 `0603c2d28391652197c83ff2aac0328a40f728f9`，107748434字节。SHA-256：`a6e5a6d812b60244fa17af3b8d5eed95f9e252de60e68135ea90d4ac584de5e6`。
+
+v2签名、16KB ZIP对齐、双ABI原生库与Gradle strip产物，以及模拟器实际安装APK摘要一致，见[包证据](memory-contention/artifact.json)。构建信息如实记录sourceDirty=true，主程序源码与提交单独核对一致；保留其他任务未提交编辑。私有内测配置不进入源码或公开发布附件。
+
 ## 重点实测
 
 - 保留现有个人词库，连续快速输入较长拼音，中途插入不一样的字母，确认音节马上跟手。
