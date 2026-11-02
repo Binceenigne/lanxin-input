@@ -99,5 +99,11 @@
       "atlasBytes": 1831936
     },
     "scope": "Warm single-key software draw, not physical screen timing or decode latency"
+  },
+  "artifact": {
+    "path": "dist/lanxin-ime-beta-1.0.0-beta1-trigger-flat-debug.apk",
+    "productionCommit": "2cf391e97bcbd6d79d898fe84417befe2225a45e",
+    "sha256": "1de8f33f177af5f616799fe5b8f947b97e88d7d2270269b7957787f51c8f101e",
+    "receipt": "artifact.json"
   }
 }

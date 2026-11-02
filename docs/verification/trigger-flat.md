@@ -23,6 +23,12 @@
 
 忽略目录日志：`.dev/trigger-flat-{static,unit,frontend-tests,frontend-build,frontend-assets,build,device,notice-recheck,render-recheck,ui-portrait,ui-small,ui-landscape}.log`。本轮只有模拟器连接，未新增实体手机、语音模型、真实供应商或解码性能验收。原有宣传片编辑保留。
 
+## 安装包
+
+`dist/lanxin-ime-beta-1.0.0-beta1-trigger-flat-debug.apk`，生产源 `2cf391e97bcbd6d79d898fe84417befe2225a45e`，107748434字节。SHA-256：`1de8f33f177af5f616799fe5b8f947b97e88d7d2270269b7957787f51c8f101e`。
+
+v2签名、16KB ZIP对齐、双ABI原生库与Gradle strip产物，以及模拟器实际安装APK摘要一致，见[包证据](trigger-flat/artifact.json)。其他任务未提交编辑保留，构建信息如实记录sourceDirty=true，主程序源码单独核对与生产提交一致；本地私有内测配置没有加入源码或公开发布附件。
+
 ## 重点实测
 
 1. 外观→质感切换Trigger／Flat，分别选浅色、深色、自定义撞色配色，检查颜色角色与原有质感一致。
