@@ -49,13 +49,17 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
     private var surfaceColor=theme.canvas
     private var glyphColor=theme.label.toInt()
     private var hintColor=theme.muted.toInt()
+    private var blockColors:TextureKeyColors.Colors?=null
+    private var pressMotion:android.animation.ValueAnimator?=null
     private fun updatePaintTokens(){
         val legacy=prefs.number("gapDp",2).coerceIn(0,8)*density
         capGapX=if(typingKey)AppearancePreferences.keyGapDp(prefs,"keyGapHorizontalDp")*density else legacy
         capGapY=if(typingKey)AppearancePreferences.keyGapDp(prefs,"keyGapVerticalDp")*density else legacy
         val fn=spec.action.length!=1&&spec.action!="literal:"+spec.label&&!spec.action.startsWith("symbol:")&&!spec.action.startsWith("pair:")
         val accept=spec.action=="enter"
-        surfaceBase=if(accept)theme.accent else if(fn)ThemeContrast.mix(theme.fill,theme.accent2,.15f)else theme.fill
+        blockColors=if(typingKey&&texture in setOf(KeyboardTexture.TRIGGER,KeyboardTexture.FLAT))TextureKeyColors.resolve(texture,theme,fn,accept,isSelected)else null
+        blockColors?.let {surfaceBase=it.face;surfaceColor=it.face;glyphColor=it.ink.toInt();hintColor=it.hint.toInt();return}
+        surfaceBase=TextureKeyColors.baseFace(theme,fn,accept)
         surfaceColor=when {
             !typingKey||texture==KeyboardTexture.JELLY->theme.canvas
             texture==KeyboardTexture.GLASS&&!accept->ThemeContrast.mix(theme.canvas,surfaceBase,if(theme.dark).44f else .58f)
@@ -105,7 +109,14 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
     override fun onInitializeAccessibilityNodeInfo(info:AccessibilityNodeInfo){super.onInitializeAccessibilityNodeInfo(info);info.className="android.widget.Button";info.isEnabled=actionAvailable&&isEnabled;if(spec.action in setOf("shift","english_word","ai_mode","private","night")){info.isCheckable=true;info.isChecked=isSelected}}
     override fun setSelected(selected:Boolean){super.setSelected(selected);updatePaintTokens();invalidate()}
     private fun transition(value:Float){
-        animate().cancel()
+        animate().cancel();pressMotion?.cancel();pressMotion=null
+        if(texture==KeyboardTexture.TRIGGER||texture==KeyboardTexture.FLAT){
+            scaleX=1f;scaleY=1f
+            if(texture==KeyboardTexture.TRIGGER&&value==0f&&visual>0&&prefs.flag("animations",true)&&android.animation.ValueAnimator.areAnimatorsEnabled()){
+                pressMotion=android.animation.ValueAnimator.ofFloat(visual,0f).apply {duration=90;addUpdateListener {visual=it.animatedValue as Float;invalidate()};start()}
+            }else visual=value
+            invalidate();return
+        }
         visual=value
         if(prefs.flag("animations",true) && android.animation.ValueAnimator.areAnimatorsEnabled()) {
             animate().scaleX(if(value>0).96f else 1f).scaleY(if(value>0).96f else 1f).setDuration(if(value>0)70 else 100).start()
@@ -123,6 +134,8 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
         if(!typingKey || texture==KeyboardTexture.JELLY)return
         p.style=Paint.Style.FILL
         when(texture){
+            KeyboardTexture.TRIGGER->TriggerSurface.draw(c,rect,this.width-capInsetX*2,this.height-capInsetY*2,radius,density,base,theme.canvas,theme.dark,if(isSelected)1f else visual,p)
+            KeyboardTexture.FLAT->{p.color=(if(visual>0)blockColors?.pressedFace?:base else base).toInt();c.drawRoundRect(rect,radius,radius,p)}
             KeyboardTexture.MATERIAL->{
                 shadow.set(rect);shadow.offset(0f,1.5f*density)
                 p.color=ThemeContrast.mix(theme.border,theme.accent,.14f).toInt();c.drawRoundRect(shadow,radius,radius,p)
@@ -157,9 +170,9 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
             val half=minOf(width/2f-gapX,19*d);p.color=(theme.accent.toInt() and 0xffffff) or 0x30000000
             c.drawRoundRect(RectF(width/2f-half,gapY,width/2f+half,height-gapY),8*d,8*d,p)
         }
-        if(visual>0){p.color=(theme.label.toInt() and 0xffffff) or 0x26000000;c.drawRoundRect(rect,radius,radius,p)}
+        if(visual>0&&(!typingKey||texture !in setOf(KeyboardTexture.TRIGGER,KeyboardTexture.FLAT))){p.color=(theme.label.toInt() and 0xffffff) or 0x26000000;c.drawRoundRect(rect,radius,radius,p)}
         p.textAlign=Paint.Align.CENTER;p.typeface=regularTypeface;p.textSkewX=0f;p.isFakeBoldText=false
-        p.color=glyphColor
+        p.color=if(texture==KeyboardTexture.FLAT&&visual>0)blockColors?.pressedInk?.toInt()?:glyphColor else glyphColor
         val center=if(spec.hint.isNotEmpty())height*.60f else height*.53f
         if(spec.action=="language"){
             val languageSave=c.save();c.scale(.85f,.85f,width/2f,center)
@@ -182,8 +195,9 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
             val measured=p.measureText(label);if(measured>width*.88f)p.textSize*=width*.88f/measured
             c.drawText(label,width/2f,center-(p.ascent()+p.descent())/2,p)
         }
-        if(spec.hint.isNotEmpty() && !flick){p.textSize=9*d;p.color=hintColor;c.drawText(spec.hint,width/2f,height*.23f,p)}
-        if(spec.action=="space"){p.color=hintColor;LucideIcons.draw(context,c,p,"voice",width/2f,height*.24f,12*d)}
+        val hint=if(texture==KeyboardTexture.FLAT&&visual>0)blockColors?.pressedHint?.toInt()?:hintColor else hintColor
+        if(spec.hint.isNotEmpty() && !flick){p.textSize=9*d;p.color=hint;c.drawText(spec.hint,width/2f,height*.23f,p)}
+        if(spec.action=="space"){p.color=hint;LucideIcons.draw(context,c,p,"voice",width/2f,height*.24f,12*d)}
         if(spec.action=="menu" && aiCharge>0){p.style=Paint.Style.STROKE;p.strokeWidth=2.5f*d;p.color=theme.accent2.toInt();val size=minOf(width,height)*.78f;c.drawArc(RectF((width-size)/2,(height-size)/2,(width+size)/2,(height+size)/2),-90f,360f*aiCharge,false,p);p.style=Paint.Style.FILL}
         if(flick){p.color=theme.accent2.toInt();p.textSize=12*d;c.drawText("↑",width/2f,height*.20f,p)}
         c.restoreToCount(saved)
@@ -223,7 +237,7 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
     }
     override fun performClick():Boolean {if(!isEnabled||!actionAvailable)return false;super.performClick();action(if(aiGhostAvailable)"accept_ai"else spec.action);return true}
     fun resetTransientState(){
-        h.removeCallbacksAndMessages(null);animate().cancel();pointer=-1;held=false;flick=false;repeated=false;movedCursor=false
+        h.removeCallbacksAndMessages(null);animate().cancel();pressMotion?.cancel();pressMotion=null;pointer=-1;held=false;flick=false;repeated=false;movedCursor=false
         visual=0f;aiCharge=0f;aiPulse=0;ghostChangedDuringPress=false;scaleX=1f;scaleY=1f;isPressed=false;invalidate()
     }
     override fun onDetachedFromWindow(){gestureCleanup?.invoke();resetTransientState();super.onDetachedFromWindow()}

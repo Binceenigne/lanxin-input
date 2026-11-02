@@ -1,0 +1,17 @@
+{
+  "trigger": {
+    "samples": 96,
+    "p50Ms": 0.1151,
+    "p95Ms": 0.2879,
+    "maxMs": 0.6411,
+    "atlasBytes": 1831936
+  },
+  "flat": {
+    "samples": 96,
+    "p50Ms": 0.0351,
+    "p95Ms": 0.0868,
+    "maxMs": 0.3114,
+    "atlasBytes": 1831936
+  },
+  "scope": "Warm single-key software draw, not physical screen timing or decode latency"
+}

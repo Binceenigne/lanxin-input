@@ -61,7 +61,7 @@ const copy:Record<SetupPage,[string,string,string,string,string,string]>={
  keys:['APPEARANCE / KEYS','按键与光标，','都要顺手。','调整键帽比例，选择触摸板的位置。','下一步','hand'],
  layout:['APPEARANCE / LARGE SCREEN','大一些，','也更好触达。','针对平板和大屏，选择适合持握方式的排列。','下一步：反馈','keyboard'],
  feedback:['APPEARANCE / FEEDBACK','每一次按下，','都有回应。','声音、振动与动态效果，按你的习惯调整。','完成外观设置','hand'],
- textures:['APPEARANCE / TEXTURE','四种质感，','各有表达。','选择后，直接看真实键盘的变化。','下一步：配色','fingerprint'],
+ textures:['APPEARANCE / TEXTURE','六种质感，','各有表达。','选择后，直接看真实键盘的变化。','下一步：配色','fingerprint'],
  colors:['APPEARANCE / COLOR','选一抹颜色，','留一份心意。','浅色与深色各四套，也可以随系统明暗自动切换。','下一步：尺寸','palette'],
  complete:['READY / LANXIN','一切就绪，','开始表达。','你的偏好已保存在本机，之后随时可以在设置中调整。','开始使用蓝心','check-circle'],
 }

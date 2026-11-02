@@ -74,3 +74,15 @@ html[data-reduced=true] :is(.page-forward-enter-active,.page-forward-leave-activ
 .texture-picker .texture-choice-copy>small{grid-column:1;grid-row:2;align-self:center;margin:0;line-height:1.4;font-size:9px}
 .texture-picker .texture-choice>.texture-mini-viewport{grid-column:2;grid-row:2;width:44px;height:28px;align-self:center;justify-self:end}
 .texture-picker .texture-choice>.texture-mini-viewport>.texture-mini{transform:scale(.66)}
+
+/* A real landscape IME can leave only ~200 CSS px for settings. Keep the
+   title and navigation compact so one full texture card remains scrollable. */
+@media(max-height:300px){
+ .app-root.has-native-preview.is-ime-visible .app-workspace{grid-template-rows:38px minmax(0,1fr)}
+ .app-root.has-native-preview.is-ime-visible .app-topbar{height:38px;min-height:38px}
+ .app-root.has-native-preview.is-ime-visible .topbar-back{min-height:36px}
+ .has-native-preview .studio-heading{min-height:26px;padding-block:2px}
+ .has-native-preview .studio-heading h1{font-size:15px;line-height:1.3}
+ .has-native-preview .studio-tabs,.has-native-preview .studio-tabs>button{min-height:36px}
+ .has-native-preview .studio-tabs>button{padding-block:6px}
+}

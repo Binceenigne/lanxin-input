@@ -180,7 +180,10 @@ class SettingsWorkspaceReplayTest {
         val selected=Settings.Secure.getString(context.contentResolver,Settings.Secure.DEFAULT_INPUT_METHOD)
         assertTrue("Select this package's actual IME before running meetingReplay",selected?.startsWith("${context.packageName}/")==true)
         assertTrue("This package's actual IME is not enabled",context.getSystemService(InputMethodManager::class.java).enabledInputMethodList.any {it.packageName==context.packageName})
-        directory=File(context.filesDir,"meeting-replay").apply {check(isDirectory||mkdirs())};writeEvidence()
+        val texturesOnly=InstrumentationRegistry.getArguments().getString("textureReplayOnly")=="true"
+        val textureLabel=InstrumentationRegistry.getArguments().getString("textureReplayLabel")?:"portrait"
+        require(textureLabel.matches(Regex("[A-Za-z0-9_-]{1,24}")))
+        directory=File(context.filesDir,if(texturesOnly)"texture-replay-$textureLabel"else"meeting-replay").apply {check(isDirectory||mkdirs())};writeEvidence()
         val fixture=linkedMapOf<String,Any>(
             "onboardingVersion" to 2,"animations" to false,"appTheme" to "system","theme" to "porcelain","themeLight" to "porcelain","themeDark" to "ink","colorMode" to "custom","customThemes" to "[]",
             "texture" to "jelly","layout" to "full","mode" to "ZH26","rowHeight" to 62,"keyboardWidth" to 100,"keyboardOffset" to 50,"splitGap" to 24,"oneHandSide" to "right","oneHandWidth" to 75,"floatWidth" to 70,"floatHeight" to 100,"floatX" to 50,"floatY" to 0,
@@ -215,9 +218,20 @@ class SettingsWorkspaceReplayTest {
             val preview=inspect(active,"({height:innerHeight,width:innerWidth})");assertTrue("IME did not compress the real settings viewport",preview.getInt("height")<home.getInt("height"))
             evidence.put("homeViewportHeight",home.getInt("height")).put("previewViewportHeight",preview.getInt("height")).put("nativeWidthPx",prefs.number("settingsPreviewWidthPx",0)).put("nativeHeightPx",prefs.number("settingsPreviewHeightPx",0));writeEvidence()
             val fullWidth=prefs.number("settingsPreviewWidthPx",0)
-            for((texture,name) in listOf("jelly" to "02-jelly","material" to "03-material","glass" to "04-glass","lan" to "05-lan")){
-                tab(active,0);click(active,".texture-choice-$texture");waitFor("persisted texture $texture"){prefs.text("texture")==texture}
+            for((texture,name) in listOf("jelly" to "02-jelly","material" to "03-material","glass" to "04-glass","lan" to "05-lan","trigger" to "05a-trigger","flat" to "05b-flat")){
+                tab(active,0)
+                run(active,"const card=document.querySelector('.texture-choice-$texture'),panel=card.closest('.studio-panel');panel.scrollTop+=card.getBoundingClientRect().top-panel.getBoundingClientRect().top-8")
+                val cardBounds=inspect(active,"(()=>{const e=document.querySelector('.texture-choice-$texture'),r=e.getBoundingClientRect(),p=e.closest('.studio-panel').getBoundingClientRect();return {texture:'$texture',top:r.top,bottom:r.bottom,panelTop:p.top,panelBottom:p.bottom,viewport:innerHeight,chrome:[...document.querySelectorAll('.app-topbar,.resource-banner,.studio-heading,.studio-tabs')].map(e=>({className:e.className,height:e.getBoundingClientRect().height}))}})()")
+                evidence.put("lastCardBounds",cardBounds);writeEvidence()
+                assertTrue("Texture card is clipped inside its scrollable panel: $cardBounds",cardBounds.getDouble("top")>=cardBounds.getDouble("panelTop")-1&&cardBounds.getDouble("bottom")<=cardBounds.getDouble("panelBottom")+1)
+                click(active,".texture-choice-$texture");waitFor("persisted texture $texture"){prefs.text("texture")==texture}
                 assertTabsFit(active);screenshot(active,name)
+            }
+            if(texturesOnly){
+                val cards=inspect(active,"({count:document.querySelectorAll('.texture-choice').length,width:innerWidth,rects:[...document.querySelectorAll('.texture-choice')].map(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right}})})")
+                assertEquals(6,cards.getInt("count"));val rects=cards.getJSONArray("rects")
+                for(n in 0 until rects.length())assertTrue(rects.getJSONObject(n).getDouble("left")>=-1&&rects.getJSONObject(n).getDouble("right")<=cards.getInt("width")+1)
+                evidence.put("complete",true).put("scope","Six actual texture controls, native preview and palette-preserving bridge");writeEvidence();return
             }
             tab(active,4)
             for((layout,label,name) in listOf(Triple("split","分离","06-split"),Triple("one-handed","单手","07-onehand"),Triple("floating","悬浮","08-floating"))){

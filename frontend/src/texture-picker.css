@@ -1,4 +1,4 @@
-/* The default 2 × 2 picker is 172px high, including its 44px continuation row.
+/* Six textures use a compact two-column picker; wider containers use three columns.
    Card corners remain square; only the keyboard samples vary by texture. */
 .texture-picker {
   container-type: inline-size;
@@ -198,6 +198,43 @@
   background: var(--accent);
   color: var(--on-accent);
 }
+/* Trigger: the key face grows out of its base, then becomes an inset surface. */
+.texture-picker .texture-mini-trigger {
+  --trigger-face: color-mix(in srgb, var(--surface) 30%, var(--bg));
+  background: var(--bg);
+}
+.texture-picker .texture-mini-trigger .texture-mini-key,
+.texture-picker .texture-mini-trigger .texture-mini-space {
+  border: 0;
+  border-radius: 3px;
+  background: var(--trigger-face);
+  box-shadow: 1px 1px 2px color-mix(in srgb, var(--text) 25%, transparent),
+    -1px -1px 2px color-mix(in srgb, white 70%, transparent);
+}
+.texture-picker .texture-mini-trigger .texture-mini-return {
+  border: 0;
+  border-radius: 3px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.texture-picker .texture-choice-trigger:active .texture-mini-key,
+.texture-picker .texture-choice-trigger:active .texture-mini-space {
+  box-shadow: inset 1px 1px 2px color-mix(in srgb, var(--text) 27%, transparent),
+    inset -1px -1px 2px color-mix(in srgb, white 65%, transparent);
+}
+/* Flat: opaque blocks and two action colors, never an outline or shadow. */
+.texture-picker .texture-mini-flat { background: var(--bg); }
+.texture-picker .texture-mini-flat .texture-mini-key,
+.texture-picker .texture-mini-flat .texture-mini-space,
+.texture-picker .texture-mini-flat .texture-mini-return {
+  border: 0;
+  border-radius: 1px;
+  box-shadow: none;
+  background: var(--surface);
+}
+.texture-picker .texture-mini-flat .texture-mini-row:nth-child(2) .texture-mini-key:first-child,
+.texture-picker .texture-mini-flat .texture-mini-space { background: color-mix(in srgb, var(--accent2) 15%, var(--surface)); }
+.texture-picker .texture-mini-flat .texture-mini-return { background: var(--accent); color: var(--on-accent); }
 .texture-picker .texture-picker-footer {
   display: flex;
   align-items: center;
@@ -239,7 +276,7 @@
 }
 @container (min-width: 560px) {
   .texture-picker .texture-picker-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
   }
   .texture-picker .texture-choice {

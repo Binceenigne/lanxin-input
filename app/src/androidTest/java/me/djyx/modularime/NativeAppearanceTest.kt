@@ -150,4 +150,16 @@ class NativeAppearanceTest {
         val duplicate=JSONArray().put(item).put(item)
         try {AppearancePreferences.validateCustomThemes(duplicate.toString());fail("duplicate palette accepted")}catch(expected:IllegalArgumentException){}
     }
+    @Test fun triggerAndFlatSurviveSettingsBackupAndPreserveIndependentCapGeometry()=isolated {prefs,root->
+        prefs.put("keyGapHorizontalDp",5);prefs.put("keyGapVerticalDp",3)
+        for(texture in listOf("trigger","flat")){
+            prefs.put("texture",texture);root.keyboard(InputMode.ZH26);layout(root)
+            val typing=keys(root.keyboardContentView);val geometry=typing.map {listOf(it.left,it.top,it.width,it.height)}
+            val out=ByteArrayOutputStream();PreferenceBundle.write(PreferenceBundle.snapshot(prefs.context,setOf("settings")),out)
+            prefs.put("texture","jelly");prefs.put("keyGapHorizontalDp",0)
+            PreferenceBundle.restore(prefs.context,PreferenceBundle.read(out.toByteArray().inputStream()),setOf("settings"))
+            assertEquals(texture,prefs.texture().id);assertEquals(5,prefs.number("keyGapHorizontalDp",0))
+            root.refreshTheme();layout(root);assertEquals(geometry,keys(root.keyboardContentView).map {listOf(it.left,it.top,it.width,it.height)})
+        }
+    }
 }

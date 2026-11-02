@@ -4,6 +4,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class KeyboardAppearanceTest {
+    @Test fun triggerAndFlatAreNamedTexturesWithoutChangingTheExistingFallback(){
+        assertEquals(listOf("jelly","material","glass","lan","trigger","flat"),KeyboardTexture.entries.map {it.id})
+        KeyboardTexture.entries.forEach {assertEquals(it,KeyboardTexture.get(it.id))}
+        assertEquals(KeyboardTexture.JELLY,KeyboardTexture.get("unknown"))
+        assertTrue(KeyboardTexture.FLAT.radiusDp in 1f..5f)
+    }
+    @Test fun newSurfacesUseTheSavedPaletteAndKeepTextReadableInBothPressStates(){
+        for(theme in ThemeTokens.allPresets)for(texture in listOf(KeyboardTexture.TRIGGER,KeyboardTexture.FLAT))for(function in listOf(false,true))for(selected in listOf(false,true)){
+            val colors=TextureKeyColors.resolve(texture,theme,function,false,selected)
+            assertTrue(ThemeContrast.ratio(colors.ink,colors.face)>=4.5)
+            assertTrue(ThemeContrast.ratio(colors.pressedInk,colors.pressedFace)>=4.5)
+            assertTrue(ThemeContrast.ratio(colors.hint,colors.face)>=3.0)
+            assertTrue(ThemeContrast.ratio(colors.pressedHint,colors.pressedFace)>=3.0)
+            if(texture==KeyboardTexture.FLAT)assertEquals(if(function)ThemeContrast.mix(theme.fill,theme.accent2,.15f)else theme.fill,colors.face)
+            else assertEquals(colors.face,colors.pressedFace)
+            val enter=TextureKeyColors.resolve(texture,theme,true,true,false)
+            assertEquals(theme.accent,enter.face);assertTrue(ThemeContrast.ratio(enter.ink,enter.face)>=4.5)
+        }
+    }
     @Test fun everyPresetHasReadableInkLabelsAndActionLettering(){
         assertEquals(4,ThemeTokens.presets.count {it.dark});assertEquals(4,ThemeTokens.presets.count {!it.dark})
         ThemeTokens.presets.forEach {preset->

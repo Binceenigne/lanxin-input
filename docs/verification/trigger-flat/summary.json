@@ -1,0 +1,103 @@
+{
+  "baseline": "1f4ec7d",
+  "branch": "codex/trigger-flat-textures",
+  "date": "2026-11-02",
+  "staticAssertions": 304,
+  "coreJvm": {
+    "tests": 208,
+    "failures": 0
+  },
+  "appJvm": {
+    "tests": 229,
+    "failures": 0
+  },
+  "frontend": {
+    "tests": 91,
+    "failures": 0,
+    "vueBuild": true,
+    "localAssetCspCheck": true
+  },
+  "android": {
+    "mainApk": true,
+    "testApk": true,
+    "nativeBuildTasks": [
+      "arm64-v8a",
+      "x86_64"
+    ],
+    "nativeSourceChanged": false,
+    "lintErrors": 0,
+    "lintWarnings": 174
+  },
+  "instrumentation": {
+    "initialSuite": {
+      "tests": 41,
+      "passed": 40,
+      "failed": 1,
+      "seconds": 55.043,
+      "failure": "Pre-existing completionNoticeExpiresAndDoesNotLeaveAnInvisibleUndoTarget readiness timeout"
+    },
+    "isolatedNoticeRecheck": {
+      "tests": 1,
+      "passed": 1,
+      "seconds": 4.803
+    },
+    "renderingReceipt": {
+      "tests": 3,
+      "passed": 3,
+      "seconds": 0.89
+    }
+  },
+  "realAppReplay": {
+    "portrait": {
+      "complete": true,
+      "screen": "411x914dp",
+      "tests": 1,
+      "passed": 1,
+      "seconds": 27.969,
+      "actualNativeIme": true,
+      "sixTextureChoices": true
+    },
+    "small": {
+      "complete": true,
+      "screen": "320x640dp",
+      "tests": 1,
+      "passed": 1,
+      "seconds": 26.51,
+      "actualNativeIme": true,
+      "sixTextureChoices": true
+    },
+    "landscape": {
+      "complete": true,
+      "screen": "720x480dp",
+      "tests": 1,
+      "passed": 1,
+      "seconds": 22.631,
+      "actualNativeIme": true,
+      "sixTextureChoices": true
+    }
+  },
+  "performanceScope": "96 warm single-key software View.draw samples per texture; not physical screen FPS, decoder latency or real-phone performance.",
+  "limitations": [
+    "No physical phone connected; tests use an Android emulator.",
+    "The native engine/model implementations and host-write semantics were not changed.",
+    "Initial landscape clipping was fixed by compacting the real settings header at <=300 CSS px.",
+    "Existing promo worktree edits are preserved and excluded from the source commit."
+  ],
+  "renderMetrics": {
+    "trigger": {
+      "samples": 96,
+      "p50Ms": 0.1151,
+      "p95Ms": 0.2879,
+      "maxMs": 0.6411,
+      "atlasBytes": 1831936
+    },
+    "flat": {
+      "samples": 96,
+      "p50Ms": 0.0351,
+      "p95Ms": 0.0868,
+      "maxMs": 0.3114,
+      "atlasBytes": 1831936
+    },
+    "scope": "Warm single-key software draw, not physical screen timing or decode latency"
+  }
+}

@@ -2686,4 +2686,4 @@ html[data-reduced="true"] *::after {
 
 /* Only the Lan texture has a serif display voice; all other textures use clean sans. */
 html[data-texture="lan"] { --display-font: var(--serif); }
-html[data-texture="jelly"], html[data-texture="material"], html[data-texture="glass"] { --display-font: var(--sans); }
+html[data-texture="jelly"], html[data-texture="material"], html[data-texture="glass"], html[data-texture="trigger"], html[data-texture="flat"] { --display-font: var(--sans); }

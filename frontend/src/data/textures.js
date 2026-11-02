@@ -28,6 +28,20 @@ export const textures = [
     description: "细边框与直角键面，兰心熟悉的清晰秩序。",
     accentHint: "强调色点亮功能键与文字",
   },
+  {
+    id: "trigger",
+    name: "Trigger",
+    subtitle: "柔凸 · 内凹",
+    description: "近色键面从背景轻轻浮起，按下时转为柔和内凹。",
+    accentHint: "强调色点亮字面与确认键",
+  },
+  {
+    id: "flat",
+    name: "Flat",
+    subtitle: "纯色 · 撞色",
+    description: "小圆角纯色块，没有边框和阴影，沿用当前配色的撞色方案。",
+    accentHint: "与其他质感共用强调色与功能键配色",
+  },
 ];
 
 export function getTexture(id) {

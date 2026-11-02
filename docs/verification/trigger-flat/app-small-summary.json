@@ -1,0 +1,39 @@
+{
+  "complete": true,
+  "screenshots": [
+    "01-home.png",
+    "02-jelly.png",
+    "03-material.png",
+    "04-glass.png",
+    "05-lan.png",
+    "05a-trigger.png",
+    "05b-flat.png"
+  ],
+  "homeViewportHeight": 580,
+  "previewViewportHeight": 236,
+  "nativeWidthPx": 840,
+  "nativeHeightPx": 651,
+  "lastCardBounds": {
+    "texture": "flat",
+    "top": 140.90476989746094,
+    "bottom": 202.90476989746094,
+    "panelTop": 132.76190185546875,
+    "panelBottom": 236.1904754638672,
+    "viewport": 236,
+    "chrome": [
+      {
+        "className": "app-topbar",
+        "height": 38
+      },
+      {
+        "className": "studio-heading",
+        "height": 26
+      },
+      {
+        "className": "workspace-tabs studio-tabs",
+        "height": 36.761905670166016
+      }
+    ]
+  },
+  "scope": "Six actual texture controls, native preview and palette-preserving bridge"
+}

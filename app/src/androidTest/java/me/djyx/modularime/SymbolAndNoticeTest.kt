@@ -59,7 +59,7 @@ class SymbolAndNoticeTest {
     }
     @Test fun symbolsShareAFlatSurfaceAcrossTexturesAndStillFollowThePalette()=withRoot {root,prefs,_->
         val symbols=listOf("！","？","（","）","＋","－","×","÷").map {it to "symbol:$it"}
-        for(texture in listOf("jelly","material","glass","lan")){
+        for(texture in listOf("jelly","material","glass","lan","trigger","flat")){
             prefs.put("texture",texture)
             if(root.panel!="symbols")root.symbolBoard("数学",true,listOf("常用","数学"),symbols)else root.refreshTheme()
             layout(root)

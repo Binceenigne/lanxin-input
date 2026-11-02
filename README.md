@@ -19,7 +19,7 @@
 <table>
   <tr>
     <td align="center" width="50%"><img src="docs/images/keyboard.png" width="280" alt="蓝心原生键盘"><br><b>原生键盘与可定制工具栏</b></td>
-    <td align="center" width="50%"><img src="docs/images/appearance.png" width="280" alt="双色配色卡与真实键盘预览"><br><b>四种质感，实时预览</b></td>
+    <td align="center" width="50%"><img src="docs/images/appearance.png" width="280" alt="双色配色卡与真实键盘预览"><br><b>质感切换，实时预览</b></td>
   </tr>
 </table>
 
@@ -96,7 +96,7 @@
 
 ### 06 · 外观由你决定
 
-**Jelly、Material、Glass、Lan** 四种原生质感，配色与几何独立设置。
+**Jelly、Material、Glass、Lan、Trigger、Flat** 六种原生质感，配色与几何独立设置。Trigger 使用柔和凸面／按压内凹，Flat 使用无边框、无阴影的小圆角撞色块。
 
 - 四浅四深预设、跟随系统明暗、手动八色与照片背景。
 - **万象主题**：描述意象，由配置的 AI 设计颜色；提示词说明颜色用途和空间关系，给模型保留配色空间，生成与结果页保持真实键盘预览。
