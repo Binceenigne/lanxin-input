@@ -1,0 +1,66 @@
+{
+  "baseline": "3775a0d",
+  "branch": "codex/compact-palette-cards",
+  "date": "2026-11-02",
+  "staticAssertions": 304,
+  "frontend": {
+    "tests": 91,
+    "failures": 0,
+    "vueBuild": true,
+    "cspCheck": true
+  },
+  "jvm": {
+    "coreTests": 214,
+    "appTests": 229,
+    "failures": 0,
+    "gradleReusedPassingResults": true
+  },
+  "android": {
+    "mainApk": true,
+    "testApk": true,
+    "nativeBuildTasks": [
+      "arm64-v8a",
+      "x86_64"
+    ],
+    "nativeSourceChanged": false,
+    "lintErrors": 0,
+    "lintWarnings": 166
+  },
+  "instrumentation": {
+    "device": "emulator-5554",
+    "physicalPhone": false,
+    "tests": 4,
+    "passed": 4,
+    "runs": [
+      {
+        "label": "portrait",
+        "displayDp": "411x914",
+        "seconds": 13.42
+      },
+      {
+        "label": "small",
+        "displayDp": "320x640",
+        "seconds": 15.05
+      },
+      {
+        "label": "landscape",
+        "displayDp": "720x480",
+        "seconds": 16.164
+      },
+      {
+        "label": "custom-palette-manage",
+        "seconds": 9.557
+      }
+    ],
+    "palettes": 8,
+    "textures": 6,
+    "selectionStatesPerDisplay": 12,
+    "displayOverridesRestored": true
+  },
+  "notReverified": [
+    "Full onboarding journey",
+    "Physical phone",
+    "Typing performance",
+    "STT/AI provider semantics"
+  ]
+}

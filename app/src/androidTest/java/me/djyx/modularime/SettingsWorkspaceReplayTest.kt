@@ -181,12 +181,13 @@ class SettingsWorkspaceReplayTest {
         assertTrue("Select this package's actual IME before running meetingReplay",selected?.startsWith("${context.packageName}/")==true)
         assertTrue("This package's actual IME is not enabled",context.getSystemService(InputMethodManager::class.java).enabledInputMethodList.any {it.packageName==context.packageName})
         val texturesOnly=InstrumentationRegistry.getArguments().getString("textureReplayOnly")=="true"
+        val palettesOnly=InstrumentationRegistry.getArguments().getString("paletteReplayOnly")=="true"
         val textureLabel=InstrumentationRegistry.getArguments().getString("textureReplayLabel")?:"portrait"
         require(textureLabel.matches(Regex("[A-Za-z0-9_-]{1,24}")))
-        directory=File(context.filesDir,if(texturesOnly)"texture-replay-$textureLabel"else"meeting-replay").apply {check(isDirectory||mkdirs())};writeEvidence()
+        directory=File(context.filesDir,if(palettesOnly)"palette-replay-$textureLabel"else if(texturesOnly)"texture-replay-$textureLabel"else"meeting-replay").apply {check(isDirectory||mkdirs())};writeEvidence()
         val fixture=linkedMapOf<String,Any>(
             "onboardingVersion" to 2,"animations" to false,"appTheme" to "system","theme" to "porcelain","themeLight" to "porcelain","themeDark" to "ink","colorMode" to "custom","customThemes" to "[]",
-            "texture" to "jelly","layout" to "full","mode" to "ZH26","rowHeight" to 62,"keyboardWidth" to 100,"keyboardOffset" to 50,"splitGap" to 24,"oneHandSide" to "right","oneHandWidth" to 75,"floatWidth" to 70,"floatHeight" to 100,"floatX" to 50,"floatY" to 0,
+            "texture" to "jelly","appearanceTab" to 0,"layout" to "full","mode" to "ZH26","rowHeight" to 62,"keyboardWidth" to 100,"keyboardOffset" to 50,"splitGap" to 24,"oneHandSide" to "right","oneHandWidth" to 75,"floatWidth" to 70,"floatHeight" to 100,"floatX" to 50,"floatY" to 0,
             "fontScale" to 100,"keyWidthPercent" to 100,"keyHeightPercent" to 100,"backgroundEnabled" to false,"backgroundPaletteEnabled" to false,"haptic" to false,"sound" to false,
             "aiConsent" to false,"aiInputMode" to false,"aiInline" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"learning" to false,"private" to false,"clipboardHistory" to false,
         )
@@ -217,6 +218,42 @@ class SettingsWorkspaceReplayTest {
             assertFalse("An HTML keyboard replaced the native IME",boolean(active,"document.querySelector('.keyboard-demo,.keyboard-preview,[data-html-keyboard]')!==null"))
             val preview=inspect(active,"({height:innerHeight,width:innerWidth})");assertTrue("IME did not compress the real settings viewport",preview.getInt("height")<home.getInt("height"))
             evidence.put("homeViewportHeight",home.getInt("height")).put("previewViewportHeight",preview.getInt("height")).put("nativeWidthPx",prefs.number("settingsPreviewWidthPx",0)).put("nativeHeightPx",prefs.number("settingsPreviewHeightPx",0));writeEvidence()
+            if(palettesOnly){
+                tab(active,1)
+                val samples=JSONArray()
+                for(texture in listOf("jelly","material","glass","lan","trigger","flat")){
+                    set(active,"texture",texture)
+                    waitFor("palette miniatures follow $texture"){prefs.text("texture")==texture&&boolean(active,"document.querySelectorAll('.palette-sample .texture-mini-$texture').length===8")}
+                    for((group,id) in listOf(1 to "porcelain",2 to "ink")){
+                        val selector=".theme-group:nth-child($group) .theme-choice:first-child"
+                        run(active,"const card=document.querySelector('$selector'),panel=card.closest('.studio-panel');panel.scrollTop+=card.getBoundingClientRect().top-panel.getBoundingClientRect().top-4")
+                        click(active,selector)
+                        waitFor("actual palette selection $id"){prefs.text("theme")==id&&boolean(active,"document.querySelector('$selector').getAttribute('aria-pressed')==='true'")}
+                        val layout=inspect(active,"""(()=>{
+                            const rgb=hex=>'rgb('+[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).join(', ')+')';
+                            const cards=[...document.querySelectorAll('.theme-choice')];
+                            const details=cards.map(card=>{const r=card.getBoundingClientRect(),sample=card.querySelector('.texture-mini'),s=sample.getBoundingClientRect();
+                                return {left:r.left,right:r.right,height:r.height,sampleFits:s.left>=r.left&&s.right<=r.right&&s.top>=r.top&&s.bottom<=r.bottom,
+                                    labels:card.querySelector('.palette-letter text')?.textContent.replaceAll(' ',''),topButtons:card.querySelector('.palette-letter').querySelectorAll('button,.texture-mini-key').length,mainButtons:card.querySelectorAll('.palette-main-row .texture-mini-key').length,
+                                    roles:['fill','mixed','accent','accent2'].map(slot=>{const key=card.querySelector('[data-color-slot='+slot+']'),k=key.getBoundingClientRect(),color=getComputedStyle(key).backgroundColor;return {slot,color,matches:slot==='mixed'?color!=='rgba(0, 0, 0, 0)':color===rgb(sample.style.getPropertyValue('--keyboard-'+slot)),fits:k.left>=s.left&&k.right<=s.right&&k.top>=s.top&&k.bottom<=s.bottom,width:k.width}})}});
+                            const selected=document.querySelector('.theme-choice.selected').getBoundingClientRect(),panel=document.querySelector('.studio-palette-panel').getBoundingClientRect();
+                            return {texture:'$texture',theme:'$id',width:innerWidth,count:cards.length,selectedVisible:selected.top>=panel.top&&selected.bottom<=panel.bottom,details};
+                        })()""")
+                        assertEquals(8,layout.getInt("count"));assertTrue("Selected palette is clipped: $layout",layout.getBoolean("selectedVisible"))
+                        val cards=layout.getJSONArray("details")
+                        for(i in 0 until cards.length()){
+                            val card=cards.getJSONObject(i)
+                            assertTrue("Palette card overflowed or grew into a large swatch: $layout",card.getDouble("left")>=0&&card.getDouble("right")<=layout.getInt("width")+1&&card.getDouble("height") in 44.0..64.0&&card.getBoolean("sampleFits"))
+                            assertEquals("文/A",card.getString("labels"));assertEquals(0,card.getInt("topButtons"));assertEquals(4,card.getInt("mainButtons"))
+                            val roles=card.getJSONArray("roles")
+                            for(j in 0 until roles.length())assertTrue("A preview button lost its real colour role or was clipped: $layout",roles.getJSONObject(j).let {it.getBoolean("matches")&&it.getBoolean("fits")&&it.getDouble("width")>=10})
+                        }
+                        samples.put(layout)
+                        if((texture=="jelly"&&group==1)||(texture=="trigger"&&group==1)||(texture=="flat"&&group==2))screenshot(active,"palette-$texture-$id")
+                    }
+                }
+                evidence.put("complete",true).put("scope","Actual compact palette cards with large text and two rows of four buttons, eight real palettes across six textures and native IME preview").put("samples",samples);writeEvidence();return
+            }
             val fullWidth=prefs.number("settingsPreviewWidthPx",0)
             for((texture,name) in listOf("jelly" to "02-jelly","material" to "03-material","glass" to "04-glass","lan" to "05-lan","trigger" to "05a-trigger","flat" to "05b-flat")){
                 tab(active,0)

@@ -1,0 +1,3868 @@
+{
+  "complete": true,
+  "screenshots": [
+    "01-home.png",
+    "palette-jelly-porcelain.png",
+    "palette-trigger-porcelain.png",
+    "palette-flat-ink.png"
+  ],
+  "homeViewportHeight": 580,
+  "previewViewportHeight": 236,
+  "nativeWidthPx": 840,
+  "nativeHeightPx": 651,
+  "scope": "Actual compact palette cards with large text and two rows of four buttons, eight real palettes across six textures and native IME preview",
+  "samples": [
+    {
+      "texture": "jelly",
+      "theme": "porcelain",
+      "width": 320,
+      "count": 8,
+      "selectedVisible": true,
+      "details": [
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 255, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.922353 0.935294 0.956471)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(39, 74, 126)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(123, 145, 181)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 250, 250)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.954706 0.915098 0.92451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(133, 81, 106)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(178, 139, 155)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 249)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.918431 0.937451 0.914118)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(66, 102, 81)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(139, 160, 143)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.914314 0.943333 0.961176)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(57, 107, 133)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(132, 170, 189)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(47, 52, 62)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.240784 0.265686 0.309608)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(148, 183, 237)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(143, 157, 175)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 51, 67)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.232941 0.262353 0.339804)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(173, 183, 242)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(141, 157, 198)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(57, 51, 52)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.302353 0.254118 0.24451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(228, 178, 139)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(191, 143, 121)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 59, 53)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.222941 0.293725 0.263725)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(169, 201, 173)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(124, 165, 148)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "texture": "jelly",
+      "theme": "ink",
+      "width": 320,
+      "count": 8,
+      "selectedVisible": true,
+      "details": [
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 255, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.922353 0.935294 0.956471)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(39, 74, 126)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(123, 145, 181)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 250, 250)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.954706 0.915098 0.92451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(133, 81, 106)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(178, 139, 155)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 249)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.918431 0.937451 0.914118)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(66, 102, 81)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(139, 160, 143)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.914314 0.943333 0.961176)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(57, 107, 133)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(132, 170, 189)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(47, 52, 62)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.240784 0.265686 0.309608)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(148, 183, 237)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(143, 157, 175)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 51, 67)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.232941 0.262353 0.339804)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(173, 183, 242)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(141, 157, 198)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(57, 51, 52)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.302353 0.254118 0.24451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(228, 178, 139)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(191, 143, 121)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 59, 53)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.222941 0.293725 0.263725)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(169, 201, 173)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(124, 165, 148)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "texture": "material",
+      "theme": "porcelain",
+      "width": 320,
+      "count": 8,
+      "selectedVisible": true,
+      "details": [
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 255, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.922353 0.935294 0.956471)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(39, 74, 126)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(123, 145, 181)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 250, 250)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.954706 0.915098 0.92451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(133, 81, 106)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(178, 139, 155)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 249)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.918431 0.937451 0.914118)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(66, 102, 81)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(139, 160, 143)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.914314 0.943333 0.961176)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(57, 107, 133)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(132, 170, 189)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(47, 52, 62)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.240784 0.265686 0.309608)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(148, 183, 237)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(143, 157, 175)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 51, 67)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.232941 0.262353 0.339804)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(173, 183, 242)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(141, 157, 198)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(57, 51, 52)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.302353 0.254118 0.24451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(228, 178, 139)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(191, 143, 121)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 59, 53)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.222941 0.293725 0.263725)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(169, 201, 173)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(124, 165, 148)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "texture": "material",
+      "theme": "ink",
+      "width": 320,
+      "count": 8,
+      "selectedVisible": true,
+      "details": [
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 255, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.922353 0.935294 0.956471)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(39, 74, 126)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(123, 145, 181)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 250, 250)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.954706 0.915098 0.92451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(133, 81, 106)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(178, 139, 155)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 249)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.918431 0.937451 0.914118)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(66, 102, 81)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(139, 160, 143)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.914314 0.943333 0.961176)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(57, 107, 133)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(132, 170, 189)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(47, 52, 62)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.240784 0.265686 0.309608)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(148, 183, 237)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(143, 157, 175)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 51, 67)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.232941 0.262353 0.339804)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(173, 183, 242)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(141, 157, 198)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(57, 51, 52)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.302353 0.254118 0.24451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(228, 178, 139)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(191, 143, 121)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 59, 53)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.222941 0.293725 0.263725)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(169, 201, 173)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(124, 165, 148)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "texture": "glass",
+      "theme": "porcelain",
+      "width": 320,
+      "count": 8,
+      "selectedVisible": true,
+      "details": [
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 255, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.922353 0.935294 0.956471)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(39, 74, 126)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(123, 145, 181)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 250, 250)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.954706 0.915098 0.92451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(133, 81, 106)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(178, 139, 155)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 249)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.918431 0.937451 0.914118)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(66, 102, 81)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(139, 160, 143)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.914314 0.943333 0.961176)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(57, 107, 133)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(132, 170, 189)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(47, 52, 62)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.240784 0.265686 0.309608)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(148, 183, 237)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(143, 157, 175)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 51, 67)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.232941 0.262353 0.339804)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(173, 183, 242)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(141, 157, 198)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(57, 51, 52)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.302353 0.254118 0.24451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(228, 178, 139)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(191, 143, 121)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 59, 53)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.222941 0.293725 0.263725)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(169, 201, 173)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(124, 165, 148)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "texture": "glass",
+      "theme": "ink",
+      "width": 320,
+      "count": 8,
+      "selectedVisible": true,
+      "details": [
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 255, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.922353 0.935294 0.956471)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(39, 74, 126)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(123, 145, 181)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 250, 250)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.954706 0.915098 0.92451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(133, 81, 106)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(178, 139, 155)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 249)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.918431 0.937451 0.914118)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(66, 102, 81)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(139, 160, 143)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.914314 0.943333 0.961176)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(57, 107, 133)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(132, 170, 189)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(47, 52, 62)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.240784 0.265686 0.309608)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(148, 183, 237)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(143, 157, 175)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 51, 67)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.232941 0.262353 0.339804)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(173, 183, 242)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(141, 157, 198)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(57, 51, 52)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.302353 0.254118 0.24451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(228, 178, 139)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(191, 143, 121)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 59, 53)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.222941 0.293725 0.263725)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(169, 201, 173)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(124, 165, 148)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "texture": "lan",
+      "theme": "porcelain",
+      "width": 320,
+      "count": 8,
+      "selectedVisible": true,
+      "details": [
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 255, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.922353 0.935294 0.956471)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(39, 74, 126)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(123, 145, 181)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 250, 250)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.954706 0.915098 0.92451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(133, 81, 106)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(178, 139, 155)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 249)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.918431 0.937451 0.914118)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(66, 102, 81)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(139, 160, 143)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.914314 0.943333 0.961176)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(57, 107, 133)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(132, 170, 189)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(47, 52, 62)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.240784 0.265686 0.309608)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(148, 183, 237)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(143, 157, 175)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 51, 67)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.232941 0.262353 0.339804)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(173, 183, 242)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(141, 157, 198)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(57, 51, 52)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.302353 0.254118 0.24451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(228, 178, 139)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(191, 143, 121)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 59, 53)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.222941 0.293725 0.263725)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(169, 201, 173)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(124, 165, 148)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "texture": "lan",
+      "theme": "ink",
+      "width": 320,
+      "count": 8,
+      "selectedVisible": true,
+      "details": [
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 255, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.922353 0.935294 0.956471)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(39, 74, 126)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(123, 145, 181)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 250, 250)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.954706 0.915098 0.92451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(133, 81, 106)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(178, 139, 155)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 249)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.918431 0.937451 0.914118)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(66, 102, 81)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(139, 160, 143)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.914314 0.943333 0.961176)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(57, 107, 133)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(132, 170, 189)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(47, 52, 62)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.240784 0.265686 0.309608)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(148, 183, 237)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(143, 157, 175)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 51, 67)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.232941 0.262353 0.339804)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(173, 183, 242)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(141, 157, 198)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(57, 51, 52)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.302353 0.254118 0.24451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(228, 178, 139)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(191, 143, 121)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 59, 53)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.222941 0.293725 0.263725)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(169, 201, 173)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(124, 165, 148)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "texture": "trigger",
+      "theme": "porcelain",
+      "width": 320,
+      "count": 8,
+      "selectedVisible": true,
+      "details": [
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 255, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.922353 0.935294 0.956471)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(39, 74, 126)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(123, 145, 181)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 250, 250)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.954706 0.915098 0.92451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(133, 81, 106)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(178, 139, 155)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 249)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.918431 0.937451 0.914118)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(66, 102, 81)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(139, 160, 143)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.914314 0.943333 0.961176)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(57, 107, 133)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(132, 170, 189)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(47, 52, 62)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.240784 0.265686 0.309608)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(148, 183, 237)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(143, 157, 175)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 51, 67)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.232941 0.262353 0.339804)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(173, 183, 242)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(141, 157, 198)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(57, 51, 52)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.302353 0.254118 0.24451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(228, 178, 139)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(191, 143, 121)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 59, 53)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.222941 0.293725 0.263725)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(169, 201, 173)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(124, 165, 148)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "texture": "trigger",
+      "theme": "ink",
+      "width": 320,
+      "count": 8,
+      "selectedVisible": true,
+      "details": [
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 255, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.922353 0.935294 0.956471)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(39, 74, 126)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(123, 145, 181)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 250, 250)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.954706 0.915098 0.92451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(133, 81, 106)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(178, 139, 155)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 249)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.918431 0.937451 0.914118)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(66, 102, 81)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(139, 160, 143)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.914314 0.943333 0.961176)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(57, 107, 133)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(132, 170, 189)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(47, 52, 62)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.240784 0.265686 0.309608)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(148, 183, 237)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(143, 157, 175)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 51, 67)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.232941 0.262353 0.339804)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(173, 183, 242)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(141, 157, 198)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(57, 51, 52)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.302353 0.254118 0.24451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(228, 178, 139)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(191, 143, 121)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 59, 53)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.222941 0.293725 0.263725)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(169, 201, 173)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(124, 165, 148)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "texture": "flat",
+      "theme": "porcelain",
+      "width": 320,
+      "count": 8,
+      "selectedVisible": true,
+      "details": [
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 255, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.922353 0.935294 0.956471)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(39, 74, 126)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(123, 145, 181)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 250, 250)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.954706 0.915098 0.92451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(133, 81, 106)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(178, 139, 155)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 249)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.918431 0.937451 0.914118)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(66, 102, 81)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(139, 160, 143)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.914314 0.943333 0.961176)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(57, 107, 133)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(132, 170, 189)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(47, 52, 62)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.240784 0.265686 0.309608)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(148, 183, 237)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(143, 157, 175)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 51, 67)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.232941 0.262353 0.339804)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(173, 183, 242)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(141, 157, 198)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(57, 51, 52)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.302353 0.254118 0.24451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(228, 178, 139)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(191, 143, 121)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 59, 53)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.222941 0.293725 0.263725)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(169, 201, 173)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(124, 165, 148)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "texture": "flat",
+      "theme": "ink",
+      "width": 320,
+      "count": 8,
+      "selectedVisible": true,
+      "details": [
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 255, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.922353 0.935294 0.956471)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(39, 74, 126)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(123, 145, 181)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(255, 250, 250)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.954706 0.915098 0.92451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(133, 81, 106)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(178, 139, 155)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 249)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.918431 0.937451 0.914118)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(66, 102, 81)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(139, 160, 143)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(251, 253, 255)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.914314 0.943333 0.961176)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(57, 107, 133)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(132, 170, 189)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(47, 52, 62)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.240784 0.265686 0.309608)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(148, 183, 237)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(143, 157, 175)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 51, 67)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.232941 0.262353 0.339804)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(173, 183, 242)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(141, 157, 198)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 20,
+          "right": 154.52381896972656,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(57, 51, 52)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.302353 0.254118 0.24451)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(228, 178, 139)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(191, 143, 121)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        },
+        {
+          "left": 160.52381896972656,
+          "right": 295.0476379394531,
+          "height": 64,
+          "sampleFits": true,
+          "labels": "文/A",
+          "topButtons": 0,
+          "mainButtons": 4,
+          "roles": [
+            {
+              "slot": "fill",
+              "color": "rgb(45, 59, 53)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "mixed",
+              "color": "color(srgb 0.222941 0.293725 0.263725)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent",
+              "color": "rgb(169, 201, 173)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            },
+            {
+              "slot": "accent2",
+              "color": "rgb(124, 165, 148)",
+              "matches": true,
+              "fits": true,
+              "width": 11.75
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+配色卡片由 `ThemePicker.vue` 复用 `texture-picker.css` 的质感卡片外观，提供无按钮的大字样本及两排各四色的按键预览；`sampleStyle` 按真实八色定义传入canvas、文字、填充和双强调色。设置与引导共用组件，自定义长按管理沿用原桥接。见[紧凑配色卡片验收](verification/compact-palette.md)。
+
 学习词查询由 `AiWordHistory.Lookup` 的不可变词序快照和 `AiWordMemory` 热度桶缓存支持，后台拼音／纠错匹配不持学习锁。`LatestOnlyTaskQueue.submitCancellable`／`AuxiliaryLookup` 提供辅助查询取消，`requestAuxiliary` 设500ms匹配预算，`changed` 使旧请求失效；`PersonalLexicon` 就绪索引仍即时召回。见[锁竞争修复验收](verification/memory-contention.md)。
 
 六种质感由 `KeyboardTexture` 统一登记，`KeyView` 绘制键帽，`TextureKeyColors.baseFace` 保持Flat与原实体键帽的配色一致；`TriggerSurface` 提供有上限的共享凸面／内凹阴影图集。`TexturePicker` 展示设置与引导入口，桥接和备份均从枚举读取可选值。符号页继续独立使用平面网格。见[Trigger／Flat验收](verification/trigger-flat.md)。

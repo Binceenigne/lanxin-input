@@ -2,11 +2,16 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { native, prefs, send, setPref, state } from '../state'
 import { themes as referenceThemes } from '../data/palettes'
+import { textOnColor } from '../data/keyboardTheme.js'
 import UiIcon from './UiIcon.vue'
 import BaseModal from './BaseModal.vue'
+import '../texture-picker.css'
 const props = defineProps<{ compact?: boolean; manage?: boolean }>()
 const emit=defineEmits<{edit:[id:string]}>()
-const themes = computed(() => state.value?.themes.length ? state.value.themes : referenceThemes.map(t => ({ id:t.id,title:t.name,dark:t.mode==='dark',colors:{canvas:t.bg,label:t.text,accent:t.accent,accent2:t.accent2,fill:t.surface,candidate:t.soft} })))
+const themes = computed(() => state.value?.themes.length ? state.value.themes : referenceThemes.map(t => ({ id:t.id,title:t.name,dark:t.mode==='dark',colors:{canvas:t.bg,label:t.text,muted:t.muted,accent:t.accent,accent2:t.accent2,fill:t.surface,candidate:t.soft,border:t.line} })))
+function sampleStyle(colors:Record<string,string>){
+  return Object.fromEntries([...Object.entries(colors).map(([slot,color])=>[`--keyboard-${slot}`,color]),['--keyboard-on-accent',textOnColor(colors.accent)]])
+}
 const backgroundActive=computed(()=>!!(state.value?.backgroundConfigured&&prefs.backgroundEnabled))
 function selected(id: string, dark: boolean) {
   if(prefs.colorMode==='system')return prefs[dark?'themeDark':'themeLight']===id
@@ -45,16 +50,24 @@ watch(managing,value=>{if(!value)longPressed=false})
 onBeforeUnmount(stopPress)
 </script>
 <template>
-  <div class="theme-picker" :class="{compact:props.compact}">
+  <div class="theme-picker texture-picker" :class="{compact:props.compact}">
     <div v-for="dark in [false,true]" :key="String(dark)" class="theme-group">
       <div class="theme-group-label"><UiIcon :name="dark?'moon':'sun'" :size="16"/><span>{{ dark?'深色 · 夜幕之间':'浅色 · 日光之下' }}</span><span class="theme-line"></span></div>
       <div class="theme-grid">
-        <button v-for="theme in themes.filter(t=>!!t.dark===dark)" :key="theme.id" class="theme-choice" :class="{selected:selected(theme.id,dark)}" :aria-pressed="selected(theme.id,dark)" :aria-label="manage&&theme.id.startsWith('custom_')?`${theme.title}，长按或按 Shift F10 编辑、删除`:theme.title" :disabled="!native || (backgroundActive&&!(manage&&theme.id.startsWith('custom_')))" @click="choose(theme.id,dark)" @pointerdown="beginPress(theme.id,$event)" @pointermove="movePress" @pointerup="stopPress" @pointercancel="stopPress" @pointerleave="stopPress" @contextmenu.prevent="openManagement(theme.id)" @keydown.shift.f10.prevent="openManagement(theme.id)">
-          <span class="palette-sample" :style="{'--sample-bg':theme.colors.canvas,'--sample-text':theme.colors.label}">
-            <span class="palette-letter" aria-hidden="true">Aa<span>蓝</span></span>
-            <span class="palette-accents" role="img" :aria-label="`主强调色 ${theme.colors.accent}，辅助强调色 ${theme.colors.accent2}`"><i :style="{background:theme.colors.accent}" :title="`主强调色 ${theme.colors.accent}`" data-color-slot="accent"></i><i :style="{background:theme.colors.accent2}" :title="`辅助强调色 ${theme.colors.accent2}`" data-color-slot="accent2"></i></span>
-            <span v-if="selected(theme.id,dark)" class="palette-selected"><UiIcon name="check" :size="13"/></span>
-          </span><span class="palette-name theme-name" :title="theme.title">{{ theme.title }}</span>
+        <button v-for="theme in themes.filter(t=>!!t.dark===dark)" :key="theme.id" type="button" class="theme-choice texture-choice" :class="[`texture-choice-${prefs.texture}`,{selected:selected(theme.id,dark)}]" :aria-pressed="selected(theme.id,dark)" :aria-label="manage&&theme.id.startsWith('custom_')?`${theme.title}，长按或按 Shift F10 编辑、删除`:theme.title" :disabled="!native || (backgroundActive&&!(manage&&theme.id.startsWith('custom_')))" @click="choose(theme.id,dark)" @pointerdown="beginPress(theme.id,$event)" @pointermove="movePress" @pointerup="stopPress" @pointercancel="stopPress" @pointerleave="stopPress" @contextmenu.prevent="openManagement(theme.id)" @keydown.shift.f10.prevent="openManagement(theme.id)">
+          <span class="palette-copy"><span class="palette-name theme-name" :title="theme.title">{{ theme.title }}</span><UiIcon v-if="selected(theme.id,dark)" class="palette-selected" name="check" :size="12"/></span>
+          <span class="palette-sample" role="img" :aria-label="`按钮色 ${theme.colors.fill}，拼色按钮，强调色1 ${theme.colors.accent}，强调色2 ${theme.colors.accent2}`">
+            <span class="texture-mini" :class="`texture-mini-${prefs.texture}`" :style="sampleStyle(theme.colors)">
+              <svg class="palette-letter" viewBox="0 0 64 22" aria-hidden="true"><text x="0" y="11" dominant-baseline="central">文 / A</text></svg>
+              <span class="texture-mini-row palette-mini-row palette-main-row" aria-hidden="true"><span v-for="key in 4" :key="key" class="texture-mini-key" :style="{background:theme.colors.fill}"></span></span>
+              <span class="texture-mini-bottom palette-mini-bottom" aria-hidden="true">
+                <span class="texture-mini-space palette-fill" :style="{background:theme.colors.fill,color:theme.colors.label}" data-color-slot="fill"><i class="texture-mini-mark"></i></span>
+                <span class="texture-mini-space palette-mixed" data-color-slot="mixed"><i class="texture-mini-mark"></i></span>
+                <span class="texture-mini-return" :style="{background:theme.colors.accent,color:textOnColor(theme.colors.accent)}" data-color-slot="accent"><i class="texture-mini-mark"></i></span>
+                <span class="texture-mini-space palette-accent2" :style="{background:theme.colors.accent2,color:textOnColor(theme.colors.accent2)}" data-color-slot="accent2"><i class="texture-mini-mark"></i></span>
+              </span>
+            </span>
+          </span>
         </button>
       </div>
     </div>
@@ -65,18 +78,22 @@ onBeforeUnmount(stopPress)
   </BaseModal>
 </template>
 <style scoped>
-.theme-choice{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;width:100%}
-.palette-sample{display:grid;grid-template-rows:minmax(0,1fr) 18px;position:relative;isolation:isolate;width:100%;height:84px;overflow:hidden;border:1px solid var(--line);background:var(--sample-bg);color:var(--sample-text)}
-.palette-letter{display:flex;align-items:center;gap:5px;padding:5px 9px;font-family:var(--sans);font-size:26px;line-height:1;min-width:0}
-.palette-letter>span{font-size:14px}
-.palette-accents{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;border-top:1px solid color-mix(in srgb,var(--sample-text) 12%,transparent)}
-.palette-accents>i{display:block;min-width:0;min-height:0}
-.palette-accents>i+i{border-left:1px solid color-mix(in srgb,var(--sample-text) 12%,transparent)}
-.palette-selected{position:absolute;right:0;top:0;display:grid;place-items:center;width:19px;height:19px;background:var(--accent);color:var(--on-accent)}
-.palette-name{display:block;max-width:100%;margin-top:6px;font-size:11px;line-height:1.4;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.theme-choice.selected .palette-sample{outline:2px solid var(--accent);outline-offset:2px}
-.theme-choice.selected>.palette-name{color:var(--accent)}
-.theme-choice:focus-visible .palette-sample{outline:2px solid var(--accent);outline-offset:3px}
-@media(max-height:620px){.palette-sample{height:46px;grid-template-rows:minmax(0,1fr) 14px}.palette-letter{font-size:20px;padding:4px 6px}.palette-letter>span{font-size:11px}.palette-name{margin-top:4px;font-size:10px}.palette-selected{width:16px;height:16px}.palette-selected>.ui-icon{width:11px;height:11px}}
-@media(max-height:340px){.palette-sample{height:36px;grid-template-rows:minmax(0,1fr) 12px}.palette-letter{font-size:16px;padding:2px 4px}.palette-letter>span{font-size:10px}.palette-name{margin-top:3px;font-size:9px}}
+.theme-picker .theme-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.theme-picker .theme-group+.theme-group{margin-top:14px}
+.theme-picker .theme-group-label{margin-bottom:8px}
+.theme-picker .theme-choice{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;grid-template-columns:minmax(0,1fr) 72px;height:64px;gap:6px;padding:8px}
+.palette-copy{display:flex;align-items:center;gap:4px;min-width:0}
+.theme-picker .palette-copy .palette-name{display:block;min-width:0;margin:0;font-size:11px;line-height:1.4;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.palette-selected{flex:none;color:var(--accent)}
+.theme-choice.selected .palette-name{color:var(--accent)}
+.palette-sample{display:block;width:72px;height:48px;overflow:hidden;justify-self:end}
+.theme-picker .palette-sample .texture-mini{width:72px;height:48px;transform:none;background:var(--keyboard-canvas)}
+.theme-picker .palette-mini-row,.theme-picker .palette-mini-bottom{grid-template-columns:repeat(4,minmax(0,1fr))}
+.palette-letter{display:block;flex:none;width:100%;height:20px;fill:var(--keyboard-label);font:500 20px var(--sans)}
+/* Keep all four colour roles visible even when Jelly leaves ordinary keys bare. */
+.theme-picker .palette-mini-bottom>span{border:0;border-radius:1px;box-shadow:none}
+.theme-picker .palette-mini-bottom>.palette-mixed{background:color-mix(in srgb,var(--keyboard-accent2) 15%,var(--keyboard-fill));color:var(--keyboard-label)}
+.theme-picker .palette-mini-bottom .texture-mini-mark{width:6px}
+@container(min-width:560px){.theme-picker .theme-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}}
+@media(max-width:359px){.theme-picker .theme-choice{grid-template-columns:minmax(0,1fr) 64px;padding-inline:6px;gap:4px}.palette-sample{width:64px}.theme-picker .palette-sample .texture-mini{width:64px}.theme-picker .palette-copy .palette-name{font-size:10px}}
 </style>
