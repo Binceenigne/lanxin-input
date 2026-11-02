@@ -47,6 +47,8 @@ class BurstInputPerformanceTest {
         val route=args.getString("burstRoute","screen");require(route in setOf("screen","physical"))
         val rounds=(args.getString("burstRounds")?.toIntOrNull()?:1).coerceIn(1,3)
         val cadence=(args.getString("burstCadence")?.toLongOrNull()?:0L);require(cadence in setOf(0L,16L,32L))
+        val learnedWords=(args.getString("burstLearnedWords")?.toIntOrNull()?:0).coerceIn(0,512)
+        val memoryPattern=args.getString("burstMemoryPattern")=="true"
         val outer=MeetingInteractionTest()
         val reports=org.json.JSONArray()
         val body:(Any)->Unit={fixture->
@@ -63,6 +65,14 @@ class BurstInputPerformanceTest {
             val root=field(fixture,"root") as KeyboardRoot
             val editor=field(fixture,"editor") as EditText
             val prefs=field(fixture,"prefs") as me.djyx.modularime.data.AppPrefs
+            if(learnedWords>0){
+                val chars="时是事世式师诗史石识市势"
+                val words=(0 until learnedWords).map {i->"时".repeat(13)+chars[i/chars.length/chars.length%chars.length]+chars[i/chars.length%chars.length]+chars[i%chars.length]}
+                val serialized=words.joinToString("\n"){"1\t1.0\t0\t$it"}
+                context.getSharedPreferences("personal",0).edit().putString(me.djyx.modularime.data.AiWordMemory.PREF_KEY,JSONObject().put("version",1).put("words",serialized).put("spell",JSONObject().put("shown",0).put("accepted",0)).put("inline",JSONObject().put("shown",0).put("accepted",0)).toString()).commit()
+                val readings=context.assets.open("rime/han_readings.tsv").bufferedReader().useLines {lines->PinyinReadingValidator(lines.mapNotNull {line->val fields=line.split('\t');if(fields.size==2&&fields[0] in chars.map {it.toString()})fields[0] to fields[1].split(',')else null}.toMap())}
+                main {prefs.put("learning",true);ModularImeService::class.java.getDeclaredField("readings").apply {isAccessible=true}.set(service,readings)}
+            }
             val engine=field(fixture,"engine")!!
             val handle=field(engine,"handle") as Long
             val configure=engine.javaClass.declaredMethods.firstOrNull {it.name.startsWith("typingCadenceForTest")}
@@ -87,11 +97,11 @@ class BurstInputPerformanceTest {
             RimeNative.command(handle,4,0)
             probe.forEach {key->val t=SystemClock.elapsedRealtimeNanos();RimeNative.command(handle,1,key.code);nativeDispatch.add((SystemClock.elapsedRealtimeNanos()-t)/1e6)}
             assertEquals(probe,RimeNative.command(handle,7,0)[3])
-            for(pattern in listOf("initials","natural"))repeat(rounds){round->
+            for(pattern in if(memoryPattern)listOf("initials","natural","memory")else listOf("initials","natural"))repeat(rounds){round->
                 main {call(fixture,"action","clear")}
                 waitFor("Clear did not drain"){field(service,"nativePending")==0&&(field(service,"frame") as EngineFrame).raw.isEmpty()}
                 main {prefs.put("hardwareLayout","strip");prefs.put("hardwareStripPreeditLocation","host");prefs.put("screenPreeditLocation","menu");editor.setText("");editor.setSelection(0)}
-                val base=if(pattern=="initials")"sj".repeat((length+1)/2).take(length)else "jintiantianqihenhaowoxiangqugongyuansanburanhouhuijiagongzuo".repeat(4).take(length)
+                val base=when(pattern){"initials"->"sj".repeat((length+1)/2).take(length);"memory"->"shi".repeat(length/3+1).take(length);else->"jintiantianqihenhaowoxiangqugongyuansanburanhouhuijiagongzuo".repeat(4).take(length)}
                 val marker=length/2
                 val raw=base.take(marker)+"k"+base.drop(marker)
                 val requested=LongArray(raw.length);val sent=LongArray(raw.length);val acknowledged=LongArray(raw.length);val nativeAcknowledged=LongArray(raw.length)
@@ -145,6 +155,7 @@ class BurstInputPerformanceTest {
                 }finally{main {stopped=true;handler.removeCallbacks(poll)}}
             }
             val report=JSONObject().put("schema",1).put("route",route).put("length",length).put("cadence_ms",cadence).put("grammar_verified",true)
+                .put("learned_words",learnedWords).put("memory_pattern",memoryPattern)
                 .put("abi",android.os.Build.SUPPORTED_ABIS[0]).put("jni_initials_ms",stats(nativeDispatch)).put("runs",reports)
             inst.sendStatus(2,Bundle().apply {putString("stream","BURST_INPUT_PERF_JSON $report\n")})
         }

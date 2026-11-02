@@ -1,0 +1,97 @@
+{
+  "date": "2026-11-02",
+  "baseline": "1f61b8f",
+  "branch": "codex/typing-memory-contention",
+  "cause": "Foreground candidate publication acquired AiWordMemory monitor held by the auxiliary Pinyin matcher; repeated normalization amplified priority inversion.",
+  "staticAssertions": 304,
+  "coreJvm": {
+    "tests": 214,
+    "failures": 0,
+    "errors": 0
+  },
+  "appJvm": {
+    "tests": 229,
+    "failures": 0,
+    "errors": 0
+  },
+  "android": {
+    "mainApk": true,
+    "testApk": true,
+    "nativeBuildTasks": [
+      "arm64-v8a",
+      "x86_64"
+    ],
+    "nativeSourceChanged": false,
+    "lintErrors": 0,
+    "lintWarnings": 174
+  },
+  "instrumentation": {
+    "before": {
+      "executions": 2,
+      "passed": 2,
+      "skipped": 0,
+      "failed": 0,
+      "seconds": 23.107
+    },
+    "snapshot": {
+      "executions": 12,
+      "passed": 12,
+      "skipped": 0,
+      "failed": 0,
+      "seconds": 22.566
+    },
+    "device": {
+      "executions": 91,
+      "passed": 85,
+      "skipped": 6,
+      "failed": 0,
+      "seconds": 116.585
+    },
+    "app-editors": {
+      "executions": 6,
+      "passed": 5,
+      "skipped": 1,
+      "failed": 0,
+      "seconds": 41.782
+    },
+    "burst-0": {
+      "executions": 1,
+      "passed": 1,
+      "skipped": 0,
+      "failed": 0,
+      "seconds": 100.961
+    },
+    "burst-512": {
+      "executions": 1,
+      "passed": 1,
+      "skipped": 0,
+      "failed": 0,
+      "seconds": 21.595
+    }
+  },
+  "behavior": {
+    "decoderCadenceMs": 0,
+    "latestAuxiliaryOnly": true,
+    "cooperativeCancellationOnEveryEdit": true,
+    "auxiliaryPhoneticBudgetMs": 500,
+    "artificialDebounceMs": 0,
+    "personalReadyIndexStillImmediate": true
+  },
+  "evidence": [
+    "profile-before.json",
+    "profile-snapshot-only.json",
+    "profile-after.json",
+    "lock-boundary.json",
+    "ready-index.json",
+    "burst-0.json",
+    "burst-512.json"
+  ],
+  "limitations": [
+    "Only an Android emulator was connected.",
+    "Contention fixtures are synthetic learned words; none come from the user.",
+    "Burst uses verified grammar/native Rime, service handlers and bundled actual readings, not physical screen/FPS timing.",
+    "The 0/512 burst runs have different native/JIT warm-up; their total durations are not a speedup comparison.",
+    "Real beta-provider test was not enabled and remained skipped.",
+    "No learning data or accepted-word counts were removed; existing promo edits remain outside the commit."
+  ]
+}

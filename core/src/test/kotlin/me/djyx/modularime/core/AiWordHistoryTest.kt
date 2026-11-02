@@ -4,6 +4,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiWordHistoryTest {
+    @Test fun querySnapshotKeepsItsWordsAndOrderWhileLaterLearningBuildsANewView(){
+        val history=AiWordHistory(now={0});adopt(history,"hello there");adopt(history,"金渐层")
+        val first=history.lookupSnapshot();adopt(history,"hello world");adopt(history,"近邻层")
+        assertEquals(listOf("hello there"),first.english("hel"))
+        assertTrue(first.pinyin("jinlinceng",readings).isEmpty())
+        assertEquals(listOf("hello there","hello world"),history.lookupSnapshot().english("hel"))
+        assertEquals(listOf("近邻层"),history.lookupSnapshot().pinyin("jinlinceng",readings))
+        assertEquals(listOf("渐层"),first.associations("金"))
+    }
+    @Test fun obsoleteSpellingQueryReturnsNoPartialRememberedChoices(){
+        val history=AiWordHistory(now={0});adopt(history,"金渐层")
+        assertTrue(history.lookupSnapshot().pinyin("jjc",readings,cancelled={true}).isEmpty())
+        var checks=0
+        assertTrue(history.lookupSnapshot().pinyin("jjc",readings,cancelled={++checks>=2}).isEmpty())
+        assertEquals(listOf("金渐层"),history.lookupSnapshot().pinyin("jjc",readings))
+    }
     private val readings=PinyinReadingValidator(mapOf("金" to listOf("jin1"),"渐" to listOf("jian4"),"层" to listOf("ceng2"),"近" to listOf("jin4"),"邻" to listOf("lin2")))
     private fun adopt(history:AiWordHistory,text:String,kind:AiWordHistory.Kind=AiWordHistory.Kind.SPELL){
         val exposure=history.exposure(kind);assertTrue(history.shown(exposure,true));assertTrue(history.accept(exposure,text,true,true))

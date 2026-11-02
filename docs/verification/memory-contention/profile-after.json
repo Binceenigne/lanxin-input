@@ -1,0 +1,50 @@
+{
+  "runs": [
+    {
+      "learnedWords": 0,
+      "samples": 8,
+      "overlappingQueries": 0,
+      "foregroundWeights": {
+        "p50Ms": 0.0167,
+        "p95Ms": 0.0447,
+        "maxMs": 0.0447
+      },
+      "backgroundSpelling": {
+        "p50Ms": 0.1816,
+        "p95Ms": 4.6607,
+        "maxMs": 4.6607
+      }
+    },
+    {
+      "learnedWords": 128,
+      "samples": 8,
+      "overlappingQueries": 8,
+      "foregroundWeights": {
+        "p50Ms": 0.02,
+        "p95Ms": 0.052,
+        "maxMs": 0.052
+      },
+      "backgroundSpelling": {
+        "p50Ms": 205.1652,
+        "p95Ms": 343.1553,
+        "maxMs": 343.1553
+      }
+    },
+    {
+      "learnedWords": 512,
+      "samples": 8,
+      "overlappingQueries": 8,
+      "foregroundWeights": {
+        "p50Ms": 0.0177,
+        "p95Ms": 0.0239,
+        "maxMs": 0.0239
+      },
+      "backgroundSpelling": {
+        "p50Ms": 233.2325,
+        "p95Ms": 251.5506,
+        "maxMs": 251.5506
+      }
+    }
+  ],
+  "scope": "Fixed synthetic learned words; real background matcher and foreground weight reader. Excludes native decoding and physical presentation."
+}

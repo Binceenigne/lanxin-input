@@ -1,0 +1,29 @@
+{
+  "runs": [
+    {
+      "storedEntries": 0,
+      "returnedEntries": 0,
+      "samples": 96,
+      "p50Ms": 0.0201,
+      "p95Ms": 0.1283,
+      "maxMs": 1.5523
+    },
+    {
+      "storedEntries": 1000,
+      "returnedEntries": 16,
+      "samples": 96,
+      "p50Ms": 0.283,
+      "p95Ms": 0.9925,
+      "maxMs": 1.12
+    },
+    {
+      "storedEntries": 10000,
+      "returnedEntries": 16,
+      "samples": 96,
+      "p50Ms": 0.0962,
+      "p95Ms": 0.1796,
+      "maxMs": 0.5136
+    }
+  ],
+  "scope": "Warmed production PersonalLexicon.suggest on main; file\/index construction is outside the timed lookup, never the live user store."
+}

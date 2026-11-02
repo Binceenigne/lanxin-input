@@ -13,6 +13,7 @@ class AuxiliaryLookup:AutoCloseable {
     private val worker=Executors.newSingleThreadExecutor {task->Thread({Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);task.run()},"ime-auxiliary")}
     private val latest=LatestOnlyTaskQueue(worker,Executor {main.post(it)})
     fun <T> submit(query:()->T,result:(Result<T>)->Unit)=latest.submit(query,result)
+    fun <T> submitCancellable(query:(cancelled:()->Boolean)->T,result:(Result<T>)->Unit)=latest.submitCancellable(query,result)
     fun cancel()=latest.cancel()
     override fun close(){latest.close();worker.shutdown();main.removeCallbacksAndMessages(null)}
 }

@@ -4,6 +4,29 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PinyinReadingValidatorTest {
+    @Test fun preparedRepairMatchesTheOriginalNeighborAndTranspositionEnumeration(){
+        val positions=listOf("qwertyuiop","asdfghjkl","zxcvbnm").flatMapIndexed {row,keys->
+            keys.mapIndexed {column,key->key to (column+listOf(0.0,.5,1.5)[row] to row.toDouble())}
+        }.toMap()
+        val neighbors=positions.mapValues {(key,p)->positions.filter {(k,q)->k!=key&&kotlin.math.abs(p.first-q.first)<=1&&kotlin.math.abs(p.second-q.second)<=1}.keys}
+        fun reference(raw:String,word:String):Boolean {
+            if(validator.matches(raw,word))return true
+            if(raw.length !in 4..48||word.codePointCount(0,word.length) !in 2..16||raw.none {it in "aeiouv"})return false
+            for(i in raw.indices){
+                if(raw[i]=='\'')continue
+                for(key in neighbors[raw[i]].orEmpty())if(validator.matches(raw.substring(0,i)+key+raw.substring(i+1),word))return true
+                if(i+1<raw.length&&raw[i+1]!='\''&&raw[i]!=raw[i+1]&&validator.matches(raw.substring(0,i)+raw[i+1]+raw[i]+raw.substring(i+2),word))return true
+            }
+            return false
+        }
+        val raw=listOf("jinjianceng","jinianceng","jinjiancneg","jin'jian'ceng","jijianceng","jinlinceng","jjc","jjianceng","lvse","luse","zhongguo","zhonggou","zg","chongxin","cx","xian","xi'an","jixiang","z".repeat(40)+"a")
+        for(word in listOf("金渐层","近邻层","中国","重新","西安","𠮷祥"))for(spelling in raw)
+            assertEquals("$spelling / $word",reference(spelling,word),validator.matchesWithSingleKeyRepair(spelling,word))
+    }
+    @Test fun cancelledPhysicalRepairNeverPublishesAMatch(){
+        assertFalse(validator.matchesWithSingleKeyRepair("jinjiancneg","金渐层",cancelled={true}))
+        assertTrue(validator.matchesWithSingleKeyRepair("jinjiancneg","金渐层"))
+    }
     @Test fun aiRepairAllowsOneNeighborOrSwapWithoutWeakeningTheExactMatcher() {
         val typing = PinyinReadingValidator.fromChars(mapOf(
             '生' to listOf("sheng"), '气' to listOf("qi"),

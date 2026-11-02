@@ -6,6 +6,24 @@ import java.util.ArrayDeque
 import java.util.concurrent.Executor
 
 class LatestOnlyTaskQueueTest {
+    @Test fun runningMatcherObservesReplacementAndStopsBeforeTheNextExpensiveStep(){
+        val worker=Manual();val delivery=Manual();val queue=LatestOnlyTaskQueue(worker,delivery)
+        val steps=mutableListOf<Int>();val values=mutableListOf<Int>()
+        queue.submitCancellable({cancelled->
+            steps+=1;assertFalse(cancelled())
+            queue.submit({2}){values+=it.getOrThrow()}
+            assertTrue(cancelled());if(!cancelled())steps+=99;1
+        }){values+=it.getOrThrow()}
+        worker.drain();delivery.drain();assertEquals(listOf(1),steps);assertEquals(listOf(2),values)
+    }
+    @Test fun cancelAndCloseInvalidateRunningCooperativeTokens(){
+        for(close in listOf(false,true)){
+            val worker=Manual();val delivery=Manual();val queue=LatestOnlyTaskQueue(worker,delivery)
+            var delivered=false
+            queue.submitCancellable({cancelled->assertFalse(cancelled());if(close)queue.close()else queue.cancel();assertTrue(cancelled());7}){delivered=true}
+            worker.drain();delivery.drain();assertFalse(delivered)
+        }
+    }
     private class Manual:Executor {
         val tasks=ArrayDeque<Runnable>()
         override fun execute(command:Runnable){tasks.add(command)}

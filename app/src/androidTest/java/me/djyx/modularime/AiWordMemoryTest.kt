@@ -19,6 +19,15 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class AiWordMemoryTest {
+    @Test fun cachedQueryViewRefreshesAfterLearningExternalRestoreAndReset()=isolated {context->
+        val memory=AiWordMemory(context,now={0});memory.learn("hello there",true,true)
+        assertEquals(listOf("hello there"),memory.english("hel",true))
+        memory.learn("hello world",true,true);assertEquals(listOf("hello there","hello world"),memory.english("hel",true))
+        val other=AiWordMemory(context,now={0});other.learn("hello again",true,true)
+        assertEquals(listOf("hello there","hello world","hello again"),memory.english("hel",true))
+        assertTrue(memory.english("hel",false).isEmpty());assertTrue(memory.associations("hello",false).isEmpty())
+        LocalStore(context).clearEnglish();assertTrue(memory.english("hel",true).isEmpty())
+    }
     private fun isolated(block:(Context)->Unit){
         val base=InstrumentationRegistry.getInstrumentation().targetContext;val prefix="ai-word-test-${UUID.randomUUID()}-";val names=mutableSetOf<String>()
         val context=object:ContextWrapper(base){override fun getSharedPreferences(name:String,mode:Int)=base.getSharedPreferences(prefix+name,mode).also {names+=prefix+name}}

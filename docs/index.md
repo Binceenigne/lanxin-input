@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+学习词查询由 `AiWordHistory.Lookup` 的不可变词序快照和 `AiWordMemory` 热度桶缓存支持，后台拼音／纠错匹配不持学习锁。`LatestOnlyTaskQueue.submitCancellable`／`AuxiliaryLookup` 提供辅助查询取消，`requestAuxiliary` 设500ms匹配预算，`changed` 使旧请求失效；`PersonalLexicon` 就绪索引仍即时召回。见[锁竞争修复验收](verification/memory-contention.md)。
+
 六种质感由 `KeyboardTexture` 统一登记，`KeyView` 绘制键帽，`TextureKeyColors.baseFace` 保持Flat与原实体键帽的配色一致；`TriggerSurface` 提供有上限的共享凸面／内凹阴影图集。`TexturePicker` 展示设置与引导入口，桥接和备份均从枚举读取可选值。符号页继续独立使用平面网格。见[Trigger／Flat验收](verification/trigger-flat.md)。
 
 符号面板的原生平面网格由 `SymbolPanel` 管理四列、共享底板、轻量按压及自适应行高；`KeyboardRoot.symbolBoard` 保留分类／网格各自的滚动位置。符号单格使用普通原生文字点击区，独立于 `KeyView` 键帽质感与键帽间距。见[符号网格验收](verification/symbol-panel-grid.md)。

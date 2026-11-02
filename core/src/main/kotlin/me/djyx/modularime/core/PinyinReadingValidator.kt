@@ -21,6 +21,11 @@ class PinyinReadingValidator(readings: Map<String, List<String>>) {
         val raw = normalizeRaw(rawSpelling) ?: return false
         val han = candidate.codePoints().toArray()
         if (han.isEmpty() || han.size > 256 || han.any { !isHan(it) }) return false
+        return matchesNormalized(raw,han)
+    }
+    /** Repaired spellings are already normalized; do not recompile regexes/reparse Han
+     * for every neighboring-key substitution of the same candidate. */
+    private fun matchesNormalized(raw:String,han:IntArray):Boolean {
         var positions = setOf(0)
         for (character in han) {
             val options = forms[character] ?: return false
@@ -43,22 +48,29 @@ class PinyinReadingValidator(readings: Map<String, List<String>>) {
     /** AI may repair one physical typing error, never invent a different phonetic phrase.
      * The exact matcher remains unchanged for local-candidate/correction evidence. Bounds
      * also keep this infrequent validation off the per-key decoding hot path. */
-    fun matchesWithSingleKeyRepair(rawSpelling: String, candidate: String): Boolean {
-        if (rawSpelling.length > 2048 || candidate.length > 512) return false
-        if (matches(rawSpelling, candidate)) return true
+    fun matchesWithSingleKeyRepair(rawSpelling: String, candidate: String,cancelled:()->Boolean={false}): Boolean {
+        if (cancelled()||rawSpelling.length > 2048 || candidate.length > 512) return false
         val raw = normalizeRaw(rawSpelling) ?: return false
+        val han=candidate.codePoints().toArray()
+        if(han.isEmpty()||han.size>256||han.any {!isHan(it)})return false
+        if(matchesNormalized(raw,han))return true
         if (raw.length !in 4..48 || candidate.codePointCount(0, candidate.length) !in 2..16 ||
             raw.none { it in "aeiouv" }) return false
+        val letters=raw.count {it!='\''}
+        var longest=0
+        for(point in han){val options=forms[point]?:return false;longest+=options.maxOf {it.length}}
+        if(letters<han.size||letters>longest)return false
         for (index in raw.indices) {
+            if(cancelled())return false
             val typed = raw[index]
             if (typed == '\'') continue
             for (nearby in typingNeighbors[typed].orEmpty()) {
                 val repaired = raw.substring(0, index) + nearby + raw.substring(index + 1)
-                if (matches(repaired, candidate)) return true
+                if (matchesNormalized(repaired,han)) return true
             }
             if (index + 1 < raw.length && raw[index + 1] != '\'' && raw[index + 1] != typed) {
                 val repaired = raw.substring(0, index) + raw[index + 1] + typed + raw.substring(index + 2)
-                if (matches(repaired, candidate)) return true
+                if (matchesNormalized(repaired,han)) return true
             }
         }
         return false
@@ -110,11 +122,13 @@ class PinyinReadingValidator(readings: Map<String, List<String>>) {
         private val toneNumber=Regex("[1-5]$")
         private val umlautInitial=Regex("^([jqxy])v")
         private val umlautFinal=Regex("^([nl])ue$")
+        private val apostropheWhitespace=Regex("[\\s\\p{Zs}]*'[\\s\\p{Zs}]*")
+        private val syllableWhitespace=Regex("[\\s\\p{Zs}]+")
 
         private fun normalizeRaw(text: String): String? {
             val normalized = normalizeLetters(text.trim()).replace('’', '\'').replace('ʼ', '\'')
-                .replace(Regex("[\\s\\p{Zs}]*'[\\s\\p{Zs}]*"), "'")
-                .replace(Regex("[\\s\\p{Zs}]+"), "'")
+                .replace(apostropheWhitespace, "'")
+                .replace(syllableWhitespace, "'")
             return normalized.takeIf {
                 it.isNotEmpty() && it.first() != '\'' && it.last() != '\'' && "''" !in it &&
                     it.all { character -> character in 'a'..'z' || character == '\'' }

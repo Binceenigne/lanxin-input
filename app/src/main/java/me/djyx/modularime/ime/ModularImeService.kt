@@ -1727,7 +1727,10 @@ open class ModularImeService:InputMethodService() {
         val expressions=if(learn&&prefs.number("paletteLearningReset",0)==learningReset)prefs.text("expressionUsage")else ""
         val personal=if(learn&&lookupMode==InputMode.EN26)personalLexicon.suggest(value.raw,"en")else emptyList()
         // Capture all editor-dependent decisions and engine references before leaving main.
-        auxiliary.submit({
+        auxiliary.submitCancellable({obsolete->
+            val deadline=android.os.SystemClock.uptimeMillis()+500
+            val cancelled={obsolete()||android.os.SystemClock.uptimeMillis()>=deadline}
+            if(cancelled())return@submitCancellable emptyList<Candidate>()
             val weights=CandidateWeights.merge(aiWords.weights(learn),PaletteUsage(expressions).weights())
             if(lookupMode==InputMode.EN26){
                 val suggestions=words.suggest(value.raw,if(learn)local.englishCounts()else emptyMap())
@@ -1737,9 +1740,9 @@ open class ModularImeService:InputMethodService() {
                 }
                 val items=(personal.map {Candidate(it.word,if(personalLexicon.sourceOf(it.id) in setOf("learned","ai"))"个人学习"else"个人词库",source=CandidateSource.MEMORY)}+englishItems+icons.search(value.raw,4,weights).map {Candidate(it,source=CandidateSource.EMOJI)})
                 CandidateWeights.rank(items.distinctBy {it.text},weights,1).mapIndexed {index,candidate->candidate.copy(index=index)}
-            }else mixedCandidates(value,lookupMode,learn,words,icons,pinyin,weights)
+            }else mixedCandidates(value,lookupMode,learn,words,icons,pinyin,weights,cancelled)
         }){result->
-            if(!active||!viewVisible||voiceOwnsEditor()||inkOwnsEditor()||!gate.accepts(stamp)||mode!=lookupMode||privacy().sensitive||personalLearning()!=learn||prefs.number("resetLearning",0)!=learningReset||frame.candidateVersion!=version||frame.raw!=value.raw)return@submit
+            if(!active||!viewVisible||voiceOwnsEditor()||inkOwnsEditor()||!gate.accepts(stamp)||mode!=lookupMode||privacy().sensitive||personalLearning()!=learn||prefs.number("resetLearning",0)!=learningReset||frame.candidateVersion!=version||frame.raw!=value.raw)return@submitCancellable
             result.onSuccess {publishAuxiliaryResult(value.copy(candidates=it),stamp)}
         }
     }
@@ -1754,13 +1757,15 @@ open class ModularImeService:InputMethodService() {
         refreshRightAi()
     }
     /** Runs only on the auxiliary worker; no editor or UI state is read here. */
-    private fun mixedCandidates(value:EngineFrame,lookupMode:InputMode,learn:Boolean,wordsEngine:EnglishEngine,icons:EmojiLexicon,pinyin:PinyinReadingValidator?,weights:Map<String,Double> = emptyMap()):List<Candidate>{
+    private fun mixedCandidates(value:EngineFrame,lookupMode:InputMode,learn:Boolean,wordsEngine:EnglishEngine,icons:EmojiLexicon,pinyin:PinyinReadingValidator?,weights:Map<String,Double> = emptyMap(),cancelled:()->Boolean={false}):List<Candidate>{
         val native=value.candidates.filter {it.source==CandidateSource.NATIVE}
+        if(cancelled())return native
         val query=value.raw.replace("'","")
         val words=if(lookupMode==InputMode.ZH26)wordsEngine.suggest(query).take(3).map {Candidate(it,"English",source=CandidateSource.ENGLISH)}else emptyList()
         val emoji=icons.search(query,3,weights).map {Candidate(it,"Emoji",source=CandidateSource.EMOJI)}
-        val remembered=if(lookupMode==InputMode.ZH26)aiWords.pinyin(value.raw,pinyin,learn)
+        val remembered=if(lookupMode==InputMode.ZH26)aiWords.pinyin(value.raw,pinyin,learn,cancelled)
             .filter {word->native.none {it.text==word}}.map {Candidate(it,"记忆",source=CandidateSource.MEMORY)}else emptyList()
+        if(cancelled())return native
         val imported=if(lookupMode==InputMode.ZH26)externalLexicon.suggest(value.raw,"zh",learn,6)
             .filter {entry->native.none {it.text==entry.word}}.map {Candidate(it.word,"外部词库：${it.sourceName}",source=CandidateSource.MEMORY)}else emptyList()
         val extras=(remembered+imported+words.take(1)+emoji.take(2)+words.drop(1)+emoji.drop(2))

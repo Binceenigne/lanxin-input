@@ -61,25 +61,43 @@ class AiWordHistory(
         val word=canonicalWord(text)?:return false
         return contains(word) && recordText(word)
     }
+    /** A query owns immutable ranked words; phonetic matching must not hold the learning lock. */
+    fun lookupSnapshot()=Lookup(usage.ranked(emptyList(),capacity))
+    class Lookup internal constructor(private val words:List<String>) {
+        private val lexemes by lazy(LazyThreadSafetyMode.PUBLICATION){words.map(::lexeme).distinct()}
+        fun pinyin(raw:String,readings:PinyinReadingValidator?,limit:Int=3,cancelled:()->Boolean={false}):List<String> {
+            if(readings==null||raw.isEmpty())return emptyList()
+            val count=limit.coerceIn(0,12);if(count==0)return emptyList()
+            val exact=lexemes.asSequence().takeWhile {!cancelled()}.filter {readings.matches(raw,it)}.take(count).toList()
+            if(cancelled())return emptyList()
+            val repaired=if(exact.size>=count)emptyList()else lexemes.asSequence().take(32)
+                .takeWhile {!cancelled()}.filter {it !in exact&&readings.matchesWithSingleKeyRepair(raw,it,cancelled)}.take(count-exact.size).toList()
+            return if(cancelled())emptyList()else exact+repaired
+        }
+        fun english(raw:String,limit:Int=3):List<String> = lexemes.asSequence()
+            .filter {englishPhrase.matches(it)&&it.startsWith(raw,true)}.take(limit.coerceIn(0,12)).toList()
+        fun associations(context:String,limit:Int=6):List<String> = associationWords(context).map {it.first}.distinct().take(limit.coerceIn(0,12))
+        internal fun associationWords(context:String):List<Pair<String,String>> = words.asSequence().mapNotNull {word->
+            (minOf(word.length-1,context.length,24) downTo 1).firstOrNull {length->
+                context.endsWith(word.take(length)) &&
+                    (word.first() !in 'A'..'Z' && word.first() !in 'a'..'z' || context.length==length ||
+                        context[context.length-length-1].let {it !in 'A'..'Z' && it !in 'a'..'z'}) &&
+                    (word[length-1] !in 'A'..'Z' && word[length-1] !in 'a'..'z' || word[length]==' ')
+            }?.let {word.drop(it) to word}
+        }.toList()
+    }
     fun pinyin(raw:String,readings:PinyinReadingValidator?,allowed:Boolean,limit:Int=3):List<String> {
         if(!allowed || readings==null || raw.isEmpty())return emptyList()
-        val count=limit.coerceIn(0,12);if(count==0)return emptyList()
-        val words=usage.ranked(emptyList(),capacity).map(::lexeme).distinct()
-        val exact=words.asSequence().filter {readings.matches(raw,it)}.take(count).toList()
-        // Known adopted phrases only; keep typo checking bounded on the auxiliary worker.
-        val repaired=if(exact.size>=count)emptyList()else words.asSequence().take(32)
-            .filter {it !in exact&&readings.matchesWithSingleKeyRepair(raw,it)}.take(count-exact.size).toList()
-        return exact+repaired
+        return lookupSnapshot().pinyin(raw,readings,limit)
     }
     fun english(raw:String,allowed:Boolean,limit:Int=3):List<String> {
         if(!allowed || !raw.matches(Regex("[A-Za-z']{1,32}")))return emptyList()
-        return usage.ranked(emptyList(),capacity).asSequence().map(::lexeme).distinct()
-            .filter {englishPhrase.matches(it) && it.startsWith(raw,true)}.take(limit.coerceIn(0,12)).toList()
+        return lookupSnapshot().english(raw,limit)
     }
     /** A suffix is offered only when the editor ends with an actual prefix of an adopted phrase. */
     fun associations(context:String,allowed:Boolean,limit:Int=6):List<String> {
         if(!allowed || context.isEmpty())return emptyList()
-        return associationWords(context).map {it.first}.distinct().take(limit.coerceIn(0,12))
+        return lookupSnapshot().associations(context,limit)
     }
     fun reuseAssociation(context:String,text:String,allowed:Boolean):Boolean {
         if(!allowed || context.isEmpty())return false
@@ -91,17 +109,7 @@ class AiWordHistory(
         val parentChanged=reuseAssociation(context,text,true)
         return recordText(text)||parentChanged
     }
-    private fun associationWords(context:String):List<Pair<String,String>> {
-        return usage.ranked(emptyList(),capacity).asSequence().mapNotNull {word->
-            (minOf(word.length-1,context.length,24) downTo 1).firstOrNull {length->
-                context.endsWith(word.take(length)) &&
-                    (word.first() !in 'A'..'Z' && word.first() !in 'a'..'z' || context.length==length ||
-                        context[context.length-length-1].let {it !in 'A'..'Z' && it !in 'a'..'z'}) &&
-                    // English continuations require a word boundary, never an arbitrary final letter.
-                    (word[length-1] !in 'A'..'Z' && word[length-1] !in 'a'..'z' || word[length]==' ')
-            }?.let {word.drop(it) to word}
-        }.toList()
-    }
+    private fun associationWords(context:String)=lookupSnapshot().associationWords(context)
     fun serializedWords()=usage.serialize()
 
     companion object {
