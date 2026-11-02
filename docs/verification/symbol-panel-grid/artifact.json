@@ -1,0 +1,24 @@
+{
+  "apk": "dist/lanxin-ime-beta-1.0.0-beta1-symbol-grid-debug.apk",
+  "sizeBytes": 107748434,
+  "sha256": "b48c12a3533c19f386a20853d6d260addc152c32d95f7c3807fbe7e56ba45c48",
+  "productionCommit": "9bbf0bc517d7e5633c7adab9113d74087be3571f",
+  "sourceDirty": true,
+  "mainSourceMatchesCommit": true,
+  "signatureV2Verified": true,
+  "zipAlignment16KbVerified": true,
+  "nativeLibraries": [
+    {
+      "abi": "arm64-v8a",
+      "sha256": "0b0e68f00e4d0bc6ea1950bb86f3faabc9fa8a4457678f760f4875de99ef8b1f",
+      "matchesGradleStripOutput": true
+    },
+    {
+      "abi": "x86_64",
+      "sha256": "439a55e776d9f5ad744d9ac1930cb6c6a2f98eaaa5cd1aa526eaebe86b1fda87",
+      "matchesGradleStripOutput": true
+    }
+  ],
+  "emulatorInstalledPackageMatches": true,
+  "emulatorInstalledApkSha256": "b48c12a3533c19f386a20853d6d260addc152c32d95f7c3807fbe7e56ba45c48"
+}

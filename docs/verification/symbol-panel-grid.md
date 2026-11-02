@@ -19,6 +19,12 @@
 
 本地日志在忽略目录 `.dev/symbol-grid-{static,unit,build,device,device-receipt}.log`。最终只重编测试包以增加附着窗口滚动核对，生产APK没有变化。没有新增真实手机、真实系统旋转、语音模型或输入性能验收；不把原生控件位图当作物理屏幕帧率证据。
 
+## 安装包
+
+`dist/lanxin-ime-beta-1.0.0-beta1-symbol-grid-debug.apk`，生产源提交 `9bbf0bc517d7e5633c7adab9113d74087be3571f`，107748434字节。SHA-256：`b48c12a3533c19f386a20853d6d260addc152c32d95f7c3807fbe7e56ba45c48`。
+
+v2签名、16KB ZIP对齐、双ABI原生库与Gradle strip产物，以及模拟器实际安装包摘要均一致，见[包证据](symbol-panel-grid/artifact.json)。其他任务未提交编辑保留，构建信息如实记录 `sourceDirty=true`，主程序源码单独核对与生产提交一致。私有内测配置仍仅来自本机忽略目录，未加入源码，APK没有上传公开发布附件。
+
 ## 重点实测
 
 1. 切换四种质感及自定义配色后打开符号页：网格共用底板，颜色随主题，单格不出现独立键帽。
