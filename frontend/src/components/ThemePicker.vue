@@ -5,8 +5,9 @@ import { themes as referenceThemes } from '../data/palettes'
 import UiIcon from './UiIcon.vue'
 import BaseModal from './BaseModal.vue'
 import PaletteKeyboardMini from './PaletteKeyboardMini.vue'
+import PaletteSchemeMini from './PaletteSchemeMini.vue'
 import type {PaletteKeyboard} from '../state'
-const props = defineProps<{ compact?: boolean; manage?: boolean }>()
+const props = defineProps<{ compact?: boolean; manage?: boolean; realtime?: boolean }>()
 const emit=defineEmits<{edit:[id:string]}>()
 const themes = computed(() => state.value?.themes.length ? state.value.themes : referenceThemes.map(t => ({ id:t.id,title:t.name,dark:t.mode==='dark',colors:{canvas:t.bg,label:t.text,muted:t.muted,accent:t.accent,accent2:t.accent2,fill:t.surface,candidate:t.soft,border:t.line} })))
 let lastKeyboard:PaletteKeyboard|undefined
@@ -54,7 +55,7 @@ onBeforeUnmount(stopPress)
       <div class="theme-group-label"><UiIcon :name="dark?'moon':'sun'" :size="16"/><span>{{ dark?'深色 · 夜幕之间':'浅色 · 日光之下' }}</span><span class="theme-line"></span></div>
       <div class="theme-grid">
         <button v-for="theme in themes.filter(t=>!!t.dark===dark)" :key="theme.id" type="button" class="theme-choice" :class="{selected:selected(theme.id,dark)}" :aria-pressed="selected(theme.id,dark)" :aria-label="manage&&theme.id.startsWith('custom_')?`${theme.title}，长按或按 Shift F10 编辑、删除`:theme.title" :disabled="!native || (backgroundActive&&!(manage&&theme.id.startsWith('custom_')))" @click="choose(theme.id,dark)" @pointerdown="beginPress(theme.id,$event)" @pointermove="movePress" @pointerup="stopPress" @pointercancel="stopPress" @pointerleave="stopPress" @contextmenu.prevent="openManagement(theme.id)" @keydown.shift.f10.prevent="openManagement(theme.id)">
-          <span class="palette-sample"><PaletteKeyboardMini :theme="theme" :model="keyboard" :texture="String(prefs.texture)"/></span>
+          <span class="palette-sample"><PaletteKeyboardMini v-if="props.realtime" :theme="theme" :model="keyboard" :texture="String(prefs.texture)"/><PaletteSchemeMini v-else :theme="theme" :texture="String(prefs.texture)"/></span>
           <span class="palette-caption"><span class="palette-name theme-name" :title="theme.title">{{ theme.title }}</span><UiIcon v-if="selected(theme.id,dark)" class="palette-selected" name="check" :size="11"/></span>
         </button>
       </div>

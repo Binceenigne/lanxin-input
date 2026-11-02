@@ -1,0 +1,57 @@
+{
+  "date": "2026-11-02",
+  "baseline": "23c688c",
+  "staticAssertions": 305,
+  "frontend": {
+    "tests": 91,
+    "failed": 0,
+    "vueBuild": true,
+    "cspChecked": true
+  },
+  "jvm": {
+    "tests": {
+      "core": 214,
+      "app": 229
+    },
+    "reusedPassingResults": true
+  },
+  "android": {
+    "mainApkCompiled": true,
+    "testApkCompiled": true,
+    "nativeAbis": [
+      "arm64-v8a",
+      "x86_64"
+    ],
+    "nativeSourceChanged": false,
+    "lintErrors": 0,
+    "lintWarnings": 164
+  },
+  "browser": {
+    "compiledProductionAssets": true,
+    "explicitBridgeFixture": true,
+    "recordedNativeLayoutGeometryOnly": true,
+    "viewportCount": 3,
+    "textureStatesPerViewport": 6,
+    "allPassed": true,
+    "nativeImeSimulated": false,
+    "rendersFullKeyboardOnlyWhenChecked": true,
+    "defaultsUnchecked": true,
+    "pointerSelectsSchemePalette": true,
+    "toggleDoesNotWritePreferences": true
+  },
+  "androidUiReplay": {
+    "attempts": 4,
+    "completed": 0,
+    "passed": 0,
+    "status": "Interrupted by Windows QEMU host access violations",
+    "hostException": "0xC0000005",
+    "causeConfirmed": false,
+    "physicalPhoneTested": false
+  },
+  "notReverified": [
+    "Native IME integration with this new control",
+    "Physical phone",
+    "Full onboarding journey",
+    "Custom palette native persistence and long-press management"
+  ]
+}

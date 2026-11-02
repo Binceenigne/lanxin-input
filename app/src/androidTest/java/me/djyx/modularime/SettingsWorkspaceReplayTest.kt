@@ -220,10 +220,40 @@ class SettingsWorkspaceReplayTest {
             evidence.put("homeViewportHeight",home.getInt("height")).put("previewViewportHeight",preview.getInt("height")).put("nativeWidthPx",prefs.number("settingsPreviewWidthPx",0)).put("nativeHeightPx",prefs.number("settingsPreviewHeightPx",0));writeEvidence()
             if(palettesOnly){
                 tab(active,1)
-                val samples=JSONArray()
+                waitDom(active,"#palette-live-preview")
+                assertFalse("Real rendering must be opt-in on entry",boolean(active,"document.querySelector('#palette-live-preview').checked"))
+                val samples=JSONArray();val schemes=JSONArray()
                 for(texture in listOf("jelly","material","glass","lan","trigger","flat")){
                     set(active,"texture",texture)
+                    waitFor("default palette schemes follow $texture"){prefs.text("texture")==texture&&boolean(active,"document.querySelectorAll('.palette-scheme[data-texture=$texture]').length===8&&document.querySelectorAll('.palette-keyboard').length===0")}
+                    val schematic=inspect(active,"""(()=>{
+                        const rgb=hex=>'rgb('+[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).join(', ')+')';
+                        const toggle=document.querySelector('.palette-live-toggle').getBoundingClientRect();
+                        return {texture:'$texture',width:innerWidth,toggleFits:toggle.left>=0&&toggle.right<=innerWidth&&toggle.top>=0&&toggle.bottom<=innerHeight,checked:document.querySelector('#palette-live-preview').checked,
+                            cards:[...document.querySelectorAll('.theme-choice')].map(card=>{const r=card.getBoundingClientRect(),sample=card.querySelector('.palette-scheme'),s=sample.getBoundingClientRect();return {left:r.left,right:r.right,height:r.height,
+                                keys:sample.querySelectorAll('[data-scheme-key]').length,columns:getComputedStyle(card.parentElement).gridTemplateColumns.split(' ').length,
+                                sampleFits:s.left>=r.left-.5&&s.right<=r.right+.5&&s.top>=r.top-.5&&s.bottom<=r.bottom+.5,
+                                colors:[...sample.querySelectorAll('[data-color-slot]')].map(e=>({slot:e.dataset.colorSlot,matches:getComputedStyle(e)[e.dataset.colorPaint||'fill']===rgb(e.dataset.colorValue)}))}})};
+                    })()""")
+                    assertFalse(schematic.getBoolean("checked"));assertTrue("Real-view checkbox is clipped: $schematic",schematic.getBoolean("toggleFits"))
+                    val simple=schematic.getJSONArray("cards");assertEquals(8,simple.length())
+                    for(i in 0 until simple.length()){
+                        val card=simple.getJSONObject(i);assertEquals(6,card.getInt("keys"));assertEquals(4,card.getInt("columns"))
+                        assertTrue("Default scheme overflowed its four-column card: $schematic",card.getBoolean("sampleFits")&&card.getDouble("left")>=0&&card.getDouble("right")<=schematic.getInt("width")+1&&card.getDouble("height") in 44.0..92.0)
+                        val colors=card.getJSONArray("colors");assertEquals(8,colors.length())
+                        for(j in 0 until colors.length())assertTrue("A schematic palette color was lost: $schematic",colors.getJSONObject(j).getBoolean("matches"))
+                    }
+                    schemes.put(schematic)
+                    if(texture in setOf("jelly","trigger","flat")){run(active,"document.querySelector('.studio-palette-panel').scrollTop=0");screenshot(active,"scheme-$texture")}
+                    val oldTheme=prefs.text("theme");val nativeHeight=prefs.number("settingsPreviewHeightPx",0)
+                    click(active,"#palette-live-preview")
                     waitFor("palette miniatures follow $texture"){prefs.text("texture")==texture&&boolean(active,"document.querySelectorAll('.palette-keyboard[data-texture=$texture]').length===8")}
+                    assertTrue(boolean(active,"document.querySelector('#palette-live-preview').checked&&document.querySelectorAll('.palette-scheme').length===0"))
+                    assertEquals("Viewing real effects changed the selected palette",oldTheme,prefs.text("theme"));assertEquals(nativeHeight,prefs.number("settingsPreviewHeightPx",0))
+                    if(texture=="jelly"){
+                        tab(active,0);assertFalse(boolean(active,"!!document.querySelector('#palette-live-preview')"))
+                        tab(active,1);assertTrue(boolean(active,"document.querySelector('#palette-live-preview').checked"))
+                    }
                     for((group,id) in listOf(1 to "porcelain",2 to "ink")){
                         val selector=".theme-group:nth-child($group) .theme-choice:first-child"
                         run(active,"const card=document.querySelector('$selector'),panel=card.closest('.studio-panel');panel.scrollTop+=card.getBoundingClientRect().top-panel.getBoundingClientRect().top-4")
@@ -259,8 +289,11 @@ class SettingsWorkspaceReplayTest {
                         samples.put(layout)
                         if((texture=="jelly"&&group==1)||(texture=="trigger"&&group==1)||(texture=="flat"&&group==2))screenshot(active,"palette-$texture-$id")
                     }
+                    click(active,"#palette-live-preview")
+                    waitFor("unchecked preview releases real keyboard renderers"){boolean(active,"document.querySelectorAll('.palette-keyboard').length===0&&document.querySelectorAll('.palette-scheme').length===8")}
+                    assertEquals("Turning off real effects changed the selected palette","ink",prefs.text("theme"))
                 }
-                evidence.put("complete",true).put("scope","Four-column palette cards, native key positions and weights, all eight colours, six textures and native IME preview").put("samples",samples);writeEvidence();return
+                evidence.put("complete",true).put("scope","Default six-key palette schemes with all eight colors; opt-in real native key positions and weights, four columns, six textures and unchanged native IME preview").put("schemeSamples",schemes).put("samples",samples);writeEvidence();return
             }
             val fullWidth=prefs.number("settingsPreviewWidthPx",0)
             for((texture,name) in listOf("jelly" to "02-jelly","material" to "03-material","glass" to "04-glass","lan" to "05-lan","trigger" to "05a-trigger","flat" to "05b-flat")){
