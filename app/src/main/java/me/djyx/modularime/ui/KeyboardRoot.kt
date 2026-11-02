@@ -25,6 +25,8 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     val ai get()=ghosts.ai
     private val slot=FrameLayout(context)
     val candidateContentView:View get()=slot
+    /** Screen IME badges align with the composition lane; hardware uses its compact menu anchor. */
+    val aiNoticeAnchorView:View get()=if(hardwareMode||fullInk)slot else ghosts
     private val hardwareMenu by lazy {HardwareCandidateMenu(this)}
     private var hardwareLanguage=InputMode.ZH26
     private var hardwareDisplay=EngineFrame()

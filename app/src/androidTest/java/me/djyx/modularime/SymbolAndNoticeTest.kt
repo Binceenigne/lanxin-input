@@ -140,7 +140,7 @@ class SymbolAndNoticeTest {
     @androidx.test.filters.SdkSuppress(minSdkVersion=29)
     @Test fun completionNoticeIsTappableAndKeepsEditorFocusAndKeyboardHeight(){
         lateinit var root:KeyboardRoot;lateinit var feedback:Feedback;lateinit var editor:EditText
-        val notice=AiEditNotice();var invoked=0;var expired=0;var height=0
+        val notice=AiEditNotice(5_000);var invoked=0;var expired=0;var height=0;val hit=Rect()
         val name="ai-notice-${java.util.UUID.randomUUID()}";val base=i.targetContext
         ActivityScenario.launch(PhraseEditorActivity::class.java).use {s->
             try{
@@ -150,15 +150,29 @@ class SymbolAndNoticeTest {
                     val prefs=AppPrefs(ctx);prefs.put("animations",false);prefs.put("haptic",false);feedback=Feedback(ctx,prefs);root=KeyboardRoot(ctx,prefs,feedback){};root.keyboard(InputMode.ZH26)
                     val frame=FrameLayout(a);editor=EditText(a).apply {setText("保留焦点");setSelection(2);showSoftInputOnFocus=false}
                     frame.addView(editor,FrameLayout.LayoutParams(-1,root.dp(60),Gravity.TOP));frame.addView(root,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));a.setContentView(frame);editor.requestFocus()
+                    root.aiText("独立联想区域",true,"inline")
                 }
                 i.waitForIdleSync();s.onActivity {a->height=root.height;assertTrue(notice.show(root,"替换完成",{invoked++},{expired++}));assertSame(editor,a.currentFocus)}
                 i.waitForIdleSync()
                 val screenshot=i.uiAutomation.takeScreenshot()?:error("No screenshot")
-                val folder=File(base.filesDir,"symbols-ai-undo").apply {mkdirs()};File(folder,"ai-edit-notice.png").outputStream().use {screenshot.compress(Bitmap.CompressFormat.PNG,100,it)};screenshot.recycle()
+                val folder=File(base.filesDir,"symbols-ai-undo").apply {mkdirs()};File(folder,"ai-edit-badge.png").outputStream().use {screenshot.compress(Bitmap.CompressFormat.PNG,100,it)};screenshot.recycle()
                 s.onActivity {a->
                     val action=android.view.inspector.WindowInspector.getGlobalWindowViews().asSequence().flatMap {descendants(it)}.single {it.tag=="ai_edit_undo"}
                     assertTrue(action.isShown);assertSame(editor,a.currentFocus);assertEquals(height,root.height);assertEquals(2,editor.selectionEnd)
-                    action.performClick();assertEquals(1,invoked);assertEquals(0,expired);assertFalse(notice.showing)
+                    assertEquals("撤销",(action as TextView).text.toString());assertTrue(action.width<=root.dp(40)&&action.height<=root.dp(24))
+                    val at=IntArray(2);action.getLocationOnScreen(at);hit.set(at[0],at[1],at[0]+action.width,at[1]+action.height)
+                    root.aiNoticeAnchorView.getLocationOnScreen(at);assertEquals(at[1]+root.aiNoticeAnchorView.height,hit.bottom)
+                    assertEquals(0f,((action.background as android.graphics.drawable.RippleDrawable).getDrawable(0) as android.graphics.drawable.GradientDrawable).cornerRadius)
+                    assertTrue(root.ai.isShown);assertEquals("独立联想区域",root.ai.text.toString())
+                }
+                val down=SystemClock.uptimeMillis()
+                for(type in listOf(MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP)){
+                    val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),type,hit.exactCenterX(),hit.exactCenterY(),0)
+                    try{i.sendPointerSync(event)}finally{event.recycle()}
+                }
+                i.waitForIdleSync();s.onActivity {a->
+                    assertEquals(1,invoked);assertEquals(0,expired);assertFalse(notice.showing);assertSame(editor,a.currentFocus);assertEquals(2,editor.selectionEnd)
+                    root.prefs.put("aiUndoBadge",false);assertFalse(notice.show(root,"输入完成",{fail("Disabled badge clicked")},{expired++}));assertFalse(notice.showing)
                 }
             }finally{s.onActivity {notice.dismiss();root.dispose();feedback.close()};base.deleteSharedPreferences(name)}
         }
@@ -174,6 +188,37 @@ class SymbolAndNoticeTest {
                     a.setContentView(FrameLayout(a).apply {addView(root,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))});root.post {assertTrue(notice.show(root,"输入完成",{fail("Expired action clicked")},{ready.countDown()}))}
                 }
                 assertTrue(ready.await(5,TimeUnit.SECONDS));s.onActivity {assertFalse(notice.showing)}
+            }finally{s.onActivity {notice.dismiss();root.dispose();feedback.close()};base.deleteSharedPreferences(name)}
+        }
+    }
+    @androidx.test.filters.SdkSuppress(minSdkVersion=29)
+    @Test fun defaultCompletionBadgeFadesAndExpiresWithoutReplacingTheAiSuggestion(){
+        org.junit.Assume.assumeTrue(android.animation.ValueAnimator.areAnimatorsEnabled())
+        val ready=CountDownLatch(1);val sampled=CountDownLatch(1);val notice=AiEditNotice()
+        lateinit var feedback:Feedback;lateinit var root:KeyboardRoot
+        var start=0L;var elapsed=0L;var alpha=1f
+        val base=i.targetContext;val name="ai-badge-fade-${java.util.UUID.randomUUID()}"
+        ActivityScenario.launch(PhraseEditorActivity::class.java).use {s->
+            try{
+                s.onActivity {a->
+                    val ctx=object:ContextWrapper(a){override fun getSharedPreferences(n:String,m:Int)=base.getSharedPreferences(name,m)}
+                    val prefs=AppPrefs(ctx);prefs.put("animations",true);feedback=Feedback(ctx,prefs);root=KeyboardRoot(ctx,prefs,feedback){};root.keyboard(InputMode.ZH26)
+                    a.setContentView(FrameLayout(a).apply {addView(root,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))});root.aiText("保留联想",true,"inline")
+                    root.post {
+                        start=SystemClock.uptimeMillis();assertTrue(notice.show(root,"输入完成",{fail("Expired badge clicked")},{elapsed=SystemClock.uptimeMillis()-start;ready.countDown()}))
+                        root.postDelayed({
+                            alpha=android.view.inspector.WindowInspector.getGlobalWindowViews().asSequence().flatMap {descendants(it)}.singleOrNull {it.tag=="ai_edit_notice"}?.alpha?:-1f
+                            sampled.countDown()
+                        },650)
+                    }
+                }
+                assertTrue(sampled.await(5,TimeUnit.SECONDS));assertTrue("Badge did not fade immediately: $alpha",alpha>.15f&&alpha<.8f)
+                assertTrue(ready.await(5,TimeUnit.SECONDS));assertTrue("Unexpected default badge lifetime: $elapsed",elapsed in 1_400L..2_400L)
+                s.onActivity {
+                    assertFalse(notice.showing);assertEquals("保留联想",root.ai.text.toString())
+                    assertFalse(android.view.inspector.WindowInspector.getGlobalWindowViews().asSequence().flatMap {descendants(it)}.any {it.tag=="ai_edit_undo"&&it.isShown})
+                }
+                File(base.filesDir,"symbols-ai-undo/badge-lifetime.json").apply {parentFile!!.mkdirs();writeText("{\"elapsedMs\":$elapsed,\"alphaAt650ms\":$alpha}")}
             }finally{s.onActivity {notice.dismiss();root.dispose();feedback.close()};base.deleteSharedPreferences(name)}
         }
     }

@@ -9,17 +9,17 @@ import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.accessibility.AccessibilityManager
-import android.widget.LinearLayout
+import android.widget.FrameLayout
 import android.widget.PopupWindow
 import android.widget.TextView
 
-/** A tappable, non-focus-taking toast inside the native IME. It never resizes the
- * keyboard or changes the host editor's cursor, unlike an Activity/dialog. */
-class AiEditNotice(private val timeoutMillis:Int=8_000) {
+/** A small independent undo badge at the AI lane's lower right. Never takes editor focus. */
+class AiEditNotice(private val timeoutMillis:Int=1_500) {
     private val handler=Handler(Looper.getMainLooper())
     private var popup:PopupWindow?=null
     private var cleanup:(()->Unit)?=null
@@ -28,22 +28,23 @@ class AiEditNotice(private val timeoutMillis:Int=8_000) {
 
     fun show(root:KeyboardRoot,message:String,undo:()->Unit,expired:()->Unit):Boolean {
         dismiss()
-        if(!root.isAttachedToWindow||!root.isShown||root.windowToken==null)return false
-        val text=root.label(message,14f).apply {setPadding(root.dp(12),0,root.dp(4),0);accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE}
+        if(!root.prefs.flag("aiUndoBadge",true)||!root.isAttachedToWindow||!root.isShown||root.windowToken==null)return false
         val action=TextView(root.context).apply {
-            this.text="撤销";textSize=14f;gravity=Gravity.CENTER;minWidth=root.dp(60);minHeight=root.dp(44)
-            contentDescription="撤销本次 AI 输入或替换";tag="ai_edit_undo";isClickable=true;isFocusable=true
+            this.text="撤销";textSize=10f;gravity=Gravity.CENTER;includeFontPadding=false
+            contentDescription="$message，撤销本次 AI 输入或替换";tag="ai_edit_undo";isClickable=true;isFocusable=true
+            accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        val content=LinearLayout(root.context).apply {tag="ai_edit_notice";gravity=Gravity.CENTER_VERTICAL;addView(text,LinearLayout.LayoutParams(0,-1,1f));addView(action,LinearLayout.LayoutParams(-2,-1))}
+        val content=FrameLayout(root.context).apply {tag="ai_edit_notice";addView(action,FrameLayout.LayoutParams(-1,-1))}
         fun appearance(){
             val theme=root.theme
-            content.background=GradientDrawable().apply {cornerRadius=root.dp(8).toFloat();setColor(theme.candidate.toInt());setStroke(root.dp(1),theme.border.toInt())}
-            text.setTextColor(theme.label.toInt());action.setTextColor(theme.accent.toInt())
-            action.background=RippleDrawable(ColorStateList.valueOf((theme.accent.toInt() and 0xffffff) or 0x24000000),null,ColorDrawable(Color.WHITE))
+            val face=theme.accent or 0xff000000L
+            action.setTextColor(me.djyx.modularime.core.ThemeContrast.textOn(face).toInt())
+            fun shape(color:Int)=GradientDrawable().apply {cornerRadius=0f;setColor(color)}
+            action.background=RippleDrawable(ColorStateList.valueOf(0x33ffffff),shape(face.toInt()),shape(Color.WHITE))
         }
         appearance()
-        val window=PopupWindow(content,root.dp(240),root.dp(44),false).apply {
-            isTouchable=true;isOutsideTouchable=false;setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT));elevation=root.dp(4).toFloat();animationStyle=0
+        val window=PopupWindow(content,root.dp(36),root.dp(20),false).apply {
+            isTouchable=true;isOutsideTouchable=false;setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT));elevation=0f;animationStyle=0
             inputMethodMode=PopupWindow.INPUT_METHOD_NOT_NEEDED
             if(Build.VERSION.SDK_INT>=29){setIsLaidOutInScreen(true);setIsClippedToScreen(true);setTouchModal(false)}
         }
@@ -52,24 +53,27 @@ class AiEditNotice(private val timeoutMillis:Int=8_000) {
         lateinit var listener:ViewTreeObserver.OnPreDrawListener
         lateinit var attachment:View.OnAttachStateChangeListener
         lateinit var timeout:Runnable
+        lateinit var fade:Runnable
+        var durationMillis=timeoutMillis.coerceAtLeast(1)
+        var expiresAt=0L
         fun close(){
             if(closed)return
-            closed=true;handler.removeCallbacks(timeout);root.removeOnAttachStateChangeListener(attachment)
+            closed=true;handler.removeCallbacks(timeout);handler.removeCallbacks(fade);content.removeCallbacks(fade);root.removeOnAttachStateChangeListener(attachment)
             if(tree.isAlive)tree.removeOnPreDrawListener(listener)
             window.setOnDismissListener(null);window.dismiss()
             if(popup===window){popup=null;cleanup=null}
             if(!consumed)expired()
         }
         fun position():Boolean {
-            if(!root.isAttachedToWindow||!root.isShown||root.windowToken!=token)return false
+            if(!root.prefs.flag("aiUndoBadge",true)||!root.isAttachedToWindow||!root.isShown||root.windowToken!=token)return false
             val frame=Rect();root.getWindowVisibleDisplayFrame(frame)
             if(frame.isEmpty)return false
-            val anchor=root.candidateContentView;val location=IntArray(2);anchor.getLocationOnScreen(location)
-            val width=minOf(root.dp(320),maxOf(root.dp(180),anchor.width),frame.width()-root.dp(16)).coerceAtLeast(1)
-            val height=minOf(root.dp(44),frame.height()).coerceAtLeast(1)
-            val left=(location[0]+(anchor.width-width)/2).coerceIn(frame.left,(frame.right-width).coerceAtLeast(frame.left))
-            val above=location[1]-height-root.dp(2)
-            val top=(if(above>=frame.top)above else location[1]+anchor.height+root.dp(2)).coerceIn(frame.top,(frame.bottom-height).coerceAtLeast(frame.top))
+            val anchor=root.aiNoticeAnchorView;val location=IntArray(2);anchor.getLocationOnScreen(location)
+            val width=minOf(root.dp(36),frame.width()).coerceAtLeast(1)
+            val height=minOf(root.dp(20),frame.height()).coerceAtLeast(1)
+            val left=(location[0]+anchor.width-width).coerceIn(frame.left,(frame.right-width).coerceAtLeast(frame.left))
+            val baseline=location[1]+if(anchor===root.candidateContentView)0 else anchor.height
+            val top=(baseline-height).coerceIn(frame.top,(frame.bottom-height).coerceAtLeast(frame.top))
             val next=Rect(left,top,left+width,top+height)
             if(bounds!=next){
                 bounds=next
@@ -81,13 +85,24 @@ class AiEditNotice(private val timeoutMillis:Int=8_000) {
             return true
         }
         timeout=Runnable {close()}
+        fade=Runnable {
+            if(!closed){
+                val remaining=expiresAt-SystemClock.uptimeMillis()
+                if(remaining<=0)close()
+                else {content.alpha=(remaining.toFloat()/durationMillis).coerceIn(0f,1f);content.postOnAnimation(fade)}
+            }
+        }
         listener=ViewTreeObserver.OnPreDrawListener {if(!runCatching {position()}.getOrDefault(false))close();true}
         attachment=object:View.OnAttachStateChangeListener {override fun onViewAttachedToWindow(v:View){};override fun onViewDetachedFromWindow(v:View){close()}}
-        action.setOnClickListener {root.feedback.tap(action);consumed=true;close();undo()}
+        val accept=View.OnClickListener {if(!closed){root.feedback.tap(action);consumed=true;close();undo()}}
+        action.setOnClickListener(accept);content.setOnClickListener(accept)
         if(!runCatching {position()}.getOrDefault(false)){close();return false}
         popup=window;cleanup=::close;window.setOnDismissListener {close()};root.addOnAttachStateChangeListener(attachment);tree.addOnPreDrawListener(listener)
         val manager=root.context.getSystemService(AccessibilityManager::class.java)
         val timeoutMs=if(Build.VERSION.SDK_INT>=29&&manager!=null)manager.getRecommendedTimeoutMillis(timeoutMillis,AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS).coerceAtLeast(timeoutMillis)else timeoutMillis
+        durationMillis=timeoutMs.coerceAtLeast(1)
+        expiresAt=SystemClock.uptimeMillis()+timeoutMs
+        if(root.prefs.flag("animations",true)&&android.animation.ValueAnimator.areAnimatorsEnabled())content.postOnAnimation(fade)
         handler.postDelayed(timeout,timeoutMs.toLong());return true
     }
 }

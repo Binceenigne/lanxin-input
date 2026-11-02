@@ -223,7 +223,7 @@ class SettingsWorkspaceReplayTest {
                 val samples=JSONArray()
                 for(texture in listOf("jelly","material","glass","lan","trigger","flat")){
                     set(active,"texture",texture)
-                    waitFor("palette miniatures follow $texture"){prefs.text("texture")==texture&&boolean(active,"document.querySelectorAll('.palette-sample .texture-mini-$texture').length===8")}
+                    waitFor("palette miniatures follow $texture"){prefs.text("texture")==texture&&boolean(active,"document.querySelectorAll('.palette-keyboard[data-texture=$texture]').length===8")}
                     for((group,id) in listOf(1 to "porcelain",2 to "ink")){
                         val selector=".theme-group:nth-child($group) .theme-choice:first-child"
                         run(active,"const card=document.querySelector('$selector'),panel=card.closest('.studio-panel');panel.scrollTop+=card.getBoundingClientRect().top-panel.getBoundingClientRect().top-4")
@@ -232,10 +232,11 @@ class SettingsWorkspaceReplayTest {
                         val layout=inspect(active,"""(()=>{
                             const rgb=hex=>'rgb('+[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).join(', ')+')';
                             const cards=[...document.querySelectorAll('.theme-choice')];
-                            const details=cards.map(card=>{const r=card.getBoundingClientRect(),sample=card.querySelector('.texture-mini'),s=sample.getBoundingClientRect();
-                                return {left:r.left,right:r.right,height:r.height,sampleFits:s.left>=r.left&&s.right<=r.right&&s.top>=r.top&&s.bottom<=r.bottom,
-                                    labels:card.querySelector('.palette-letter text')?.textContent.replaceAll(' ',''),topButtons:card.querySelector('.palette-letter').querySelectorAll('button,.texture-mini-key').length,mainButtons:card.querySelectorAll('.palette-main-row .texture-mini-key').length,
-                                    roles:['fill','mixed','accent','accent2'].map(slot=>{const key=card.querySelector('[data-color-slot='+slot+']'),k=key.getBoundingClientRect(),color=getComputedStyle(key).backgroundColor;return {slot,color,matches:slot==='mixed'?color!=='rgba(0, 0, 0, 0)':color===rgb(sample.style.getPropertyValue('--keyboard-'+slot)),fits:k.left>=s.left&&k.right<=s.right&&k.top>=s.top&&k.bottom<=s.bottom,width:k.width}})}});
+                            const details=cards.map(card=>{const r=card.getBoundingClientRect(),sample=card.querySelector('.palette-keyboard'),s=sample.getBoundingClientRect();
+                                return {left:r.left,right:r.right,height:r.height,sampleFits:s.left>=r.left-.5&&s.right<=r.right+.5&&s.top>=r.top-.5&&s.bottom<=r.bottom+.5,
+                                    columns:getComputedStyle(card.parentElement).gridTemplateColumns.split(' ').length,
+                                    rows:[...sample.querySelectorAll('[data-key-row]')].map(row=>[...row.querySelectorAll('[data-key-action]')].map(key=>({action:key.dataset.keyAction,weight:Number(key.dataset.keyWeight)}))),
+                                    roles:[...sample.querySelectorAll('[data-color-slot]')].map(key=>{const k=key.getBoundingClientRect();return {slot:key.dataset.colorSlot,matches:getComputedStyle(key).fill===rgb(key.dataset.colorValue),fits:k.left>=s.left-.5&&k.right<=s.right+.5&&k.top>=s.top-.5&&k.bottom<=s.bottom+.5,width:k.width}})}});
                             const selected=document.querySelector('.theme-choice.selected').getBoundingClientRect(),panel=document.querySelector('.studio-palette-panel').getBoundingClientRect();
                             return {texture:'$texture',theme:'$id',width:innerWidth,count:cards.length,selectedVisible:selected.top>=panel.top&&selected.bottom<=panel.bottom,details};
                         })()""")
@@ -243,16 +244,23 @@ class SettingsWorkspaceReplayTest {
                         val cards=layout.getJSONArray("details")
                         for(i in 0 until cards.length()){
                             val card=cards.getJSONObject(i)
-                            assertTrue("Palette card overflowed or grew into a large swatch: $layout",card.getDouble("left")>=0&&card.getDouble("right")<=layout.getInt("width")+1&&card.getDouble("height") in 44.0..64.0&&card.getBoolean("sampleFits"))
-                            assertEquals("文/A",card.getString("labels"));assertEquals(0,card.getInt("topButtons"));assertEquals(4,card.getInt("mainButtons"))
-                            val roles=card.getJSONArray("roles")
-                            for(j in 0 until roles.length())assertTrue("A preview button lost its real colour role or was clipped: $layout",roles.getJSONObject(j).let {it.getBoolean("matches")&&it.getBoolean("fits")&&it.getDouble("width")>=10})
+                            assertTrue("Palette thumbnail or label overflowed: $layout",card.getDouble("left")>=0&&card.getDouble("right")<=layout.getInt("width")+1&&card.getDouble("height") in 44.0..92.0&&card.getBoolean("sampleFits"))
+                            assertEquals("Four small cards must share each row",4,card.getInt("columns"))
+                            val expected=me.djyx.modularime.core.Layouts.rows(me.djyx.modularime.core.InputMode.ZH26,false,"↵")
+                            val actual=card.getJSONArray("rows");assertEquals(expected.size,actual.length())
+                            expected.forEachIndexed {r,keys->
+                                val row=actual.getJSONArray(r);assertEquals(keys.size,row.length())
+                                keys.forEachIndexed {k,key->assertEquals(key.action,row.getJSONObject(k).getString("action"));assertEquals(key.weight.toDouble(),row.getJSONObject(k).getDouble("weight"),.0001)}
+                            }
+                            val roles=card.getJSONArray("roles");assertEquals(8,roles.length())
+                            for(j in 0 until roles.length())assertTrue("A real palette colour was lost or clipped: $layout",roles.getJSONObject(j).let {it.getBoolean("matches")&&it.getBoolean("fits")&&it.getDouble("width")>1})
+
                         }
                         samples.put(layout)
                         if((texture=="jelly"&&group==1)||(texture=="trigger"&&group==1)||(texture=="flat"&&group==2))screenshot(active,"palette-$texture-$id")
                     }
                 }
-                evidence.put("complete",true).put("scope","Actual compact palette cards with large text and two rows of four buttons, eight real palettes across six textures and native IME preview").put("samples",samples);writeEvidence();return
+                evidence.put("complete",true).put("scope","Four-column palette cards, native key positions and weights, all eight colours, six textures and native IME preview").put("samples",samples);writeEvidence();return
             }
             val fullWidth=prefs.number("settingsPreviewWidthPx",0)
             for((texture,name) in listOf("jelly" to "02-jelly","material" to "03-material","glass" to "04-glass","lan" to "05-lan","trigger" to "05a-trigger","flat" to "05b-flat")){
@@ -336,18 +344,24 @@ class SettingsWorkspaceReplayTest {
     @Test fun manualServiceChoicesFitAndAnUnavailableChoiceKeepsTheOldSelection(){
         assumeTrue("Run real settings replay explicitly",InstrumentationRegistry.getArguments().getString("meetingReplay")=="true")
         val context=instrumentation.targetContext;val prefs=AppPrefs(context)
-        val keys=setOf("onboardingVersion","animations","aiConsent","apiBase","fimBaseUrl","model","aiCompletionMode","speechBackend","cloudSpeechBinding","speechLively")
+        val keys=setOf("onboardingVersion","animations","aiConsent","apiBase","fimBaseUrl","model","aiCompletionMode","speechBackend","cloudSpeechBinding","speechLively","aiUndoBadge")
         val saved=keys.associateWith {prefs.raw.all[it]};var scenario:ActivityScenario<MainActivity>?=null
         try {
             instrumentation.runOnMainSync {prefs.raw.edit().putInt("onboardingVersion",2).putBoolean("animations",false).putBoolean("aiConsent",false)
                 .putString("apiBase","").putString("fimBaseUrl","").putString("model","").putString("aiCompletionMode","chat")
-                .putString("speechBackend","local").putString("cloudSpeechBinding","").putBoolean("speechLively",false).commit()}
+                .putString("speechBackend","local").putString("cloudSpeechBinding","").putBoolean("speechLively",false).remove("aiUndoBadge").commit()}
             directory=File(context.filesDir,"manual-service-replay").apply {check(isDirectory||mkdirs())}
             val active=ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java).putExtra("page","ai").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));scenario=active
             // The initial native navigation is acknowledged after the local Vue app
             // mounts. Do not let that acknowledgement overwrite the replay's route.
             waitDom(active,"[data-settings-page=ai]")
             route(active,"#/settings/service",".completion-mode-picker")
+            waitDom(active,"#pref-aiUndoBadge")
+            assertTrue("Undo feedback must default to enabled",boolean(active,"document.querySelector('#pref-aiUndoBadge').checked"))
+            click(active,"#pref-aiUndoBadge");waitFor("Disabled undo hint persisted"){!prefs.flag("aiUndoBadge",true)}
+            route(active,"#/settings/ai","[data-settings-page=ai]");route(active,"#/settings/service","#pref-aiUndoBadge")
+            assertFalse(boolean(active,"document.querySelector('#pref-aiUndoBadge').checked"))
+            click(active,"#pref-aiUndoBadge");waitFor("Undo hint re-enabled"){prefs.flag("aiUndoBadge",false)}
             run(active,"document.querySelector('.completion-mode-picker').scrollIntoView({block:'center'})")
             val cards=inspect(active,"({width:innerWidth,cards:[...document.querySelectorAll('[data-completion-mode]')].map(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,height:r.height}})})")
             assertEquals(3,cards.getJSONArray("cards").length())
@@ -362,7 +376,8 @@ class SettingsWorkspaceReplayTest {
             val voice=inspect(active,"({width:innerWidth,controls:[...document.querySelectorAll('[data-speech-backend],#cloud-speech-model')].map(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,height:r.height}})})")
             val controls=voice.getJSONArray("controls");assertEquals(3,controls.length())
             for(i in 0 until controls.length()){val r=controls.getJSONObject(i);assertTrue(r.getDouble("left")>=-1&&r.getDouble("right")<=voice.getInt("width")+1&&r.getDouble("height")>=30)}
-            assertFalse(boolean(active,"document.querySelector('section[aria-label=\"活泼语音\"]')!==null"))
+            // Expression decoration now also supports the explicitly enabled generic LLM path.
+            assertTrue(boolean(active,"document.querySelector('section[aria-label=\"活泼语音\"]')!==null"));assertFalse(prefs.flag("speechLively"))
             screenshot(active,"speech-backend-local")
         }finally {scenario?.close();instrumentation.runOnMainSync {val edit=prefs.raw.edit();saved.forEach {(key,value)->put(edit,key,value)};edit.commit()}}
     }

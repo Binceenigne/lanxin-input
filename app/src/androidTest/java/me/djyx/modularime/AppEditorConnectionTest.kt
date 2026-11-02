@@ -367,7 +367,7 @@ class AppEditorConnectionTest {
         if(liveProvider)assumeTrue("This build has no locally supplied beta configuration",enrollment!=null)
         val apiBase=enrollment?.base?:"https://fixture.invalid/v1";val model=enrollment?.model?:"fixture-model"
         val partialReplay=liveProvider&&InstrumentationRegistry.getArguments().getString("betaPartialReplay")=="true"
-        val keys=setOf("onboardingVersion","aiConsent","learning","mode","englishWordMode")
+        val keys=setOf("onboardingVersion","aiConsent","learning","mode","englishWordMode","aiUndoBadge")
         val saved=prefs.raw.all.filterKeys {it in keys};val missing=keys-saved.keys
         val fixturePrefix="completion-web-${UUID.randomUUID()}-";val fixtureNames=mutableSetOf<String>()
         val isolated=object:ContextWrapper(context){override fun getSharedPreferences(name:String,mode:Int)=super.getSharedPreferences(fixturePrefix+name,mode).also {fixtureNames+=fixturePrefix+name}}
@@ -406,7 +406,7 @@ class AppEditorConnectionTest {
         var requestConnection:android.view.inputmethod.InputConnection?=null
         var previousPrefs:AppPrefs?=null;var previousSecret:SecretStore?=null;var previousClient:CompletionClient?=null
         try {
-            instrumentation.runOnMainSync {prefs.raw.edit().putInt("onboardingVersion",2).putBoolean("aiConsent",false).putBoolean("learning",false).putBoolean("englishWordMode",false).putString("mode","EN26").commit()}
+            instrumentation.runOnMainSync {prefs.raw.edit().putInt("onboardingVersion",2).putBoolean("aiConsent",false).putBoolean("aiUndoBadge",true).putBoolean("learning",false).putBoolean("englishWordMode",false).putString("mode","EN26").commit()}
             val active=ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java).putExtra("page","appearance").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));scenario=active
             waitFor("Appearance preview did not connect"){(keyboard()?.context as? ModularImeService)?.currentInputEditorInfo?.privateImeOptions=="lanxin.settings.preview"}
             waitDocument(active,"Appearance tabs did not mount","!!document.querySelector('.studio-tabs button:nth-child(2)')")
@@ -449,6 +449,25 @@ class AppEditorConnectionTest {
                 assertEquals("The real provider request did not succeed",200,lastHttpStatus.get())
                 instrumentation.runOnMainSync {assertFalse(field<Boolean>(ime!!,"aiReady"));assertFalse(field<CommitController>(ime!!,"writer").hasGhost)}
                 instrumentation.sendStatus(2,Bundle().apply {putString("stream","COMPLETION_WEB_SAFE_REJECTION http=200 requests=1 editorUnchanged=true\n")})
+            }
+            if(!liveProvider){
+                instrumentation.runOnMainSync {keyboard()!!.action("accept_ai")}
+                waitFor("Accepted completion did not expose its independent undo badge"){
+                    WindowInspector.getGlobalWindowViews().asSequence().flatMap(::descendants).any {it.tag=="ai_edit_undo"&&it.isShown}
+                }
+                val point=IntArray(2)
+                instrumentation.runOnMainSync {
+                    val action=WindowInspector.getGlobalWindowViews().asSequence().flatMap(::descendants).single {it.tag=="ai_edit_undo"&&it.isShown}
+                    action.getLocationOnScreen(point);point[0]+=action.width/2;point[1]+=action.height/2
+                }
+                val down=SystemClock.uptimeMillis()
+                for(action in listOf(MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP)){
+                    val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,point[0].toFloat(),point[1].toFloat(),0)
+                    try{instrumentation.sendPointerSync(event)}finally{event.recycle()}
+                }
+                waitDocument(active,"Completion badge did not restore the original real editor text","document.getElementById('theme-intention').value==="+JSONObject.quote(seed))
+                instrumentation.runOnMainSync {assertFalse(field<CommitController>(ime!!,"writer").hasGhost)}
+                instrumentation.sendStatus(2,Bundle().apply {putString("stream","COMPLETION_BADGE_UNDO localFixture=true realInputConnection=true originalRestored=true\n")})
             }
         }catch(error:Throwable){
             // Failure evidence is metadata only; neither provider text, editor text nor

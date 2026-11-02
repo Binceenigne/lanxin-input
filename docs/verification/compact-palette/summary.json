@@ -13,7 +13,10 @@
     "coreTests": 214,
     "appTests": 229,
     "failures": 0,
-    "gradleReusedPassingResults": true
+    "gradleReusedPassingResults": {
+      "core": true,
+      "app": false
+    }
   },
   "android": {
     "mainApk": true,
@@ -24,43 +27,67 @@
     ],
     "nativeSourceChanged": false,
     "lintErrors": 0,
-    "lintWarnings": 166
+    "lintWarnings": 165
   },
   "instrumentation": {
     "device": "emulator-5554",
     "physicalPhone": false,
-    "tests": 4,
-    "passed": 4,
+    "tests": 29,
+    "passed": 29,
     "runs": [
       {
         "label": "portrait",
         "displayDp": "411x914",
-        "seconds": 13.42
+        "seconds": 22.969
       },
       {
         "label": "small",
         "displayDp": "320x640",
-        "seconds": 15.05
+        "seconds": 46.79
       },
       {
         "label": "landscape",
         "displayDp": "720x480",
-        "seconds": 16.164
+        "seconds": 71.263
       },
       {
-        "label": "custom-palette-manage",
-        "seconds": 9.557
+        "label": "custom",
+        "displayDp": "411x914",
+        "seconds": 30.519
       }
     ],
     "palettes": 8,
     "textures": 6,
     "selectionStatesPerDisplay": 12,
-    "displayOverridesRestored": true
+    "displayOverridesRestored": true,
+    "nativeUndoAndControls": {
+      "passed": 24,
+      "seconds": 16.999
+    },
+    "realAppCompletionUndo": {
+      "passed": 1,
+      "seconds": 26.547,
+      "localHttpFixture": true,
+      "realFrameworkConnection": true,
+      "originalRestored": true
+    }
   },
   "notReverified": [
     "Full onboarding journey",
     "Physical phone",
     "Typing performance",
     "STT/AI provider semantics"
-  ]
+  ],
+  "badge": {
+    "elapsedMs": 1578,
+    "alphaAt1300ms": 0.67333335,
+    "defaultDurationMs": 1500,
+    "fadeMs": 300,
+    "visibleSizeDp": [
+      36,
+      20
+    ],
+    "independentOfSuggestion": true,
+    "respectsAccessibilityTimeout": true
+  }
 }

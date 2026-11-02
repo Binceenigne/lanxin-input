@@ -1,6 +1,6 @@
 # 组件与页面索引
 
-配色卡片由 `ThemePicker.vue` 复用 `texture-picker.css` 的质感卡片外观，提供无按钮的大字样本及两排各四色的按键预览；`sampleStyle` 按真实八色定义传入canvas、文字、填充和双强调色。设置与引导共用组件，自定义长按管理沿用原桥接。见[紧凑配色卡片验收](verification/compact-palette.md)。
+四列配色卡由 `ThemePicker.vue` 与 `PaletteKeyboardMini.vue` 展示。原生 `settings/PaletteKeyboardPreview` 提供Layouts键位/宽度及键面配色，MainActivity按签名缓存后发布，SVG只作缩略图；真实IME继续使用KeyboardRoot。`AiEditNotice` 定位组成区右下角并从出现开始渐隐，`aiUndoBadge` 开关在模型服务页、默认值及PreferenceBundle中统一登记。见[配色与撤销验收](verification/compact-palette.md)。
 
 学习词查询由 `AiWordHistory.Lookup` 的不可变词序快照和 `AiWordMemory` 热度桶缓存支持，后台拼音／纠错匹配不持学习锁。`LatestOnlyTaskQueue.submitCancellable`／`AuxiliaryLookup` 提供辅助查询取消，`requestAuxiliary` 设500ms匹配预算，`changed` 使旧请求失效；`PersonalLexicon` 就绪索引仍即时召回。见[锁竞争修复验收](verification/memory-contention.md)。
 

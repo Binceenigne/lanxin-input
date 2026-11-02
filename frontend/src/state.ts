@@ -12,8 +12,11 @@ export interface ResourceTask {
   id: string; title: string; state: string; bytesDownloaded: number; bytesTotal: number
   percent: number; source: string; error: string; ready: boolean; indeterminate: boolean
 }
-export interface ThemeDefinition { id: string; title: string; dark?: boolean; colors: Record<string, string> }
+export interface PaletteFace {face:string;glyph:string;hint:string}
+export interface ThemeDefinition { id: string; title: string; dark?: boolean; colors: Record<string, string>;previewFaces?:{letter:PaletteFace;function:PaletteFace;enter:PaletteFace;shadow:string} }
+export interface PaletteKeyboard {signature:string;mode:string;toolbar:string[];rows:{label:string;action:string;hint:string;weight:number;icon:string}[][]}
 export interface NativeState {
+  paletteKeyboard?:PaletteKeyboard
   personalWords?: PersonalWord[]
   vocabularyPage?:PersonalWordPage
   vocabularyTab?:string
@@ -91,7 +94,7 @@ export const defaults: Record<string, PrefValue> = {
   gapDp: 2, bottomMargin: 16, bottomIconSize: 28, bottomHeight: 54, clipboardHistory: true, imageOpacity: 60, haptic: true, vibrationPolicy: 'follow_dnd', vibrationMs: 0,
   keyGapHorizontalDp:2,keyGapVerticalDp:2,
   amplitude: 80, sound: false, volume: 25, flick: true, longPressHints: true, flickDp: 16,
-  animations: true, flickMap: '', aiConsent: false,
+  animations: true, flickMap: '', aiConsent: false, aiUndoBadge: true,
   apiBase: '', fimBaseUrl: '', aiCompletionMode:'chat', aiCompatibility: true, aiPartialMode: false, aiReasoningFormat:'auto', model: '', aiApps: 'me.djyx.modularime', aiDelay: 500, excludedApps: '', private: false,
   speechBackend:'local', cloudSpeechModel:'qwen3-asr-flash-realtime', speechLively:false, speechExpressionEngine:'llm',speechExpressionStyle:'emoji',
   aiPreviewMode: 'composing', aiInline: false, aiInputMode: false, aiProofread: false, aiWake: false, aiWakeWord: '小蓝',

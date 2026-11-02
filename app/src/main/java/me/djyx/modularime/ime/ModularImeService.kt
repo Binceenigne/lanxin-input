@@ -185,7 +185,8 @@ open class ModularImeService:InputMethodService() {
         onEditHistoryChanged={root?.refreshAvailability()}
         onAiUndoCleared={aiEditNotice.dismiss()}
         onAiEditCompleted={edit->
-            if(active&&viewVisible&&!privacy().sensitive&&!hasLocalDraft())root?.let {ui->
+            if(!prefs.flag("aiUndoBadge",true))expireAiUndo(edit.id)
+            else if(active&&viewVisible&&!privacy().sensitive&&!hasLocalDraft())root?.let {ui->
                 vocabularyReminder.dismiss()
                 aiEditNotice.show(ui,if(edit.replacement)"替换完成"else"输入完成",undo={undoAiEdit(edit.id)},expired={expireAiUndo(edit.id)})
             }
@@ -197,7 +198,7 @@ open class ModularImeService:InputMethodService() {
             if(!cleared){root?.notice("编辑器未接受预览清理，无法撤销");return@cancelAi}
             writer.undoAiEdit(id){restored->
                 if(!active||!viewVisible)return@undoAiEdit
-                if(restored){clearAssociations();predictionEligibility.clear();selectedPhrase.clear();selectedTail=null;gate.edit();root?.notice("已撤销")}
+                if(restored){clearAssociations();predictionEligibility.clear();selectedPhrase.clear();selectedTail=null;gate.edit()}
                 else root?.notice("输入框已变化或编辑器未接受，无法撤销")
             }
         }
@@ -421,6 +422,7 @@ open class ModularImeService:InputMethodService() {
         "backgroundEnabled","backgroundRevision","backgroundPaletteEnabled","backgroundAverage","backgroundBottomAverage","backgroundTextColor","backgroundBarColor","imageOpacity","imageBlur",
         "keyWidthPercent","keyHeightPercent","keyGapHorizontalDp","keyGapVerticalDp","gapDp","fontScale","keyFontSize","rowHeight","layout","splitGap","oneHandWidth","oneHandSide","editTouchpad","spaceTouchpad","touchpadLocation","touchpadMode","bottomMode","bottomActions","bottomHeight","bottomIconSize","bottomMargin","toolbar","imageScale","imageOffsetX","imageOffsetY")
     private val preferenceListener=android.content.SharedPreferences.OnSharedPreferenceChangeListener {_,key->
+        if(!serviceDestroyed&&(key==null||key=="aiUndoBadge")&&!prefs.flag("aiUndoBadge",true))aiEditNotice.dismiss()
         if(!serviceDestroyed&&(key==null||key in setOf("private","clipboardHistory","excludedApps")))refreshClipboardPolicy()
         if(!serviceDestroyed&&key in setOf("apiBase","model","aiCompatibility","fimBaseUrl","aiPartialMode","aiCompletionMode")){cancelAi();cancelWork();if(captureEditor!=null)cancelCapture()}
         if(!serviceDestroyed&&key in AiPreferences.passiveThinkingDefaults)cancelAi()

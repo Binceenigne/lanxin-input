@@ -151,6 +151,8 @@ class MainActivity:ComponentActivity() {
     private var phrasePreviews=JSONArray()
     private var themeDefinitionsRaw:String?=null
     private var themeDefinitions=JSONArray()
+    private var paletteKeyboardSignature=""
+    private var paletteKeyboard=JSONObject()
     private var navigationVersion=1
     private var installedApps=JSONArray()
     private var appsLoading=false
@@ -183,7 +185,7 @@ class MainActivity:ComponentActivity() {
     private val wordsExport=registerForActivityResult(ActivityResultContracts.CreateDocument("text/tab-separated-values")){uri->if(uri!=null)transferWords(uri,true)else {dictionaryBusy=false;publish()}}
     private val wordsImport=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)transferWords(uri,false)else {dictionaryBusy=false;publish()}}
     private val externalWordsImport=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)vocabulary().importUri(uri)}
-    private val flags=mapOf("animations" to true,"clipboardHistory" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"vocabularyReviewReminder" to true,"private" to false,"learning" to true,"backgroundEnabled" to true,"backgroundPaletteEnabled" to false,"downloadWifi" to true,"swipeDeletePreedit" to true,"doubleSwipeDeleteAll" to false,"spaceTouchpad" to true,"spaceDoubleSwipeSelect" to true,"spaceHoldVoice" to true,"globalHandwriting" to true,"speechLively" to false,"editTouchpad" to false,"touchpadEdgeRepeat" to false)
+    private val flags=mapOf("animations" to true,"clipboardHistory" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiUndoBadge" to true,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"vocabularyReviewReminder" to true,"private" to false,"learning" to true,"backgroundEnabled" to true,"backgroundPaletteEnabled" to false,"downloadWifi" to true,"swipeDeletePreedit" to true,"doubleSwipeDeleteAll" to false,"spaceTouchpad" to true,"spaceDoubleSwipeSelect" to true,"spaceHoldVoice" to true,"globalHandwriting" to true,"speechLively" to false,"editTouchpad" to false,"touchpadEdgeRepeat" to false)
     private val ranges=mapOf("touchpadJoystickSpeed" to Triple(50,200,100),"rowHeight" to Triple(40,76,62),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"bottomMargin" to Triple(0,64,16),"bottomIconSize" to Triple(18,38,28),"bottomHeight" to Triple(42,96,54),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiInlineDelay" to Triple(200,2000,500),"aiSpellDelay" to Triple(200,3000,1000),"aiWriteVariants" to Triple(1,3,1),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3),"splitGap" to Triple(0,40,18),"oneHandWidth" to Triple(55,90,75),"keyWidthPercent" to Triple(50,200,100),"keyHeightPercent" to Triple(50,200,100),"fontScale" to Triple(75,125,100),"imageScale" to Triple(100,200,100),"imageOffsetX" to Triple(0,100,50),"imageOffsetY" to Triple(0,100,50),"floatWidth" to Triple(45,90,70),"floatHeight" to Triple(65,125,100),"floatX" to Triple(0,100,50),"floatY" to Triple(0,100,0)) + HardwareCandidates.ranges + AppearancePreferences.keyGapRanges
     private val choices=mapOf("speechExpressionEngine" to listOf("llm","bailian"),"speechExpressionStyle" to listOf("emoji","kaomoji"),"touchpadMode" to listOf("follow","joystick"),"touchpadLocation" to listOf("space","bottom"),"aiPreviewMode" to listOf("visual","composing"),"appTheme" to listOf("system","light","dark"),"colorMode" to listOf("custom","system","light","dark"),"keyStyle" to listOf("bare","outline","filled"),"bottomMode" to listOf("accessory","system"),"vibrationPolicy" to listOf("follow_dnd","always"),"mode" to InputMode.values().map {it.name},"aiThinking" to AssistantPreferences.thinking,"texture" to KeyboardTexture.entries.map {it.id},"layout" to listOf("full","split","one-handed","floating"),"oneHandSide" to listOf("left","right"),"soundPreset" to Feedback.presets.keys.toList()) + HardwareCandidates.choices + AssistantPreferences.choices + AiPreferences.passiveThinkingChoices
     private val texts=mapOf("speechExpressionEngine" to "llm","speechExpressionStyle" to "emoji","touchpadMode" to "follow","touchpadLocation" to "space","aiPreviewMode" to "composing","appTheme" to "system","colorMode" to "custom","theme" to "porcelain","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","apiBase" to "","fimBaseUrl" to "","aiReasoningFormat" to AiPreferences.DEFAULT_REASONING_FORMAT,"model" to "","aiApps" to BuildConfig.APPLICATION_ID,"aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "","themeLight" to "porcelain","themeDark" to "ink","texture" to "jelly","customThemes" to "[]","layout" to "full","oneHandSide" to "right","soundPreset" to "system","backgroundTextColor" to "auto","backgroundBarColor" to "auto","backgroundAverage" to "#EFF1F5","backgroundBottomAverage" to "#EFF1F5") + HardwareCandidates.strings + AssistantPreferences.texts + AiPreferences.passiveThinkingDefaults
@@ -267,13 +269,21 @@ class MainActivity:ComponentActivity() {
         val enabled=imm.enabledInputMethodList.any {it.packageName==packageName}
         val selected=Settings.Secure.getString(contentResolver,Settings.Secure.DEFAULT_INPUT_METHOD)?.startsWith("$packageName/")==true
         val customThemesRaw=prefs.text("customThemes","[]")
-        val paletteSignature=customThemesRaw+ThemeTokens.presets.joinToString("|"){theme->ThemeTokens.colorSlots.joinToString(","){key->p.optString("color.${theme.id}.$key")}}
+        val paletteSignature=prefs.texture().id+customThemesRaw+ThemeTokens.presets.joinToString("|"){theme->ThemeTokens.colorSlots.joinToString(","){key->p.optString("color.${theme.id}.$key")}}
         if(themeDefinitionsRaw!=paletteSignature){
             themeDefinitions=JSONArray((ThemeTokens.presets+AppearancePreferences.customThemes(customThemesRaw)).map {theme->
                 val colors=JSONObject()
                 mapOf("canvas" to theme.canvas,"candidate" to theme.candidate,"label" to theme.label,"muted" to theme.muted,"accent" to theme.accent,"accent2" to theme.accent2,"fill" to theme.fill,"border" to theme.border).forEach {(key,value)->colors.put(key,"#%06X".format((ThemeTokens.color(p.optString("color.${theme.id}.$key"))?:value) and 0xffffff))}
-                JSONObject().put("id",theme.id).put("title",theme.title).put("dark",theme.dark).put("colors",colors)
+                fun c(key:String)=ThemeTokens.color(colors.getString(key))!!
+                val effective=theme.copy(canvas=c("canvas"),candidate=c("candidate"),label=c("label"),muted=c("muted"),accent=c("accent"),accent2=c("accent2"),fill=c("fill"),border=c("border"))
+                JSONObject().put("id",theme.id).put("title",theme.title).put("dark",theme.dark).put("colors",colors).put("previewFaces",PaletteKeyboardPreview.faces(effective,prefs.texture()))
             });themeDefinitionsRaw=paletteSignature
+        }
+        val keyboardSignature=prefs.text("mode","ZH26")+"|"+prefs.text("flickMap")+"|"+prefs.toolbarItems().joinToString(",")
+        if(paletteKeyboardSignature!=keyboardSignature){
+            val mode=runCatching {InputMode.valueOf(prefs.text("mode","ZH26"))}.getOrDefault(InputMode.ZH26)
+            paletteKeyboard=PaletteKeyboardPreview.layout(mode,Layouts.hints(prefs.text("flickMap"),mode),prefs.toolbarItems(),keyboardSignature)
+            paletteKeyboardSignature=keyboardSignature
         }
         val phrasesRevision=prefs.number("phrasesRevision",0)
         if(phrasePreviewRevision!=phrasesRevision){
@@ -307,7 +317,7 @@ class MainActivity:ComponentActivity() {
             .apply {vocabulary?.ui()?.let {v->v.keys().forEach {key->put(key,v.get(key))}}}
             .put("vocabularyTab",intent.getStringExtra("vocabularyTab").orEmpty())
             .put("lastOperation",lastOperation)
-            .put("themes",themeDefinitions).put("actions",JSONObject(Layouts.actions))
+            .put("themes",themeDefinitions).put("paletteKeyboard",paletteKeyboard).put("actions",JSONObject(Layouts.actions))
             .put("editorPackage",intent.getStringExtra("editorPackage").orEmpty())
             .put("installedApps",installedApps).put("appsLoading",appsLoading).put("appsError",appsError)
             .put("bundleBusy",bundleBusy)

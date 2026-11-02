@@ -140,7 +140,9 @@
 .texture-picker .texture-mini-jelly .texture-mini-space {
   border-bottom: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
 }
-.texture-picker .texture-choice-jelly:active .texture-mini-key {
+.texture-picker .texture-choice-jelly:active .texture-mini-key,
+.texture-picker .texture-choice-jelly:active .texture-mini-space,
+.texture-picker .texture-choice-jelly:active .texture-mini-return {
   transform: translateY(1px) scale(0.94);
 }
 /* Material: separate pastel keys, slight lift, and a stronger action key. */
@@ -216,9 +218,12 @@
   border-radius: 3px;
   background: var(--accent);
   color: var(--on-accent);
+  box-shadow: 1px 1px 2px color-mix(in srgb, var(--text) 25%, transparent),
+    -1px -1px 2px color-mix(in srgb, white 70%, transparent);
 }
 .texture-picker .texture-choice-trigger:active .texture-mini-key,
-.texture-picker .texture-choice-trigger:active .texture-mini-space {
+.texture-picker .texture-choice-trigger:active .texture-mini-space,
+.texture-picker .texture-choice-trigger:active .texture-mini-return {
   box-shadow: inset 1px 1px 2px color-mix(in srgb, var(--text) 27%, transparent),
     inset -1px -1px 2px color-mix(in srgb, white 65%, transparent);
 }
@@ -323,17 +328,18 @@
   .texture-picker .texture-choice {
     transition: none;
   }
-  .texture-picker .texture-choice-jelly:active .texture-mini-key {
+  .texture-picker .texture-choice-jelly:active .texture-mini-key,
+  .texture-picker .texture-choice-jelly:active .texture-mini-space,
+  .texture-picker .texture-choice-jelly:active .texture-mini-return {
     transform: none;
   }
 }
 html[data-reduced="true"] .texture-picker .texture-choice {
   transition: none;
 }
-html[data-reduced="true"]
-  .texture-picker
-  .texture-choice-jelly:active
-  .texture-mini-key {
+html[data-reduced="true"] .texture-picker .texture-choice-jelly:active .texture-mini-key,
+html[data-reduced="true"] .texture-picker .texture-choice-jelly:active .texture-mini-space,
+html[data-reduced="true"] .texture-picker .texture-choice-jelly:active .texture-mini-return {
   transform: none;
 }
 
