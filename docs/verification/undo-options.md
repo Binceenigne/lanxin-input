@@ -35,3 +35,7 @@
 ![撤销设置（实际编译资产的浏览器夹具）](undo-options/browser/portrait-settings.png)
 
 ![横屏位置选择（浏览器夹具）](undo-options/browser/landscape-position-sheet.png)
+
+## 交付
+
+交付 `dist/lanxin-ime-beta-1.0.0-beta1-undo-options-debug.apk`，生产源 `6553b52`，107748434字节，SHA-256 `7dfe988a049662629fb1ea0f395839e13f4109f0a0136762bc0248fa6acc1fa3`。v2签名、16KB对齐、双ABI字节链及模拟器安装摘要一致；生产源与提交一致，其他任务编辑保留。 `sourceDirty=true`仅表示保留了其他任务编辑，不是主程序源不一致。详见[交付收据](undo-options/delivery.json)。
