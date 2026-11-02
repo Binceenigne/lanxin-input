@@ -2,7 +2,11 @@
   "baseline": "3775a0d",
   "branch": "codex/compact-palette-cards",
   "date": "2026-11-02",
-  "staticAssertions": 304,
+  "stages": [
+    "c29757d",
+    "6de8a70"
+  ],
+  "staticAssertions": 305,
   "frontend": {
     "tests": 91,
     "failures": 0,
@@ -10,84 +14,145 @@
     "cspCheck": true
   },
   "jvm": {
-    "coreTests": 214,
-    "appTests": 229,
-    "failures": 0,
-    "gradleReusedPassingResults": {
-      "core": true,
-      "app": false
-    }
+    "core": 214,
+    "app": 229
   },
   "android": {
     "mainApk": true,
     "testApk": true,
-    "nativeBuildTasks": [
+    "nativeAbis": [
       "arm64-v8a",
       "x86_64"
     ],
     "nativeSourceChanged": false,
     "lintErrors": 0,
-    "lintWarnings": 165
+    "lintWarnings": 164
+  },
+  "layout": {
+    "columns": 4,
+    "nativeLayoutsRowsAndWeights": true,
+    "fullKeyboardSvg": true,
+    "allEightPaletteColors": true,
+    "captionBelowPreview": true,
+    "selectionBesideCaption": true,
+    "realImeIsNative": true
   },
   "instrumentation": {
-    "device": "emulator-5554",
+    "device": "Android 15 x86_64 emulator-5554",
     "physicalPhone": false,
-    "tests": 29,
-    "passed": 29,
-    "runs": [
+    "palettesPerFixture": 8,
+    "textures": 6,
+    "selectionStatesPerDisplay": 12,
+    "paletteRuns": [
       {
         "label": "portrait",
         "displayDp": "411x914",
-        "seconds": 22.969
+        "seconds": 24.904,
+        "passed": 1
       },
       {
         "label": "small",
         "displayDp": "320x640",
-        "seconds": 46.79
+        "seconds": 23.27,
+        "passed": 1
       },
       {
         "label": "landscape",
         "displayDp": "720x480",
-        "seconds": 71.263
-      },
-      {
-        "label": "custom",
-        "displayDp": "411x914",
-        "seconds": 30.519
+        "seconds": 59.353,
+        "passed": 1
       }
     ],
-    "palettes": 8,
-    "textures": 6,
-    "selectionStatesPerDisplay": 12,
-    "displayOverridesRestored": true,
-    "nativeUndoAndControls": {
-      "passed": 24,
-      "seconds": 16.999
+    "customPaletteTouchEditDelete": {
+      "passed": 1
     },
-    "realAppCompletionUndo": {
-      "passed": 1,
-      "seconds": 26.547,
-      "localHttpFixture": true,
-      "realFrameworkConnection": true,
-      "originalRestored": true
-    }
+    "nativeAndUndoFinalRegression": {
+      "tests": 121,
+      "passed": 121,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 264.448
+    },
+    "modelAndActualEditorFinalUi": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0,
+      "events": [
+        {
+          "class": "me.djyx.modularime.SettingsWorkspaceReplayTest",
+          "test": "manualServiceChoicesFitAndAnUnavailableChoiceKeepsTheOldSelection",
+          "code": 0
+        },
+        {
+          "class": "me.djyx.modularime.AppEditorConnectionTest",
+          "test": "automaticCompletionStaysOwnedAndStableInTheActualThemeWebEditor",
+          "code": 0
+        }
+      ],
+      "initialAttempt": {
+        "tests": 2,
+        "passed": 1,
+        "failed": 1,
+        "skipped": 0,
+        "seconds": 73.972,
+        "events": [
+          {
+            "class": "me.djyx.modularime.SettingsWorkspaceReplayTest",
+            "test": "manualServiceChoicesFitAndAnUnavailableChoiceKeepsTheOldSelection",
+            "code": 0
+          },
+          {
+            "class": "me.djyx.modularime.AppEditorConnectionTest",
+            "test": "automaticCompletionStaysOwnedAndStableInTheActualThemeWebEditor",
+            "code": -2
+          }
+        ]
+      },
+      "editorRecheck": {
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "seconds": 28.455,
+        "events": [
+          {
+            "class": "me.djyx.modularime.AppEditorConnectionTest",
+            "test": "automaticCompletionStaysOwnedAndStableInTheActualThemeWebEditor",
+            "code": 0
+          }
+        ]
+      },
+      "aggregateAttemptSeconds": 102.427
+    },
+    "displayOverridesRestored": true
   },
-  "notReverified": [
-    "Full onboarding journey",
-    "Physical phone",
-    "Typing performance",
-    "STT/AI provider semantics"
-  ],
   "badge": {
-    "elapsedMs": 1578,
-    "alphaAt1300ms": 0.67333335,
+    "elapsedMs": 1729,
+    "alphaAt650ms": 0.576,
     "defaultDurationMs": 1500,
-    "fadeMs": 300,
+    "fadeStartsImmediately": true,
+    "fadeMs": 1500,
     "visibleSizeDp": [
       36,
       20
     ],
+    "cornerRadiusDp": 0,
+    "anchor": "bottom-right of composition lane above candidate slot",
     "independentOfSuggestion": true,
+    "optionalInModelServiceSettings": true,
+    "defaultEnabled": true,
+    "backupRoundTrip": true,
     "respectsAccessibilityTimeout": true
-  }
+  },
+  "correctedFailures": [
+    "Short landscape card clipped before reducing thumbnail height to 40px",
+    "Old speech-expression hidden assertion updated for existing optional generic LLM support"
+  ],
+  "observedIntermittentFailure": "One final actual-editor HTTP fixture completed but the host ghost did not stay owned; editor stayed unchanged. Independent same-package recheck passed. No production AI-ownership relaxation was made.",
+  "notReverified": [
+    "Full onboarding journey",
+    "Physical phone",
+    "STT/provider semantics",
+    "Physical display FPS"
+  ]
 }

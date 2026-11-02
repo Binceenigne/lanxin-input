@@ -1,0 +1,751 @@
+{
+  "baseline": "6de8a70",
+  "date": "2026-11-02",
+  "device": "Android 15 x86_64 emulator-5554",
+  "staticAssertions": 305,
+  "jvm": {
+    "core": 214,
+    "app": 229
+  },
+  "coreReusedPassingResult": true,
+  "android": {
+    "mainApk": true,
+    "testApk": true,
+    "nativeAbis": [
+      "arm64-v8a",
+      "x86_64"
+    ],
+    "nativeSourceChanged": false,
+    "lintErrors": 0,
+    "lintWarnings": 164
+  },
+  "beforeFixExpectedReproductions": {
+    "tests": 2,
+    "passed": 0,
+    "failed": 2,
+    "skipped": 0,
+    "seconds": 13.257,
+    "events": [
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "typingAfterAssociationsReplacesTheSameSurfaceWithoutAToolbarFrame",
+        "code": -2
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "associationTapKeepsUnchosenPixelsAndRejectsLateIdleFrames",
+        "code": -2
+      }
+    ]
+  },
+  "fixedTargeted": {
+    "tests": 3,
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 11.263,
+    "events": [
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "typingAfterAssociationsReplacesTheSameSurfaceWithoutAToolbarFrame",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "associationTapKeepsUnchosenPixelsAndRejectsLateIdleFrames",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "test": "associationWaitRetiresOnlyTheChosenWordAndNeverReactivatesOldCells",
+        "code": 0
+      }
+    ]
+  },
+  "intermediateOrderedCommitBoundaryReproduction": {
+    "tests": 1,
+    "passed": 0,
+    "failed": 1,
+    "skipped": 0,
+    "seconds": 5.29,
+    "events": [
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "olderOrderedCommitStillWritesButRetiresItsObsoleteAssociations",
+        "code": -2
+      }
+    ]
+  },
+  "regression": {
+    "tests": 121,
+    "passed": 121,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 264.448,
+    "events": [
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "explicitEnglishCodeCandidateLearnsOnlyAfterRealCommitAndIsAbsentFromProtectedFields",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "physicalMenuAfterAnotherScreenPageUsesAbsoluteNativeIndices",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "screenSourceShowsEveryLetterBeforeTheNativeQueueCanAcknowledgeIt",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "cloudVoiceCannotCreateARecorderInAPasswordFieldEvenWithConsent",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "committedWordLateAckIsProvenAcrossTheNextOwnedHostComposition",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "hostCompositionAcknowledgementsDoNotClearTheNextSpelling",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "touchedPrefixCandidateReachesTheHostBeforeTheRemainingSyllables",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "ordinaryAssociationAcceptanceChangesItsNextRealDictionaryOrder",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "physicalPinyinUsesRealRimeAndAnExplicitChineseCodeCommitsAndLearns",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "validBufferedTranscriptionReplacesTheRealSelectionAndAnOldEpochCannotCommit",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "rapidPhysicalSpellingSpaceAndNextLettersKeepOrderedNativeCommits",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "selectedEmojiLearnsAndReordersItsCachedPinyinAliases",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "softImeKeyboardEventsDoNotReenterThePhysicalRoute",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "emptyPhysicalDeleteUsesTextConnectionAndHidingRestoresScreenKeyboard",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "physicalCandidateArrowsCrossPagesAndNumberingRestartsWithoutDroppingSpelling",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "firstPhysicalArrowAfterScreenTypingBuildsAnActionableCandidatePage",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "typingAfterAssociationsReplacesTheSameSurfaceWithoutAToolbarFrame",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "menuPreeditDoesNotWriteHostAndEnterAlwaysCommitsOriginalCode",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "aRejectedHostCommitDoesNotIncreaseTheExplicitWordFrequency",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "peripheralPageBeyondTheFirstIteratorBatchCommitsItsDisplayedAbsoluteWord",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "clearingARemainingSourceDoesNotMergeItsConfirmedPrefixIntoTheNextWord",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "heldVoiceRejectsSamePrefixAtAnotherCursorAndCancelLeaksNoBufferedText",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "arrowImmediatelyAfterQueuedLettersIsNotLostOrSentToHost",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "screenBatchesCannotCrossAConfirmationOrSwallowTheFollowingSpelling",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "bareShiftTogglesButShiftLettersAndControlShortcutsKeepHostSemantics",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "associationTapKeepsUnchosenPixelsAndRejectsLateIdleFrames",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "restartedScreenSessionDoesNotReplayItsOldPendingSource",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "confirmedNativeRepairLearnsItsWordButARejectedCommitDoesNot",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "virtualDeviceKeyboardSourceStillUsesTheFocusedTextEditor",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "verticalDragWaitsForHostBeforeHorizontalReversalAndLift",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "nativeSingleSyllableChoicesLearnTheCompletePhraseEvenWithANewerQueuedKey",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "verifiedAiChoicesTeachWordsNativeDuplicatesAndAggregateCorrectionRules",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "horizontallyAppendedCandidateBeyondTheFirstBatchCommitsItsDisplayedWord",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "aForeignHostEditOrNoLearningCannotTrainAnAssembledPhrase",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "doubleSpaceSelectionKeepsPreSpaceOriginAcrossLateDuplicateAndLongDragAcks",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "pendingAppendAndDeleteKeepTheAlreadyDecodedSyllablePresentation",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "repeatedApostropheSeparatedCustomWordReachesFirstAndSoftSpaceCommitsThatWord",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "screenBatchesKeepDeletionCaretClearAndRawEnterInOrder",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "olderOrderedCommitStillWritesButRetiresItsObsoleteAssociations",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "deferredSpaceRemovalEstablishesOriginBeforeQueuedMovesAndRelease",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "missingInputConnectionPassesPhysicalKeysWithoutEnteringTheIme",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "repeatedlyConfirmedNativeChoiceCanLeadExpandedAndPeripheralPagesWithItsRealIndex",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "cursorSelectionUsesTheRealGraphemeRangeAndRejectsAnOwnerChange",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "editableEnglishUsesTextConnectionAndNeverRequestsDirectKeyHiding",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "physicalTypingKeepsThePinnedOwnAppearanceKeyboardSurface",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "emptyDeleteNeverUnmountsOrClearsTheIdleToolbar",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "pendingSpellingRetainsRealCandidatePixelsButCannotCommitTheirOldBinding",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "keyOnlyRemoteTargetReceivesOriginalKeysWithoutTextConversion",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "cloudVoiceCannotCreateARecorderWhenGlobalNetworkConsentIsOff",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "clearEditorRefusesPartialExtractedTextButClearsACompleteRealEditor",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "physicalEnglishKeepsEventCaseHidesScreenKeysAndTabAcceptsOnlyTheOwnedGhost",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.MeetingInteractionTest",
+        "test": "learnedNativeChoicesKeepTheirWeightAndAbsoluteIndexInExpandedAndPeripheralPages",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "test": "candidateRebindingReusesViewsAndRejectsFingerDownOnAnOlderList",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "test": "cachedToolbarReturnsWithoutStuckPressScaleOrDelayedRelease",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "test": "wakeEntryIsFirstAndRequiresItsOwnDeliberateTap",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "test": "newAssociationResetsHorizontalScrollButKeywordRedrawKeepsIt",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "test": "aReplacementGhostRequiresAFreshAcceptanceTap",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "test": "aGhostArrivingDuringAnEnterPressCannotBeAcceptedOnRelease",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "test": "localPromptBarPreservesTheFixedCandidateSlotAndNormalToolbar",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "test": "menuTapDispatchesOnlyMenuAndCancelsAiHold",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "test": "streamingPanelKeepsViewsAndOnlyReadyCardsCanBeAdopted",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "test": "menuHoldDispatchesAiOnceAfterHalfSecondAndReleaseDoesNotOpenMenu",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "test": "draftRoutesPinyinCommitsAndSpeechRevisionsAwayFromHost",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "test": "associationWaitRetiresOnlyTheChosenWordAndNeverReactivatesOldCells",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "test": "refreshingGhostDoesNotDispatchEnterOnRelease",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "test": "movingOutsideMenuCancelsAiAndReenteringDoesNotClick",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "test": "committedCandidateDisappearsBeforeAssociationsWithoutFlashingTheToolbar",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "test": "aDisappearingGhostCannotTurnTheAcceptanceTapIntoANewline",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.SymbolAndNoticeTest",
+        "test": "completionNoticeExpiresAndDoesNotLeaveAnInvisibleUndoTarget",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.SymbolAndNoticeTest",
+        "test": "aDragStartingOnASymbolScrollsTheRightGridWithoutTyping",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.SymbolAndNoticeTest",
+        "test": "defaultCompletionBadgeFadesAndExpiresWithoutReplacingTheAiSuggestion",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.SymbolAndNoticeTest",
+        "test": "flatPanelsRememberBothScrollsAcrossCategoriesAndThemeRefresh",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.SymbolAndNoticeTest",
+        "test": "symbolsShareAFlatSurfaceAcrossTexturesAndStillFollowThePalette",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.SymbolAndNoticeTest",
+        "test": "smallAndWideFlatPanelsKeepFourColumnsAndTheirActionsInBounds",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.SymbolAndNoticeTest",
+        "test": "completionNoticeIsTappableAndKeepsEditorFocusAndKeyboardHeight",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "test": "stoppedStreamAndUnacceptedGhostNeverClaimCompletion",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "test": "contextualPhraseAndSpeechDecorationAlsoNotifyAndRestore",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "test": "aLongUnicodeOriginalIsRestoredInBinderSafeChunks",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "test": "handwritingAiReplacementKeepsTheRecognizedOriginalForUndo",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "test": "expiryAndNewEditorSessionDiscardUndoWhileInternalDraftCloseCanPreserveIt",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "test": "bothAcceptedCompletionModesHaveReversibleInsertion",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "test": "asyncAdoptedResultRecordsOnlyAfterTheHostWriteAndSurvivesInternalDraftClosure",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "test": "asyncVoiceExpressionUndoRestoresTheOriginalDictation",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "test": "sessionChangeBeforeAnAsyncWriteReadbackCannotPublishAnOldUndo",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "test": "anEditBetweenUndoSelectionAndWriteIsNeverOverwritten",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "test": "anyForeignEditOrMovedCaretOrDifferentOwnerRefusesUndo",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "test": "ordinaryTypingDoesNotNotifyButAiInsertionUndoesOnlyItsOwnText",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "test": "streamingNotifiesOnceAtActualFinishAndUndoRestoresThePreStreamSelection",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "test": "asyncAcceptedGhostUndoesAfterRealHostReadback",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "test": "wholeEditorPolishPreservesItsOriginalCaretOnUndo",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "test": "selectedReplacementRestoresOriginalTextAndReversedSelection",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "test": "refusedAndUnobservedWritesCannotClaimSuccessfulUndo",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "multilineAndTenThousandCodePointPhrasesRoundTripWithoutSplitting",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "versionOneNewlinePhraseBackupsStillRestore",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "repeatedBottomActionsSurviveBackupRestore",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "phrasePinAndAggregateUsageSurviveVersionThreeBackup",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "safeGroupsRoundTripWithoutSecretsOrNetworkAuthorization",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "forgedPermanentCorrectionEvidenceRejectsTheWholeArchiveBeforeWriting",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "oversizedIndividualPhraseRejectsTheWholeRestoreBeforeWriting",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "legacyPersonalOnlyArchivesReplaceCanonicalAndDefaultToManualWhileMissingFieldsPreserveIt",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "rejectsExcessiveExpandedOrCompressedData",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "rimeTextUsesTheSameValidatedPortableDictionarySection",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "versionTwoPhraseArraysRestoreWithoutInventingRankingMetadata",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "malformedRimeInAnySectionPreventsAllPreferenceWrites",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "malformedPhraseMetadataRejectsAllGroupsBeforeWriting",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "ghostPreviewModeDefaultsToComposingAndRoundTripsOnlyKnownModes",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "canonicalPersonalSourcesAndReviewHistoryRoundTripBeyondTheOldOneMiBGroupLimit",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "correctionHabitsAndPermanentWeightsRoundTripAndClearWithPersonalLearning",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "invalidOrSecretSettingsAreRejectedBeforeAnyRestore",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "rejectsTraversalAndUnexpectedEntryNames",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "explicitPersonalVocabularyRoundTripsAndMalformedEntriesBlockAllWrites",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "separateKeyGapsInheritLegacyPreferencesAndOldArchives",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "rejectsChangedPayloadChecksum",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "touchpadModeDefaultsToFollowAndRoundTripsWithoutAcceptingUnknownModes",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "passiveThinkingSettingsRoundTripIndependentlyAndRejectInvalidDepthAtomically",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "mismatchedOrOrphanedPersonalMetadataRejectsEvenWhenDictionariesAreNotSelected",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "selectedRestoreDoesNotChangeUncheckedGroups",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "toolbarBackupsNormalizeLegacyAndPreserveEmptyOrFiveMiddleButtons",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "assistantProfilesScenesAndExtendedKeySizesRoundTripAtomically",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "localWriteFailureRestoresPhraseFileSettingsAndEnglishCounts",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "test": "independentKeyGapsRoundTripAndBadAxisRejectsAllSelectedGroups",
+        "code": 0
+      }
+    ]
+  },
+  "finalUi": {
+    "tests": 2,
+    "passed": 2,
+    "failed": 0,
+    "events": [
+      {
+        "class": "me.djyx.modularime.SettingsWorkspaceReplayTest",
+        "test": "manualServiceChoicesFitAndAnUnavailableChoiceKeepsTheOldSelection",
+        "code": 0
+      },
+      {
+        "class": "me.djyx.modularime.AppEditorConnectionTest",
+        "test": "automaticCompletionStaysOwnedAndStableInTheActualThemeWebEditor",
+        "code": 0
+      }
+    ],
+    "initialAttempt": {
+      "tests": 2,
+      "passed": 1,
+      "failed": 1,
+      "skipped": 0,
+      "seconds": 73.972,
+      "events": [
+        {
+          "class": "me.djyx.modularime.SettingsWorkspaceReplayTest",
+          "test": "manualServiceChoicesFitAndAnUnavailableChoiceKeepsTheOldSelection",
+          "code": 0
+        },
+        {
+          "class": "me.djyx.modularime.AppEditorConnectionTest",
+          "test": "automaticCompletionStaysOwnedAndStableInTheActualThemeWebEditor",
+          "code": -2
+        }
+      ]
+    },
+    "editorRecheck": {
+      "tests": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 28.455,
+      "events": [
+        {
+          "class": "me.djyx.modularime.AppEditorConnectionTest",
+          "test": "automaticCompletionStaysOwnedAndStableInTheActualThemeWebEditor",
+          "code": 0
+        }
+      ]
+    },
+    "aggregateAttemptSeconds": 102.427
+  },
+  "physicalPhoneTested": false,
+  "decodeFrequencyChanged": false,
+  "screenshotsContainOnlySyntheticFixtureContent": true,
+  "limitations": [
+    "Not a physical display FPS measurement",
+    "No new phone or provider semantics acceptance"
+  ]
+}

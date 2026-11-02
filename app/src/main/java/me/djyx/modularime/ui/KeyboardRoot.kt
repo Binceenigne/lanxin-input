@@ -279,7 +279,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
                 else if(event.actionMasked==android.view.MotionEvent.ACTION_CANCEL)downBinding=null
                 false
             }
-            setOnClickListener {val valid=downBinding==null||downBinding==binding;downBinding=null;if(valid){feedback.tap(this,"candidate");cell?.tap?.invoke()}}
+            setOnClickListener {val valid=downBinding==null||downBinding==binding;downBinding=null;if(valid)cell?.let {feedback.tap(this,"candidate");it.tap()}}
             setOnLongClickListener {val valid=downBinding==null||downBinding==binding;downBinding=null;if(valid)cell?.hold?.invoke();true}
             setOnHoverListener {_,event->
                 if(hardwareMode){
@@ -524,14 +524,22 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         // key exposed a blank strip (and hid the idle toolbar even for no-op Delete).
         if(first&&panel.isEmpty())freezeCandidateBindings()
     }
-    fun frame(value:EngineFrame,holdCandidates:Boolean=false) {
+    fun frame(value:EngineFrame,holdCandidates:Boolean=false,consumedText:String?=null,preserveCandidates:Boolean=false) {
         nativeInputPending=false
         lastFrame=value;ghosts.frame(if(prefs.text("screenPreeditLocation","menu")=="host")value.copy(preedit="")else value)
         if(hardwareMode){hardwareCandidates(if(holdCandidates)value.copy(candidates=emptyList())else value);return}
         if(panel.isNotEmpty())return
-        if(holdCandidates){pendingCandidates();return}
-        candidateSlot={if(value.candidates.isEmpty())toolbar()else candidates(value)}
+        if(preserveCandidates)return
+        if(holdCandidates){if(consumedText.isNullOrEmpty())pendingCandidates()else transitionCandidates(consumedText);return}
+        candidateSlot={when {value.candidates.isNotEmpty()->candidates(value);value.raw.isNotEmpty()->bindCandidates(emptyList(),"",value.raw);else->toolbar()}}
         renderCandidateSlot()
+    }
+    /** Keep real, unchosen pixels while a replacement is pending; revoke every old hit target now. */
+    fun transitionCandidates(consumedText:String?=null){
+        if(hardwareMode||panel !in setOf("","ink")||slot.childCount!=1||slot.getChildAt(0)!==candidateLayer){pendingCandidates();return}
+        if(!consumedText.isNullOrEmpty())candidateLabels.filter {it.text.toString()==consumedText}.forEach {it.text="";it.contentDescription="";it.visibility=GONE}
+        freezeCandidateBindings()
+        candidateSlot={mountSlot(candidateLayer);freezeCandidateBindings()}
     }
     /** Keep the fixed slot mounted, but release committed words while associations load. */
     fun pendingCandidates(){

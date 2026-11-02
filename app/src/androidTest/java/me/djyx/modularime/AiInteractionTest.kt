@@ -307,6 +307,31 @@ class AiInteractionTest {
             root.candidateOnly(listOf("下一组","首候选"),true){};layout(root);assertEquals(0,scroll.scrollX)
         }}
     }
+    @Test fun associationWaitRetiresOnlyTheChosenWordAndNeverReactivatesOldCells(){
+        val instrumentation=InstrumentationRegistry.getInstrumentation();val selected=mutableListOf<String>()
+        withRoot {root->instrumentation.runOnMainSync {
+            root.candidateOnly(listOf("朋友","世界","明天"),true){selected+=it};layout(root)
+            val slot=root.getChildAt(1) as ViewGroup;val layer=slot.getChildAt(0)
+            val chosen=descendants(slot).filterIsInstance<TextView>().single {it.text=="朋友"}
+            val remaining=descendants(slot).filterIsInstance<TextView>().single {it.text=="世界"}
+            root.transitionCandidates("朋友");layout(root)
+            assertSame(layer,slot.getChildAt(0));assertTrue(chosen.visibility!=View.VISIBLE)
+            assertEquals("世界",remaining.text.toString());assertEquals(View.VISIBLE,remaining.visibility);assertFalse(remaining.isEnabled)
+            chosen.performClick();remaining.performClick();assertTrue(selected.isEmpty())
+            root.setKeywordEntry("AI"){};root.clearAiCandidate();layout(root)
+            assertEquals("世界",remaining.text.toString());assertFalse(remaining.isEnabled)
+            assertFalse(descendants(slot).any {it is KeyView&&it.spec.action=="menu"})
+            root.candidateOnly(listOf("再见","下次"),true){selected+=it};layout(root)
+            root.frame(EngineFrame(),preserveCandidates=true);layout(root)
+            assertSame(layer,slot.getChildAt(0))
+            val fresh=descendants(slot).filterIsInstance<TextView>().single {it.text=="再见"}
+            assertTrue(fresh.isEnabled);fresh.performClick();assertEquals(listOf("再见"),selected)
+            root.frame(EngineFrame(raw="x"));layout(root)
+            assertFalse("An unresolved composition exposed the toolbar",descendants(slot).any {it is KeyView&&it.spec.action=="menu"})
+            root.frame(EngineFrame());layout(root)
+            assertTrue(descendants(slot).any {it is KeyView&&it.spec.action=="menu"})
+        }}
+    }
     @Test fun cachedToolbarReturnsWithoutStuckPressScaleOrDelayedRelease(){
         val instrumentation=InstrumentationRegistry.getInstrumentation();val actions=mutableListOf<String>()
         withRoot({actions+=it}) {root->instrumentation.runOnMainSync {

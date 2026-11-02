@@ -64,13 +64,14 @@ open class ModularImeService:InputMethodService() {
     private var associationRequest=0L
     private var associationItems=emptyList<String>()
     private var associationAnchor=""
+    private var associationPending=false
     private val predictionEligibility=PredictionEligibility()
     private var readings:PinyinReadingValidator?=null
     private val localWorker=java.util.concurrent.Executors.newSingleThreadExecutor()
     private val clipboardWorker=java.util.concurrent.Executors.newSingleThreadExecutor {work->Thread(work,"clipboard-store")}
     private val auxiliary=AuxiliaryLookup()
     private var clipboardRequest=0L
-    private fun clearAssociations(){associationRequest++;associationItems=emptyList();associationAnchor=""}
+    private fun clearAssociations(){associationRequest++;associationPending=false;associationItems=emptyList();associationAnchor=""}
     private fun speechLanguage()=prefs.text("speechLanguage","keyboard").let {if(it in setOf("auto","zh","en"))it else if(mode==InputMode.EN26)"en"else"auto"}
     // Voice partials own their composing span; an empty Rime frame must never clear it.
     private fun voiceOwnsEditor()=holdVoice!=null||root?.panel=="voice"
@@ -84,23 +85,28 @@ open class ModularImeService:InputMethodService() {
         if(!predictionEligibility.matches(aiContext())){if(ui.panel=="ink")ui.inkToolbar()else ui.frame(frame);return}
         val anchor=writer.context(24)
         if(anchor.isEmpty() || anchor.last() !in '㐀'..'鿿' && aiWords.associations(anchor,personalLearning()).isEmpty()){if(ui.panel=="ink")ui.inkToolbar()else ui.frame(frame);return}
-        ui.pendingCandidates()
+        ui.transitionCandidates()
         val ticket=++associationRequest;val session=gate.stamp()
+        associationPending=true
         val learn=personalLearning();val reset=prefs.number("resetLearning",0)
         associationEngine.suggest(anchor,aiWords.weights(learn)){result->
+            if(ticket==associationRequest)associationPending=false
             if(active&&viewVisible&&!voiceOwnsEditor()&&gate.sameEditor(session)&&ticket==associationRequest&&!privacy().sensitive&&personalLearning()==learn&&prefs.number("resetLearning",0)==reset&&frame.raw.isEmpty()&&en.isEmpty()&&ui.panel in listOf("","ink")&&writer.context(24)==anchor){
                 val choices=(aiWords.associations(anchor,personalLearning())+result.getOrDefault(emptyList())).distinct()
                 val weights=aiWords.weights(personalLearning())
                 associationItems=choices.sortedByDescending {weights[it]?:0.0}.take(12);associationAnchor=anchor;refreshRightAi()
                 if(associationItems.isNotEmpty())ui.candidateOnly(associationItems,true){word->
                     if(word in associationItems && writer.context(24)==associationAnchor){
+                        ui.transitionCandidates(word)
                         clearAssociations();changed()
                         val accepted=writer.commitObserved(word)
                         if(accepted.submitted){
                             if(accepted.verified)rememberChoice(word,anchor);markCommitted(CommitOrigin.LOCAL_ASSOCIATION);showAssociations()
-                        }else ui.notice("编辑器未接收联想，请检查输入框")
+                        }else {ui.frame(frame);ui.notice("编辑器未接收联想，请检查输入框")}
                     }
                 }else if(ui.panel=="ink")ui.inkToolbar()else ui.frame(frame)
+            }else if(ticket==associationRequest&&active&&viewVisible&&gate.sameEditor(session)&&frame.raw.isEmpty()&&en.isEmpty()&&ui.panel in setOf("","ink")){
+                clearAssociations();if(ui.panel=="ink")ui.inkToolbar()else ui.frame(frame)
             }
         }
     }
@@ -267,7 +273,8 @@ open class ModularImeService:InputMethodService() {
         candidateSnapshot=if(eagerPreedit()&&pendingPreedit.isPending)null else CandidateSnapshot(frame.candidateVersion,stamp,mode,frame.raw,frame.candidates)
         syncPreeditLocation()
         if(eagerPreedit()&&pendingPreedit.isPending)root?.pendingNativeInput(pendingPreedit.preview()?:frame.copy(candidates=emptyList()))
-        else root?.frame(frame,holdCandidates)
+        else root?.frame(frame,holdCandidates,value.commit.takeIf {it.isNotEmpty()},
+            preserveCandidates=!holdCandidates&&value.commit.isEmpty()&&frame.raw.isEmpty()&&frame.candidates.isEmpty()&&(associationPending||associationItems.isNotEmpty()))
         if(hardwareActive)updateHardwareCandidates()
     }
     private fun publishCandidateBoard(value:EngineFrame,stamp:SessionStamp){
@@ -1715,7 +1722,7 @@ open class ModularImeService:InputMethodService() {
             if(value.commit.isNotEmpty()&&value.raw.isEmpty()){markCommitted();showAssociations()}
             scheduleAi()
         }else if(nativePending==0){
-            if(value.commit.isNotEmpty()&&value.raw.isEmpty())root?.frame(frame)
+            if(value.commit.isNotEmpty()&&value.raw.isEmpty()){clearAssociations();root?.frame(frame)}
             scheduleAi()
         }
         renderDraft()
@@ -2135,7 +2142,10 @@ open class ModularImeService:InputMethodService() {
         }
         if(id=="close_associations"){inlineAnchor=null;cancelInline();clearAssociations();if(ui.panel=="ink")ui.inkToolbar()else ui.frame(frame);return}
         val hadAssociations=associationItems.isNotEmpty();clearAssociations()
-        if(hadAssociations){if(ui.panel=="ink")ui.inkToolbar()else ui.frame(frame)}
+        if(hadAssociations){
+            val composingKey=chinese()&&(id=="apostrophe"||id.length==1&&(id[0] in 'a'..'z'||mode==InputMode.ZH9&&id[0] in '1'..'9'))
+            if(composingKey)ui.transitionCandidates()else if(ui.panel=="ink")ui.inkToolbar()else ui.frame(frame)
+        }
         if(ui.panel=="edit" && id in listOf("backspace","enter","cut","paste")){selecting=false;writer.selectionMode(false);ui.updateSelection(false)}
         if(ui.panel=="ink"){
             when(id){
@@ -2166,7 +2176,7 @@ open class ModularImeService:InputMethodService() {
                     // now: the ordered native queue may still be busy with resource preparation.
                     candidateSnapshot=null;expandedSnapshot=null;hardwareSnapshot=null;hardwareRequest++;hardwareLoading=false
                     if(snapshot.expanded&&!hardwareActive)ui.candidateBoard(frame.copy(candidates=emptyList(),hasNext=false))
-                    else ui.pendingCandidates()
+                    else ui.transitionCandidates(selected.text)
                     if(selected.source!=CandidateSource.NATIVE){
                         if(selected.source==CandidateSource.MEMORY){
                             val before=gate.stamp();val owner=currentInputConnection

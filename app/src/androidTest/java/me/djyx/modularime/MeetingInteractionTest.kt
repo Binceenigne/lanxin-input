@@ -520,6 +520,82 @@ class MeetingInteractionTest {
             assertTrue(memory.contains(target));assertEquals(AiWordHistory.Counter(),memory.counter(AiWordHistory.Kind.INLINE))
         }
     }
+    @Test fun associationTapKeepsUnchosenPixelsAndRejectsLateIdleFrames()=fixture {f->
+        main {
+            f.editor.setText("今天");f.editor.setSelection(f.editor.length())
+            f.writer.selectionChanged(f.editor.selectionStart,f.editor.selectionEnd);f.gate.edit()
+            invoke(f.service,"markCommitted",arrayOf(CommitOrigin::class.java),CommitOrigin.KEYBOARD)
+            invoke(f.service,"showAssociations")
+        }
+        waitFor("Real dictionary associations did not arrive"){field<List<String>>(f.service,"associationItems").size>=2}
+        val choices=main {field<List<String>>(f.service,"associationItems").toList()}
+        val mounted=main {layout(f.root);candidateSlot(f.root).getChildAt(0)}
+        main {
+            f.publish(EngineFrame())
+            assertSame("A late idle ACK exposed the toolbar",mounted,candidateSlot(f.root).getChildAt(0))
+            assertTrue(views(candidateSlot(f.root)).filterIsInstance<TextView>().single {it.text.toString()==choices.first()&&it.visibility==View.VISIBLE}.isEnabled)
+            renderProof(f.root,"associations-before")
+        }
+        val entered=CountDownLatch(1);val release=CountDownLatch(1)
+        val worker=AssociationEngine::class.java.getDeclaredField("worker").apply {isAccessible=true}.get(f.associations) as ExecutorService
+        worker.execute {entered.countDown();release.await(20,TimeUnit.SECONDS)}
+        assertTrue("Association worker did not reach its test barrier",entered.await(5,TimeUnit.SECONDS))
+        try {main {
+            val chosen=views(candidateSlot(f.root)).filterIsInstance<TextView>().single {it.text.toString()==choices.first()&&it.visibility==View.VISIBLE}
+            chosen.performClick();assertEquals("今天"+choices.first(),f.editor.text.toString())
+            assertTrue("A committed word remained visible",chosen.visibility!=View.VISIBLE)
+            assertSame(mounted,candidateSlot(f.root).getChildAt(0))
+            val unchosen=views(candidateSlot(f.root)).filterIsInstance<TextView>().single {it.text.toString()==choices[1]&&it.visibility==View.VISIBLE}
+            assertFalse(unchosen.isEnabled);unchosen.performClick();assertEquals("今天"+choices.first(),f.editor.text.toString())
+            assertFalse(views(candidateSlot(f.root)).any {it is me.djyx.modularime.ui.KeyView&&it.spec.action=="menu"})
+            assertTrue(field<Boolean>(f.service,"associationPending"));renderProof(f.root,"associations-pending")
+        }}finally {release.countDown()}
+        waitFor("Replacement associations did not finish"){!field<Boolean>(f.service,"associationPending")}
+        println("RENDER_STABILITY "+JSONObject().put("case","association-tap").put("lateIdleIgnored",true).put("chosenRetired",true).put("unchosenRetained",true).put("staleTapRejected",true))
+    }
+    @Test fun olderOrderedCommitStillWritesButRetiresItsObsoleteAssociations()=fixture {f->
+        main {
+            f.editor.setText("今天");f.editor.setSelection(f.editor.length())
+            f.writer.selectionChanged(f.editor.selectionStart,f.editor.selectionEnd);f.gate.edit()
+            invoke(f.service,"markCommitted",arrayOf(CommitOrigin::class.java),CommitOrigin.KEYBOARD)
+            invoke(f.service,"showAssociations")
+        }
+        waitFor("Real dictionary associations did not arrive"){field<List<String>>(f.service,"associationItems").size>=2}
+        main {
+            val older=f.gate.stamp();f.gate.edit()
+            invoke(f.service,"applyFrame",arrayOf(EngineFrame::class.java,SessionStamp::class.java),EngineFrame(commit="你好"),older)
+            assertEquals("An ordered native commit was discarded as a stale display", "今天你好",f.editor.text.toString())
+            assertTrue(field<List<String>>(f.service,"associationItems").isEmpty());assertFalse(field<Boolean>(f.service,"associationPending"))
+            assertTrue(views(candidateSlot(f.root)).any {it is me.djyx.modularime.ui.KeyView&&it.spec.action=="menu"})
+        }
+    }
+    @Test fun typingAfterAssociationsReplacesTheSameSurfaceWithoutAToolbarFrame()=fixture(InputMode.ZH26){f->
+        startRime(f)
+        main {
+            f.editor.setText("今天");f.editor.setSelection(f.editor.length())
+            f.writer.selectionChanged(f.editor.selectionStart,f.editor.selectionEnd);f.gate.edit()
+            invoke(f.service,"markCommitted",arrayOf(CommitOrigin::class.java),CommitOrigin.KEYBOARD)
+            invoke(f.service,"showAssociations")
+        }
+        waitFor("Real dictionary associations did not arrive"){field<List<String>>(f.service,"associationItems").size>=2}
+        val word=main {field<List<String>>(f.service,"associationItems").first()}
+        val mounted=main {layout(f.root);candidateSlot(f.root).getChildAt(0)}
+        pauseNativeQueue {main {
+            f.action("n")
+            assertSame("Typing after associations remounted the toolbar",mounted,candidateSlot(f.root).getChildAt(0))
+            val old=views(candidateSlot(f.root)).filterIsInstance<TextView>().single {it.text.toString()==word&&it.visibility==View.VISIBLE}
+            assertFalse(old.isEnabled);old.performClick();assertEquals("今天",f.editor.text.toString())
+            assertFalse(views(candidateSlot(f.root)).any {it is me.djyx.modularime.ui.KeyView&&it.spec.action=="menu"})
+            renderProof(f.root,"association-to-spelling")
+        }}
+        waitFor("Fresh real native candidates did not replace associations"){f.frame.raw=="n"&&f.frame.candidates.isNotEmpty()&&field<Int>(f.service,"nativePending")==0}
+        main {
+            assertSame(mounted,candidateSlot(f.root).getChildAt(0))
+            val fresh=views(candidateSlot(f.root)).filterIsInstance<TextView>().first {it.text.toString()==f.frame.candidates.first().text&&it.visibility==View.VISIBLE}
+            assertTrue(fresh.isEnabled);renderProof(f.root,"association-to-spelling-ready")
+        }
+        println("RENDER_STABILITY "+JSONObject().put("case","association-to-spelling").put("surfaceRetained",true).put("staleTapRejected",true).put("freshChoicesEnabled",true))
+    }
     @Test fun verifiedAiChoicesTeachWordsNativeDuplicatesAndAggregateCorrectionRules()=fixture(InputMode.ZH26){f->
         main {f.prefs.put("learning",true)};startRime(f)
         val memory=field<AiWordMemory>(f.service,"aiWords")
