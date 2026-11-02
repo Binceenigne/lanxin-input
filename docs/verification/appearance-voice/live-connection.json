@@ -1,0 +1,21 @@
+{
+  "chatModel": "deepseek-v4.1-flash",
+  "speechModel": "qwen3-asr-flash-realtime",
+  "noUserContent": true,
+  "noAudio": true,
+  "chat": {
+    "http": 200,
+    "seconds": 0.828,
+    "hasContent": true
+  },
+  "speech": {
+    "ready": true,
+    "ended": true,
+    "events": [
+      "session.created",
+      "session.updated",
+      "session.finished"
+    ],
+    "seconds": 0.406
+  }
+}

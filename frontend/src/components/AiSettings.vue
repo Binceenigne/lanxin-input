@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { ArrowRight, ExternalLink, LockKeyhole, Plus, RotateCcw, Trash2 } from '@lucide/vue'
 import Control from './SettingControl.vue'
 import FeatureHelp from './FeatureHelp.vue'
 import AppPicker from './AppPicker.vue'
 import InlineSelect from './InlineSelect.vue'
-import { native, prefs, send, setPref, state } from '../state'
+import { announce, native, prefs, send, setPref, state } from '../state'
 import { aiBindingConfigured, aiCompletionModeLabel, aiFeatureOptions, aiServiceConfigured, allowedApps, defaultWakeRules, serializeWakeRules, wakeActionOptions, wakeRules, type WakeRule } from '../ai'
-import { changeSettingsTextDraft,createSettingsTextDraft,focusSettingsTextDraft,syncSettingsTextDraft } from '../settings-draft'
+import { acceptSettingsTextDraft,changeSettingsTextDraft,createSettingsTextDraft,focusSettingsTextDraft,syncSettingsTextDraft } from '../settings-draft'
 import CompletionModePicker from './CompletionModePicker.vue'
 import ConnectionTestStatus from './ConnectionTestStatus.vue'
+import SpeechApiEntry from './SpeechApiEntry.vue'
 
 const props = defineProps<{ feature?: string; navigationId?: number; pageScoped?: boolean }>()
 const emit=defineEmits<{feature:[feature:string]}>()
@@ -34,7 +35,7 @@ async function focusFeature(feature = props.feature) {
 onMounted(() => { if(!props.pageScoped)void focusFeature(); if (native.value) send('aiSettingsOpened') })
 watch(() => [props.feature, props.navigationId], () => { if(!props.pageScoped)void focusFeature() })
 watch(() => prefs.aiKeywordReview, value => { if (value && native.value) send('aiSettingsOpened') })
-const apiKey = ref(''), showKey = ref(false)
+const apiKey = ref(''), showKey = ref(false), betaPending=ref(false), betaBase=ref(''), betaModel=ref('')
 const serviceKeys=['apiBase','model'] as const
 type ServiceKey=typeof serviceKeys[number]
 const serviceDrafts=reactive({apiBase:createSettingsTextDraft(prefs.apiBase),model:createSettingsTextDraft(prefs.model)})
@@ -49,11 +50,28 @@ const canTest = computed(() => native.value && prefs.aiConsent && !prefs.private
   allowed.value.includes('me.djyx.modularime') && !excluded.value.includes('me.djyx.modularime'))
 const canReviewKeywords = computed(() => canTest.value && !!prefs.learning && !state.value?.keywordReview?.busy)
 const canBind=computed(()=>native.value&&!state.value?.apiTest?.busy&&!prefs.private&&!excluded.value.includes('me.djyx.modularime')&&
- aiBindingConfigured(baseDraft.value,modelDraft.value,!!apiKey.value.trim()||!!state.value?.apiKeyConfigured))
-function changedBinding(){needsBindingSave.value=true;if(state.value?.apiTest?.busy)send('cancelAi')}
+ aiBindingConfigured(baseDraft.value,modelDraft.value,betaPending.value||!!apiKey.value.trim()||!!state.value?.apiKeyConfigured))
+function changedBinding(){if(betaPending.value&&(baseDraft.value.trim().replace(/\/$/,'')!==betaBase.value||modelDraft.value.trim()!==betaModel.value))betaPending.value=false;needsBindingSave.value=true;if(state.value?.apiTest?.busy)send('cancelAi')}
 function serviceDraftChanged(key:ServiceKey,value:unknown){changeSettingsTextDraft(serviceDrafts[key],value);if(serviceDrafts[key].dirty)changedBinding()}
 function serviceEditingChanged(key:ServiceKey,focused:boolean){focusSettingsTextDraft(serviceDrafts[key],focused)}
-watch(apiKey,value=>{if(value.trim())changedBinding()})
+watch(apiKey,value=>{if(value.trim()){betaPending.value=false;changedBinding();if(value.trim()==='ddjjyyxx')send('betaEnrollment',{code:value.trim()})}})
+function betaEnrollment(value:{accepted:boolean;base?:string;model?:string}){
+ if(props.pageScoped&&props.feature!=='service')return
+ apiKey.value=''
+ if(!value.accepted||!value.base||!value.model){announce('此安装包未提供内测配置');return}
+ acceptSettingsTextDraft(serviceDrafts.apiBase,value.base);acceptSettingsTextDraft(serviceDrafts.model,value.model)
+ betaBase.value=value.base;betaModel.value=value.model;betaPending.value=true;needsBindingSave.value=true
+ announce('内测配置已填入；保存后验证 DeepSeek 与云语音')
+}
+let previousBeta=window.onBetaEnrollment
+function syncBetaHandler(){
+ if(!props.pageScoped||props.feature==='service'){
+  if(window.onBetaEnrollment!==betaEnrollment){previousBeta=window.onBetaEnrollment;window.onBetaEnrollment=betaEnrollment}
+ }else if(window.onBetaEnrollment===betaEnrollment)window.onBetaEnrollment=previousBeta
+}
+onMounted(syncBetaHandler)
+watch(()=>props.feature,syncBetaHandler)
+onBeforeUnmount(()=>{if(window.onBetaEnrollment===betaEnrollment)window.onBetaEnrollment=previousBeta})
 watch(()=>state.value?.apiTest,test=>{
  if(!bindingRequested.value||!test||test.revision<=bindingStarted.value||test.busy)return
  bindingRequested.value=false
@@ -62,8 +80,8 @@ watch(()=>state.value?.apiTest,test=>{
 function saveKey() {
  if(!canBind.value)return
  bindingStarted.value=state.value?.apiTest?.revision??-1;bindingRequested.value=true
- if(send('saveAndTestApi',{key:apiKey.value,base:baseDraft.value,model:modelDraft.value})){
-  apiKey.value='';showKey.value=false
+ if(send('saveAndTestApi',{key:apiKey.value,base:baseDraft.value,model:modelDraft.value,useBeta:betaPending.value})){
+  apiKey.value='';showKey.value=false;betaPending.value=false
  }
 }
 const reasoningFormats=computed<readonly (readonly [string,string])[]>(()=>state.value?.reasoningFormats??[['auto','自动识别平台与模型'],['none','跟随服务默认（不传思考参数）']])
@@ -142,12 +160,13 @@ function chooseReasoningFormat(format:string){
   <AppPicker preference="aiApps"/>
   </div><div class="ai-service-section"><div class="section-heading"><h2>模型服务</h2><span>{{ completionModeLabel }}</span></div>
   <div class="surface">
-    <Control name="apiBase" label="HTTPS Base URL" kind="text" :max-length="2048" placeholder="https://你的服务地址/v1" detail="主服务地址用于 Chat Completions，FIM 默认共用此地址。不含账号、查询参数或片段。" @draft-change="serviceDraftChanged('apiBase',$event)" @editing-change="serviceEditingChanged('apiBase',$event)"/>
-    <Control name="model" label="模型 ID" kind="text" :max-length="160" placeholder="按服务商提供的模型 ID 填写" detail="补全接口默认 Chat，可在下方独立选择 FIM 或百炼前缀续写。每次只检测你点选的接口；写作、图像等功能仍用普通 Chat。" @draft-change="serviceDraftChanged('model',$event)" @editing-change="serviceEditingChanged('model',$event)"/>
+    <div class="setting-field"><label for="main-api-base">HTTPS Base URL</label><input id="main-api-base" :value="baseDraft" :disabled="!native||state?.apiTest?.busy" maxlength="2048" placeholder="https://你的服务地址/v1" autocomplete="off" autocapitalize="off" spellcheck="false" @input="serviceDraftChanged('apiBase',($event.target as HTMLInputElement).value)" @focus="serviceEditingChanged('apiBase',true)" @blur="serviceEditingChanged('apiBase',false)"><p class="setting-detail">主服务地址用于 Chat Completions，FIM 默认共用此地址。</p></div>
+    <div class="setting-field"><label for="main-api-model">模型 ID</label><input id="main-api-model" :value="modelDraft" :disabled="!native||state?.apiTest?.busy" maxlength="160" placeholder="按服务商提供的模型 ID 填写" autocomplete="off" autocapitalize="off" spellcheck="false" @input="serviceDraftChanged('model',($event.target as HTMLInputElement).value)" @focus="serviceEditingChanged('model',true)" @blur="serviceEditingChanged('model',false)"><p class="setting-detail">默认使用 Chat；补全可在下方独立检测其他接口。</p></div>
     <div class="setting-field"><div class="field-heading"><label for="api-key">API Key</label><span class="key-status">{{ state?.apiKeyConfigured ? '已加密保存' : '尚未配置' }}</span></div><div class="key-input"><input id="api-key" v-model="apiKey" :type="showKey ? 'text' : 'password'" :disabled="!native||state?.apiTest?.busy" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8192" placeholder="输入新密钥，留空复用已保存密钥"><button class="text-button" :disabled="!native" @click="showKey = !showKey">{{ showKey ? '隐藏' : '显示' }}</button></div><p class="setting-detail">通过 Android Keystore 加密保存；密钥不回传页面、不进入备份。绑定仅检测默认 Chat，不会自动改选其他接口；失败保留原接口。总授权保持独立。</p><div class="button-row"><button class="button secondary" :disabled="!canBind" @click="saveKey"><LockKeyhole/>{{ state?.apiTest?.busy?'正在检测连接…':'保存并测试连接' }}</button><button v-if="state?.apiKeyConfigured" class="text-button" :disabled="!native||state?.apiTest?.busy" @click="send('saveKey',{value:''})">清除密钥</button></div><ConnectionTestStatus :test="state?.apiChecks?.binding" label="模型服务"/></div>
   </div>
+  <SpeechApiEntry origin="service"/>
   <CompletionModePicker :blocked="needsBindingSave||!!apiKey.trim()||serviceKeys.some(key=>serviceDrafts[key].dirty)"/>
-  <div class="surface ai-undo-setting"><Control name="aiUndoBadge" label="AI 输入撤销提示" detail="输入或替换后，在联想区右下角显示直角小按钮，出现即渐隐，约1.5秒后消失。"/></div>
+  <div class="surface ai-undo-setting"><Control name="aiUndoBadge" label="AI 输入撤销提示" detail="输入或替换后，在光标附近显示直角小按钮；无法定位时靠左。出现即渐隐，约1.5秒后消失。"/></div>
   <section class="surface" aria-label="思考参数格式"><div class="setting-field"><div class="field-heading"><label>思考参数格式（高级）</label><span class="setting-detail">逐档测试后保存</span></div><InlineSelect :model-value="String(prefs.aiReasoningFormat||'auto')" :options="reasoningFormats" label="思考参数格式" sheet :disabled="!native||!!state?.apiTest?.busy||needsBindingSave||!!apiKey.trim()||serviceKeys.some(key=>serviceDrafts[key].dirty)||!aiServiceConfigured(prefs.apiBase,prefs.model,!!state?.apiKeyConfigured)" @update:model-value="chooseReasoningFormat"/><p class="setting-detail">{{ state?.reasoning?.title??'未识别模型能力' }} · {{ state?.reasoning?.detail??'跟随模型默认参数。' }}</p><p class="setting-detail">默认按官方地址与模型识别。自定义网关须按其文档选择格式；测试使用固定文字逐档请求，成功后保存，失败保留原格式。测试只确认服务接受参数，不能证明推理质量。原生 Messages、Responses 接口尚未接入。</p><ConnectionTestStatus :test="state?.apiChecks?.reasoning" label="思考参数"/></div></section>
 </div></div>
 </template>

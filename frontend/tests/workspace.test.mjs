@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 globalThis.window={}
 const {state:nativeState}=await import('../src/state.ts')
-const {state:ui,navigate,restartOnboarding,settingsParent}=await import('../src/workspace.ts')
+const {state:ui,navigate,restartOnboarding,settingsParent,openSpeechApi}=await import('../src/workspace.ts')
 test('system and visual back have the same parent for nested AI pages',()=>{
  for(const page of ['completion','prediction','spelling','assistant','keywords'])assert.equal(settingsParent(page),'ai')
  for(const page of ['reply','write','proofread','translate']){navigate('settings',page);assert.equal(ui.settingPage,page);assert.equal(settingsParent(page),'assistant')}
@@ -29,4 +29,15 @@ test('a destination does not release the mandatory first-run setup gate',()=>{
  nativeState.value={onboarded:true,resources:{checking:true,allReady:false,phase:'checking'}}
  navigate('settings','service')
  assert.equal(ui.onboardingOpen,false)
+})
+
+test('both voice API entrances share one page and return to their own parent',()=>{
+ nativeState.value={onboarded:true}
+ for(const origin of ['speech','service']){
+  openSpeechApi(origin)
+  assert.equal(ui.settingPage,'speech-api')
+  assert.equal(settingsParent('speech-api'),origin)
+  navigate('settings',settingsParent('speech-api'))
+  assert.equal(ui.settingPage,origin)
+ }
 })

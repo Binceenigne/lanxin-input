@@ -21,6 +21,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import me.djyx.modularime.data.AppPrefs
+import me.djyx.modularime.core.BackgroundCoverage
 import java.io.File
 import kotlin.math.max
 import kotlin.math.min
@@ -55,13 +56,19 @@ class BackgroundCropDialog(
         }
         internal fun keyboardAspect(prefs:AppPrefs):Float {
             val measuredWidth=prefs.number("settingsPreviewWidthPx",0);val measuredHeight=prefs.number("settingsPreviewHeightPx",0)
-            if(measuredWidth>0&&measuredHeight>0)return measuredWidth.toFloat()/measuredHeight
             val metrics=prefs.context.resources.displayMetrics
             val screenWidth=metrics.widthPixels/metrics.density;val screenHeight=metrics.heightPixels/metrics.density
             val layout=prefs.text("layout","full")
             val width=(if(layout=="floating")minOf(screenWidth,560f)else screenWidth)*(when(layout){"one-handed"->prefs.number("oneHandWidth",75);"floating"->prefs.number("floatWidth",70);else->prefs.number("keyboardWidth",100)})/100f
             val height=minOf(prefs.number("rowHeight",62)*4*(if(layout=="floating")prefs.number("floatHeight",100)else 100)/100f,maxOf(140f,screenHeight-190f))
-            return width/height
+            val keyWidth=if(measuredWidth>0&&measuredHeight>0)measuredWidth.toFloat()else width*metrics.density
+            val keyHeight=if(measuredWidth>0&&measuredHeight>0)measuredHeight.toFloat()else height*metrics.density
+            val topWidth=prefs.number("settingsPreviewToolbarWidthPx",keyWidth.toInt()).toFloat()
+            val topHeight=prefs.number("settingsPreviewToolbarHeightPx",(42*metrics.density).toInt()).toFloat()
+            val bottomWidth=prefs.number("settingsPreviewBottomWidthPx",keyWidth.toInt()).toFloat()
+            val bottomHeight=prefs.number("settingsPreviewBottomHeightPx",if(prefs.text("bottomMode","system")=="accessory")(prefs.number("bottomHeight",54)*metrics.density).toInt()else 0).toFloat()
+            val area=BackgroundCoverage.stacked(keyWidth,keyHeight,topWidth,topHeight,bottomWidth,bottomHeight,prefs::flag)
+            return area.width/area.height.coerceAtLeast(1f)
         }
         /** Caller owns recycling; this is shared by the production settings worker and device tests. */
         internal fun saveBackground(context:Context,prefs:AppPrefs,bitmap:Bitmap){
@@ -84,7 +91,7 @@ class BackgroundCropDialog(
         window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         val root=LinearLayout(context).apply {orientation=LinearLayout.VERTICAL;setBackgroundColor(Color.rgb(28,31,38));setPadding(dp(20),dp(24),dp(20),dp(24))}
         root.addView(TextView(context).apply {text="裁剪键盘背景";setTextColor(Color.WHITE);textSize=22f},LinearLayout.LayoutParams(-1,dp(48)))
-        root.addView(TextView(context).apply {text="拖动照片取景，双指或滑条缩放。裁剪框与当前键盘比例一致。";setTextColor(Color.LTGRAY);textSize=13f},LinearLayout.LayoutParams(-1,dp(56)))
+        root.addView(TextView(context).apply {text="拖动照片取景，双指或滑条缩放。裁剪框按所选背景覆盖范围显示。";setTextColor(Color.LTGRAY);textSize=13f},LinearLayout.LayoutParams(-1,dp(56)))
         crop=CropView(context,bitmap,aspectRatio);root.addView(crop,LinearLayout.LayoutParams(-1,0,1f))
         root.addView(SeekBar(context).apply {max=200;progress=0;contentDescription="照片缩放，100%到300%";setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {override fun onProgressChanged(bar:SeekBar?,value:Int,user:Boolean){if(user)crop.setZoom(1f+value/100f)};override fun onStartTrackingTouch(bar:SeekBar?){};override fun onStopTrackingTouch(bar:SeekBar?){} })},LinearLayout.LayoutParams(-1,dp(56)))
         val actions=LinearLayout(context).apply {gravity=Gravity.END}

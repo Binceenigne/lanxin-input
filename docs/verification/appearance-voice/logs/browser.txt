@@ -1,0 +1,3 @@
+{"scope":"Browser fixture only","name":"portrait","passed":true,"textureStates":6}
+{"scope":"Browser fixture only","name":"small","passed":true,"textureStates":6}
+{"scope":"Browser fixture only","name":"landscape","passed":true,"textureStates":6}

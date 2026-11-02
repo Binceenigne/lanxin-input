@@ -3,6 +3,7 @@ package me.djyx.modularime.ui
 import android.graphics.*
 import android.graphics.drawable.Drawable
 import me.djyx.modularime.core.KeyboardTexture
+import me.djyx.modularime.core.BackgroundCoverage
 import java.io.File
 
 /** Decode and frost once off-thread. Neither a key press nor a frame runs a blur. */
@@ -44,8 +45,9 @@ internal data class KeyboardBackground(val bitmap:Bitmap,val frost:Bitmap,val av
 
 /** Sharp photograph plus one cached, clipped frost layer behind Glass key caps. */
 internal class KeyboardImageDrawable(private val image:KeyboardBackground,private val opacity:Int,
-                                     private val scale:Int,private val offsetX:Int,private val offsetY:Int,
-                                     private val texture:KeyboardTexture,private val caps:()->List<RectF>):Drawable() {
+                                     private val scale:Int,
+                                     private val texture:KeyboardTexture,private val viewport:(()->RectF)?=null,
+                                     private val clip:(()->RectF)?=null,private val caps:()->List<RectF>):Drawable() {
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val source=Rect(0,0,image.bitmap.width,image.bitmap.height)
     private val destination=RectF()
@@ -53,12 +55,12 @@ internal class KeyboardImageDrawable(private val image:KeyboardBackground,privat
     private var pathWidth=-1;private var pathHeight=-1
     override fun draw(canvas:Canvas){
         if(bounds.isEmpty)return
-        val zoom=maxOf(bounds.width().toFloat()/image.bitmap.width,bounds.height().toFloat()/image.bitmap.height)*scale.coerceIn(100,200)/100f
-        val width=image.bitmap.width*zoom;val height=image.bitmap.height*zoom
-        val left=bounds.left-(width-bounds.width())*offsetX.coerceIn(0,100)/100f
-        val top=bounds.top-(height-bounds.height())*offsetY.coerceIn(0,100)/100f
-        destination.set(left,top,left+width,top+height)
+        val area=viewport?.invoke()?:RectF(bounds)
+        if(area.isEmpty)return
+        val fill=BackgroundCoverage.fill(image.bitmap.width,image.bitmap.height,BackgroundCoverage.Box(area.left,area.top,area.right,area.bottom),scale)
+        destination.set(fill.left,fill.top,fill.right,fill.bottom)
         val saved=canvas.save();canvas.clipRect(bounds);paint.alpha=opacity.coerceIn(0,100)*255/100
+        clip?.invoke()?.let {canvas.clipRect(it)}
         canvas.drawBitmap(image.bitmap,source,destination,paint)
         if(texture==KeyboardTexture.GLASS){
             if(pathWidth!=bounds.width()||pathHeight!=bounds.height()){

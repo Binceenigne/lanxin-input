@@ -1,0 +1,46 @@
+{
+  "baseline": "2bf3be3",
+  "core": {
+    "passed": 221
+  },
+  "appJvm": {
+    "passed": 232
+  },
+  "static": {
+    "passed": 307
+  },
+  "frontend": {
+    "passed": 93,
+    "vueBuild": true,
+    "csp": true
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 174
+  },
+  "native": {
+    "passedUnique": 30,
+    "skipped": 3,
+    "settingsUi": "interrupted by Windows QEMU host access violation; not passed",
+    "notes": "Native controls and controller use the Android runtime; the controller fixture does not create the settings WebView. Private Chat/SSE and voice zero-audio sessions explicitly enabled."
+  },
+  "browser": {
+    "textureViewportCases": 18,
+    "independentVoiceBothEntrances": true,
+    "scope": "Actual compiled Vue assets, explicit test bridge, recorded native layout fixture; not Android settings UI.",
+    "mainKeyEnrollment": true
+  },
+  "hostEmulatorCrash": {
+    "event": 1000,
+    "exception": "0xc0000005",
+    "process": "qemu-system-x86_64-headless.exe",
+    "localTime": "2026-11-03 01:53:25"
+  },
+  "notTested": [
+    "physical phone",
+    "microphone audio recognition/accuracy",
+    "full Android settings UI replay",
+    "physical refresh rate"
+  ],
+  "credentialSafety": "No credentials or raw user input/audio in verification output."
+}

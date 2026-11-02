@@ -33,7 +33,7 @@ class AppPrefs(val context:Context) {
             val order=AssistantPreferences.orderedLanguages(this).keys
             edit.putString("aiTranslateLanguages",org.json.JSONArray(listOf(normalized)+order.filter {it!=normalized}).toString())
         }
-        if(key=="apiBase"&&text(key)!=normalized)edit.putString("cloudSpeechBinding","").putString("speechBackend","local")
+        if(key=="apiBase"&&text(key)!=normalized){edit.putString("cloudSpeechBinding","");if(!SpeechApiPreferences.independent(this))edit.putString("speechBackend","local")}
         edit.apply()
     }
     fun put(key:String,value:Boolean){raw.edit().putBoolean(key,value).apply()}
@@ -112,7 +112,7 @@ class AppPrefs(val context:Context) {
         return colors.copy(id="background",canvas=average,candidate=ThemeContrast.mix(average,text,.07f),label=text,muted=ThemeContrast.mix(average,text,.76f),accent=ThemeContrast.readable(accent,listOf(average),3.0),accent2=ThemeContrast.readable(accent2,listOf(average),3.0),fill=fill,border=if(palette)colors.border else ThemeContrast.mix(average,text,.24f),dark=isDark)
     }
     fun texture()=KeyboardTexture.get(text("texture","jelly"))
-    fun hasBackground()=flag("backgroundEnabled",true)&&java.io.File(context.filesDir,"keyboard-background").isFile
+    fun hasBackground()=flag("backgroundEnabled",true)&&BackgroundCoverage.any(::flag)&&java.io.File(context.filesDir,"keyboard-background").isFile
     fun bottomBarColor():Int=if(hasBackground())(ThemeTokens.color(text("backgroundBarColor","auto"))?:ThemeTokens.color(text("backgroundBottomAverage"))?:theme().canvas).toInt()else theme().canvas.toInt()
     fun inkColor():Int {
         val theme=theme()

@@ -55,6 +55,7 @@ export interface NativeState {
   inkDownloading: string[]
   inkErrors: Record<string, string>
   requiredInk: string[]
+  speechApiKeyConfigured?: boolean
   apiKeyConfigured: boolean
   accessibilityCaptureSupported?: boolean
   accessibilityCaptureReady?: boolean
@@ -96,7 +97,7 @@ export const defaults: Record<string, PrefValue> = {
   amplitude: 80, sound: false, volume: 25, flick: true, longPressHints: true, flickDp: 16,
   animations: true, flickMap: '', aiConsent: false, aiUndoBadge: true,
   apiBase: '', fimBaseUrl: '', aiCompletionMode:'chat', aiCompatibility: true, aiPartialMode: false, aiReasoningFormat:'auto', model: '', aiApps: 'me.djyx.modularime', aiDelay: 500, excludedApps: '', private: false,
-  speechBackend:'local', cloudSpeechModel:'qwen3-asr-flash-realtime', speechLively:false, speechExpressionEngine:'llm',speechExpressionStyle:'emoji',
+  speechIndependentApi:false,speechApiBase:'',speechApiModel:'',speechBackend:'local', cloudSpeechModel:'qwen3-asr-flash-realtime', speechLively:false, speechExpressionEngine:'llm',speechExpressionStyle:'emoji',
   aiPreviewMode: 'composing', aiInline: false, aiInputMode: false, aiProofread: false, aiWake: false, aiWakeWord: '小蓝',
   aiInlineDelay: 500, aiSpellDelay: 1000, aiWriteVariants: 1, aiKeywords: '', aiKeywordReview: false,
   aiWakeRules: '[{"word":"小蓝","action":"panel","enabled":true},{"word":"小兰","action":"panel","enabled":true},{"word":"写作","action":"write","enabled":true},{"word":"回复","action":"reply","enabled":true}]',
@@ -111,7 +112,7 @@ export const defaults: Record<string, PrefValue> = {
   floatWidth: 70, floatX: 50, floatY: 0, downloadWifi: true,
   swipeDeletePreedit: true, doubleSwipeDeleteAll: false, spaceTouchpad: true, spaceDoubleSwipeSelect: true,
   spaceHoldVoice: true, globalHandwriting: true, editTouchpad: false, soundPreset: 'system', touchpadLocation:'space', touchpadMode:'follow', touchpadEdgeRepeat:false, touchpadJoystickSpeed:100,
-  backgroundEnabled: true, backgroundPaletteEnabled: false, backgroundBarColor: 'auto', backgroundBottomAverage: '#EFF1F5', floatHeight: 100,
+  backgroundEnabled: true, backgroundKeyboard:true,backgroundToolbar:false,backgroundBottomBar:false,backgroundPaletteEnabled: false, backgroundBarColor: 'auto', backgroundBottomAverage: '#EFF1F5', floatHeight: 100,
 }
 export const prefs = reactive<Record<string, PrefValue>>({ ...defaults })
 export const state = ref<NativeState | null>(null)

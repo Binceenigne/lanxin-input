@@ -194,7 +194,9 @@ open class ModularImeService:InputMethodService() {
             if(!prefs.flag("aiUndoBadge",true))expireAiUndo(edit.id)
             else if(active&&viewVisible&&!privacy().sensitive&&!hasLocalDraft())root?.let {ui->
                 vocabularyReminder.dismiss()
-                aiEditNotice.show(ui,if(edit.replacement)"替换完成"else"输入完成",undo={undoAiEdit(edit.id)},expired={expireAiUndo(edit.id)})
+                ui.undoCursor(null)
+                aiEditNotice.show(ui,if(edit.replacement)"替换完成"else"输入完成",undo={undoAiEdit(edit.id)},expired={expireAiUndo(edit.id)},closed={requestGhostCursor()})
+                requestGhostCursor()
             }
         }
     }
@@ -425,15 +427,28 @@ open class ModularImeService:InputMethodService() {
     private var holdRequested=false
     private var redrawTask:Runnable?=null
     private var previewGeometryTask:Runnable?=null
+    private fun schedulePreviewGeometry(view:KeyboardRoot){
+        if(!prefs.flag("settingsAppearancePreview")||previewGeometryTask!=null)return
+        previewGeometryTask=Runnable {
+            previewGeometryTask=null
+            if(root===view&&prefs.flag("settingsAppearancePreview")&&view.panel.isEmpty()){
+                val area=view.keyboardContentView
+                if(area.width>0&&area.height>0){
+                    val measurements=view.backgroundMeasurements()+mapOf("settingsPreviewWidthPx" to area.width,"settingsPreviewHeightPx" to area.height)
+                    if(measurements.any {(key,value)->prefs.number(key,-1)!=value})prefs.raw.edit().also {edit->measurements.forEach {(key,value)->edit.putInt(key,value)}}.apply()
+                }
+            }
+        }.also {main.postDelayed(it,100)}
+    }
     private val appearanceKeys=setOf("texture","theme","themeLight","themeDark","colorMode","customThemes","settingsThemePreview",
         "backgroundEnabled","backgroundRevision","backgroundPaletteEnabled","backgroundAverage","backgroundBottomAverage","backgroundTextColor","backgroundBarColor","imageOpacity","imageBlur",
-        "keyWidthPercent","keyHeightPercent","keyGapHorizontalDp","keyGapVerticalDp","gapDp","fontScale","keyFontSize","rowHeight","layout","splitGap","oneHandWidth","oneHandSide","editTouchpad","spaceTouchpad","touchpadLocation","touchpadMode","bottomMode","bottomActions","bottomHeight","bottomIconSize","bottomMargin","toolbar","imageScale","imageOffsetX","imageOffsetY")
+        "keyWidthPercent","keyHeightPercent","keyGapHorizontalDp","keyGapVerticalDp","gapDp","fontScale","keyFontSize","rowHeight","layout","splitGap","oneHandWidth","oneHandSide","editTouchpad","spaceTouchpad","touchpadLocation","touchpadMode","bottomMode","bottomActions","bottomHeight","bottomIconSize","bottomMargin","toolbar","imageScale") + BackgroundCoverage.defaults.keys
     private val preferenceListener=android.content.SharedPreferences.OnSharedPreferenceChangeListener {_,key->
         if(!serviceDestroyed&&(key==null||key=="aiUndoBadge")&&!prefs.flag("aiUndoBadge",true))aiEditNotice.dismiss()
         if(!serviceDestroyed&&(key==null||key in setOf("private","clipboardHistory","excludedApps")))refreshClipboardPolicy()
         if(!serviceDestroyed&&key in setOf("apiBase","model","aiCompatibility","fimBaseUrl","aiPartialMode","aiCompletionMode")){cancelAi();cancelWork();if(captureEditor!=null)cancelCapture()}
         if(!serviceDestroyed&&key in AiPreferences.passiveThinkingDefaults)cancelAi()
-        if(!serviceDestroyed&&key in setOf("apiBase","cloudSpeechModel","cloudSpeechBinding","speechBackend","aiConsent","aiApps","private","excludedApps")){cloudSpeechConfigSignature="";cloudSpeechConfig=null;root?.refreshAvailability()}
+        if(!serviceDestroyed&&SpeechApiPreferences.affects(prefs,key)){cloudSpeechConfigSignature="";cloudSpeechConfig=null;root?.refreshAvailability()}
         if(!serviceDestroyed&&key in setOf("speechLively","speechExpressionEngine","speechExpressionStyle","apiBase","model","aiConsent","aiApps","private","excludedApps")){
             val expressing=voicePanel?.working==true&&!workVoice
             cancelSpeechExpression()
@@ -451,7 +466,7 @@ open class ModularImeService:InputMethodService() {
                         if(ui.panel in setOf("bottom_adjust","toolbar")){ui.renderAccessory();return@Runnable}
                         if(ui.panel=="resize"){ui.refreshLayoutGeometry();return@Runnable}
                         if(holdVoice!=null)return@Runnable
-                        ui.keyboard(mode,shift,enterLabel());ui.frame(frame);syncPreeditLocation();if(hardwareActive){resetHardwareCandidates();updateHardwareCandidates()};updateNavigationBar()
+                        ui.keyboard(mode,shift,enterLabel());ui.frame(frame);syncPreeditLocation();if(hardwareActive){resetHardwareCandidates();updateHardwareCandidates()};updateNavigationBar();schedulePreviewGeometry(ui)
                     }.also {main.postDelayed(it,16)}
                 }
                 key=="personalWords"->localWorker.execute {runCatching {personalLexicon.warmUp()};main.post {if(active&&viewVisible&&frame.raw.isNotEmpty())requestAuxiliary(frame,gate.stamp())}}
@@ -959,18 +974,7 @@ open class ModularImeService:InputMethodService() {
         view.onGlobalInkStarted=::globalInkStarted;view.onGlobalInkStrokes=::globalInkStrokes;view.onGlobalInkFinished=::completeGlobalInk
         view.featureAvailability=::featureAvailable
         view.onFloatingGeometryChanged={window?.window?.decorView?.requestLayout()}
-        view.addOnLayoutChangeListener {_,_,_,_,_,_,_,_,_->
-            if(prefs.flag("settingsAppearancePreview")&&previewGeometryTask==null){
-                previewGeometryTask=Runnable {
-                    previewGeometryTask=null
-                    if(root===view&&prefs.flag("settingsAppearancePreview")){
-                        val area=view.keyboardContentView
-                        if(area.width>0&&area.height>0&&(prefs.number("settingsPreviewWidthPx",0)!=area.width||prefs.number("settingsPreviewHeightPx",0)!=area.height))
-                            prefs.raw.edit().putInt("settingsPreviewWidthPx",area.width).putInt("settingsPreviewHeightPx",area.height).apply()
-                    }
-                }.also {main.postDelayed(it,100)}
-            }
-        }
+        view.addOnLayoutChangeListener {_,_,_,_,_,_,_,_,_->schedulePreviewGeometry(view)}
         view.hardwareMode=hardwareActive;view.setFloatingViewportHeight(resources.displayMetrics.heightPixels)
         view.keyboard(mode,shift,enterLabel());view.frame(frame);return view
     }
@@ -1116,17 +1120,19 @@ open class ModularImeService:InputMethodService() {
         if(candidateLoading||expanded==null||expanded.raw!=frame.raw)expandedCandidates(true)
         else publishCandidateBoard(expanded,stamp)
     }
+    private var cursorMonitoring=false
     private fun requestGhostCursor(){
-        if(active&&viewVisible&&(hardwareActive||prefs.flag("aiInputMode")&&privacy().network)){
+        if(active&&viewVisible&&(hardwareActive||aiEditNotice.showing||prefs.flag("aiInputMode")&&privacy().network)){
             val flags=InputConnection.CURSOR_UPDATE_IMMEDIATE or InputConnection.CURSOR_UPDATE_MONITOR
             val connection=currentInputConnection?:return
             val detailed=if(hardwareActive&&Build.VERSION.SDK_INT>=33)connection.requestCursorUpdates(flags,InputConnection.CURSOR_UPDATE_FILTER_EDITOR_BOUNDS or InputConnection.CURSOR_UPDATE_FILTER_INSERTION_MARKER)else false
-            if(!detailed)connection.requestCursorUpdates(flags)
-        }
+            cursorMonitoring=detailed||connection.requestCursorUpdates(flags)
+        }else if(cursorMonitoring){currentInputConnection?.requestCursorUpdates(0);cursorMonitoring=false}
     }
     override fun onUpdateCursorAnchorInfo(info:android.view.inputmethod.CursorAnchorInfo?){
         super.onUpdateCursorAnchorInfo(info)
         nativeDemo?.let {it.cursor(info);return}
+        if(active&&viewVisible&&aiEditNotice.showing&&!privacy().sensitive)root?.undoCursor(info)
         if(hardwareActive)root?.hardwareAnchor(info)
         if(!active||!viewVisible||!aiGhostShown||!writer.hasGhost||writer.hasHostGhost)return
         if(info==null||info.selectionStart!=writer.ghostStart||info.selectionEnd!=writer.ghostStart){cancelAi();return}
@@ -1430,15 +1436,15 @@ open class ModularImeService:InputMethodService() {
     private fun pkg()=currentInputEditorInfo?.packageName.orEmpty()
     private fun cloudSpeechSelected()=prefs.text("speechBackend","local")=="bailian"
     private fun verifiedCloudSpeechConfig():CloudSpeechProbe.Config? {
-        val base=prefs.text("apiBase");val model=prefs.text("cloudSpeechModel",CloudSpeechProbe.DEFAULT_MODEL);val binding=prefs.text("cloudSpeechBinding")
-        val signature=base+"\u0000"+model+"\u0000"+binding
+        val base=SpeechApiPreferences.base(prefs);val model=SpeechApiPreferences.model(prefs);val binding=SpeechApiPreferences.binding(prefs)
+        val signature=SpeechApiPreferences.key(prefs)+"\u0000"+base+"\u0000"+model+"\u0000"+binding
         if(signature==cloudSpeechConfigSignature)return cloudSpeechConfig
         cloudSpeechConfigSignature=signature
-        cloudSpeechConfig=if(binding.isBlank())null else runCatching {CloudSpeechProbe.Config(base,secrets.get("apiKey"),model).takeIf {CloudSpeechProbe.binding(it)==binding}}.getOrNull()
+        cloudSpeechConfig=if(binding.isBlank())null else runCatching {CloudSpeechProbe.Config(base,secrets.get(SpeechApiPreferences.key(prefs)),model).takeIf {CloudSpeechProbe.binding(it)==binding}}.getOrNull()
         return cloudSpeechConfig
     }
     private fun fallbackLocalSpeech(){
-        if(cloudSpeechSelected())prefs.raw.edit().putString("speechBackend","local").putString("cloudSpeechBinding","").apply()
+        if(cloudSpeechSelected())SpeechApiPreferences.invalidateActive(prefs)
         cloudSpeechConfigSignature="";cloudSpeechConfig=null;speech.prewarm(speechLanguage())
     }
     private fun voiceReady():Boolean {
@@ -1458,14 +1464,14 @@ open class ModularImeService:InputMethodService() {
         if(privacy().sensitive||!active||!viewVisible){status("当前输入框不允许语音识别");ended();return}
         if(!cloudSpeechSelected()||!privacy().network){speech.start(result,status,level,language,ended,holdToTalk);return}
         val config=verifiedCloudSpeechConfig()
-        val binding=prefs.text("cloudSpeechBinding")
+        val binding=SpeechApiPreferences.binding(prefs)
         if(config==null||binding.isEmpty()||runCatching {CloudSpeechProbe.binding(config)==binding}.getOrDefault(false).not()){
             fallbackLocalSpeech();status("云语音配置已失效，已切回本地识别")
             speech.start(result,status,level,language,ended,holdToTalk);return
         }
         val owner=currentInputConnection;val epoch=gate.epoch
         fun allowed()=active&&viewVisible&&gate.epoch==epoch&&currentInputConnection===owner&&cloudSpeechSelected()&&
-            prefs.text("cloudSpeechBinding")==binding&&prefs.text("apiBase")==config.baseUrl&&privacy().network
+            SpeechApiPreferences.binding(prefs)==binding&&SpeechApiPreferences.base(prefs)==config.baseUrl&&privacy().network
         if(!allowed()){status("本次使用本地识别，云语音配置保持不变");speech.start(result,status,level,language,ended,holdToTalk);return}
         val cloud=cloudSpeech?:CloudSpeech(this).also {cloudSpeech=it}
         speechUsesCloud=true

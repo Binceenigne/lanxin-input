@@ -11,6 +11,19 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class BetaEnrollmentTest {
+    @Test fun privateBetaVoiceCompletesARealSessionWithoutMicrophoneOrAudio(){
+        assumeTrue("Zero-audio live replay requires explicit opt-in",InstrumentationRegistry.getArguments().getString("betaProviderReplay")=="true")
+        val config=BetaEnrollment.load(InstrumentationRegistry.getInstrumentation().targetContext)
+        assumeTrue("This build has no locally supplied beta asset",config!=null)
+        val done=java.util.concurrent.CountDownLatch(1)
+        val result=java.util.concurrent.atomic.AtomicReference<me.djyx.modularime.speech.CloudSpeechProbe.Result>()
+        val probe=me.djyx.modularime.speech.CloudSpeechProbe()
+        try{
+            probe.probe(config!!.speechConfig()){result.set(it);done.countDown()}
+            assertTrue("Zero-audio session timed out",done.await(35,java.util.concurrent.TimeUnit.SECONDS))
+            assertTrue("Real voice session configuration failed",result.get().success)
+        }finally{probe.close()}
+    }
     @Test fun privateBetaCanCompleteOneSyntheticRequestWhenExplicitlyRequested(){
         assumeTrue("Real network request requires explicit opt-in",InstrumentationRegistry.getArguments().getString("betaProviderReplay")=="true")
         val config=BetaEnrollment.load(InstrumentationRegistry.getInstrumentation().targetContext)

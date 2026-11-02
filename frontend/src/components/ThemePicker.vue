@@ -12,7 +12,7 @@ const emit=defineEmits<{edit:[id:string]}>()
 const themes = computed(() => state.value?.themes.length ? state.value.themes : referenceThemes.map(t => ({ id:t.id,title:t.name,dark:t.mode==='dark',colors:{canvas:t.bg,label:t.text,muted:t.muted,accent:t.accent,accent2:t.accent2,fill:t.surface,candidate:t.soft,border:t.line} })))
 let lastKeyboard:PaletteKeyboard|undefined
 const keyboard=computed(()=>{const value=state.value?.paletteKeyboard;if(value?.signature!==lastKeyboard?.signature)lastKeyboard=value;return lastKeyboard})
-const backgroundActive=computed(()=>!!(state.value?.backgroundConfigured&&prefs.backgroundEnabled))
+const backgroundActive=computed(()=>!!(state.value?.backgroundConfigured&&prefs.backgroundEnabled&&(prefs.backgroundKeyboard||prefs.backgroundToolbar||prefs.backgroundBottomBar)))
 function selected(id: string, dark: boolean) {
   if(prefs.colorMode==='system')return prefs[dark?'themeDark':'themeLight']===id
   if(prefs.colorMode==='light'||prefs.colorMode==='dark')return (prefs.colorMode==='dark')===dark&&prefs[dark?'themeDark':'themeLight']===id

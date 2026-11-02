@@ -1,0 +1,8 @@
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.SpeechApiUiTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.SpeechApiUiTest:
+INSTRUMENTATION_STATUS: test=bothEntrancesReachOneIndependentFormAndBetaCodeCanBindFromTheServiceKey
+INSTRUMENTATION_STATUS_CODE: 1

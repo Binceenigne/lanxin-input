@@ -33,6 +33,25 @@ import java.util.concurrent.ExecutorService
 /** Real Activity binding state/listener, isolated preferences and offline HTTP fixtures only. */
 @RunWith(AndroidJUnit4::class)
 class AiBindingFlowTest {
+    @Test fun betaBindingProvisionsAnIndependentVerifiedVoiceWithoutGrantingGlobalConsent(){
+        assumeTrue("Real zero-audio voice session requires opt-in",InstrumentationRegistry.getArguments().getString("betaProviderReplay")=="true")
+        val beta=BetaEnrollment.load(InstrumentationRegistry.getInstrumentation().targetContext)
+        assumeTrue("No private beta configuration",beta!=null)
+        fixture({200 to chat()},base=beta!!.base,model=beta.model){activity,prefs,calls,_->
+            inst.runOnMainSync {
+                field("pendingBeta").set(activity,beta)
+                MainActivity::class.java.getDeclaredMethod("saveAndTestApi",JSONObject::class.java).apply {isAccessible=true}
+                    .invoke(activity,JSONObject().put("base",beta.base).put("model",beta.model).put("key","").put("useBeta",true))
+            }
+            waitFor(60000){prefs.text("speechBackend")=="bailian"&&!field("cloudSpeechBusy").getBoolean(activity)}
+            assertTrue(field("apiTestSuccess").getBoolean(activity));assertTrue(field("cloudSpeechSuccess").getBoolean(activity))
+            assertTrue(prefs.flag("speechIndependentApi"));assertFalse(prefs.flag("aiConsent"));assertEquals(beta.model,prefs.text("model"))
+            assertTrue(prefs.text("speechApiBinding").isNotBlank());assertEquals("",prefs.text("cloudSpeechBinding"))
+            assertTrue("Fixed Chat probe was not requested",calls.any {it.endsWith("/chat/completions")})
+            prefs.put("apiBase","https://another.invalid/v1")
+            assertEquals("bailian",prefs.text("speechBackend"));assertTrue(prefs.text("speechApiBinding").isNotBlank())
+        }
+    }
     private val inst=InstrumentationRegistry.getInstrumentation()
     private fun field(name:String)=MainActivity::class.java.getDeclaredField(name).apply {isAccessible=true}
     private fun waitFor(timeout:Long=5000,check:()->Boolean){
@@ -57,7 +76,7 @@ class AiBindingFlowTest {
         try {
             inst.runOnMainSync {
                 val p=AppPrefs(context);p.raw.edit().putString("apiBase",base).putString("model",model)
-                    .putString("aiCompletionMode","chat").putBoolean("aiConsent",false).commit();prefs=p
+                    .putString("aiCompletionMode","chat").putString("aiApps","").putBoolean("aiConsent",false).commit();prefs=p
                 val a=MainActivity();activity=a
                 ContextWrapper::class.java.getDeclaredMethod("attachBaseContext",Context::class.java).apply {isAccessible=true}.invoke(a,context)
                 field("prefs").set(a,p);field("secrets").set(a,SecretStore(context))
@@ -73,7 +92,7 @@ class AiBindingFlowTest {
             client.close();original?.close()
             inst.runOnMainSync {
                 listener?.let {prefs?.raw?.unregisterOnSharedPreferenceChangeListener(it)}
-                activity?.let {a->field("destroyed").setBoolean(a,true);(field("cloudSpeechProbe").get(a) as CloudSpeechProbe).close();(field("io").get(a) as ExecutorService).shutdownNow()}
+                activity?.let {a->field("destroyed").setBoolean(a,true);(field("cloudSpeechProbe").get(a) as CloudSpeechProbe).close();(field("cloudSpeechDiscovery").get(a) as me.djyx.modularime.speech.CloudSpeechDiscovery).close();(field("io").get(a) as ExecutorService).shutdownNow()}
             }
             ResourceTestFixtures.cleanup(context)
         }

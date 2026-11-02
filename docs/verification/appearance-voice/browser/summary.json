@@ -1,0 +1,2321 @@
+{
+  "scope": "Compiled production Vue assets in Edge with an explicit test-only bridge and recorded native layout geometry. No native IME/device/model acceptance claims.",
+  "runs": [
+    {
+      "name": "portrait",
+      "width": 411,
+      "height": 495,
+      "passed": true,
+      "samples": [
+        {
+          "texture": "jelly",
+          "toggleFits": true,
+          "realCount": 0,
+          "cards": [
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            }
+          ]
+        },
+        {
+          "texture": "material",
+          "toggleFits": true,
+          "realCount": 0,
+          "cards": [
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            }
+          ]
+        },
+        {
+          "texture": "glass",
+          "toggleFits": true,
+          "realCount": 0,
+          "cards": [
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            }
+          ]
+        },
+        {
+          "texture": "lan",
+          "toggleFits": true,
+          "realCount": 0,
+          "cards": [
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            }
+          ]
+        },
+        {
+          "texture": "trigger",
+          "toggleFits": true,
+          "realCount": 0,
+          "cards": [
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            }
+          ]
+        },
+        {
+          "texture": "flat",
+          "toggleFits": true,
+          "realCount": 0,
+          "cards": [
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "small",
+      "width": 320,
+      "height": 236,
+      "passed": true,
+      "samples": [
+        {
+          "texture": "jelly",
+          "toggleFits": true,
+          "realCount": 0,
+          "cards": [
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            }
+          ]
+        },
+        {
+          "texture": "material",
+          "toggleFits": true,
+          "realCount": 0,
+          "cards": [
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            }
+          ]
+        },
+        {
+          "texture": "glass",
+          "toggleFits": true,
+          "realCount": 0,
+          "cards": [
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            }
+          ]
+        },
+        {
+          "texture": "lan",
+          "toggleFits": true,
+          "realCount": 0,
+          "cards": [
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            }
+          ]
+        },
+        {
+          "texture": "trigger",
+          "toggleFits": true,
+          "realCount": 0,
+          "cards": [
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            }
+          ]
+        },
+        {
+          "texture": "flat",
+          "toggleFits": true,
+          "realCount": 0,
+          "cards": [
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "landscape",
+      "width": 720,
+      "height": 204,
+      "passed": true,
+      "samples": [
+        {
+          "texture": "jelly",
+          "toggleFits": true,
+          "realCount": 0,
+          "cards": [
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            }
+          ]
+        },
+        {
+          "texture": "material",
+          "toggleFits": true,
+          "realCount": 0,
+          "cards": [
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            }
+          ]
+        },
+        {
+          "texture": "glass",
+          "toggleFits": true,
+          "realCount": 0,
+          "cards": [
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            }
+          ]
+        },
+        {
+          "texture": "lan",
+          "toggleFits": true,
+          "realCount": 0,
+          "cards": [
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            }
+          ]
+        },
+        {
+          "texture": "trigger",
+          "toggleFits": true,
+          "realCount": 0,
+          "cards": [
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            }
+          ]
+        },
+        {
+          "texture": "flat",
+          "toggleFits": true,
+          "realCount": 0,
+          "cards": [
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            },
+            {
+              "columns": 4,
+              "keys": 6,
+              "fits": true,
+              "colors": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "independent-voice-two-entrances",
+      "passed": true,
+      "mainKeyEnrollment": true,
+      "scope": "Compiled Vue bridge fixture; no real credential or provider request"
+    }
+  ]
+}

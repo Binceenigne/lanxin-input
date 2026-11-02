@@ -75,3 +75,21 @@ export function textOnColor(background) {
     (Math.max(value, dark) + 0.05) / (Math.min(value, dark) + 0.05);
   return whiteContrast >= darkContrast ? "#FFFFFF" : "#172235";
 }
+
+// Native metadata is authoritative; the fallback uses TextureKeyColors' same role mix.
+/** @param {string|null} nativeFace @returns {string} */
+export function functionKeyFill(colors, texture, nativeFace = null) {
+  const native = normalizeHex(nativeFace);
+  if (native) return native;
+  function mix(a, b, amount) {
+    const left = normalizeHex(a) || '#FFFFFF', right = normalizeHex(b) || '#000000';
+    const t = Math.fround(amount), inverse = Math.fround(1 - t);
+    return '#' + [1, 3, 5].map(start => Math.trunc(Math.fround(
+      Math.fround(parseInt(left.slice(start, start + 2), 16) * inverse) +
+      Math.fround(parseInt(right.slice(start, start + 2), 16) * t)
+    )).toString(16).padStart(2, '0')).join('').toUpperCase();
+  }
+  return texture === 'trigger'
+    ? mix(mix(colors.canvas, colors.fill, .30), colors.accent2, .08)
+    : mix(colors.fill, colors.accent2, .15);
+}

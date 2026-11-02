@@ -27,6 +27,17 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     val candidateContentView:View get()=slot
     /** Screen IME badges align with the composition lane; hardware uses its compact menu anchor. */
     val aiNoticeAnchorView:View get()=if(hardwareMode||fullInk)slot else ghosts
+    var aiNoticeCaret:android.graphics.Rect?=null;private set
+    fun undoCursor(info:android.view.inputmethod.CursorAnchorInfo?){
+        val visible=info!=null&&info.selectionStart>=0&&info.selectionStart==info.selectionEnd&&
+            info.insertionMarkerFlags and android.view.inputmethod.CursorAnchorInfo.FLAG_HAS_VISIBLE_REGION!=0
+        val points=if(visible)floatArrayOf(info!!.insertionMarkerHorizontal,info.insertionMarkerTop,info.insertionMarkerHorizontal,info.insertionMarkerBottom)else null
+        if(points!=null)info!!.matrix.mapPoints(points)
+        val next=points?.takeIf {it.all {p->p.isFinite()&&kotlin.math.abs(p)<1_000_000}&&it[3]>it[1]}?.let {
+            android.graphics.Rect(it[0].toInt(),it[1].toInt(),it[2].toInt(),it[3].toInt())
+        }
+        if(aiNoticeCaret!=next){aiNoticeCaret=next;invalidate()}
+    }
     private val hardwareMenu by lazy {HardwareCandidateMenu(this)}
     private var hardwareLanguage=InputMode.ZH26
     private var hardwareDisplay=EngineFrame()
@@ -159,7 +170,8 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     }
     private fun hardwareCandidatesVisible()=hardwareLanguage==InputMode.EN26||lastFrame.raw.isNotEmpty()||aiCandidateText.isNotEmpty()
     private fun applySurfaceVisibility(){
-        slot.setBackgroundColor(if(hardwareMode)Color.TRANSPARENT else theme.candidate.toInt())
+        if(hardwareMode||!prefs.hasBackground()||!prefs.flag("backgroundToolbar")||imageCache==null)
+            slot.setBackgroundColor(if(hardwareMode)Color.TRANSPARENT else theme.candidate.toInt())
         ghosts.visibility=if(hardwareMode)GONE else VISIBLE
         body.visibility=if(hardwareMode)GONE else VISIBLE
         accessory.visibility=if(hardwareMode)GONE else VISIBLE
@@ -418,19 +430,47 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
             rows.addView(row,LayoutParams(-1,0,1f))
         };applySurfaceVisibility();applyWidth();loadBackground();setFloatingAdjusting(floatingAdjusting);frame(lastFrame)
     }
+    private fun backgroundRect(view:View,trimBottom:Int=0):BackgroundCoverage.Box {
+        val rect=android.graphics.Rect(0,0,view.width,(view.height-trimBottom).coerceAtLeast(0))
+        if(view.parent!=null)runCatching {offsetDescendantRectToMyCoords(view,rect)}
+        return BackgroundCoverage.Box(rect.left.toFloat(),rect.top.toFloat(),rect.right.toFloat(),rect.bottom.toFloat())
+    }
+    private fun backgroundViewport()=BackgroundCoverage.viewport(backgroundRect(body),backgroundRect(slot),backgroundRect(accessory,if(floatingMode)0 else navigationInset),prefs::flag)
+    /** Independent area sizes let the next crop use a newly selected coverage immediately. */
+    fun backgroundMeasurements():Map<String,Int> = mapOf(
+        "settingsPreviewToolbarWidthPx" to slot.width,"settingsPreviewToolbarHeightPx" to slot.height,
+        "settingsPreviewBottomWidthPx" to accessory.width,"settingsPreviewBottomHeightPx" to (accessory.height-if(floatingMode)0 else navigationInset).coerceAtLeast(0))
+    private fun imageDrawable(image:KeyboardBackground,view:View,clip:(()->android.graphics.RectF)?=null,caps:()->List<android.graphics.RectF> = {emptyList()}):KeyboardImageDrawable =
+        KeyboardImageDrawable(image,prefs.number("imageOpacity",60),prefs.number("imageScale",100),prefs.texture(),viewport={
+            val area=backgroundViewport();val origin=backgroundRect(view)
+            android.graphics.RectF(area.left-origin.left,area.top-origin.top,area.right-origin.left,area.bottom-origin.top)
+        },clip=clip,caps=caps).apply {resourcesDensity=d}
+    private fun clearImageSurfaces(){
+        canvas?.background=null
+        slot.setBackgroundColor(if(hardwareMode)Color.TRANSPARENT else theme.candidate.toInt())
+        accessory.setBackgroundColor(prefs.bottomBarColor())
+    }
     private fun applyBackground(image:KeyboardBackground){
-        val rows=canvas?:return
-        rows.background=KeyboardImageDrawable(image,prefs.number("imageOpacity",60),prefs.number("imageScale",100),prefs.number("imageOffsetX",50),prefs.number("imageOffsetY",50),prefs.texture()){
+        if(hardwareMode){clearImageSurfaces();return}
+        val rows=canvas
+        if(rows!=null)rows.background=if(!prefs.flag("backgroundKeyboard",true))null else imageDrawable(image,rows,caps={
             val caps=mutableListOf<android.graphics.RectF>()
             for(i in 0 until rows.childCount){val row=rows.getChildAt(i) as? android.view.ViewGroup?:continue
                 for(j in 0 until row.childCount){val key=row.getChildAt(j) as? KeyView?:continue;if(key.spec.action=="spacer")continue
                     val rect=key.surfaceBounds();rect.offset((row.left+key.left).toFloat(),(row.top+key.top).toFloat());caps.add(rect)
                 }
             };caps
-        }.apply {resourcesDensity=d}
+        })
+        slot.background=if(prefs.flag("backgroundToolbar"))android.graphics.drawable.LayerDrawable(arrayOf(
+            android.graphics.drawable.ColorDrawable(theme.candidate.toInt()),imageDrawable(image,slot)))
+            else android.graphics.drawable.ColorDrawable(theme.candidate.toInt())
+        accessory.background=if(prefs.flag("backgroundBottomBar"))android.graphics.drawable.LayerDrawable(arrayOf(
+            android.graphics.drawable.ColorDrawable(prefs.bottomBarColor()),imageDrawable(image,accessory,clip={
+                android.graphics.RectF(0f,0f,accessory.width.toFloat(),(accessory.height-if(floatingMode)0 else navigationInset).coerceAtLeast(0).toFloat())
+            })))else android.graphics.drawable.ColorDrawable(prefs.bottomBarColor())
     }
     private fun loadBackground(){
-        if(!prefs.hasBackground()||disposed){canvas?.background=null;return}
+        if(!prefs.hasBackground()||disposed){clearImageSurfaces();return}
         val file=File(context.filesDir,"keyboard-background");val stamp=(file.lastModified()*31+file.length())*31+prefs.number("backgroundRevision",0)
         val cached=imageCache
         if(cached!=null&&stamp==imageStamp){applyBackground(cached);return}

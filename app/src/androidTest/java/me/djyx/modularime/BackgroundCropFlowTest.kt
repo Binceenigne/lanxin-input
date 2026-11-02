@@ -160,4 +160,44 @@ class BackgroundCropFlowTest {
             }
         } finally {main {root.dispose();feedback.close()};ResourceTestFixtures.cleanup(isolated)}
     }
+    @Test fun selectedBackgroundAreasShareOneContinuousPhotoAndTheNextCropAspect(){
+        val context=ResourceTestFixtures.isolatedContext("background-coverage");val prefs=AppPrefs(context)
+        lateinit var root:KeyboardRoot;lateinit var feedback:Feedback
+        main {
+            prefs.raw.edit().putBoolean("animations",false).putBoolean("haptic",false).putBoolean("sound",false)
+                .putString("texture","flat").putString("bottomMode","accessory").putInt("imageOpacity",100)
+                .putBoolean("backgroundKeyboard",true).putBoolean("backgroundToolbar",true).putBoolean("backgroundBottomBar",true).apply()
+            feedback=Feedback(context,prefs);root=KeyboardRoot(context,prefs,feedback){};root.keyboard(InputMode.EN26);layout(root)
+        }
+        try{
+            val image=Bitmap.createBitmap(600,600,Bitmap.Config.ARGB_8888)
+            for(y in 0 until 600){val value=y*255/599;for(x in 0 until 600)image.setPixel(x,y,Color.rgb(value,value,value))}
+            try{BackgroundCropDialog.saveBackground(context,prefs,image)}finally{image.recycle()}
+            main {root.refreshTheme();root.keyboard(InputMode.EN26);layout(root)}
+            waitFor("Shared image surfaces did not bind"){root.candidateContentView.background is android.graphics.drawable.LayerDrawable}
+            main {
+                layout(root)
+                val body=root.getChildAt(2) as ViewGroup;val row=body.getChildAt(0);val top=root.candidateContentView;val bottom=root.getChildAt(3)
+                val total=bottom.bottom-top.top;val scale=maxOf(root.width/600f,total/600f);val offset=(total-600*scale)/2
+                val samples=mutableListOf<Int>()
+                for(view in listOf(top,row,bottom)){
+                    val bitmap=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888)
+                    try{
+                        view.background.setBounds(0,0,view.width,view.height);view.background.draw(Canvas(bitmap))
+                        val y=view.height/2;val origin=if(view===row)body.top+row.top else view.top
+                        val expected=(((origin-top.top+y-offset)/scale)*255/599).toInt().coerceIn(0,255)
+                        val value=Color.red(bitmap.getPixel(view.width/2,y));assertEquals(expected.toDouble(),value.toDouble(),3.0);samples+=value
+                    }finally{bitmap.recycle()}
+                }
+                assertTrue(samples[0]<samples[1]&&samples[1]<samples[2])
+                prefs.raw.edit().putInt("settingsPreviewWidthPx",600).putInt("settingsPreviewHeightPx",100)
+                    .putInt("settingsPreviewToolbarWidthPx",600).putInt("settingsPreviewToolbarHeightPx",30)
+                    .putInt("settingsPreviewBottomWidthPx",600).putInt("settingsPreviewBottomHeightPx",20).apply()
+                assertEquals(4f,BackgroundCropDialog.keyboardAspect(prefs),.001f)
+                prefs.put("backgroundToolbar",false);prefs.put("backgroundBottomBar",false)
+                assertEquals(6f,BackgroundCropDialog.keyboardAspect(prefs),.001f)
+            }
+        }finally{main{root.dispose();feedback.close()};context.cleanup()}
+    }
+
 }

@@ -18,7 +18,7 @@ import android.widget.FrameLayout
 import android.widget.PopupWindow
 import android.widget.TextView
 
-/** A small independent undo badge at the AI lane's lower right. Never takes editor focus. */
+/** A small independent undo badge near a fresh caret, falling back to the lane's left. */
 class AiEditNotice(private val timeoutMillis:Int=1_500) {
     private val handler=Handler(Looper.getMainLooper())
     private var popup:PopupWindow?=null
@@ -26,7 +26,7 @@ class AiEditNotice(private val timeoutMillis:Int=1_500) {
     val showing get()=popup?.isShowing==true
     fun dismiss(){cleanup?.invoke()}
 
-    fun show(root:KeyboardRoot,message:String,undo:()->Unit,expired:()->Unit):Boolean {
+    fun show(root:KeyboardRoot,message:String,undo:()->Unit,expired:()->Unit,closed:()->Unit={}):Boolean {
         dismiss()
         if(!root.prefs.flag("aiUndoBadge",true)||!root.isAttachedToWindow||!root.isShown||root.windowToken==null)return false
         val action=TextView(root.context).apply {
@@ -49,7 +49,7 @@ class AiEditNotice(private val timeoutMillis:Int=1_500) {
             if(Build.VERSION.SDK_INT>=29){setIsLaidOutInScreen(true);setIsClippedToScreen(true);setTouchModal(false)}
         }
         val token=root.windowToken;val tree=root.viewTreeObserver
-        var closed=false;var consumed=false;var bounds:Rect?=null
+        var isClosed=false;var consumed=false;var bounds:Rect?=null
         lateinit var listener:ViewTreeObserver.OnPreDrawListener
         lateinit var attachment:View.OnAttachStateChangeListener
         lateinit var timeout:Runnable
@@ -57,12 +57,13 @@ class AiEditNotice(private val timeoutMillis:Int=1_500) {
         var durationMillis=timeoutMillis.coerceAtLeast(1)
         var expiresAt=0L
         fun close(){
-            if(closed)return
-            closed=true;handler.removeCallbacks(timeout);handler.removeCallbacks(fade);content.removeCallbacks(fade);root.removeOnAttachStateChangeListener(attachment)
+            if(isClosed)return
+            isClosed=true;handler.removeCallbacks(timeout);handler.removeCallbacks(fade);content.removeCallbacks(fade);root.removeOnAttachStateChangeListener(attachment)
             if(tree.isAlive)tree.removeOnPreDrawListener(listener)
             window.setOnDismissListener(null);window.dismiss()
             if(popup===window){popup=null;cleanup=null}
             if(!consumed)expired()
+            closed()
         }
         fun position():Boolean {
             if(!root.prefs.flag("aiUndoBadge",true)||!root.isAttachedToWindow||!root.isShown||root.windowToken!=token)return false
@@ -71,9 +72,20 @@ class AiEditNotice(private val timeoutMillis:Int=1_500) {
             val anchor=root.aiNoticeAnchorView;val location=IntArray(2);anchor.getLocationOnScreen(location)
             val width=minOf(root.dp(36),frame.width()).coerceAtLeast(1)
             val height=minOf(root.dp(20),frame.height()).coerceAtLeast(1)
-            val left=(location[0]+anchor.width-width).coerceIn(frame.left,(frame.right-width).coerceAtLeast(frame.left))
             val baseline=location[1]+if(anchor===root.candidateContentView)0 else anchor.height
-            val top=(baseline-height).coerceIn(frame.top,(frame.bottom-height).coerceAtLeast(frame.top))
+            val candidate=IntArray(2);root.candidateContentView.getLocationOnScreen(candidate)
+            val caret=root.aiNoticeCaret
+            // Some IME windows expose only their own visible frame; caret coordinates
+            // are screen-relative and use the safe physical display instead.
+            val screen=Rect(0,0,root.resources.displayMetrics.widthPixels,root.resources.displayMetrics.heightPixels)
+            if(Build.VERSION.SDK_INT>=30)root.rootWindowInsets?.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())?.let {
+                screen.set(it.left,it.top,screen.right-it.right,screen.bottom-it.bottom)
+            }
+            val viewport=if(caret!=null)screen else frame
+            fun area(value:Rect)=me.djyx.modularime.core.AiNoticePlacement.Bounds(value.left,value.top,value.right,value.bottom)
+            val placed=me.djyx.modularime.core.AiNoticePlacement.place(area(viewport),
+                me.djyx.modularime.core.AiNoticePlacement.Bounds(location[0],location[1],location[0]+anchor.width,baseline),candidate[1],caret?.let(::area),width,height,root.dp(4),root.dp(3))
+            val left=placed.x;val top=placed.y
             val next=Rect(left,top,left+width,top+height)
             if(bounds!=next){
                 bounds=next
@@ -86,7 +98,7 @@ class AiEditNotice(private val timeoutMillis:Int=1_500) {
         }
         timeout=Runnable {close()}
         fade=Runnable {
-            if(!closed){
+            if(!isClosed){
                 val remaining=expiresAt-SystemClock.uptimeMillis()
                 if(remaining<=0)close()
                 else {content.alpha=(remaining.toFloat()/durationMillis).coerceIn(0f,1f);content.postOnAnimation(fade)}
@@ -94,7 +106,7 @@ class AiEditNotice(private val timeoutMillis:Int=1_500) {
         }
         listener=ViewTreeObserver.OnPreDrawListener {if(!runCatching {position()}.getOrDefault(false))close();true}
         attachment=object:View.OnAttachStateChangeListener {override fun onViewAttachedToWindow(v:View){};override fun onViewDetachedFromWindow(v:View){close()}}
-        val accept=View.OnClickListener {if(!closed){root.feedback.tap(action);consumed=true;close();undo()}}
+        val accept=View.OnClickListener {if(!isClosed){root.feedback.tap(action);consumed=true;close();undo()}}
         action.setOnClickListener(accept);content.setOnClickListener(accept)
         if(!runCatching {position()}.getOrDefault(false)){close();return false}
         popup=window;cleanup=::close;window.setOnDismissListener {close()};root.addOnAttachStateChangeListener(attachment);tree.addOnPreDrawListener(listener)

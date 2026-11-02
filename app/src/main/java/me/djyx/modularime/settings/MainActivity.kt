@@ -39,6 +39,7 @@ import me.djyx.modularime.data.*
 import me.djyx.modularime.engine.RimeEngine
 import me.djyx.modularime.speech.MicrophonePermissionActivity
 import me.djyx.modularime.speech.CloudSpeechProbe
+import me.djyx.modularime.speech.CloudSpeechDiscovery
 import me.djyx.modularime.ui.Feedback
 import org.json.JSONArray
 import org.json.JSONObject
@@ -75,10 +76,11 @@ class MainActivity:ComponentActivity() {
     private var apiTestRevision=0
     private var apiConfigurationSaved=false
     private val cloudSpeechProbe=CloudSpeechProbe()
+    private val cloudSpeechDiscovery=CloudSpeechDiscovery()
     private var cloudSpeechBusy=false
     private var cloudSpeechSuccess=false
     private var cloudSpeechStatus=""
-    private var cloudSpeechRevision=0
+    @Volatile private var cloudSpeechRevision=0
     private var applyingCloudSpeech=false
     private var tourFeature=""
     private var tourStatus=""
@@ -166,8 +168,8 @@ class MainActivity:ComponentActivity() {
     private val preferenceListener=SharedPreferences.OnSharedPreferenceChangeListener {_,key->
         if(key==null || key in setOf("apiBase","model"))ensureSelfAiDefault()
         if((key==null || key in setOf("aiConsent","private","aiApps","excludedApps","apiBase","model","aiCompletionMode","fimBaseUrl","aiReasoningFormat"))&&!(key in setOf("aiCompletionMode","fimBaseUrl","aiReasoningFormat")&&applyingProbeMode))cancelApiTest(key==null || key in setOf("apiBase","model","aiCompletionMode","fimBaseUrl","aiReasoningFormat"))
-        if((key==null || key in setOf("aiConsent","private","aiApps","excludedApps","apiBase","speechBackend","cloudSpeechModel","cloudSpeechBinding"))&&!applyingCloudSpeech)cancelCloudSpeechTest(key==null||key in setOf("apiBase","cloudSpeechModel","cloudSpeechBinding"))
-        if(key==null||key in setOf("apiBase","cloudSpeechBinding","cloudSpeechModel","speechBackend"))restoreCompatibleSpeechBackend()
+        if(SpeechApiPreferences.affects(prefs,key)&&!applyingCloudSpeech)cancelCloudSpeechTest(key!= "speechBackend")
+        if(SpeechApiPreferences.affects(prefs,key)&&!applyingCloudSpeech)restoreCompatibleSpeechBackend()
         if(key==null || key in setOf("aiConsent","aiKeywordReview","private","learning","aiApps","excludedApps","apiBase","model","aiReasoningFormat","phrasesRevision","resetLearning","aiKeywords"))cancelKeywordReview()
         if(key==null || key in setOf("aiConsent","private","aiApps","excludedApps","apiBase","model","aiReasoningFormat"))cancelThemeGeneration()
         if(key==null || key in setOf("aiConsent","private","learning","aiApps","excludedApps","apiBase","model","aiReasoningFormat"))vocabulary?.settingsChanged()
@@ -185,10 +187,10 @@ class MainActivity:ComponentActivity() {
     private val wordsExport=registerForActivityResult(ActivityResultContracts.CreateDocument("text/tab-separated-values")){uri->if(uri!=null)transferWords(uri,true)else {dictionaryBusy=false;publish()}}
     private val wordsImport=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)transferWords(uri,false)else {dictionaryBusy=false;publish()}}
     private val externalWordsImport=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)vocabulary().importUri(uri)}
-    private val flags=mapOf("animations" to true,"clipboardHistory" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiUndoBadge" to true,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"vocabularyReviewReminder" to true,"private" to false,"learning" to true,"backgroundEnabled" to true,"backgroundPaletteEnabled" to false,"downloadWifi" to true,"swipeDeletePreedit" to true,"doubleSwipeDeleteAll" to false,"spaceTouchpad" to true,"spaceDoubleSwipeSelect" to true,"spaceHoldVoice" to true,"globalHandwriting" to true,"speechLively" to false,"editTouchpad" to false,"touchpadEdgeRepeat" to false)
+    private val flags=mapOf("animations" to true,"clipboardHistory" to true,"haptic" to true,"sound" to false,"flick" to true,"longPressHints" to true,"aiConsent" to false,"aiUndoBadge" to true,"aiInline" to false,"aiInputMode" to false,"aiProofread" to false,"aiWake" to false,"aiKeywordReview" to false,"vocabularyReviewReminder" to true,"private" to false,"learning" to true,"backgroundEnabled" to true,"backgroundPaletteEnabled" to false,"downloadWifi" to true,"swipeDeletePreedit" to true,"doubleSwipeDeleteAll" to false,"spaceTouchpad" to true,"spaceDoubleSwipeSelect" to true,"spaceHoldVoice" to true,"globalHandwriting" to true,"speechLively" to false,"speechIndependentApi" to false,"editTouchpad" to false,"touchpadEdgeRepeat" to false) + me.djyx.modularime.core.BackgroundCoverage.defaults
     private val ranges=mapOf("touchpadJoystickSpeed" to Triple(50,200,100),"rowHeight" to Triple(40,76,62),"keyboardWidth" to Triple(65,100,100),"keyboardOffset" to Triple(0,100,50),"keyFontSize" to Triple(14,25,20),"radiusDp" to Triple(0,24,8),"borderDp" to Triple(0,3,0),"gapDp" to Triple(0,8,2),"bottomMargin" to Triple(0,64,16),"bottomIconSize" to Triple(18,38,28),"bottomHeight" to Triple(42,96,54),"imageOpacity" to Triple(0,100,60),"vibrationMs" to Triple(0,40,0),"amplitude" to Triple(1,255,80),"volume" to Triple(0,100,25),"flickDp" to Triple(12,32,16),"aiDelay" to Triple(200,2000,500),"aiInlineDelay" to Triple(200,2000,500),"aiSpellDelay" to Triple(200,3000,1000),"aiWriteVariants" to Triple(1,3,1),"aiLength" to Triple(20,300,60),"aiVariants" to Triple(1,3,3),"splitGap" to Triple(0,40,18),"oneHandWidth" to Triple(55,90,75),"keyWidthPercent" to Triple(50,200,100),"keyHeightPercent" to Triple(50,200,100),"fontScale" to Triple(75,125,100),"imageScale" to Triple(100,200,100),"imageOffsetX" to Triple(0,100,50),"imageOffsetY" to Triple(0,100,50),"floatWidth" to Triple(45,90,70),"floatHeight" to Triple(65,125,100),"floatX" to Triple(0,100,50),"floatY" to Triple(0,100,0)) + HardwareCandidates.ranges + AppearancePreferences.keyGapRanges
     private val choices=mapOf("speechExpressionEngine" to listOf("llm","bailian"),"speechExpressionStyle" to listOf("emoji","kaomoji"),"touchpadMode" to listOf("follow","joystick"),"touchpadLocation" to listOf("space","bottom"),"aiPreviewMode" to listOf("visual","composing"),"appTheme" to listOf("system","light","dark"),"colorMode" to listOf("custom","system","light","dark"),"keyStyle" to listOf("bare","outline","filled"),"bottomMode" to listOf("accessory","system"),"vibrationPolicy" to listOf("follow_dnd","always"),"mode" to InputMode.values().map {it.name},"aiThinking" to AssistantPreferences.thinking,"texture" to KeyboardTexture.entries.map {it.id},"layout" to listOf("full","split","one-handed","floating"),"oneHandSide" to listOf("left","right"),"soundPreset" to Feedback.presets.keys.toList()) + HardwareCandidates.choices + AssistantPreferences.choices + AiPreferences.passiveThinkingChoices
-    private val texts=mapOf("speechExpressionEngine" to "llm","speechExpressionStyle" to "emoji","touchpadMode" to "follow","touchpadLocation" to "space","aiPreviewMode" to "composing","appTheme" to "system","colorMode" to "custom","theme" to "porcelain","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","apiBase" to "","fimBaseUrl" to "","aiReasoningFormat" to AiPreferences.DEFAULT_REASONING_FORMAT,"model" to "","aiApps" to BuildConfig.APPLICATION_ID,"aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "","themeLight" to "porcelain","themeDark" to "ink","texture" to "jelly","customThemes" to "[]","layout" to "full","oneHandSide" to "right","soundPreset" to "system","backgroundTextColor" to "auto","backgroundBarColor" to "auto","backgroundAverage" to "#EFF1F5","backgroundBottomAverage" to "#EFF1F5") + HardwareCandidates.strings + AssistantPreferences.texts + AiPreferences.passiveThinkingDefaults
+    private val texts=mapOf("speechExpressionEngine" to "llm","speechExpressionStyle" to "emoji","touchpadMode" to "follow","touchpadLocation" to "space","aiPreviewMode" to "composing","appTheme" to "system","colorMode" to "custom","theme" to "porcelain","keyStyle" to "bare","bottomMode" to "system","vibrationPolicy" to "follow_dnd","mode" to "ZH26","toolbar" to Layouts.defaultToolbar.joinToString(","),"bottomActions" to "ime,hide","flickMap" to "","apiBase" to "","fimBaseUrl" to "","aiReasoningFormat" to AiPreferences.DEFAULT_REASONING_FORMAT,"model" to "","aiApps" to BuildConfig.APPLICATION_ID,"aiScenarios" to "{}","aiWakeWord" to "小蓝","aiWakeRules" to AiPreferences.DEFAULT_WAKE_RULES,"aiKeywords" to "","aiThinking" to "low","excludedApps" to "","themeLight" to "porcelain","themeDark" to "ink","texture" to "jelly","customThemes" to "[]","layout" to "full","oneHandSide" to "right","soundPreset" to "system","backgroundTextColor" to "auto","backgroundBarColor" to "auto","backgroundAverage" to "#EFF1F5","backgroundBottomAverage" to "#EFF1F5") + HardwareCandidates.strings + AssistantPreferences.texts + AiPreferences.passiveThinkingDefaults + SpeechApiPreferences.texts
 
     override fun onCreate(state:Bundle?) {
         setTheme(R.style.SettingsTheme)
@@ -210,7 +212,7 @@ class MainActivity:ComponentActivity() {
         prefs.put("settingsHardwarePreview",false)
         prefs.put("settingsAppearancePinned",false)
         prefs.put("settingsThemePreview","")
-        prefs.raw.edit().remove("settingsPreviewWidthPx").remove("settingsPreviewHeightPx").apply()
+        prefs.raw.edit().remove("settingsPreviewWidthPx").remove("settingsPreviewHeightPx").remove("settingsPreviewToolbarWidthPx").remove("settingsPreviewToolbarHeightPx").remove("settingsPreviewBottomWidthPx").remove("settingsPreviewBottomHeightPx").apply()
         onBackPressedDispatcher.addCallback(this,object:OnBackPressedCallback(true){
             override fun handleOnBackPressed(){if(container.loaded)container.evaluate("window.onNativeBack?.()")else finish()}
         })
@@ -237,7 +239,7 @@ class MainActivity:ComponentActivity() {
     override fun onResume(){super.onResume();AccessibilityCaptureService.initialize(this);publicationResumed=true;vocabulary?.onResume();if(::container.isInitialized){container.resume();publish();ResourcePreparation.refresh(this);ResourcePreparation.checkInk();if(previewRequested&&(previewPinned||hardwarePreview))activateAppearancePreview(true)}}
     override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus&&::prefs.isInitialized&&::container.isInitialized){publish();if(previewRequested&&(previewPinned||hardwarePreview)&&!previewSuspended&&(previewShowPending||container.imeVisible))showPreviewKeyboard(force=previewShowPending,resetPreview=previewShowPending)}}
     override fun onPause(){vocabulary?.onPause();window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);stopNativeTour();publicationResumed=false;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;cancelApiTest();cancelCloudSpeechTest();cancelKeywordReview();cancelThemeGeneration();activateAppearancePreview(false,false);if(::container.isInitialized)container.pause();super.onPause()}
-    override fun onDestroy(){vocabulary?.close();runCatching {unregisterReceiver(captureReceiver)};stopNativeTour();runCatching {unregisterReceiver(tourReceiver)};destroyed=true;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;ResourcePreparation.remove(resourceListener);if(inputMethodReceiverRegistered)unregisterReceiver(inputMethodReceiver);if(::prefs.isInitialized){prefs.put("settingsAppearancePreview",false);prefs.put("settingsAppearancePinned",false);prefs.put("settingsHardwarePreview",false);prefs.put("settingsThemePreview","");prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener)};if(::container.isInitialized)container.destroy();testClient.close();cloudSpeechProbe.close();keywordClient.close();themeClient.close();feedback?.close();io.shutdown();super.onDestroy()}
+    override fun onDestroy(){vocabulary?.close();runCatching {unregisterReceiver(captureReceiver)};stopNativeTour();runCatching {unregisterReceiver(tourReceiver)};destroyed=true;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;ResourcePreparation.remove(resourceListener);if(inputMethodReceiverRegistered)unregisterReceiver(inputMethodReceiver);if(::prefs.isInitialized){prefs.put("settingsAppearancePreview",false);prefs.put("settingsAppearancePinned",false);prefs.put("settingsHardwarePreview",false);prefs.put("settingsThemePreview","");prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener)};if(::container.isInitialized)container.destroy();testClient.close();cloudSpeechProbe.close();cloudSpeechDiscovery.close();keywordClient.close();themeClient.close();feedback?.close();io.shutdown();super.onDestroy()}
     private fun requiredInk()=prefs.text("settingsRequiredInk").split(',').filter {it in ResourcePreparation.languages}.distinct()
     private var appAppearanceKey=""
     private fun updateAppearance(){
@@ -298,7 +300,8 @@ class MainActivity:ComponentActivity() {
             .put("reasoning",ReasoningPolicy.resolve(prefs.text("apiBase"),prefs.text("model"),prefs.text("aiReasoningFormat",AiPreferences.DEFAULT_REASONING_FORMAT)).toJson())
             .put("reasoningFormats",JSONArray(ReasoningPolicy.formats.map {JSONArray(listOf(it.first,it.second))}))
             .put("apiTest",apiTestJson()).put("apiChecks",apiChecksJson())
-            .put("cloudSpeechSupported",CloudSpeechProbe.isSupportedBase(prefs.text("apiBase"))).put("cloudSpeechConfigured",cloudSpeechConfigured())
+            .put("speechApiKeyConfigured",getSharedPreferences("encrypted",MODE_PRIVATE).contains(SpeechApiPreferences.KEY))
+            .put("cloudSpeechSupported",CloudSpeechProbe.isSupportedBase(SpeechApiPreferences.base(prefs))).put("cloudSpeechConfigured",cloudSpeechConfigured())
             .put("cloudSpeechTest",JSONObject().put("busy",cloudSpeechBusy).put("success",cloudSpeechSuccess).put("status",cloudSpeechStatus).put("revision",cloudSpeechRevision))
             .put("largeScreen",resources.configuration.smallestScreenWidthDp>=600)
             .put("nativeTour",JSONObject().put("active",tourActive).put("feature",tourFeature).put("status",tourStatus).put("stepIndex",tourStep).put("stepCount",tourCount).put("completed",tourCompleted)
@@ -358,6 +361,8 @@ class MainActivity:ComponentActivity() {
             "selectCompletionMode"->probeSavedCompletionMode(AiPreferences.validateCompletionMode(data.getString("mode")))
             "selectReasoningFormat"->probeSavedReasoningFormat(AiPreferences.validateReasoningFormat(data.getString("format")))
             "selectSpeechBackend"->selectSpeechBackend(data)
+            "saveAndTestSpeechApi"->saveIndependentSpeech(data)
+            "clearSpeechApiKey"->clearSpeechApiKey()
             "cancelCloudSpeechTest"->{cancelCloudSpeechTest();publish()}
             "settingsEditorFocus"->{val editing=data.getBoolean("editing");container.editorFocusChanged(editing);if(!editing&&previewPinned&&previewRequested&&!previewSuspended)window.decorView.post {showPreviewKeyboard(force=true)}}
             "appearanceRouteReady"->{
@@ -426,12 +431,13 @@ class MainActivity:ComponentActivity() {
             "set"->{
                 val k=data.getString("key")
                 when {
+                    k==SpeechApiPreferences.SWITCH->SpeechApiPreferences.chooseIndependent(prefs,data.getBoolean("value"))
                     k=="fimBaseUrl"->error("FIM 地址由同源自动检测维护")
                     k=="aiReasoningFormat"->probeSavedReasoningFormat(AiPreferences.validateReasoningFormat(data.getString("value")))
                     k in setOf("model","apiBase","fimBaseUrl")->{
                         val value=if(k=="model")AiPreferences.validateModel(data.getString("value"),allowEmpty=true)else AiPreferences.validateBaseUrl(data.getString("value"),allowEmpty=true)
                         val edit=prefs.raw.edit().putString(k,value)
-                        if(k=="apiBase"&&value!=prefs.text(k))edit.putString("cloudSpeechBinding","").putString("speechBackend","local")
+                        if(k=="apiBase"&&value!=prefs.text(k)){edit.putString("cloudSpeechBinding","");if(!SpeechApiPreferences.independent(prefs))edit.putString("speechBackend","local")}
                         if(k in setOf("model","apiBase")&&value!=prefs.text(k))edit.putString("aiReasoningFormat",AiPreferences.DEFAULT_REASONING_FORMAT)
                         edit.apply()
                     }
@@ -470,9 +476,9 @@ class MainActivity:ComponentActivity() {
             "saveKey"->{
                 val key=data.getString("value");require(key.length<=8192)
                 cancelApiTest(true)
-                cancelCloudSpeechTest()
+                if(!SpeechApiPreferences.independent(prefs))cancelCloudSpeechTest()
                 io.execute {
-                    val result=runCatching {secrets.put("apiKey",key);prefs.raw.edit().putString("cloudSpeechBinding","").putString("speechBackend","local").apply()}
+                    val result=runCatching {secrets.put("apiKey",key);SpeechApiPreferences.invalidateShared(prefs)}
                     runOnUiThread {vocabulary?.settingsChanged();if(result.isSuccess)ensureSelfAiDefault(force=true);notifyUser(if(result.isSuccess)"密钥已加密保存"else"密钥保存失败，未降级为明文存储");publish()}
                 }
             }
@@ -557,7 +563,8 @@ class MainActivity:ComponentActivity() {
     }
     /** Explicit binding probes use fixed synthetic text, never field contents or host context. */
     private fun probeApiBinding(config:CompletionClient.Config)=probeApiBinding(config,"completion")
-    private fun probeApiBinding(config:CompletionClient.Config,kind:String){
+    private fun probeApiBinding(config:CompletionClient.Config,kind:String)=probeApiBinding(config,kind,null)
+    private fun probeApiBinding(config:CompletionClient.Config,kind:String,acceptedAction:(()->Unit)?){
         testClient.cancel();val revision=++apiTestRevision
         val selected=if(config.compatibility)"chat"else if(config.partialMode)"partial"else"fim"
         beginApiCheck(kind,selected)
@@ -582,6 +589,7 @@ class MainActivity:ComponentActivity() {
             apiTestSuccess=accepted;apiTestPhase=if(accepted)"success"else"failure";apiTestMode=if(accepted)selected else "";apiTestReason=result.reason
             apiTestStatus=if(accepted)"${completionModeTitle(selected)}连接成功，已保存所选接口"else result.reason.ifBlank {"${completionModeTitle(selected)}不可用，已保留原接口选择"}
             publish()
+            if(accepted)acceptedAction?.invoke()
         }
         if(selected=="fim")testClient.probeFimEndpoints(config,receive)else testClient.probeMode(config,selected,receive)
     }
@@ -631,49 +639,117 @@ class MainActivity:ComponentActivity() {
             }
         }
     }
-    private fun cloudSpeechConfigured()=prefs.text("cloudSpeechBinding").isNotBlank()&&CloudSpeechProbe.isSupportedBase(prefs.text("apiBase"))&&runCatching {CloudSpeechProbe.validateModel(prefs.text("cloudSpeechModel",CloudSpeechProbe.DEFAULT_MODEL))}.isSuccess
+    private fun cloudSpeechConfigured()=SpeechApiPreferences.configured(prefs)
     private fun restoreCompatibleSpeechBackend(){
         if(prefs.text("speechBackend","local")=="bailian"&&!cloudSpeechConfigured()){
-            prefs.raw.edit().putString("speechBackend","local").putString("cloudSpeechBinding","").apply()
+            SpeechApiPreferences.invalidateActive(prefs)
             cloudSpeechSuccess=false;cloudSpeechStatus="云语音配置已不兼容，已恢复本地语音；下载就绪后即可使用"
         }
     }
     private fun cancelCloudSpeechTest(invalidate:Boolean=false){
-        cloudSpeechRevision++;cloudSpeechProbe.cancel()
+        cloudSpeechRevision++;cloudSpeechProbe.cancel();cloudSpeechDiscovery.cancel()
         if(cloudSpeechBusy){cloudSpeechBusy=false;cloudSpeechSuccess=false;cloudSpeechStatus="云语音检测已取消，原语音方式保持不变"}
-        else if(invalidate){cloudSpeechSuccess=false;cloudSpeechStatus="云语音配置已变化，请重新点选检测"}
+        else if(invalidate){cloudSpeechSuccess=false;cloudSpeechStatus="云语音配置已变化，请重新检测"}
     }
     private fun selectSpeechBackend(data:JSONObject){
         val backend=data.getString("backend");require(backend in setOf("local","bailian"))
         cancelCloudSpeechTest()
         if(backend=="local"){
             applyingCloudSpeech=true;try{prefs.put("speechBackend","local")}finally{applyingCloudSpeech=false}
-            cloudSpeechSuccess=true;cloudSpeechStatus=if(ResourcePreparation.speech)"已切换本地语音，不联网"else"已切换本地语音；本地模型尚未就绪，下载完成后可录音";publish();return
+            cloudSpeechSuccess=true;cloudSpeechStatus=if(ResourcePreparation.speech)"已切换本地语音，不联网"else"已切换本地语音；下载完成后可录音";publish();return
         }
-        cloudSpeechSuccess=false
-        if(prefs.flag("private")||prefs.excluded(packageName)){cloudSpeechStatus="当前处于隐私保护，未检测云语音";publish();return}
-        val base=prefs.text("apiBase")
-        if(!CloudSpeechProbe.isSupportedBase(base)){cloudSpeechStatus="当前 AI 地址不是受支持的百炼地址，未读取或转发密钥";publish();return}
-        val model=runCatching {CloudSpeechProbe.validateModel(data.optString("model",prefs.text("cloudSpeechModel",CloudSpeechProbe.DEFAULT_MODEL)))}.getOrElse {cloudSpeechStatus="云语音模型无效，请填写受支持的千问实时识别模型";publish();return}
+        val independent=SpeechApiPreferences.independent(prefs)
+        val model=if(independent)SpeechApiPreferences.model(prefs)else data.optString("model",SpeechApiPreferences.model(prefs))
+        checkSpeechConnection(SpeechApiPreferences.base(prefs),model,SpeechApiPreferences.key(prefs),independent)
+    }
+    private fun speechCheckAllowed():Boolean {
+        if(prefs.flag("private")||prefs.excluded(packageName)){
+            cloudSpeechSuccess=false;cloudSpeechStatus="当前处于隐私保护，未检测云语音";publish();return false
+        }
+        return true
+    }
+    /** The dedicated form never exposes or receives an existing secret. Empty key reuses it. */
+    private fun saveIndependentSpeech(data:JSONObject,internalConfig:CloudSpeechProbe.Config?=null){
+        if(!speechCheckAllowed())return
+        require(internalConfig!=null||SpeechApiPreferences.independent(prefs))
+        val base=internalConfig?.baseUrl?:AiPreferences.validateBaseUrl(data.getString("base"))
+        require(CloudSpeechProbe.isSupportedBase(base)){"当前仅支持百炼实时 ASR 的 HTTPS 服务地址；未转发密钥"}
+        val model=internalConfig?.model?:data.optString("model").trim()
+        if(model.isNotEmpty())CloudSpeechProbe.validateModel(model)
+        val supplied=internalConfig?.key?:data.optString("key").trim()
+        require(supplied.length<=8192&&supplied.all {it.code in 33..126})
+        cancelCloudSpeechTest()
+        applyingCloudSpeech=true
+        try{prefs.raw.edit().putBoolean(SpeechApiPreferences.SWITCH,true).putString(SpeechApiPreferences.BASE,base)
+            .putString(SpeechApiPreferences.MODEL,model).putString(SpeechApiPreferences.BINDING,"").putString("speechBackend","local").apply()}
+        finally{applyingCloudSpeech=false}
         val revision=++cloudSpeechRevision
-        cloudSpeechBusy=true;cloudSpeechStatus="正在检测所选千问云语音；不会开启麦克风…";publish()
+        cloudSpeechBusy=true;cloudSpeechSuccess=false;cloudSpeechStatus="正在加密保存独立语音配置…";publish()
         io.execute {
-            val saved=runCatching {secrets.get("apiKey").also {require(it.isNotBlank())}}
+            val saved=runCatching {
+                if(supplied.isNotBlank())secrets.put(SpeechApiPreferences.KEY,supplied)
+                secrets.get(SpeechApiPreferences.KEY).also {require(it.isNotBlank())}
+            }
             runOnUiThread {
                 if(destroyed||revision!=cloudSpeechRevision)return@runOnUiThread
-                saved.onFailure {cloudSpeechBusy=false;cloudSpeechStatus="无法读取已保存密钥，请先保存百炼服务配置";publish()}
-                saved.onSuccess {key->
-                    val config=CloudSpeechProbe.Config(base,key,model)
-                    cloudSpeechProbe.probe(config){result->
-                        if(destroyed||revision!=cloudSpeechRevision)return@probe
-                        cloudSpeechBusy=false;cloudSpeechSuccess=result.success
-                        if(result.success){
-                            applyingCloudSpeech=true
-                            try{prefs.raw.edit().putString("speechBackend","bailian").putString("cloudSpeechModel",model).putString("cloudSpeechBinding",CloudSpeechProbe.binding(config)).apply()}finally{applyingCloudSpeech=false}
+                saved.onFailure {cloudSpeechBusy=false;cloudSpeechStatus="独立语音密钥保存失败，请重新输入";publish()}
+                saved.onSuccess {
+                    checkSpeechConnection(base,model,SpeechApiPreferences.KEY,true)
+                }
+            }
+        }
+    }
+    private fun clearSpeechApiKey(){
+        cancelCloudSpeechTest()
+        applyingCloudSpeech=true
+        try{val edit=prefs.raw.edit().putString(SpeechApiPreferences.BINDING,"");if(SpeechApiPreferences.independent(prefs))edit.putString("speechBackend","local");edit.apply()}
+        finally{applyingCloudSpeech=false}
+        val revision=++cloudSpeechRevision
+        cloudSpeechBusy=true;cloudSpeechSuccess=false;cloudSpeechStatus="正在移除独立语音密钥…";publish()
+        io.execute {
+            val removed=runCatching {secrets.put(SpeechApiPreferences.KEY,"")}
+            runOnUiThread {
+                if(destroyed||revision!=cloudSpeechRevision)return@runOnUiThread
+                applyingCloudSpeech=true
+                try{val edit=prefs.raw.edit().putString(SpeechApiPreferences.BINDING,"");if(SpeechApiPreferences.independent(prefs))edit.putString("speechBackend","local");edit.apply()}
+                finally{applyingCloudSpeech=false}
+                cloudSpeechBusy=false;cloudSpeechStatus=if(removed.isSuccess)"已清除独立语音密钥，使用本地语音"else"密钥移除未完成，请重试";publish()
+            }
+        }
+    }
+    private fun checkSpeechConnection(base:String,requestedModel:String,keyName:String,independent:Boolean){
+        if(!speechCheckAllowed())return
+        if(!CloudSpeechProbe.isSupportedBase(base)){cloudSpeechSuccess=false;cloudSpeechStatus="当前地址不支持百炼实时 ASR；未读取或转发密钥";publish();return}
+        cancelCloudSpeechTest();val revision=++cloudSpeechRevision
+        cloudSpeechBusy=true;cloudSpeechSuccess=false;cloudSpeechStatus="正在自动探测语音接口并验证会话；不会开启麦克风…";publish()
+        io.execute {
+            val discovered=runCatching {
+                val key=secrets.get(keyName).also {require(it.isNotBlank())}
+                key to cloudSpeechDiscovery.models(base,key,requestedModel){revision==cloudSpeechRevision}
+            }
+            runOnUiThread {
+                if(destroyed||revision!=cloudSpeechRevision)return@runOnUiThread
+                discovered.onFailure {cloudSpeechBusy=false;cloudSpeechStatus="无法读取或探测语音配置，请检查已保存地址、密钥和模型";publish()}
+                discovered.onSuccess {(key,models)->
+                    fun probe(index:Int){
+                        if(destroyed||revision!=cloudSpeechRevision||SpeechApiPreferences.independent(prefs)!=independent)return
+                        val config=CloudSpeechProbe.Config(base,key,models[index])
+                        cloudSpeechProbe.probe(config){result->
+                            if(destroyed||revision!=cloudSpeechRevision)return@probe
+                            if(!result.success&&index+1<models.size){probe(index+1);return@probe}
+                            cloudSpeechBusy=false;cloudSpeechSuccess=result.success
+                            if(result.success){
+                                applyingCloudSpeech=true
+                                try{prefs.raw.edit().putString("speechBackend","bailian")
+                                    .putString(SpeechApiPreferences.modelKey(prefs),config.model)
+                                    .putString(SpeechApiPreferences.bindingKey(prefs),CloudSpeechProbe.binding(config)).apply()}
+                                finally{applyingCloudSpeech=false}
+                            }
+                            cloudSpeechStatus=if(result.success)"${config.model} 连接成功，已启用云语音；实际录音仍需联网与应用授权"else result.message+"；可继续使用本地语音"
+                            publish()
                         }
-                        cloudSpeechStatus=if(result.success)"千问云语音连接成功，已保存；实际录音仍需联网与当前应用授权"else result.message
-                        publish()
                     }
+                    probe(0)
                 }
             }
         }
@@ -685,11 +761,12 @@ class MainActivity:ComponentActivity() {
         val model=AiPreferences.validateModel(data.optString("model",prefs.text("model",texts.getValue("model"))))
         val previousFim=if(base==prefs.text("apiBase"))prefs.text("fimBaseUrl")else ""
         val fimBase=AiPreferences.validateBaseUrl(previousFim,allowEmpty=true)
-        val key=if(data.optBoolean("useBeta")){require(supplied.isEmpty());checkNotNull(pendingBeta).credential(base,model)}else supplied
+        val enrollment=if(data.optBoolean("useBeta"))checkNotNull(pendingBeta)else null
+        val key=if(enrollment!=null){require(supplied.isEmpty());enrollment.credential(base,model)}else supplied
         val reasoningFormat=if(base==prefs.text("apiBase")&&model==prefs.text("model"))prefs.text("aiReasoningFormat",AiPreferences.DEFAULT_REASONING_FORMAT)else AiPreferences.DEFAULT_REASONING_FORMAT
         pendingBeta=null
         require(key.length<=8192)
-        cancelCloudSpeechTest()
+        if(!SpeechApiPreferences.independent(prefs))cancelCloudSpeechTest()
         // Persist before taking the request generation: the preference listener cancels
         // all earlier checks, including changes coming from native settings or import.
         prefs.put("apiBase",base)
@@ -706,7 +783,7 @@ class MainActivity:ComponentActivity() {
                     // Credential persistence is real even if its subsequent connectivity
                     // check is cancelled. Invalidate the old speech binding before any
                     // stale UI callback can return and leave a cached old key active.
-                    prefs.raw.edit().putString("cloudSpeechBinding","").putString("speechBackend","local").apply()
+                    SpeechApiPreferences.invalidateShared(prefs)
                 }
                 secrets.get("apiKey").also {require(it.isNotBlank())}
             }
@@ -716,7 +793,7 @@ class MainActivity:ComponentActivity() {
                 saved.onSuccess {secret->
                     if(prefs.flag("private")||prefs.excluded(packageName)){cancelApiTest();publish();return@onSuccess}
                     ensureSelfAiDefault(force=true)
-                    probeApiBinding(CompletionClient.Config(base,secret,model,compatibility=true,fimBaseUrl=fimBase,partialMode=false,reasoningFormat=reasoningFormat),"binding")
+                    probeApiBinding(CompletionClient.Config(base,secret,model,compatibility=true,fimBaseUrl=fimBase,partialMode=false,reasoningFormat=reasoningFormat),"binding",acceptedAction=enrollment?.let {beta->{saveIndependentSpeech(JSONObject(),beta.speechConfig())}})
                 }
             }
         }
@@ -769,7 +846,7 @@ class MainActivity:ComponentActivity() {
             previewShowPending=false
             if(updateRequest)previewAppearanceOnly=false
             prefs.put("settingsThemePreview","")
-            if(updateRequest)prefs.raw.edit().remove("settingsPreviewWidthPx").remove("settingsPreviewHeightPx").apply()
+            if(updateRequest)prefs.raw.edit().remove("settingsPreviewWidthPx").remove("settingsPreviewHeightPx").remove("settingsPreviewToolbarWidthPx").remove("settingsPreviewToolbarHeightPx").remove("settingsPreviewBottomWidthPx").remove("settingsPreviewBottomHeightPx").apply()
             previewEditor?.let {getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(it.windowToken,0);it.clearFocus();if(updateRequest)it.text.clear()}
         }
         publish()
@@ -881,7 +958,7 @@ class MainActivity:ComponentActivity() {
         }
     }
     private fun prepareImageCrop(uri:Uri){
-        notifyUser("正在读取照片，下一步按键盘比例裁剪…")
+        notifyUser("正在读取照片，下一步按背景覆盖范围裁剪…")
         io.execute {
             val result=runCatching {BackgroundCropDialog.decodeSource(this,uri)}
             runOnUiThread {
@@ -956,7 +1033,7 @@ class MainActivity:ComponentActivity() {
         }
     }
     private fun loadApps(){
-        if(appsLoading)return
+        if(appsLoading){return}
         appsLoading=true;appsError="";publish()
         io.execute {
             val result=runCatching {

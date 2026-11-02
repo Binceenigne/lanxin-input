@@ -149,7 +149,7 @@ class SymbolAndNoticeTest {
                     val ctx=object:ContextWrapper(a){override fun getSharedPreferences(n:String,m:Int)=base.getSharedPreferences(name,m)}
                     val prefs=AppPrefs(ctx);prefs.put("animations",false);prefs.put("haptic",false);feedback=Feedback(ctx,prefs);root=KeyboardRoot(ctx,prefs,feedback){};root.keyboard(InputMode.ZH26)
                     val frame=FrameLayout(a);editor=EditText(a).apply {setText("保留焦点");setSelection(2);showSoftInputOnFocus=false}
-                    frame.addView(editor,FrameLayout.LayoutParams(-1,root.dp(60),Gravity.TOP));frame.addView(root,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));a.setContentView(frame);editor.requestFocus()
+                    frame.addView(editor,FrameLayout.LayoutParams(-1,root.dp(60),Gravity.TOP).apply {topMargin=root.dp(80)});frame.addView(root,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));a.setContentView(frame);editor.requestFocus()
                     root.aiText("独立联想区域",true,"inline")
                 }
                 i.waitForIdleSync();s.onActivity {a->height=root.height;assertTrue(notice.show(root,"替换完成",{invoked++},{expired++}));assertSame(editor,a.currentFocus)}
@@ -161,7 +161,7 @@ class SymbolAndNoticeTest {
                     assertTrue(action.isShown);assertSame(editor,a.currentFocus);assertEquals(height,root.height);assertEquals(2,editor.selectionEnd)
                     assertEquals("撤销",(action as TextView).text.toString());assertTrue(action.width<=root.dp(40)&&action.height<=root.dp(24))
                     val at=IntArray(2);action.getLocationOnScreen(at);hit.set(at[0],at[1],at[0]+action.width,at[1]+action.height)
-                    root.aiNoticeAnchorView.getLocationOnScreen(at);assertEquals(at[1]+root.aiNoticeAnchorView.height,hit.bottom)
+                    root.aiNoticeAnchorView.getLocationOnScreen(at);assertEquals(at[1]+root.aiNoticeAnchorView.height,hit.bottom);assertEquals(at[0]+root.dp(4),hit.left)
                     assertEquals(0f,((action.background as android.graphics.drawable.RippleDrawable).getDrawable(0) as android.graphics.drawable.GradientDrawable).cornerRadius)
                     assertTrue(root.ai.isShown);assertEquals("独立联想区域",root.ai.text.toString())
                 }
@@ -172,6 +172,21 @@ class SymbolAndNoticeTest {
                 }
                 i.waitForIdleSync();s.onActivity {a->
                     assertEquals(1,invoked);assertEquals(0,expired);assertFalse(notice.showing);assertSame(editor,a.currentFocus);assertEquals(2,editor.selectionEnd)
+                    val point=IntArray(2);editor.getLocationOnScreen(point)
+                    val caretX=point[0]+editor.compoundPaddingLeft+editor.layout.getPrimaryHorizontal(editor.selectionEnd)
+                    val caretTop=point[1]+editor.compoundPaddingTop.toFloat()
+                    root.undoCursor(android.view.inputmethod.CursorAnchorInfo.Builder().setMatrix(android.graphics.Matrix())
+                        .setSelectionRange(2,2).setInsertionMarkerLocation(caretX,caretTop,caretTop+root.dp(20),caretTop+root.dp(24),android.view.inputmethod.CursorAnchorInfo.FLAG_HAS_VISIBLE_REGION).build())
+                    assertTrue(notice.show(root,"输入完成",{invoked++},{expired++}))
+                }
+                i.waitForIdleSync();s.onActivity {a->
+                    val badge=android.view.inspector.WindowInspector.getGlobalWindowViews().asSequence().flatMap {descendants(it)}.single {it.tag=="ai_edit_undo"}
+                    val point=IntArray(2);badge.getLocationOnScreen(point);val caret=root.aiNoticeCaret!!
+                    val host=IntArray(2);root.candidateContentView.getLocationOnScreen(host)
+                    val visible=Rect();root.getWindowVisibleDisplayFrame(visible)
+                    val diagnostic="caret=$caret host=${host.toList()} display=${root.resources.displayMetrics.widthPixels}x${root.resources.displayMetrics.heightPixels} frame=$visible actual=${point.toList()}"
+                    assertEquals(diagnostic,caret.left+root.dp(3),point[0]);assertEquals(diagnostic,caret.bottom+root.dp(3),point[1]);assertSame(editor,a.currentFocus)
+                    notice.dismiss()
                     root.prefs.put("aiUndoBadge",false);assertFalse(notice.show(root,"输入完成",{fail("Disabled badge clicked")},{expired++}));assertFalse(notice.showing)
                 }
             }finally{s.onActivity {notice.dismiss();root.dispose();feedback.close()};base.deleteSharedPreferences(name)}
