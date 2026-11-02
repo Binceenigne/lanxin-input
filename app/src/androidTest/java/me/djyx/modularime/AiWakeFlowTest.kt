@@ -8,6 +8,7 @@ import android.os.SystemClock
 import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
+import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.InputConnectionWrapper
@@ -319,6 +320,59 @@ class AiWakeFlowTest {
         waitFor("Direct polish waited for EOF rather than replacing the selected range"){f.editor.text.toString()=="前：周三下午：后"}
         f.release.countDown();waitFor("Selected polish did not finish"){!field<Boolean>(f.service,"workStreaming")}
         main {assertEquals("前：周三下午一起吃炸鸡吧！：后",f.editor.text.toString());assertFalse(f.writer.hasGhost)}
+    }
+    @Test fun draftEnterAddsANewlineAndOnlyTheTrailingPencilStartsGeneration()=fixture {f->
+        main {
+            f.immediateCompletion="固定正文";invoke(f.service,"beginDraft",arrayOf(String::class.java),"write")
+            val draft=field<me.djyx.modularime.ime.AssistantDraft>(f.service,"assistantDraft");draft.text.append("第一行要求")
+            f.root.action("enter");assertEquals("第一行要求\n",draft.text.toString());assertEquals(0,f.requests.get());assertEquals("原文：",f.editor.text.toString())
+            invoke(f.service,"pauseDraft",arrayOf(Boolean::class.javaPrimitiveType!!),true);assertFalse(field<Boolean>(f.service,"assistantDraftFocused"))
+            views(f.root).single {it.tag=="assistant_prompt_send"}.performClick()
+        }
+        waitFor("Pencil send did not stream to the saved host"){f.editor.text.toString()=="原文：固定正文"&&!field<Boolean>(f.service,"workStreaming")}
+        assertEquals(1,f.requests.get())
+    }
+    @Test fun manualLanguageChoiceStreamsDirectlyAndLocksAllChoicesWhileThinking()=fixture {f->
+        main {
+            f.prefs.put("aiTranslateOutput","preview");f.prefs.put("aiTranslateLanguages","[\"ja\",\"en\"]");f.thinkingFirst=true
+            f.editor.setText("待翻译的原文");f.editor.setSelection(f.editor.length());invoke(f.service,"showAi",arrayOf(String::class.java),"translate")
+            views(f.root).single {it.tag=="ai_option_ja"}.performClick()
+        }
+        waitFor("Thinking did not appear in the language grid"){views(f.root).filterIsInstance<TextView>().any {it.text.contains("思考中")}}
+        main {
+            val choices=views(f.root).filter {it.tag?.toString()?.startsWith("ai_option_")==true};assertTrue(choices.isNotEmpty());assertTrue(choices.all {!it.isEnabled})
+            choices.last().performClick();assertEquals(1,f.requests.get());assertEquals("ja",AssistantPreferences.defaultLanguage(f.prefs));assertTrue(f.request.get().toString().contains("日语"))
+        }
+        f.firstTokenRelease.countDown();waitFor("Translation was held for a preview instead of replacing the original"){f.editor.text.toString()=="周三下午"}
+        f.release.countDown();waitFor("Direct translation did not complete"){!field<Boolean>(f.service,"workStreaming")}
+        main {assertEquals("周三下午一起吃炸鸡吧！",f.editor.text.toString());assertEquals(1,f.requests.get());assertTrue(views(f.root).filter {it.tag?.toString()?.startsWith("ai_option_")==true}.all {it.isEnabled})}
+    }
+    @Test fun physicalCtrlZAndToolbarRedoShareTheActualNativeEditorHistory()=fixture {f->
+        androidx.test.core.app.ActivityScenario.launch(me.djyx.modularime.settings.PhraseEditorActivity::class.java).use {scenario->
+            scenario.onActivity {a->
+                a.window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+                val outer=android.widget.FrameLayout(a);f.editor.showSoftInputOnFocus=false;outer.addView(f.editor,android.widget.FrameLayout.LayoutParams(-1,f.root.dp(60)))
+                outer.addView(f.root,android.widget.FrameLayout.LayoutParams(-1,-2,android.view.Gravity.BOTTOM));a.setContentView(outer);f.editor.requestFocus()
+                f.prefs.put("toolbar","menu,undo,redo,hide");f.root.featureAvailability={id->invoke(f.service,"featureAvailable",arrayOf(String::class.java),id) as Boolean}
+                f.writer.onEditHistoryChanged={f.root.refreshAvailability()};f.root.keyboard(InputMode.EN26)
+            }
+            instrumentation.waitForIdleSync()
+            fun shortcut(redo:Boolean){main {
+                val time=SystemClock.uptimeMillis();val meta=KeyEvent.META_CTRL_ON or if(redo)KeyEvent.META_SHIFT_ON else 0
+                val down=KeyEvent(time,time,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_Z,0,meta,android.view.KeyCharacterMap.VIRTUAL_KEYBOARD,0,0,android.view.InputDevice.SOURCE_KEYBOARD)
+                assertTrue(f.service.onKeyDown(KeyEvent.KEYCODE_Z,down));assertTrue(f.service.onKeyUp(KeyEvent.KEYCODE_Z,KeyEvent.changeAction(down,KeyEvent.ACTION_UP)))
+            }}
+            main {f.writer.commitChecked("增加");assertEquals("原文：增加",f.editor.text.toString());assertFalse(f.writer.editHistoryState.redo)}
+            shortcut(false);waitFor("Physical Ctrl+Z did not finish observing its host"){!f.writer.editHistoryState.busy}
+            main {assertEquals("Native Ctrl+Z restored an unexpected fixture range","原文：",f.editor.text.toString());assertTrue("Observed native undo did not enable redo",f.writer.editHistoryState.redo)}
+            main {val redo=views(f.root).filterIsInstance<KeyView>().single {it.spec.action=="redo"};assertTrue(redo.actionAvailable);redo.performClick()}
+            waitFor("Toolbar redo did not share the Ctrl+Z history"){f.editor.text.toString()=="原文：增加"&&!f.writer.editHistoryState.busy}
+            main {assertFalse(f.writer.editHistoryState.redo)}
+            shortcut(false);waitFor("Second native undo did not enable redo"){f.writer.editHistoryState.redo}
+            shortcut(true);waitFor("Physical Ctrl+Shift+Z did not share toolbar history"){f.editor.text.toString()=="原文：增加"&&!f.writer.editHistoryState.busy}
+            shortcut(false);waitFor("Final undo did not complete"){f.writer.editHistoryState.redo}
+            main {f.root.action("literal:新字");assertFalse(f.writer.editHistoryState.redo);assertFalse(views(f.root).filterIsInstance<KeyView>().single {it.spec.action=="redo"}.actionAvailable)}
+        }
     }
 
     /** Recognizer callback/lifecycle fixture only; no recognition accuracy claim. */

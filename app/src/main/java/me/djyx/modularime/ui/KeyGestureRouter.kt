@@ -10,6 +10,7 @@ import kotlin.math.abs
 
 /** Space and delete own one pointer for their whole gesture, including hold-to-talk release. */
 class KeyGestureRouter(private val key:KeyView,private val prefs:AppPrefs,private val feedback:Feedback,private val action:(String)->Unit) {
+    private val history=HistoryToolGesture(key,feedback,{key.performClick()},{key.actionAvailability(it)},action,key::gesturePressed)
     private val handler=Handler(Looper.getMainLooper())
     private val d=key.resources.displayMetrics.density
     private val joystick=TouchpadJoystick()
@@ -41,6 +42,7 @@ class KeyGestureRouter(private val key:KeyView,private val prefs:AppPrefs,privat
         repeated=true;action("backspace");feedback.tap(key);handler.postDelayed(this,65)
     }}
     fun onTouch(e:MotionEvent):Boolean {
+        if(key.spec.action in setOf("undo","redo"))return history.touch(e)
         if(key.spec.action !in setOf("space","backspace"))return false
         val space=key.spec.action=="space"
         when(e.actionMasked){
@@ -107,6 +109,7 @@ class KeyGestureRouter(private val key:KeyView,private val prefs:AppPrefs,privat
         repeat(kotlin.math.abs(step.second)){action(if(step.second>0)"cursor_down"else"cursor_up")}
     }
     fun dispose(){
+        history.dispose()
         handler.removeCallbacksAndMessages(null)
         if(pointer>=0){if(voice)action("hold_voice_cancel")else if(cursorActive)action("cursor_end")}
         pointer=-1;voice=false;moved=false;cursorActive=false;cursorScheduled=false;if(joystick.displaced)feedback.lightHaptic();joystick.reset();key.gestureJoystick(false);key.gesturePressed(false)

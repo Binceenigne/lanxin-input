@@ -38,6 +38,8 @@ object LucideIcons {
         "toolbar" to R.drawable.lucide_list_filter,
         "night" to R.drawable.lucide_moon,
         "return" to R.drawable.lucide_undo_2,
+        "undo" to R.drawable.lucide_undo_2,
+        "redo" to R.drawable.lucide_undo_2,
         "lock" to R.drawable.lucide_lock,
         "search" to R.drawable.lucide_search,
         "plus" to R.drawable.lucide_plus,
@@ -62,12 +64,12 @@ object LucideIcons {
         "demo_touch" to R.drawable.lucide_pointer
     )
     private val cache=LongSparseArray<Drawable>()
-    fun drawable(context:Context,id:String,color:Int,size:Int):Drawable = context.getDrawable(resources[id]?:resources.getValue("settings"))!!.mutate().apply {setTint(color);setBounds(0,0,size,size)}
+    fun drawable(context:Context,id:String,color:Int,size:Int):Drawable = context.getDrawable(resources[id]?:resources.getValue("settings"))!!.mutate().apply {setTint(color);setBounds(0,0,size,size);if(id=="redo"){isAutoMirrored=true;layoutDirection=android.view.View.LAYOUT_DIRECTION_RTL}}
     fun draw(context:Context,c:Canvas,p:Paint,id:String,x:Float,y:Float,size:Float) {
         val res=resources[id]?:resources.getValue("settings")
         val key=(res.toLong() shl 32) or (p.color.toLong() and 0xffffffffL)
         val icon=cache[key]?:context.getDrawable(res)!!.mutate().also {it.setTint(p.color);cache.put(key,it)}
         icon.setBounds((x-size/2).roundToInt(),(y-size/2).roundToInt(),(x+size/2).roundToInt(),(y+size/2).roundToInt())
-        icon.draw(c)
+        val save=c.save();if(id=="redo")c.scale(-1f,1f,x,y);icon.draw(c);c.restoreToCount(save)
     }
 }

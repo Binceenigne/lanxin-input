@@ -51,6 +51,10 @@ internal class EditorDirectionPad(private val ui:KeyboardRoot,action:(String)->U
     }
     private inner class Sector(val id:String,val angle:Float,val action:(String)->Unit):View(context){
         private val path=Path();private val paint=Paint(Paint.ANTI_ALIAS_FLAG);private var down=false
+        private val handler=android.os.Handler(android.os.Looper.getMainLooper())
+        private var repeated=false
+        private val repeat=object:Runnable {override fun run(){if(!down)return;repeated=true;action(id);ui.feedback.lightHaptic();handler.postDelayed(this,75)}}
+        private fun release(){handler.removeCallbacks(repeat);down=false;invalidate()}
         private var outerRadius=0f;private var innerRadius=0f
         init {isClickable=true;isFocusable=true;contentDescription=when(id){"up"->"向上移动一行";"down"->"向下移动一行";"left"->"向左移动";else->"向右移动"}}
         override fun onInitializeAccessibilityNodeInfo(info:AccessibilityNodeInfo){super.onInitializeAccessibilityNodeInfo(info);info.className="android.widget.Button"}
@@ -83,12 +87,14 @@ internal class EditorDirectionPad(private val ui:KeyboardRoot,action:(String)->U
         }
         override fun onTouchEvent(event:MotionEvent):Boolean {
             when(event.actionMasked){
-                MotionEvent.ACTION_DOWN->{if(!inside(event.x,event.y))return false;down=true;ui.feedback.tap(this);invalidate();return true}
-                MotionEvent.ACTION_UP->{val clicked=down&&inside(event.x,event.y);down=false;invalidate();if(clicked)performClick();return true}
-                MotionEvent.ACTION_CANCEL->{down=false;invalidate();return true}
+                MotionEvent.ACTION_DOWN->{if(!inside(event.x,event.y))return false;down=true;repeated=false;ui.feedback.tap(this);handler.postDelayed(repeat,350);parent.requestDisallowInterceptTouchEvent(true);invalidate();return true}
+                MotionEvent.ACTION_MOVE->{if(down&&!inside(event.x,event.y))release();return true}
+                MotionEvent.ACTION_UP->{val clicked=down&&!repeated&&inside(event.x,event.y);release();if(clicked)performClick();return true}
+                MotionEvent.ACTION_CANCEL->{release();return true}
             }
             return down
         }
         override fun performClick():Boolean {super.performClick();action(id);return true}
+        override fun onDetachedFromWindow(){release();super.onDetachedFromWindow()}
     }
 }

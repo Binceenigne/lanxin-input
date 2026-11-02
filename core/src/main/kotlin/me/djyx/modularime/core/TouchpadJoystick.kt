@@ -52,9 +52,8 @@ class TouchpadJoystick(private val outerHorizontal:Float=120f,private val outerV
     fun outsideDeadZone(dx:Float,dy:Float)=dx.isFinite()&&dy.isFinite()&&
         (joystickStrength(dx,if(dx<0)roomLeft else roomRight)>0f||joystickStrength(dy,if(dy<0)roomUp else roomDown)>0f)
     private fun joystickDelay(){
-        // Gentle acceleration after the dead zone; only the directional endpoint reaches
-        // the selected maximum. Default 100% halves the former 60ms maximum repeat rate.
-        repeatDelayMillis=((240f-180f*strength*strength)/speedMultiplier(speedPercent)).roundToLong()
+        // Beyond the dead zone, speed is constant and controlled only by the slider.
+        repeatDelayMillis=(60f/speedMultiplier(speedPercent)).roundToLong()
     }
     /** Follow repeats only at its optional outer zone; joystick repeats outside its small dead zone. */
     fun update(dx:Float,dy:Float):Pair<Int,Int>{

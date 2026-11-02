@@ -64,7 +64,7 @@ class AiEditNotice(private val timeoutMillis:Int=8_000) {
             if(!root.isAttachedToWindow||!root.isShown||root.windowToken!=token)return false
             val frame=Rect();root.getWindowVisibleDisplayFrame(frame)
             if(frame.isEmpty)return false
-            val anchor=root.getChildAt(1);val location=IntArray(2);anchor.getLocationOnScreen(location)
+            val anchor=root.candidateContentView;val location=IntArray(2);anchor.getLocationOnScreen(location)
             val width=minOf(root.dp(320),maxOf(root.dp(180),anchor.width),frame.width()-root.dp(16)).coerceAtLeast(1)
             val height=minOf(root.dp(44),frame.height()).coerceAtLeast(1)
             val left=(location[0]+(anchor.width-width)/2).coerceIn(frame.left,(frame.right-width).coerceAtLeast(frame.left))

@@ -292,41 +292,45 @@ class NativeFeatureDemo(
         panel=AiPanel(keyboard,scene,::openPanel,::action)
         panel?.status("预设演示 · 不联网、不截屏；这里仅展示原生操作")
         if(scene=="proofread")panel?.options(AssistantPreferences.defaultScenes.map {it.id to it.name},"natural","选择情景，预览后采用",{action("ai_process")})
-        if(scene=="translate")panel?.options(AssistantPreferences.languages.toList(),"en","选择语言，预览后采用",{action("ai_process")})
+        if(scene=="translate")panel?.options(AssistantPreferences.languages.toList(),"en","选择语言后直接写入，首格为默认",{action("ai_process")})
     }
     private fun showTools(){panel=null;keyboard.grid("工具 · 演示","menu",Layouts.actions.filterKeys {it!="menu"}.map {it.value to it.key},4)}
     private fun showPrompt(){
         panelRun++;panel=null;promptMode=true;prompt="";chinese=false;engine.finish();ready=false
         promptBar=AssistantPromptEditor(keyboard){}
-        keyboard.assistantEditor(promptBar);keyboard.keyboard(InputMode.EN26,enter=if(scene=="translate")"翻译"else"写作");keyboard.frame(EngineFrame());renderPrompt()
+        keyboard.assistantEditor(promptBar);keyboard.keyboard(InputMode.EN26,enter="↵");keyboard.frame(EngineFrame());renderPrompt()
     }
     private fun thinkingTitle(value:String)=when(value){"disabled"->"不思考";"medium"->"适中";"high"->"深度思考";else->"轻思考"}
     private fun renderPrompt(){promptBar?.let {bar->bar.editor.setText(prompt);bar.editor.setSelection(prompt.length);bar.bind(if(scene=="translate")AssistantPreferences.languages[demoTargetLanguage]?:"英语"else thinkingTitle(demoThinking),true)}}
     private fun promptOptions(){
         val translating=scene=="translate"
         val options=if(translating)AssistantPreferences.languages else linkedMapOf("disabled" to "不思考","low" to "轻思考","medium" to "适中","high" to "深度思考")
-        fun restore(){keyboard.keyboard(InputMode.EN26,enter=if(translating)"翻译"else"写作");keyboard.frame(EngineFrame());renderPrompt()}
+        fun restore(){keyboard.keyboard(InputMode.EN26,enter="↵");keyboard.frame(EngineFrame());renderPrompt()}
         AssistantChoicePanel.show(keyboard,if(translating)"翻译为"else"思考深度",options,if(translating)demoTargetLanguage else demoThinking,::restore){
             if(translating)demoTargetLanguage=it else demoThinking=it;restore()
         }
     }
     /** Clearly labelled, local preset chunks demonstrate timing, never a provider response. */
-    private fun streamPreset(){
+    private fun streamPreset(replace:Boolean=false){
         val turn=++panelRun
         generated=if(scene=="translate")"Hello, world."else"这是直接写入测试框的固定演示文字。"
+        if(replace){val target=writer.textTarget();if(target==null||!writer.prepareStreamReplacement(target)){stop("练习原文已变化");return}}
         demoStreaming=true;promptBar?.bind(if(scene=="translate")"英语"else thinkingTitle(demoThinking),true,"演示：思考中…")
+        panel?.setBusy(true);panel?.status("预设演示：思考中…不请求翻译服务")
         var at=0
         fun chunk(){
             if(turn!=panelRun)return
-            if(at>=generated.length){demoStreaming=false;promptBar?.bind(if(scene=="translate")"英语"else thinkingTitle(demoThinking),true,"演示完成 · 已写入测试框");return}
+            if(at>=generated.length){writer.finishStream();demoStreaming=false;panel?.setBusy(false);panel?.status("固定示例已写入测试框");promptBar?.bind(if(scene=="translate")"英语"else thinkingTitle(demoThinking),true,"演示完成 · 已写入测试框");return}
             val end=(at+4).coerceAtMost(generated.length)
-            if(!writer.commitChecked(generated.substring(at,end))){stop("测试框未接收演示片段");return}
+            if(!writer.stream(generated.substring(0,end))){stop("测试框未接收演示片段");return}
             at=end;promptBar?.bind(if(scene=="translate")"英语"else thinkingTitle(demoThinking),true,"演示：逐段写入测试框…");post(220,::chunk)
         }
         post(700,::chunk)
     }
     private fun beginGeneration(){
+        if(scene=="translate"&&!promptMode){streamPreset(replace=true);return}
         val turn=++panelRun
+        panel?.setBusy(true)
         generated=when(scene){"write"->"这是用于说明写作采用操作的固定演示文字。";"proofread"->"这句话表达得更清楚。";"translate"->"Hello, world.";else->"这是用于说明回复采用操作的固定演示文字。"}
         replaceSource=if(scene in setOf("proofread","translate"))text()else ""
         panel?.prepare(1){
@@ -336,7 +340,7 @@ class NativeFeatureDemo(
         }
         panel?.status("预设演示 · 固定示例过程，不是云端生成结果")
         panel?.result(0,"预设示例正在展示，尚不可采用…",false)
-        post(if(slowGeneration)3500 else 500){if(turn==panelRun){panel?.result(0,generated,true);panel?.status("预设演示 · 固定示例，点按只写入本 App 测试框")}}
+        post(if(slowGeneration)3500 else 500){if(turn==panelRun){panel?.setBusy(false);panel?.result(0,generated,true);panel?.status("预设演示 · 固定示例，点按只写入本 App 测试框")}}
         slowGeneration=false
     }
     private fun showVoice(){
@@ -371,7 +375,7 @@ class NativeFeatureDemo(
                         if(promptMode)prompt+=word else if(!writer.commitChecked(word)){stop("测试框未接收真实手写候选");return@candidateOnly}
                         keyboard.endGlobalInk();inkCanvas=null
                         when {
-                            promptMode->{keyboard.keyboard(InputMode.EN26,enter=if(scene=="translate")"翻译"else"写作");keyboard.frame(EngineFrame());renderPrompt()}
+                            promptMode->{keyboard.keyboard(InputMode.EN26,enter="↵");keyboard.frame(EngineFrame());renderPrompt()}
                             // candidateOnly owns the fixed top slot while choices are visible.
                             // Return it to the appropriate real controls once a word is accepted.
                             inPanel->showInk(inkFull)
@@ -402,10 +406,11 @@ class NativeFeatureDemo(
             id=="ai_prompt_cancel"->openPanel(scene)
             id=="ai_prompt_clear"->{prompt="";renderPrompt()}
             id=="ai_prompt_option"->promptOptions()
-            id=="ai_prompt_send"||id=="enter"&&promptMode->{if(demoHostOutput||scene=="translate")streamPreset()else {openPanel(scene);beginGeneration()}}
+            id=="ai_prompt_send"->{if(demoHostOutput||scene=="translate")streamPreset()else {openPanel(scene);beginGeneration()}}
+            id=="enter"&&promptMode->{prompt+="\n";renderPrompt()}
             id=="ai_process"->beginGeneration()
             id=="ai_capture"->{keyboard.collapseForCapture {if(owns()){openPanel("reply");beginGeneration()}}}
-            id=="ai_stop"->{panelRun++;generated="";panel?.prepare(0){};panel?.status("预设演示已停止，没有采用尚未完成的文字")}
+            id=="ai_stop"->{panelRun++;generated="";panel?.setBusy(false);panel?.prepare(0){};panel?.status("预设演示已停止，没有采用尚未完成的文字")}
             id.startsWith("ai_settings")->panel?.status("设置按钮已触发；正式使用会进入应用设置，本演示保持在测试框")
             id=="ai_mode"->{prefs.put("aiInputMode",!prefs.flag("aiInputMode"));keyboard.keyboard(if(chinese)InputMode.ZH26 else InputMode.EN26);keyboard.frame(frame);demoCaption()}
             id=="back_panel"->{panelRun++;promptMode=false;promptBar=null;keyboard.assistantEditor(null);ink.cancel();inkTicket++;inkCanvas=null;keyboard.endGlobalInk();keyboard.keyboard(InputMode.EN26);keyboard.frame(EngineFrame());demoCaption();panel=null}
@@ -484,26 +489,32 @@ class NativeFeatureDemo(
             step("左侧可以选择这次写作的思考深度；先打开选项"){done->expect("ai_prompt_option",{tapTag("assistant_prompt_option",it)}){checked(keyboard.panel=="assistant_choice","未打开思考深度",done)}}
             step("选择深度思考，返回指令栏；原输入框保持不变"){done->tapTag("assistant_choice_high"){checked(demoThinking=="high"&&promptMode&&text().isEmpty(),"思考选项未保留",done)}}
             step("自动输入预设要求；此时不写入聊天框"){done->typeLetters("hello"){checked(prompt=="hello"&&text().isEmpty(),"指令隔离失败",done)}}
-            step("点击指令取消，返回写作面板"){done->expect("ai_prompt_cancel",{tapKey("ai_prompt_cancel",it)}){checked(!promptMode&&panel!=null,"指令取消未完成",done)}}
+            step("删除练习要求后，点空框右侧叉号返回写作面板"){done->expect("ai_prompt_cancel",{next->
+                fun erase(){if(prompt.isEmpty())tapTag("assistant_prompt_close",next)else tapKey("backspace"){erase()}}
+                erase()
+            }){checked(!promptMode&&panel!=null,"空框关闭未完成",done)}}
             step("指令也有语音入口；这里只展示按钮状态，不开启麦克风"){done->tapText("输入指令"){expect("voice",{tapKey("voice",it)}){checked(voicePanel!=null&&text().isEmpty(),"未打开语音指令面板",done)}}}
             step("返回并打开手写指令入口；识别只用真实已下载模型"){done->tapKey("back_panel"){openPanel("write");post(100){tapText("输入指令"){expect("ink",{next->tapKey("menu"){tapTag("ink",next)}}){checked(inkCanvas!=null,"未打开手写指令",done)}}}}}
             step("返回写作，再次输入预设要求"){done->tapKey("back_panel"){openPanel("write");post(100){tapText("输入指令"){typeLetters("hello",done)}}}}
-            step("先演示「预览框」输出：按笔形回车，结果只显示在键盘中"){done->expect("enter",{tapKey("enter",it)}){waitFor("写作示例未就绪",{findText(example)!=null}){checked(text().isEmpty(),"采用前写入聊天框",done)}}}
+            step("先演示「预览框」输出：点指令栏右侧铅笔，结果只显示在键盘中"){done->expect("ai_prompt_send",{tapTag("assistant_prompt_send",it)}){waitFor("写作示例未就绪",{findText(example)!=null}){checked(text().isEmpty(),"采用前写入聊天框",done)}}}
             step("点卡片采用，指令本身不会成为正文"){done->tapText(example){checked(text()==example,"写作采用未完成",done)}}
             step("再看默认的「输入框」输出：保留原光标，只把要求写进指令栏"){done->reset("原文：",false){demoHostOutput=true;openPanel("write");post(100){tapText("输入指令"){typeLetters("hello"){checked(text()=="原文："&&prompt=="hello","指令抢占原光标",done)}}}}}
-            step("按笔形回车，固定教学文字逐段写到原光标；不会再生成一份预览卡"){done->tapKey("enter"){waitFor("直接写入示例未结束",{!demoStreaming}){checked(text()=="原文：这是直接写入测试框的固定演示文字。"&&panel==null,"直接输出重复或丢失",done)}}}
+            step("点指令栏右侧铅笔，固定教学文字逐段写到原光标"){done->tapTag("assistant_prompt_send"){waitFor("直接写入示例未结束",{!demoStreaming}){checked(text()=="原文：这是直接写入测试框的固定演示文字。"&&panel==null,"直接输出重复或丢失",done)}}}
         }
         fun transform(id:String,title:String,source:String,example:String){
             step("准备$title 的固定练习原文"){done->reset(source,false){openPanel(id);done()}}
             if(id=="proofread")step("润色情景只显示标题；强调色第一项是 AI 键默认，可在设置中编辑和排序"){done->checked(findText("自然润色")!=null&&findText("高情商")!=null,"润色情景未显示",done)}
-            step("选择情景或语言，固定示例不会联网"){done->expect("ai_process",{tapTag(if(id=="proofread")"ai_option_natural"else"ai_option_en",it)}){waitFor("$title 示例未就绪",{findText(example)!=null}){checked(text()==source,"采用前改写了原文",done)}}}
-            step("点结果卡，只替换仍匹配的练习原文"){done->tapText(example){checked(text()==example,"$title 未安全替换原文",done)}}
+            if(id=="translate")step("点选英语，先显示思考状态，再把固定译文直接写入练习原文"){done->expect("ai_process",{tapTag("ai_option_en",it)}){waitFor("翻译示例未结束",{!demoStreaming}){checked(text()==example,"翻译未直接替换原文",done)}}}
+            else {
+                step("选择润色情景，固定示例不会联网"){done->expect("ai_process",{tapTag("ai_option_natural",it)}){waitFor("$title 示例未就绪",{findText(example)!=null}){checked(text()==source,"采用前改写了原文",done)}}}
+                step("点结果卡，只替换仍匹配的练习原文"){done->tapText(example){checked(text()==example,"$title 未安全替换原文",done)}}
+            }
             if(id=="translate"){
                 step("快捷翻译有独立输入栏；原文保留，译文追加到保存的光标"){done->reset("译文：",false){openPanel("translate");post(100){expect("ai_quick_translate",{tapText("快捷翻译",it)}){checked(promptMode,"快捷翻译输入栏未打开",done)}}}}
                 step("点指令栏左侧，打开翻译语言菜单"){done->expect("ai_prompt_option",{tapTag("assistant_prompt_option",it)}){checked(keyboard.panel=="assistant_choice","语言菜单未打开",done)}}
                 step("选择英语；这是本次翻译的目标语言"){done->tapTag("assistant_choice_en"){checked(demoTargetLanguage=="en"&&promptMode,"翻译语言未返回",done)}}
                 step("自动输入固定练习内容；不会写进原输入框"){done->typeLetters("hello"){checked(text()=="译文："&&prompt=="hello","翻译指令隔离失败",done)}}
-                step("按翻译回车，固定译文逐段追加；教学不请求翻译服务"){done->tapKey("enter"){waitFor("快捷翻译示例未结束",{!demoStreaming}){checked(text()=="译文：Hello, world."&&panel==null,"快捷翻译未写入保存位置",done)}}}
+                step("点右侧铅笔，固定译文逐段追加；回车仅换行"){done->tapTag("assistant_prompt_send"){waitFor("快捷翻译示例未结束",{!demoStreaming}){checked(text()=="译文：Hello, world."&&panel==null,"快捷翻译未写入保存位置",done)}}}
             }
         }
         fun defaults(){
@@ -567,7 +578,7 @@ class NativeFeatureDemo(
             step("底栏静止按住400毫秒，再拖动扩展选区"){done->val pad=descendants(keyboard).filterIsInstance<CursorTouchpad>().firstOrNull();if(pad==null)stop("未找到底栏触摸板")else drag(pad,-35*keyboard.d,0f,500){checked(writer.selected().isNotEmpty()&&text()==source,"底栏按住未选择文字",done)}}
             step("松手后暂停，选区保持；用退格真实删除选区"){done->val selected=writer.selected();tapKey("backspace"){checked(selected.isNotEmpty()&&text().length==source.length-selected.length,"底栏选区未采用",done)}}
             step("切换演示自己的摇杆模式；已保存的触摸板设置不变"){done->reset("摇杆持续移动与选区练习。".repeat(18),false){prefs.setGesturePreference("touchpadLocation","bottom",true);prefs.put("touchpadMode","joystick");keyboard.renderAccessory();done()}}
-            step("摇杆小幅偏移后静止，方向与速度由偏移控制"){done->val pad=descendants(keyboard).filterIsInstance<CursorTouchpad>().firstOrNull();if(pad==null)stop("未找到摇杆触摸板")else {settleLayout();val x=pad.width/2f;val y=pad.height/2f;held=pad;downTime=SystemClock.uptimeMillis();dispatch(pad,MotionEvent.ACTION_DOWN,x,y);dispatch(pad,MotionEvent.ACTION_MOVE,x-22*keyboard.d,y);movePointer(pad,x-22*keyboard.d,y);val at=writer.cursorRange();post(650){checked(writer.cursorRange()!=at&&keyboard.joystickIndicatorVisible,"摇杆偏移没有持续移动或指示未显示",done)}}}
+            step("摇杆小幅偏移后静止，按滑块设定的固定速度移动"){done->val pad=descendants(keyboard).filterIsInstance<CursorTouchpad>().firstOrNull();if(pad==null)stop("未找到摇杆触摸板")else {settleLayout();val x=pad.width/2f;val y=pad.height/2f;held=pad;downTime=SystemClock.uptimeMillis();dispatch(pad,MotionEvent.ACTION_DOWN,x,y);dispatch(pad,MotionEvent.ACTION_MOVE,x-22*keyboard.d,y);movePointer(pad,x-22*keyboard.d,y);val at=writer.cursorRange();post(650){checked(writer.cursorRange()!=at&&keyboard.joystickIndicatorVisible,"摇杆偏移没有持续移动或指示未显示",done)}}}
             step("摇杆回到起点立即停止，松手后指示消失"){done->val pad=held;if(pad==null)stop("摇杆手势已中断")else {val x=pad.width/2f;val y=pad.height/2f;dispatch(pad,MotionEvent.ACTION_MOVE,x,y);movePointer(pad,x,y);val at=writer.cursorRange();post(500){val paused=writer.cursorRange()==at;dispatch(pad,MotionEvent.ACTION_UP,x,y);held=null;pointer.show=false;checked(paused&&!keyboard.joystickIndicatorVisible,"摇杆回中心或松手没有停止",done)}}}
             step("摇杆仍支持静止按住400毫秒，再偏移扩展选区"){done->val pad=descendants(keyboard).filterIsInstance<CursorTouchpad>().firstOrNull();if(pad==null)stop("未找到摇杆触摸板")else drag(pad,-24*keyboard.d,0f,500){checked(writer.selected().isNotEmpty()&&!keyboard.joystickIndicatorVisible,"摇杆按住选择没有完成",done)}}
         }

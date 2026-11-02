@@ -1,0 +1,1512 @@
+{
+  "baseline": "791a688",
+  "branch": "codex/assistant-toolbar-controls",
+  "date": "2026-11-02",
+  "staticAssertions": 302,
+  "coreJvm": {
+    "tests": 204,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "appJvm": {
+    "tests": 229,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "frontend": {
+    "tests": 90,
+    "passed": 90,
+    "failures": 0,
+    "vueBuild": true,
+    "localAssetAndCspChecks": true
+  },
+  "android": {
+    "mainAndTestApkBuilt": true,
+    "nativeAbiTasks": [
+      "arm64-v8a",
+      "x86_64"
+    ],
+    "nativeSourcesChanged": false,
+    "nativeCompiledArtifactsReused": true,
+    "lintErrors": 0,
+    "lintWarnings": 167
+  },
+  "runtime": {
+    "log": ".dev/assistant-controls-device-delivery.log",
+    "seconds": 59.917,
+    "counts": {
+      "passed": 225,
+      "skipped": 1,
+      "failed": 0
+    },
+    "tests": [
+      {
+        "class": "me.djyx.modularime.AssistantControlTest",
+        "name": "bothHistoryToolsSwipeEitherDirectionAndDisabledRedoCannotBeTapped",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AssistantControlTest",
+        "name": "toolbarArrowHoldRepeatsWithoutAnExtraReleaseClick",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AssistantControlTest",
+        "name": "aLongPromptLeavesTheWholeKeyboardUsableInShortLandscape",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AssistantControlTest",
+        "name": "heldDirectionRepeatsAndReleaseOrCancelStopsIt",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AssistantControlTest",
+        "name": "languageReorderingPersistsFirstDefaultAndLegacyChoiceMigrates",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AssistantControlTest",
+        "name": "preeditStaysAtTheKeyboardEdgeInsteadOfAboveThePrompt",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AssistantControlTest",
+        "name": "promptUsesOneTrailingSendButtonAndKeepsEnterForNewlines",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AssistantControlTest",
+        "name": "scenarioPressFeedbackAndBusyLockBlockRepeatedActions",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "explicitRefreshDuringPendingHostInsertionWaitsForTheOwnedRangeToBeRemoved",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "previewWritingNeverTouchesTheHostUntilItsSingleResultIsAccepted",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "passwordAndAnUnapprovedAppUseOnlyLocalReadinessWithoutErasingAValidCloudBinding",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "directPolishStreamsOnlyInsideTheSelectedTextAndPreservesItsNeighbors",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "emptyFinalWithdrawsOnlyTheOwnedPartialAndFinishesOnce",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "repeatedSchedulesCannotRestartAnAutomaticCompletionAlreadyInFlight",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "aStaleCloudBindingFallsBackToLocalWithoutLeavingTheVoiceButtonDisabled",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "aForeignChangeOutsideTheNetworkContextStillInvalidatesHostCompletion",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "realCaretMovementStopsTheStreamWithoutDeletingOrReplacingExistingText",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "sameLengthRightSideEditDuringGenerationRejectsTheCompletionBeforeAnyPreviewWrite",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "promptFocusCanReturnToTheHostThenResumeWithoutMovingItsOriginalCaret",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "malformedExpressionOutputKeepsTheOriginalDictation",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "anInlinePhraseCanReplaceAnAsyncHostGhostExactlyOnce",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "disablingExpressionsCancelsAnInFlightModelAndReturnsTheVoicePanelToIdleImmediately",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "partialHostLateAndFinalInkAcksCannotDismissTheNextQuickCharacter",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "explicitRefreshRealInputAndCursorMovementCanRequestANewCompletion",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "voicePrefixBuffersThenSendsOnlyTheInstructionAndStreamsBeforeDone",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "ordinaryTranscriptionSurvivesRealAndDelayedHostAcksWithoutRimeOrAiRewritingIt",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "latePreviousHandwritingAckKeepsTheCurrentPreviewAndQuickHandwritingSurface",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "aiInputDefaultsToHostComposition",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "configuredFlashCanWriteDirectlyWithoutOpeningAnAiPanel",
+        "code": -4,
+        "outcome": "skipped"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "localFinalDictationGetsOneModelExpressionPassForMultipleSentencesAndDuplicateDoneCannotDuplicateWords",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "partialHostHandwritingAckKeepsCandidateReplacementClickableWithoutProvingAiOwnership",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "physicalCtrlZAndToolbarRedoShareTheActualNativeEditorHistory",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "emptyWakeStaysIdleAndOrdinaryOrDisabledSpeechStillTranscribes",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "manualWritingStreamsBeforeEofWithoutFirstRenderingASecondBody",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "explicitIndependentGhostRemainsAnOptionAndDoesNotWriteTheHost",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "automaticCompletionIncludesEditorTextOnBothSidesAndTheBoundedFieldOverview",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "duplicateFinalAfterModelExpressionsCannotReplaceTheDecoratedTextOrStartAnotherRequest",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "delayedAiCompletionCannotReplaceATranscriptionAfterVoiceTakesOwnership",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "textPanelOpensTheDraftAndVoiceStaysLocalUntilExplicitGeneration",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "manualLanguageChoiceStreamsDirectlyAndLocksAllChoicesWhileThinking",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "stopRetainsPartialWritingAndRejectsTheLateFinalChunk",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "disabledNetworkAndPasswordGateCannotDispatchAWakeRequest",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "rapidAiRevisionsDoNotReadTheHostBeforeDebounceAndRequestOnlyTheLatestRevision",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "nativeExpressionChoiceAndMissingNetworkNeverSilentlyUseTheGenericModel",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "automaticCompletionRunsOnceForTheSameAnchorAndKeepsMetadataFreeHostAcks",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "revokedConsentStopsTheStreamAndRetainsAlreadyWrittenText",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "aRightSideEditDuringGhostRemovalRejectsThePendingInlineChoice",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "ordinaryInputDuringPendingHostInsertionIsReplayedOnceAfterSafeCancellation",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "polishingFromAMiddleCaretPreviewsTheWholeEditorAndReplacesOnlyOnAcceptance",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "heldTranscriptionHasNoPartialHostWritesAndRepeatedReleaseCannotCommitTwice",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "handwritingFirstCandidateSurvivesItsHostAckAndContinuousCharactersDeleteOnce",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "quickTranslationUsesItsSelectedLanguageAndStreamsAtTheOriginalCaret",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "recorderEndWithoutAFinalResultKeepsThePartialAndFinalizesOnlyOnce",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "replyCountInstructionsAndThinkingAreIndependentForEachRequestedResult",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "draftEnterAddsANewlineAndOnlyTheTrailingPencilStartsGeneration",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "completionAtAMiddleCaretPreservesAnExistingSuffixExactlyOnceOnAcceptance",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiWakeFlowTest",
+        "name": "typingWhileAnInlineChoiceWaitsForGhostRemovalCancelsThatChoice",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PalettePanelTest",
+        "name": "expressionsHaveOneScrollableTierAndFixedActions",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PalettePanelTest",
+        "name": "modeTilesAreSquareAndHaveSingleClickTargets",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PalettePanelTest",
+        "name": "voiceCompletionStaysIdleAndLanguagePickerDoesNotRecord",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PalettePanelTest",
+        "name": "emojiPaletteHasNoSearchOrHiddenLetterKeyboard",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PalettePanelTest",
+        "name": "symbolCategoriesScrollButLockAndReturnStayOutside",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.EditorDirectionPadTest",
+        "name": "visibleInnerAndOuterSectorPointsHitOnlyTheirOwnDirection",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.EditorDirectionPadTest",
+        "name": "onlyDeliberateEmptyGapsRejectClicks",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.EditorDirectionPadTest",
+        "name": "allFourSeparatorsAndTheCenterRingHaveTheSameVisiblePixelGap",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "joystickSpeedSettingControlsRealSpaceAndBottomRepeatWithoutReleaseSteps",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "spaceOnlyRepeatsInOuterZoneAndCenterStopsItsTimer",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "upwardReleaseCancelsHeldVoiceAndPointerCancellationCannotFinishIt",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "movingSpaceBecomesTwoDimensionalTouchpadAndDoubleTapSelects",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "globalInkKeepsTheHeldSpaceReleaseRouteAfterInkIsRemoved",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "joystickPreservesOwnedSpaceDoubleTapAndBottomStationarySelection",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "bottomHoldArmsSelectionAt400msThenMotionExtendsEndpoint",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "completedGlobalPreviewRetiresBeforeNextTapAndReplaysQuickNextStroke",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "editorOuterZoneRepeatsAwayFromEdgesAndCancelStopsItsTimer",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "bottomPendingHoldIsCancelledBySmallMotionBoundsExitAndRelease",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "defaultDisabledRepeatLeavesStationarySpaceAndCompactPadStill",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "followHasNoIndicatorAndActiveSpaceJoystickIsAboveTheKeyCaps",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "joystickCanUseTheLastFewVerticalDpWithoutStartingAStationaryHold",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "liftingTheOwnedPointerEndsTheTouchpadOnlyOnce",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "alphabetUpFlickAndDeleteSwipeNeverStartGlobalInk",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "doubleDeleteSwipeCanBeEnabledIndependentlyFromPreeditSwipe",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "completedGlobalPreviewKeepsTheBackspaceUpRouteWhenDismissed",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "nativeBottomTouchpadRequiresVisibleConfirmationAndKeepsItsPreviewVisible",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "spaceAndBottomPadIncludeCoalescedReleaseDisplacement",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "heldSpaceStartsAfter400msAndReleasesWithoutInsertingSpace",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "joystickRepeatsFromSmallDisplacementAndCenterOrCancelStopsBothSurfaces",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "disabledTouchpadStillCancelsARecordingHoldWhenTheFingerDrags",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ShortcutGestureTest",
+        "name": "compactVerticalOuterZoneIsReachableBeforeTheFingerLeavesItsSurface",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ToolbarEditorTest",
+        "name": "bottomEditorSharesTopToolsKeepsDuplicateSlotsAndRestoresOnlyActiveBar",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ToolbarEditorTest",
+        "name": "editorKeepsEndsAndPersistsFiveMiddleItemsAcrossReentry",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ToolbarEditorTest",
+        "name": "addingCenterToolsAsksBeforeDisablingBottomTouchpad",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ToolbarEditorTest",
+        "name": "toggleStateIsCheckableWhileAiFunctionRemainsAnAction",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ToolbarEditorTest",
+        "name": "duplicateBottomButtonsDoNotDuplicateToolGrid",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "multilineAndTenThousandCodePointPhrasesRoundTripWithoutSplitting",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "versionOneNewlinePhraseBackupsStillRestore",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "repeatedBottomActionsSurviveBackupRestore",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "phrasePinAndAggregateUsageSurviveVersionThreeBackup",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "safeGroupsRoundTripWithoutSecretsOrNetworkAuthorization",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "forgedPermanentCorrectionEvidenceRejectsTheWholeArchiveBeforeWriting",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "oversizedIndividualPhraseRejectsTheWholeRestoreBeforeWriting",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "legacyPersonalOnlyArchivesReplaceCanonicalAndDefaultToManualWhileMissingFieldsPreserveIt",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "rejectsExcessiveExpandedOrCompressedData",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "rimeTextUsesTheSameValidatedPortableDictionarySection",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "versionTwoPhraseArraysRestoreWithoutInventingRankingMetadata",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "malformedRimeInAnySectionPreventsAllPreferenceWrites",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "malformedPhraseMetadataRejectsAllGroupsBeforeWriting",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "ghostPreviewModeDefaultsToComposingAndRoundTripsOnlyKnownModes",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "canonicalPersonalSourcesAndReviewHistoryRoundTripBeyondTheOldOneMiBGroupLimit",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "correctionHabitsAndPermanentWeightsRoundTripAndClearWithPersonalLearning",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "invalidOrSecretSettingsAreRejectedBeforeAnyRestore",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "rejectsTraversalAndUnexpectedEntryNames",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "explicitPersonalVocabularyRoundTripsAndMalformedEntriesBlockAllWrites",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "separateKeyGapsInheritLegacyPreferencesAndOldArchives",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "rejectsChangedPayloadChecksum",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "touchpadModeDefaultsToFollowAndRoundTripsWithoutAcceptingUnknownModes",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "passiveThinkingSettingsRoundTripIndependentlyAndRejectInvalidDepthAtomically",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "mismatchedOrOrphanedPersonalMetadataRejectsEvenWhenDictionariesAreNotSelected",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "selectedRestoreDoesNotChangeUncheckedGroups",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "toolbarBackupsNormalizeLegacyAndPreserveEmptyOrFiveMiddleButtons",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "assistantProfilesScenesAndExtendedKeySizesRoundTripAtomically",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "localWriteFailureRestoresPhraseFileSettingsAndEnglishCounts",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.PreferenceBundleTest",
+        "name": "independentKeyGapsRoundTripAndBadAxisRejectsAllSelectedGroups",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "tailReplacementStopsOnSelectionFailureOrStaleText",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "hostSendReadsOnlyUserTextEvenBeforeAnyImeCallback",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "requestedStreamingWritesProgressivelyAndStopKeepsTheWrittenText",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "legacyCompositionIsExplicitlyOptInAndStillSupportsRevisionAndAcceptance",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "finishMutationAndRejectedOrIgnoredCommitAreNotAccepted",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "tailReplacementIsAtomicWhenHostRejectsCommit",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "streamAcceptsTheWideWritingLimitAndRejectsOverflowWithoutClipping",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "aRefusedSelectedSnapshotRestoresOnlyTheActuallyObservedOriginalSelection",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "anUnknownNativeOffsetCannotBeGuessedFromTextOrSelection",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "asyncCompletionRequiresKnownNativeOffsetsBeforeDispatchAndObservedTextBeforeReady",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "missingSnapshotOrExistingCompositionCannotBecomeGhost",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "finalizedDictationExpressionsReplaceOnlyTheirVerifiedAsyncTail",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "changedRightHandTextCannotBecomeANewCompletionAnchorOrContextualCommit",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "selectedReplacementUsesSameConnectionAndRechecksAfterFinish",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "asyncCancellationNeverDeletesAForeignEqualLengthReplacement",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "hostGhostAcknowledgementChecksObservedOwnerCaretAndTheWholeAnchor",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "legacyDiscardStillVerifiesOwnedRangeAndNeverDeletesAnotherSelection",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "stoppingAnAsyncExpressionStepBeforeCommitRestoresItsCaretAndKeepsTheRawWords",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "changedCaretSameLengthEditOrConnectionRejectsAcceptance",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "aRightSideEditBetweenAsyncSelectionAndExpressionWritePreservesAllForeignText",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "staleStreamingUpdatesDoNotChangeAnyEditor",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "failedExpressionVerificationCannotRestoreACaretOverAForeignEdit",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "hostGhostAcknowledgementRejectsEqualLengthForeignReplacementAndAnotherConnection",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "longClipboardCommitsAllTextWithoutSplittingSurrogatePairs",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "visualCompletionAndRequestedStreamCannotTakeOverEachOthersOwnership",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "previewUpdatesStayOutsideHostUntilExplicitAcceptance",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "cancellationAndGenericFinishNeverMutateTextOrSelection",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "asynchronousPreviewChecksTheRequestedRightHandContextBeforeWriting",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "changingTheOwnerDuringAsyncPreparationWritesNeitherEditor",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "streamingRefusesChangedEditorAndNeverDeletesUserEdits",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.GhostCommitTest",
+        "name": "movingTheCaretStopsStreamingAndReleasesOnlyItsOwnComposition",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "incompleteReadbackAndChangedConnectionCannotProveAComposingRange",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "fragmentTailsRejectForeignContentConnectionsGapsAndUnavailableProof",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "directReplacementPreservesOriginalUntilTheFirstDeltaThenStreamsInsideItsRange",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "rejectedWritesNeverClaimAcknowledgementsButAProvenComposingCommitDoes",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "verifiedFragmentsKeepAContiguousTailAcrossHostPreeditReplacement",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "ignoredAndRejectedComposingDispatchesRemainUnprovenWithoutBlockingNormalWrites",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "menuOnlyPreeditDoesNotReadHostTextForUnrelatedSelectionCallbacks",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "exactInsertionAndSelectedReplacementAreConfirmed",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "compositionKeepsOnlyOneInitialSnapshotUntilAnAdoptionNeedsVerification",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "unreadableEditorsAndNonChineseFieldsKeepNormalWritesWithoutPerKeyProbes",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "handwritingPreservesRejectedPreviewAndCompletesSubmittedInputWithoutLearning",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "aPriorCommitAckNeedsAnIntactLatestOwnedComposition",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "streamingWholeEditorWorksFromAMiddleCaretAndStopsOnForeignPrefixChanges",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "selectedAndWholeEditorTargetsReplaceOnlyWhenTheirCompleteSnapshotIsCurrent",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "differentCursorConnectionAndPrivacyForgetCannotConsumeAnOldCommitAcknowledgement",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "observedCommitReusesItsExistingSnapshotForAcknowledgementEvidence",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "unavailablePartialOrOffsetSnapshotsPermitInputWithoutLearning",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "delayedCompositionAckProvesTheLatestSpanWithNoPerLetterReadback",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "ordinaryCommitAcknowledgementsVerifyOnlyPossibleMatchesAndReuseOneBaseline",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "hostRejectionAndTrueButIgnoredWriteCannotBecomeSuccessfulAdoption",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "ignoredComposingAndForeignCompositionCannotAcquireOwnership",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "ownedComposingRangeCanBeReplacedButMovedCaretOrChangedTextCannot",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "handwritingWakeConsumptionStillRemovesTheExistingPreview",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "ignoredOrTransformedDispatchCannotHideARealCursorMoveAtTheForecastPosition",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "unavailableAndChangedTargetsCannotAcquireStreamReplacementOwnership",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "handwritingStillSubmitsWhenEditorOffersNoExtractedText",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "changedConnectionUnrelatedMutationOrWrongFinalCaretFailsReadback",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.ObservedCommitTest",
+        "name": "sameLengthForeignCompositionCannotAcquireAnOldRangeAcknowledgement",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "name": "stoppedStreamAndUnacceptedGhostNeverClaimCompletion",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "name": "contextualPhraseAndSpeechDecorationAlsoNotifyAndRestore",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "name": "aLongUnicodeOriginalIsRestoredInBinderSafeChunks",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "name": "handwritingAiReplacementKeepsTheRecognizedOriginalForUndo",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "name": "expiryAndNewEditorSessionDiscardUndoWhileInternalDraftCloseCanPreserveIt",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "name": "bothAcceptedCompletionModesHaveReversibleInsertion",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "name": "asyncAdoptedResultRecordsOnlyAfterTheHostWriteAndSurvivesInternalDraftClosure",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "name": "asyncVoiceExpressionUndoRestoresTheOriginalDictation",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "name": "sessionChangeBeforeAnAsyncWriteReadbackCannotPublishAnOldUndo",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "name": "anEditBetweenUndoSelectionAndWriteIsNeverOverwritten",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "name": "anyForeignEditOrMovedCaretOrDifferentOwnerRefusesUndo",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "name": "ordinaryTypingDoesNotNotifyButAiInsertionUndoesOnlyItsOwnText",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "name": "streamingNotifiesOnceAtActualFinishAndUndoRestoresThePreStreamSelection",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "name": "asyncAcceptedGhostUndoesAfterRealHostReadback",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "name": "wholeEditorPolishPreservesItsOriginalCaretOnUndo",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "name": "selectedReplacementRestoresOriginalTextAndReversedSelection",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiEditUndoTest",
+        "name": "refusedAndUnobservedWritesCannotClaimSuccessfulUndo",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiPanelContractTest",
+        "name": "customizableAiInputToolReflectsPersistedToggle",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiPanelContractTest",
+        "name": "scenarioTabsAndFooterDispatchOnlyTheirOwnActions",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiPanelContractTest",
+        "name": "failedVariantDoesNotHideSuccessfulAlternativesOrTheirAction",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiPanelContractTest",
+        "name": "emptySceneCentersItsWholeGroupAndFooterUsesCompactTextTargets",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiPanelContractTest",
+        "name": "concurrentIdenticalErrorsUseOneStatusAndCannotBeAdopted",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiPanelContractTest",
+        "name": "defaultScenarioUsesTwoByTwoIconChoicesWithOneExplicitSelection",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "name": "candidateRebindingReusesViewsAndRejectsFingerDownOnAnOlderList",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "name": "cachedToolbarReturnsWithoutStuckPressScaleOrDelayedRelease",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "name": "wakeEntryIsFirstAndRequiresItsOwnDeliberateTap",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "name": "newAssociationResetsHorizontalScrollButKeywordRedrawKeepsIt",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "name": "aReplacementGhostRequiresAFreshAcceptanceTap",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "name": "aGhostArrivingDuringAnEnterPressCannotBeAcceptedOnRelease",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "name": "localPromptBarPreservesTheFixedCandidateSlotAndNormalToolbar",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "name": "menuTapDispatchesOnlyMenuAndCancelsAiHold",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "name": "streamingPanelKeepsViewsAndOnlyReadyCardsCanBeAdopted",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "name": "menuHoldDispatchesAiOnceAfterHalfSecondAndReleaseDoesNotOpenMenu",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "name": "draftRoutesPinyinCommitsAndSpeechRevisionsAwayFromHost",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "name": "refreshingGhostDoesNotDispatchEnterOnRelease",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "name": "movingOutsideMenuCancelsAiAndReenteringDoesNotClick",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "name": "committedCandidateDisappearsBeforeAssociationsWithoutFlashingTheToolbar",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AiInteractionTest",
+        "name": "aDisappearingGhostCannotTurnTheAcceptanceTapIntoANewline",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.OwnEditorReadbacksTest",
+        "name": "staleOrUnregisteredTokensNeverReadAnotherFieldOrFallbackToRemote",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.OwnEditorReadbacksTest",
+        "name": "frameworkWritesAndStrictObservationStayOnTheSameEditor",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.HardwareCandidateFlowTest",
+        "name": "iteratorCandidatesKeepAbsoluteSelectionAfterNativeMenuPaging",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.HardwareCandidateFlowTest",
+        "name": "realRimeStripAndCardRenderWithTransientPointerHighlightAndIndependentPreedit",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.HardwareCandidateFlowTest",
+        "name": "declinedPhysicalConfirmationAndTheNextLetterStayOnTheSameNativeQueue",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.HardwareCandidateFlowTest",
+        "name": "selectingOnlyTheFirstSyllableCommitsItAndKeepsTheRealSuffix",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.HardwareCandidateFlowTest",
+        "name": "idleEnglishControlsAndShortRealCandidatePagesMeasureToContent",
+        "code": 0,
+        "outcome": "passed"
+      }
+    ]
+  },
+  "finalTargetedReceipt": {
+    "log": ".dev/assistant-controls-test-receipt.log",
+    "seconds": 82.667,
+    "counts": {
+      "passed": 9,
+      "skipped": 0,
+      "failed": 0
+    },
+    "tests": [
+      {
+        "class": "me.djyx.modularime.AssistantControlTest",
+        "name": "bothHistoryToolsSwipeEitherDirectionAndDisabledRedoCannotBeTapped",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AssistantControlTest",
+        "name": "toolbarArrowHoldRepeatsWithoutAnExtraReleaseClick",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AssistantControlTest",
+        "name": "aLongPromptLeavesTheWholeKeyboardUsableInShortLandscape",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AssistantControlTest",
+        "name": "heldDirectionRepeatsAndReleaseOrCancelStopsIt",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AssistantControlTest",
+        "name": "languageReorderingPersistsFirstDefaultAndLegacyChoiceMigrates",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AssistantControlTest",
+        "name": "preeditStaysAtTheKeyboardEdgeInsteadOfAboveThePrompt",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AssistantControlTest",
+        "name": "promptUsesOneTrailingSendButtonAndKeepsEnterForNewlines",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.AssistantControlTest",
+        "name": "scenarioPressFeedbackAndBusyLockBlockRepeatedActions",
+        "code": 0,
+        "outcome": "passed"
+      },
+      {
+        "class": "me.djyx.modularime.NativeFeatureDemoTest",
+        "name": "eachAiSceneActuallyUsesItsNativeControlsAndOnlyAcceptsIntoThePracticeEditor",
+        "code": 0,
+        "outcome": "passed"
+      }
+    ]
+  },
+  "fullTutorialAggregate": {
+    "log": ".dev/assistant-controls-demos-delivery.log",
+    "test": {
+      "class": "me.djyx.modularime.NativeFeatureDemoTest",
+      "name": "aggregateAllCompletesEveryAiAndGestureWorkflowWhenExplicitlyRequested",
+      "code": 0,
+      "outcome": "passed"
+    },
+    "sameProductionApk": true
+  },
+  "iterationNotes": [
+    "Initial 64-test interaction batch had two failures: layout test coordinate fixture and native history status trusting modifier/key-up dispatch return; both corrected and rerun.",
+    "Initial 14 native tutorial tests had 12 passes and two failures from obsolete populated-prompt close gesture. Real backspaces then empty-field close fixed replay.",
+    "Targeted tutorial pass exposed obsolete cancel-copy assertion; updated to assert actual empty-field-close step and reran all four AI scenes successfully.",
+    "Final test-only build refreshed screenshots and assertions without changing installed production APK."
+  ],
+  "screenshots": [
+    {
+      "file": "polish-busy.png",
+      "sha256": "8d4fd286a40893d36e015c90593591bf81c9a280451f491370d0cc6a385bfa61",
+      "source": "Native production View.draw with synthetic test input; theme canvas background"
+    },
+    {
+      "file": "prompt-landscape.png",
+      "sha256": "845144962caa80599118534c709ea2f906228ea3943c93053a3a6686a23ca143",
+      "source": "Native production View.draw with synthetic test input; theme canvas background"
+    },
+    {
+      "file": "prompt-portrait.png",
+      "sha256": "12cd4e699a6e5385f0bf02aa37a53bad41c54258fb73a0de53d93a7c6c1a847e",
+      "source": "Native production View.draw with synthetic test input; theme canvas background"
+    },
+    {
+      "file": "translate-busy.png",
+      "sha256": "eb37ca14fb10798810e0cf3dd38fed44735b57e3010c0ada0c6f8a082c68c92b",
+      "source": "Native production View.draw with synthetic test input; theme canvas background"
+    }
+  ],
+  "limits": [
+    "No new physical phone test.",
+    "No real provider semantic-quality run; one gated cloud-writing probe skipped.",
+    "Host editor must implement native undo/redo; no unknown-history reconstruction.",
+    "Synthetic tutorial fixtures explicitly labelled offline; missing models never get fabricated recognizer output."
+  ]
+}

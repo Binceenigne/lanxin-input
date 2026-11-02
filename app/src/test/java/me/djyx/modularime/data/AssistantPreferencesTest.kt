@@ -31,4 +31,10 @@ class AssistantPreferencesTest {
         reject {AssistantPreferences.validate("aiTranslateLanguage","invented")}
         AssistantPreferences.texts.forEach {(key,value)->AssistantPreferences.validate(key,value)}
     }
+    @Test fun languageOrderKeepsTheFirstChoiceAndValidatesImportedIds(){
+        val order=AssistantPreferences.languageOrder("[\"ja\",\"fr\",\"en\"]")
+        assertEquals(listOf("ja","fr","en"),order.take(3));assertEquals(AssistantPreferences.languages.size,order.size);assertEquals(order.size,order.distinct().size)
+        AssistantPreferences.validate("aiTranslateLanguages",JSONArray(order).toString())
+        reject {AssistantPreferences.languageOrder("[]")};reject {AssistantPreferences.languageOrder("[\"en\",\"en\"]")};reject {AssistantPreferences.languageOrder("[\"invented\"]")};reject {AssistantPreferences.languageOrder("[1]")}
+    }
 }

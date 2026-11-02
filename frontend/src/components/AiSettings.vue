@@ -103,8 +103,8 @@ function chooseReasoningFormat(format:string){
     <div class="surface"><div class="setting-field"><p class="setting-label">在助手面板主动润色</p><p class="setting-detail">润色当前已上屏文字，保留原意与完整信息；先预览结果，点选才替换。继续输入会取消旧结果。拼写区的自动词句建议使用上方独立的“拼写建议”开关与停顿时间。</p><button class="text-button" @click="focusFeature('keywords')">调整润色用词参考<ArrowRight/></button></div></div>
   </section>
   <section id="ai-feature-translate" class="ai-feature-section" tabindex="-1" :class="{ targeted: feature === 'translate' }" aria-labelledby="ai-translate-title">
-    <div class="section-heading"><h2 id="ai-translate-title">翻译</h2><div class="ai-section-meta"><span>主动翻译与预览</span><FeatureHelp kind="translate"/></div></div>
-    <div class="surface"><div class="setting-field"><p class="setting-label">在助手面板主动翻译</p><p class="setting-detail">翻译当前已上屏文字，保留专名与信息；先预览结果，再由你选择采用。全局领域关键词帮助保持专业用词一致；仍需当前应用授权。</p><button class="text-button" @click="focusFeature('keywords')">调整翻译术语参考<ArrowRight/></button></div></div>
+    <div class="section-heading"><h2 id="ai-translate-title">翻译</h2><div class="ai-section-meta"><span>点选语言直接翻译</span><FeatureHelp kind="translate"/></div></div>
+    <div class="surface"><div class="setting-field"><p class="setting-label">在助手面板主动翻译</p><p class="setting-detail">点选语言后直接流式翻译当前选文或全文。思考与生成期间按钮锁定；语言可长按排序，首格为默认。全局领域关键词帮助保持术语一致，仍需当前应用授权。</p><button class="text-button" @click="focusFeature('keywords')">调整翻译术语参考<ArrowRight/></button></div></div>
   </section>
   <section id="ai-feature-wake" class="ai-feature-section" tabindex="-1" :class="{ targeted: feature === 'wake' }" aria-labelledby="ai-wake-title">
     <div class="section-heading"><h2 id="ai-wake-title">关键词唤醒</h2><div class="ai-section-meta"><span>统一动作规则</span><FeatureHelp kind="text_keyword"/></div></div>

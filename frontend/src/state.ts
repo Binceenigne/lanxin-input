@@ -99,7 +99,7 @@ export const defaults: Record<string, PrefValue> = {
   aiWakeRules: '[{"word":"小蓝","action":"panel","enabled":true},{"word":"小兰","action":"panel","enabled":true},{"word":"写作","action":"write","enabled":true},{"word":"回复","action":"reply","enabled":true}]',
   aiLength: 60, aiVariants: 3, aiThinking: 'low', aiScenarios: '{}',
   ...passiveThinkingDefaults,
-  aiReplyProfiles:'',aiPolishScenes:'',aiWriteThinking:'low',aiWriteOutput:'host',aiPolishOutput:'preview',aiTranslateOutput:'preview',aiTranslateThinking:'low',aiTranslateLanguage:'en',
+  aiReplyProfiles:'',aiPolishScenes:'',aiWriteThinking:'low',aiWriteOutput:'host',aiPolishOutput:'preview',aiTranslateOutput:'preview',aiTranslateThinking:'low',aiTranslateLanguage:'en',aiTranslateLanguages:'',
   learning: true,
   vocabularyReviewReminder:true,
   layout: 'full', splitGap: 18, oneHandSide: 'right', oneHandWidth: 75,

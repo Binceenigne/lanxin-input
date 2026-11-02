@@ -52,7 +52,7 @@ const copy:Record<SetupPage,[string,string,string,string,string,string]>={
  prediction:['AI / PREDICTION','写完这句，','接住下一句。','文字真正上屏后，智能联想可以给出下一小段表达。','认识 AI 键','text'],
  assistant:['AI / THE AI KEY','主动叫出，','你的 AI 助手。','从键盘 AI 键进入回复、写作、润色与翻译。','下一项：回复','wand'],
  reply:['AI / REPLY','一句回复，','也有分寸。','截取上下文后生成回复。每条要求和思考深度独立设置，点选才采用。','下一项：写作','chat'],
- write:['AI / WRITING','写下要求，','接住正文。','指令栏保留原光标，笔形回车生成一份正文。可直接流式输入，也可先预览。','下一项：润色','pen'],
+ write:['AI / WRITING','写下要求，','接住正文。','指令栏保留原光标，点右侧铅笔生成正文，回车仅换行。可直接流式输入，也可先预览。','下一项：润色','pen'],
  proofread:['AI / POLISH','选一个情景，','把话说好。','处理选中文字，没有选区时处理全文。可排序情景，第一项就是 AI 键默认。','下一项：翻译','sparkles'],
  translate:['AI / TRANSLATION','切换语言，','保持心意。','翻译选文或全文；快捷翻译有独立指令栏，把译文直接写到保存的光标。','了解截图选项','translate'],
  accessibility:['AI / OPTIONAL CAPTURE','主动截图，','少一步确认。','可选开启无障碍截图；也可以保留 Android 的逐次确认。','继续外观设置','scan'],

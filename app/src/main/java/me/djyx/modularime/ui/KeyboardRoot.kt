@@ -24,6 +24,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     val preedit get()=ghosts.preedit
     val ai get()=ghosts.ai
     private val slot=FrameLayout(context)
+    val candidateContentView:View get()=slot
     private val hardwareMenu by lazy {HardwareCandidateMenu(this)}
     private var hardwareLanguage=InputMode.ZH26
     private var hardwareDisplay=EngineFrame()
@@ -78,7 +79,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         set(value){if(field!=value){field=value;if(value)panel="";applySurfaceVisibility();applyWidth();renderAccessory();if(value)frame(lastFrame);requestLayout();onFloatingGeometryChanged()}}
     var featureAvailability:(String)->Boolean={true}
         set(value){field=value;refreshAvailability()}
-    private val gatedActions=setOf("voice","ink","ink_half","ink_full")
+    private val gatedActions=setOf("voice","ink","ink_half","ink_full","undo","redo")
     fun refreshAvailability(){
         updateAvailability(this)
         // A cached toolbar may be detached while candidates are shown when models become ready.
@@ -86,7 +87,10 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     }
     private fun updateAvailability(view:View){
         val id=if(view is KeyView)view.spec.action else view.tag as? String
-        if(id in gatedActions){val enabled=featureAvailability(id!!);if(!enabled&&view is KeyView){view.gestureCleanup?.invoke();view.resetTransientState()};view.isEnabled=enabled;view.alpha=if(enabled)1f else .35f}
+        if(id in gatedActions){val enabled=featureAvailability(id!!)
+            if(id in setOf("undo","redo")){if(view is KeyView)view.setActionAvailable(enabled)else {view.isEnabled=true;view.alpha=if(enabled)1f else .35f}}
+            else {if(!enabled&&view is KeyView){view.gestureCleanup?.invoke();view.resetTransientState()};view.isEnabled=enabled;view.alpha=if(enabled)1f else .35f}
+        }
         if(view is android.view.ViewGroup)for(i in 0 until view.childCount)updateAvailability(view.getChildAt(i))
     }
     private var hardwareCaretX=Float.NaN
@@ -305,7 +309,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         val region=android.graphics.Region()
         for(view in listOfNotNull(slot,body,accessory,floatingHandle,phraseEditor,assistantEditor))if(view.visibility==VISIBLE&&view.width>0&&view.height>0)region.op(view.left,view.top,view.right,view.bottom,android.graphics.Region.Op.UNION)
         if(fullInk)region.op(0,0,width,solidTop,android.graphics.Region.Op.UNION)
-        else ghosts.touchRects().forEach {rect->rect.offset(ghosts.left,ghosts.top);region.op(rect,android.graphics.Region.Op.UNION)}
+        else ghosts.touchRects().forEach {rect->rect.offset(ghosts.left,ghosts.top+ghosts.translationY.toInt());region.op(rect,android.graphics.Region.Op.UNION)}
         return region
     }
     val solidTop:Int get()=if(floatingMode||hardwareMode)height else ghosts.bottom
@@ -317,7 +321,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     }
     fun dp(n:Int)=(n*d+.5f).toInt()
     init {
-        orientation=VERTICAL;setBackgroundColor(Color.TRANSPARENT)
+        orientation=VERTICAL;setBackgroundColor(Color.TRANSPARENT);setChildrenDrawingOrderEnabled(true)
         ghosts.setBackgroundColor(Color.TRANSPARENT)
         addView(ghosts,LayoutParams(-1,dp(40)));addView(slot,LayoutParams(-1,dp(42)));addView(body,LayoutParams(-1,dp(248)));addView(accessory,LayoutParams(-1,dp(36)))
         addView(floatingHandle,LayoutParams(-1,dp(24)));floatingHandle.visibility=GONE
@@ -501,7 +505,14 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
             children.forEach {view->view.layout(view.left,y,view.right,y+view.measuredHeight);y+=view.measuredHeight}
             if(changed)onFloatingGeometryChanged()
         }
+        // The floating syllables stay at the keyboard edge, even with a tall prompt.
+        // Paint them over the prompt rather than moving them above its top border.
+        ghosts.translationY=if(assistantEditor!=null&&!fullInk&&!hardwareMode)(slot.top-ghosts.bottom).toFloat()else 0f
     }
+    override fun getChildDrawingOrder(count:Int,position:Int):Int = if(assistantEditor!=null&&!fullInk&&!hardwareMode){
+        val index=indexOfChild(ghosts)
+        if(position==count-1)index else if(position>=index)position+1 else position
+    }else position
     private var nativeInputPending=false
     /** Typed source only, while real Rime candidates are pending. No candidate data is invented. */
     fun pendingNativeInput(value:EngineFrame){
@@ -619,7 +630,8 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         gestureDelegate=router::onTouch;gestureCleanup=router::dispose
         joystickIndicator={active,sx,sy,x,y->showCursorJoystick(this,active,sx,sy,x,y)}
         setGhostAvailable(this@KeyboardRoot.aiGhostAvailable)
-        if(spec.action in gatedActions){isEnabled=featureAvailability(spec.action);alpha=if(isEnabled)1f else .35f}
+        actionAvailability={featureAvailability(it)}
+        if(spec.action in gatedActions)setActionAvailable(featureAvailability(spec.action))
         toggleState(spec.action)?.let { enabled->isSelected=enabled;contentDescription=Layouts.actions[spec.action]+if(enabled)"，已开启"else"，已关闭" }
     }
     fun toggleState(action:String):Boolean?=when(action){"ai_mode"->prefs.flag("aiInputMode");"private"->prefs.flag("private");"night"->theme.dark;else->null}
@@ -709,7 +721,12 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         val box=panel(title,id,if(large)(resources.displayMetrics.heightPixels/d*.57f).toInt().coerceIn(260,540)else keyboardHeight())
         val scroll=ScrollView(context);val grid=LinearLayout(context).apply {orientation=VERTICAL};scroll.addView(grid);box.addView(scroll,LayoutParams(-1,-1))
         items.chunked(columns).forEach {chunk->val row=LinearLayout(context);chunk.forEach {(text,act)->
-            val tile=LinearLayout(context).apply {orientation=VERTICAL;gravity=Gravity.CENTER;setPadding(dp(3),dp(4),dp(3),dp(4));isClickable=true;isFocusable=true;contentDescription=text;tag=act;if(act in gatedActions){isEnabled=featureAvailability(act);alpha=if(isEnabled)1f else .35f};setOnClickListener {if(isEnabled){feedback.tap(this);action(act)}}}
+            val tile=LinearLayout(context).apply {orientation=VERTICAL;gravity=Gravity.CENTER;setPadding(dp(3),dp(4),dp(3),dp(4));isClickable=true;isFocusable=true;contentDescription=text;tag=act;if(act in gatedActions){isEnabled=featureAvailability(act)||act in setOf("undo","redo");alpha=if(featureAvailability(act))1f else .35f};setOnClickListener {if(isEnabled&&(act !in gatedActions||featureAvailability(act))){feedback.tap(this);action(act)}}}
+            if(act in setOf("undo","redo")){
+                val history=HistoryToolGesture(tile,feedback,{tile.performClick()},featureAvailability,action)
+                tile.setOnTouchListener {_,event->history.touch(event)}
+                tile.accessibilityDelegate=object:View.AccessibilityDelegate(){override fun onInitializeAccessibilityNodeInfo(host:View,info:android.view.accessibility.AccessibilityNodeInfo){super.onInitializeAccessibilityNodeInfo(host,info);info.className="android.widget.Button";info.isEnabled=featureAvailability(act);info.isClickable=info.isEnabled}}
+            }
             if(act in Layouts.actions){tile.addView(keyView(KeySpec("",act,icon=act)).apply {isClickable=false;isFocusable=false;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO},LayoutParams(-1,dp(34)))}
             toggleState(act)?.let {enabled->tile.isSelected=enabled;tile.contentDescription="$text，"+if(enabled)"已开启"else"已关闭"}
             tile.addView(label(text,if(id=="emoji")27f else 15f).apply {gravity=Gravity.CENTER;setPadding(0,0,0,0);if(id!="emoji"){maxLines=1;setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP)}},LayoutParams(-1,dp(36)))
@@ -858,17 +875,13 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         items.chunked(4).forEach {chunk->val line=LinearLayout(context);chunk.forEach {(label,id)->line.addView(actionKey(label,id).apply {typingKey=true;scrollable=true},LayoutParams(0,dp(44),1f))};repeat(4-chunk.size){line.addView(Space(context),LayoutParams(0,1,1f))};grid.addView(line)}
         scroll.post {scroll.scrollTo(0,offset)}
     }
-    fun emojiBoard(category:String,categories:List<String>,items:List<String>,kaomoji:Set<String>,choose:(String)->Unit,change:(String)->Unit,search:(String)->List<String> = {emptyList()}){
+    fun emojiBoard(category:String,categories:List<String>,items:List<String>,kaomoji:Set<String>,choose:(String)->Unit,change:(String)->Unit){
         val reset=panel!="emoji"
         val box=panel("表情","emoji")
         val header=LinearLayout(context);slot.removeAllViews();slot.addView(header,FrameLayout.LayoutParams(-1,-1))
         tabs(header,categories,category,reset,change)
         header.addView(actionKey("删除","panel_delete","backspace"),LayoutParams(dp(42),-1));header.addView(actionKey("返回","back_panel","return"),LayoutParams(dp(42),-1))
         // One ordered palette; long kaomoji occupy three Emoji cells, including in Common.
-        val searchRow=LinearLayout(context)
-        val field=button("搜索表情 · 拼音 / English"){}
-        surface(field);field.textSize=13f;field.gravity=Gravity.CENTER_VERTICAL;field.contentDescription="搜索表情关键词"
-        searchRow.addView(field,LayoutParams(0,dp(36),1f));box.addView(searchRow)
         val rows=mutableListOf<List<String>>()
         fun populate(values:List<String>){
             rows.clear();var row=mutableListOf<String>();var used=0
@@ -894,22 +907,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
                 return line
             }
         };box.addView(grid,LayoutParams(-1,0,1f))
-        // A local keypad edits only the query; it never redirects the host InputConnection.
-        val keypad=LinearLayout(context).apply {orientation=VERTICAL;visibility=GONE}
-        box.addView(keypad,LayoutParams(-1,dp(96)))
-        var query=""
-        fun update(value:String){
-            query=value.take(80);field.text=if(query.isEmpty())"搜索表情 · 拼音 / English"else query
-            populate(if(query.isBlank())items else search(query));(grid.adapter as BaseAdapter).notifyDataSetChanged()
-            field.contentDescription=if(rows.isEmpty())"搜索表情：无匹配结果"else"搜索表情关键词：$query"
-        }
-        field.setOnClickListener {keypad.visibility=if(keypad.visibility==VISIBLE)GONE else VISIBLE}
-        listOf("qwertyuiop","asdfghjkl","zxcvbnm").forEachIndexed {index,letters->
-            val line=LinearLayout(context)
-            letters.forEach {c->line.addView(button(c.toString()){update(query+c)}.apply {setPadding(0,0,0,0);minHeight=0;textSize=14f},LayoutParams(0,-1,1f))}
-            if(index==2){line.addView(button("⌫"){update(query.dropLast(1))}.apply {setPadding(0,0,0,0);minHeight=0;textSize=14f},LayoutParams(0,-1,1f));line.addView(button("完成"){keypad.visibility=GONE}.apply {setPadding(0,0,0,0);minHeight=0;textSize=12f},LayoutParams(0,-1,1.3f))}
-            keypad.addView(line,LayoutParams(-1,0,1f))
-        }
+
     }
     fun adjustKeyboard(){
         if(floatingMode){setFloatingAdjusting(true);return}

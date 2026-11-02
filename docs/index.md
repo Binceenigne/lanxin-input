@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+助手交互由 `AiPanel.setBusy` 统一锁定情景／语言及重复启动；`AssistantPreferences.orderedLanguages` 保存首格默认语言；`AssistantPromptEditor` 提供叉号／铅笔与多行回车。`EditorDirectionPad` 长按重复，`TouchpadJoystick` 固定速度，`HistoryToolGesture` 与 `CommitController.editHistory` 连接左右划动、宿主编辑历史及外设快捷键，仍区分精确AI撤销。详见[本轮验收](verification/assistant-controls.md)。
+
 符号网格的原生质感与独立滚动由 `KeyboardRoot.symbolBoard`／`KeyView.scrollable` 维护；`CommitController` 统一记录已确认的 AI 逆操作，`AiEditNotice` 提供不抢焦点的完成提示和撤销。见[符号与 AI 撤销验收](verification/symbols-ai-undo.md)。
 
 词库后续优化：`VocabularyManager`的个人词表与`VocabularyReviewPanel`分类内滚动；`VocabularyReport`独立展示阶段、场景、等待重试、结果分页和历史报告。`VocabularyInventory`在App数据worker核对已校验基础词库、外部词库、个人词及完整片段，`VocabularyExpansionClient`负责自适应限流续跑，`VocabularyReviewStore`保存报告和删除排除表。交互、容量及实际范围见[词汇报告验收](verification/vocabulary-reports.md)。

@@ -21,17 +21,16 @@ class PalettePanelTest {
         }
     }
     private fun layout(root:KeyboardRoot){root.measure(View.MeasureSpec.makeMeasureSpec(1216,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(2640,View.MeasureSpec.AT_MOST));root.layout(0,0,root.measuredWidth,root.measuredHeight)}
-    @Test fun searchUsesRealAliasesAndLocalQueryDoesNotCommitToHost()=withRoot {root->
+    @Test fun emojiPaletteHasNoSearchOrHiddenLetterKeyboard()=withRoot {root->
         val lexicon=me.djyx.modularime.core.EmojiLexicon(root.context.assets.open("emoji.tsv").bufferedReader().use {it.readLines()})
         assertTrue(lexicon.search("猫",500).isNotEmpty());assertTrue(lexicon.search("cat",500).isNotEmpty())
         var inserted=""
-        root.emojiBoard("常用",listOf("常用"),listOf("😂"),emptySet(),{inserted=it},{},{lexicon.search(it,500)});layout(root)
-        descendants(root).first {it.contentDescription=="搜索表情关键词"}.performClick();layout(root)
-        for(c in "cat")descendants(root).filterIsInstance<TextView>().first {it.text==c.toString()}.performClick();layout(root)
+        root.emojiBoard("常用",listOf("常用"),listOf("😂"),emptySet(),{inserted=it},{});layout(root)
         assertEquals("",inserted)
         val result=descendants(root).filterIsInstance<ListView>().single()
         assertTrue(result.adapter.count>0)
-        repeat(3){descendants(root).filterIsInstance<TextView>().first {it.text=="⌫"}.performClick()};layout(root)
+        assertFalse(descendants(root).any {it.contentDescription=="搜索表情关键词"})
+        assertFalse(descendants(root).filterIsInstance<TextView>().any {it.text in listOf("q","w","e","⌫","完成")})
         assertFalse(descendants(root).filterIsInstance<TextView>().any {it.text=="粘贴"||it.text=="清空"})
         assertTrue(descendants(root).filterIsInstance<TextView>().any {it.text=="😂"})
     }

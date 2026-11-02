@@ -164,7 +164,7 @@ class NativeFeatureDemoTest {
     }
     @Test fun eachAiSceneActuallyUsesItsNativeControlsAndOnlyAcceptsIntoThePracticeEditor(){
         replay("reply"){text,history->assertEquals("这是用于说明回复采用操作的固定演示文字。",text);assertTrue(history.any {it.status.contains("重试")})}
-        replay("write"){text,history->assertEquals("原文：这是直接写入测试框的固定演示文字。",text);assertTrue(history.any {it.status.contains("取消")});assertTrue(history.any {it.stepMessage.contains("思考深度")});assertFalse(text.contains("hello"))}
+        replay("write"){text,history->assertEquals("原文：这是直接写入测试框的固定演示文字。",text);assertTrue(history.any {it.stepMessage.contains("空框右侧叉号")});assertTrue(history.any {it.stepMessage.contains("思考深度")});assertFalse(text.contains("hello"))}
         replay("proofread"){text,_->assertEquals("这句话表达得更清楚。",text)}
         replay("translate"){text,history->assertEquals("译文：Hello, world.",text);assertTrue(history.any {it.stepMessage.contains("快捷翻译")})}
     }
