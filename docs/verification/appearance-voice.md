@@ -51,3 +51,7 @@
 ![独立语音配置](appearance-voice/browser/independent-voice-form.png)
 
 接口规则参考[百炼实时语音 WebSocket 文档](https://help.aliyun.com/zh/model-studio/realtime-websocket-overview)。
+
+## 交付包
+
+生产源 `99867c1`，`dist/lanxin-ime-beta-1.0.0-beta1-speech-api-background-debug.apk`，107748434字节，SHA-256 `e2cfaa7a22b301def47398725dc2fccb0d1006c5a3b146ded2b21022518bb167`。v2签名、16KB对齐、双ABI native字节链与模拟器已安装APK摘要一致。详见[交付收据](appearance-voice/delivery.json)。`sourceDirty=true`来自保留的其他任务编辑，生产主程序源与此提交一致；不是整个工作区干净的声明。

@@ -1,0 +1,20 @@
+{
+  "fileName": "lanxin-ime-beta-1.0.0-beta1-speech-api-background-debug.apk",
+  "applicationId": "me.djyx.modularime",
+  "versionName": "1.0.0-beta1",
+  "sourceCommit": "99867c1514ae6a7387ff99c515cea0a7909c7758",
+  "sourceDirty": true,
+  "privateBetaEnrollmentBundled": true,
+  "sizeBytes": 107748434,
+  "apkSha256": "e2cfaa7a22b301def47398725dc2fccb0d1006c5a3b146ded2b21022518bb167",
+  "abis": [
+    "arm64-v8a",
+    "x86_64"
+  ],
+  "productionSourcesMatchCommit": true,
+  "nativeBytesMatchBuild": true,
+  "installedEmulatorSha256": "e2cfaa7a22b301def47398725dc2fccb0d1006c5a3b146ded2b21022518bb167",
+  "signatureV2": true,
+  "alignment16Kb": true,
+  "scope": "No real phone or microphone/audio recognition acceptance; full Android settings UI interrupted by Windows QEMU host crash."
+}

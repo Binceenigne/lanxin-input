@@ -1,0 +1,3 @@
+zipalign -c -P 16 -v 4
+e2cfaa7a22b301def47398725dc2fccb0d1006c5a3b146ded2b21022518bb167
+Verification successful (exit 0)
