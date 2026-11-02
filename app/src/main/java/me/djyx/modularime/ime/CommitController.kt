@@ -13,6 +13,76 @@ import me.djyx.modularime.core.AiContracts
 
 /** The only component that writes to the host editor. */
 class CommitController(private val connection:()->InputConnection?) {
+    data class AiEdit(val id:Long,val replacement:Boolean)
+    var onAiEditCompleted:((AiEdit)->Unit)?=null
+    var onAiUndoCleared:(()->Unit)?=null
+    private data class AiUndo(val edit:AiEdit,val owner:InputConnection,val first:Int,val original:String,val inserted:String,
+        val selectionStart:Int,val selectionEnd:Int,val offset:Int,val length:Int,val digest:ByteArray)
+    private var aiUndo:AiUndo?=null
+    private var aiUndoSerial=0L
+    private var aiUndoEpoch=0L
+    private var aiUndoBusy=false
+    fun clearAiUndo(){aiUndoEpoch++;aiUndo=null;aiUndoBusy=false;onAiUndoCleared?.invoke()}
+    fun expireAiUndo(id:Long){if(aiUndo?.edit?.id==id)clearAiUndo()}
+    /** One short-lived, memory-only inverse edit. No input history is persisted or logged. */
+    private fun rememberAiEdit(c:InputConnection,before:Snapshot,after:Snapshot?,first:Int,last:Int,text:String){
+        if(connection()!==c||!replacementObserved(before,after,first,last,text)||after==null)return
+        val original=before.text.substring(first-before.offset,last-before.offset)
+        val edit=AiEdit(++aiUndoSerial,first!=last)
+        aiUndo=AiUndo(edit,c,first,original,text,before.absoluteStart,before.absoluteEnd,after.offset,after.text.length,commitDigest(after.text))
+        onAiEditCompleted?.invoke(edit)
+    }
+    private fun sameSnapshot(a:Snapshot?,b:Snapshot?)=a!=null&&b!=null&&a.offset==b.offset&&a.text==b.text&&a.start==b.start&&a.end==b.end
+    private fun readAiSnapshot(c:InputConnection,valid:()->Boolean,waiting:Snapshot?=null,done:(Snapshot?)->Unit){
+        if(c !is AsyncEditorSnapshot){done(if(valid())snapshot(c)else null);return}
+        val deadline=android.os.SystemClock.uptimeMillis()+1200
+        fun poll(){
+            if(!valid()){done(null);return}
+            c.readEditorSnapshot {value->
+                if(!valid()){done(null);return@readEditorSnapshot}
+                val current=value?.let {snapshot(it)}
+                if(waiting!=null&&sameSnapshot(current,waiting)&&android.os.SystemClock.uptimeMillis()<deadline)cursorHandler.postDelayed({poll()},16)
+                else done(current)
+            }
+        }
+        poll()
+    }
+    private fun observeAiEdit(c:InputConnection,before:Snapshot,first:Int,last:Int,text:String){
+        val epoch=aiUndoEpoch
+        readAiSnapshot(c,{aiUndoEpoch==epoch&&connection()===c},before){after->
+            if(aiUndoEpoch==epoch)rememberAiEdit(c,before,after,first,last,text)
+        }
+    }
+    /** Revalidate the same editor, exact document window and caret before selecting
+     * our range. An unrelated edit or an inconsistent/unavailable read never licenses deletion. */
+    fun undoAiEdit(id:Long,done:(Boolean)->Unit){
+        val record=aiUndo
+        if(record==null||record.edit.id!=id||aiUndoBusy||hasGhost||composing.isNotEmpty()||connection()!==record.owner){done(false);return}
+        val c=record.owner;val epoch=aiUndoEpoch;aiUndoBusy=true
+        var delivered=false
+        fun valid()=aiUndoEpoch==epoch&&aiUndo===record&&connection()===c
+        fun finish(success:Boolean){if(delivered)return;delivered=true;if(aiUndoEpoch==epoch)aiUndoBusy=false;if(success&&aiUndo===record)clearAiUndo();done(success)}
+        fun matches(value:Snapshot?)=value!=null&&value.offset==record.offset&&value.text.length==record.length&&commitDigest(value.text).contentEquals(record.digest)
+        val first=record.first;val last=first+record.inserted.length
+        readAiSnapshot(c,::valid){current->
+            if(!valid()||!matches(current)||current!!.absoluteStart!=last||current.absoluteEnd!=last){finish(false);return@readAiSnapshot}
+            clearCommitAcks();tapSpace=null
+            if(!c.setSelection(first,last)){finish(false);return@readAiSnapshot}
+            fun restoreCaret(){if(valid())readAiSnapshot(c,::valid){selected->if(matches(selected)&&selected!!.absoluteStart==first&&selected.absoluteEnd==last)c.setSelection(current.absoluteStart,current.absoluteEnd)}}
+            readAiSnapshot(c,::valid,current){selected->
+                if(!valid()||!matches(selected)||selected!!.absoluteStart!=first||selected.absoluteEnd!=last){restoreCaret();finish(false);return@readAiSnapshot}
+                // Empty originals need an actual empty replacement, not commitChecked's no-op.
+                val submitted=if(record.original.isEmpty())c.commitText("",1)else commitChecked(record.original)
+                if(!submitted){restoreCaret();finish(false);return@readAiSnapshot}
+                readAiSnapshot(c,::valid,selected){after->
+                    val success=valid()&&replacementObserved(selected,after,first,last,record.original)
+                    if(success){composing="";ownedComposition=null;c.setSelection(record.selectionStart,record.selectionEnd)}
+                    else restoreCaret()
+                    finish(success)
+                }
+            }
+        }
+    }
     private var selectionAnchor:Int?=null
     private var selectionHead:Int?=null
     private val ownSelections=mutableSetOf<Pair<Int,Int>>()
@@ -344,10 +414,10 @@ class CommitController(private val connection:()->InputConnection?) {
         }finally {c.endBatchEdit()}
     }
     /** Host compatibility uses the normal commit path; only a complete exact readback permits learning. */
-    fun commitObserved(text:String,expectedContext:EditorContext?=null):ObservedCommit {
+    fun commitObserved(text:String,expectedContext:EditorContext?=null,aiEdit:Boolean=false):ObservedCommit {
         if(text.isEmpty() || hasGhost)return ObservedCommit(false,false)
         val c=connection()?:return ObservedCommit(false,false)
-        val before=snapshot(c,true)
+        val before=snapshot(c,!aiEdit)
         if(expectedContext!=null&&(before==null||!matchesContext(expectedContext,before)))return ObservedCommit(false,false)
         if(before!=null)prepareCommitAnchor(c,before)
         val owned=ownedComposition
@@ -356,9 +426,11 @@ class CommitController(private val connection:()->InputConnection?) {
         else owned?.takeIf {it.owner===c && it.text==composing && replacementObserved(it.anchor,before,it.first,it.last,it.text)}
             ?.let {it.first to it.first+it.text.length}
         if(connection()!==c)return ObservedCommit(false,false)
+        val undoRange=range?:if(aiEdit)nativeSpan?.takeIf {it.owner===c&&before?.rangeMatches(it.first,it.last,composing)==true}?.let {it.first to it.last}else null
         val submitted=commitChecked(text,before)
         val verified=submitted && range!=null && before!=null && connection()===c &&
             replacementObserved(before,snapshot(c,true),range.first,range.second,text)
+        if(aiEdit&&submitted&&before!=null&&undoRange!=null)observeAiEdit(c,before,undoRange.first,undoRange.second,text)
         return ObservedCommit(submitted,verified)
     }
     /** Explicit phrase adoption in own-app editors uses their actual input thread.
@@ -366,7 +438,7 @@ class CommitController(private val connection:()->InputConnection?) {
      * immediately before dispatch; a later readback alone cannot authorize a write. */
     fun commitContextual(text:String,expectedContext:EditorContext,valid:()->Boolean,done:(ObservedCommit)->Unit){
         val c=connection()
-        if(c !is AsyncEditorSnapshot){done(if(valid())commitObserved(text,expectedContext)else ObservedCommit(false,false));return}
+        if(c !is AsyncEditorSnapshot){done(if(valid())commitObserved(text,expectedContext,aiEdit=true)else ObservedCommit(false,false));return}
         if(text.isEmpty()||hasGhost||composing.isNotEmpty()||!valid()){done(ObservedCommit(false,false));return}
         var submitted=false
         val state=PendingCompletion(c,c,text,valid,{verified->done(ObservedCommit(submitted,verified))},accepting=true)
@@ -380,6 +452,7 @@ class CommitController(private val connection:()->InputConnection?) {
             if(!submitted){completePending(state,false);return@readCompletion}
             readCompletion(state,before){after->
                 val verified=replacementObserved(before,after,before.absoluteEnd,before.absoluteEnd,text)
+                if(verified)rememberAiEdit(c,before,after,before.absoluteEnd,before.absoluteEnd,text)
                 completePending(state,verified,verified)
             }
         }
@@ -390,7 +463,7 @@ class CommitController(private val connection:()->InputConnection?) {
         val c=connection()
         if(c !is AsyncEditorSnapshot){
             val before=c?.let {snapshot(it)}
-            done(before!=null&&valid()&&matchesContext(expectedContext,before)&&replaceTail(expected,replacement,expectedContext));return
+            done(before!=null&&valid()&&matchesContext(expectedContext,before)&&replaceTail(expected,replacement,expectedContext,aiEdit=true));return
         }
         if(expected.isEmpty()||hasGhost||composing.isNotEmpty()||!valid()){done(false);return}
         val state=PendingCompletion(c,c,replacement,valid,done,accepting=true);pendingCompletion=state
@@ -410,12 +483,16 @@ class CommitController(private val connection:()->InputConnection?) {
                 }
                 state.written=true
                 if(!c.commitText(replacement,1)){restoreTailSelection(c,before,first,last);completePending(state,false);return@readCompletion}
-                readCompletion(state,selected){after->completePending(state,replacementObserved(selected!!,after,first,last,replacement))}
+                readCompletion(state,selected){after->
+                    val accepted=replacementObserved(selected!!,after,first,last,replacement)
+                    if(accepted)rememberAiEdit(c,before,after,first,last,replacement)
+                    completePending(state,accepted)
+                }
             }
         }
     }
     fun finish(){if(hasGhost){discardGhost();return};val c=connection();if(c?.finishComposingText()==true)nativeSpan?.takeIf {it.owner===c}?.let {nativeAck(c,it.last)};nativeSpan=null;composing="";ownedComposition=null}
-    fun forget(){clearCompletionCancellationAcknowledgements();streamTarget=null;pendingCompletion?.let {completePending(it,false)};clearCommitAcks();compositionAcks.clear();nativeAcks.clear();nativeSpan=null;composing="";ownedComposition=null;tapSpace=null;ghostState=null;hostGhostState=null;streamAcks.clear();selectionMode(false)}
+    fun forget(preserveAiUndo:Boolean=false){if(!preserveAiUndo)clearAiUndo();clearCompletionCancellationAcknowledgements();streamTarget=null;pendingCompletion?.let {completePending(it,false)};clearCommitAcks();compositionAcks.clear();nativeAcks.clear();nativeSpan=null;composing="";ownedComposition=null;tapSpace=null;ghostState=null;hostGhostState=null;streamAcks.clear();selectionMode(false)}
     fun delete(){val c=connection()?:return
         clearCommitAcks()
         tapSpace=null
@@ -506,7 +583,11 @@ class CommitController(private val connection:()->InputConnection?) {
         val c=target.owner;c.beginBatchEdit()
         return try {
             if(!c.setSelection(target.first,target.last))false
-            else {val selected=snapshot(c,true);if(selected==null||selected.absoluteStart!=target.first||selected.absoluteEnd!=target.last||!selected.rangeMatches(target.first,target.last,target.text))false else commitObserved(text).verified}
+            else {val selected=snapshot(c,true);if(selected==null||selected.absoluteStart!=target.first||selected.absoluteEnd!=target.last||!selected.rangeMatches(target.first,target.last,target.text))false else {
+                val result=commitObserved(text).verified
+                if(result)rememberAiEdit(c,target.anchor,snapshot(c,true),target.first,target.last,text)
+                result
+            }}
         }finally {c.endBatchEdit()}
     }
     enum class HostGhostCheck { NONE, EMPTY_OR_COMPOSING, NO_CONNECTION, OWNER_CHANGED, NO_SNAPSHOT, SELECTED,
@@ -648,6 +729,7 @@ class CommitController(private val connection:()->InputConnection?) {
                 state.written=true
                 readCompletion(state){after->
                     val accepted=replacementObserved(visual.anchor,after,visual.anchor.absoluteEnd,visual.anchor.absoluteEnd,visual.text)
+                    if(accepted)rememberAiEdit(c,visual.anchor,after,visual.anchor.absoluteEnd,visual.anchor.absoluteEnd,visual.text)
                     ghostState=null;completePending(state,accepted,accepted)
                 }
             }
@@ -663,6 +745,7 @@ class CommitController(private val connection:()->InputConnection?) {
             }
             readCompletion(state){after->
                 val accepted=replacementObserved(ghost.anchor,after,ghost.start,ghost.start,ghost.text)
+                if(accepted)rememberAiEdit(c,ghost.anchor,after,ghost.start,ghost.start,ghost.text)
                 if(accepted)clearHostGhost(ghost)
                 completePending(state,accepted,accepted)
             }
@@ -735,20 +818,21 @@ class CommitController(private val connection:()->InputConnection?) {
         val committed=c.commitText(state.text,1)
         val after=snapshot(c)
         val accepted=committed&&replacementObserved(state.anchor,after,state.anchor.absoluteEnd,state.anchor.absoluteEnd,state.text)
+        if(accepted)rememberAiEdit(c,state.anchor,after,state.anchor.absoluteEnd,state.anchor.absoluteEnd,state.text)
         if(accepted||after!=state.anchor)ghostState=null
         return accepted
     }
     fun discardGhost():Boolean {ghostState=null;return if(hasHostGhost)discardHostGhost()else true}
     /** An explicitly requested assistant write is host text; ordinary AI completion stays visual. */
     fun stream(text:String):Boolean=if(text.codePointCount(0,text.length)<=AiContracts.MAX_WRITE_CHARS&&!hasPendingCompletion&&ghostState==null&&(hostGhostState==null||hostGhostState?.live==true))hostGhost(text,null)else false
-    fun finishStream():Boolean {
+    fun finishStream(completed:Boolean=true):Boolean {
         streamTarget=null
         val state=hostGhostState?.takeIf {it.live}?:return false
         if(!ownsStream()){
             if(connection()===state.owner&&snapshot(state.owner)?.let {matchesHostGhost(it,state,false)}==true)state.owner.finishComposingText()
             clearHostGhost(state);return false
         }
-        val accepted=acceptHostGhost()
+        val accepted=acceptHostGhost(notify=completed)
         if(!accepted){
             // Cursor movement must not leave our old composing span active for the next key.
             // Only end a still-owned range in the same editor; never delete/reselect user edits.
@@ -826,7 +910,7 @@ class CommitController(private val connection:()->InputConnection?) {
             return true
         }finally{c.endBatchEdit()}
     }
-    private fun acceptHostGhost():Boolean {
+    private fun acceptHostGhost(notify:Boolean=true):Boolean {
         val state=hostGhostState?:return false
         val c=connection()
         if(c!==state.owner){clearHostGhost(state);return false}
@@ -835,6 +919,7 @@ class CommitController(private val connection:()->InputConnection?) {
         if(!c.finishComposingText())return false
         val after=snapshot(c)?:return false
         if(!matchesHostGhost(after,state,true))return false
+        if(notify)rememberAiEdit(c,state.anchor,after,state.start,state.originalLast,state.text)
         clearHostGhost(state);return true
     }
     private fun discardHostGhost():Boolean {
@@ -867,7 +952,7 @@ class CommitController(private val connection:()->InputConnection?) {
             return true
         }finally{c.endBatchEdit()}
     }
-    fun replaceTail(expected:String,replacement:String,expectedContext:EditorContext?=null):Boolean {
+    fun replaceTail(expected:String,replacement:String,expectedContext:EditorContext?=null,aiEdit:Boolean=false):Boolean {
         val c=connection()?:return false
         if(expected.isEmpty() || hasGhost)return false
         val value=snapshot(c)?:return false
@@ -891,6 +976,7 @@ class CommitController(private val connection:()->InputConnection?) {
             // One replacement operation keeps the original intact when the host refuses it.
             val committed=c.commitText(replacement,1)
             val observed=committed && replacementObserved(selected,snapshot(c),first,last,replacement)
+            if(observed&&aiEdit)rememberAiEdit(c,value,snapshot(c),first,last,replacement)
             if(observed)restoreSelection=false else if(expectedContext==null)c.setSelection(last,last)
             return observed
         }finally{if(restoreSelection)restoreTailSelection(c,value,first,last);c.endBatchEdit()}

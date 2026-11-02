@@ -232,6 +232,9 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     private var navigationInset=0
     private val tabOffsets=mutableMapOf<String,Int>()
     private var symbolScroll=0
+    private data class SymbolBoard(val category:String,val locked:Boolean,val categories:List<String>,val items:List<Pair<String,String>>)
+    private var symbols:SymbolBoard?=null
+    private val symbolOffsets=mutableMapOf<String,Int>()
     private var fullInk=false
     private var selectionButton:TextView?=null
     private var aiGhostAvailable=false
@@ -350,6 +353,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         // A same-size key-cap change must rebuild the cached Glass photograph mask too.
         loadBackground()
         if(panel.isEmpty())renderCandidateSlot()
+        else if(panel=="symbols")symbols?.let {symbolBoard(it.category,it.locked,it.categories,it.items)}
     }
     fun renderAccessory(){
         if(captureCompact||hardwareMode){if(hardwareMode)accessory.visibility=GONE;return}
@@ -836,19 +840,23 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         box.addView(scroll,LayoutParams(0,-1,1f))
     }
     fun symbolBoard(category:String,locked:Boolean,categories:List<String>,items:List<Pair<String,String>>){
-        if(panel!="symbols")symbolScroll=0
-        val box=panel(if(locked)"符号 · 连续输入"else"符号","symbols");val row=LinearLayout(context);box.addView(row,LayoutParams(-1,-1))
+        if(panel!="symbols"){symbolScroll=0;symbolOffsets.clear()}
+        symbols=SymbolBoard(category,locked,categories,items)
+        val box=panel(if(locked)"符号 · 连续输入"else"符号","symbols");val row=LinearLayout(context);box.addView(row,LayoutParams(-1,0,1f))
         val side=LinearLayout(context).apply {orientation=VERTICAL};row.addView(side,LayoutParams(dp(52),-1))
         val savedScroll=symbolScroll
         val categoryList=LinearLayout(context).apply {orientation=VERTICAL}
         val categoryScroll=ScrollView(context).apply {isVerticalScrollBarEnabled=false;addView(categoryList);setOnScrollChangeListener {_,_,y,_,_->symbolScroll=y}}
         side.addView(categoryScroll,LayoutParams(-1,0,3f))
-        categories.forEach {name->categoryList.addView(button(name){action("symbol_tab:$name")}.apply {setPadding(0,0,0,0);setTextColor(if(name==category)theme.accent2.toInt()else theme.label.toInt())},LayoutParams(-1,dp(keyboardHeight()/5)))}
+        categories.forEach {name->categoryList.addView(button(name){action("symbol_tab:$name")}.apply {setPadding(0,0,0,0);textSize=14f;selectionCard(this,name==category);setTextColor(if(name==category)theme.accent.toInt()else theme.label.toInt())},LayoutParams(-1,dp(keyboardHeight()/5)))}
         categoryScroll.post {categoryScroll.scrollTo(0,savedScroll)}
         side.addView(actionKey(if(locked)"删除"else"锁定",if(locked)"panel_delete"else"symbol_lock",if(locked)"backspace"else"lock").apply {contentDescription=if(locked)"连续输入中，删除"else"锁定符号面板，连续输入"},LayoutParams(-1,0,1f))
         side.addView(actionKey("返回","back_panel","return"),LayoutParams(-1,0,1f))
-        val scroll=ScrollView(context);val grid=LinearLayout(context).apply {orientation=VERTICAL};scroll.addView(grid);row.addView(scroll,LayoutParams(0,-1,1f))
-        items.chunked(4).forEach {chunk->val line=LinearLayout(context);chunk.forEach {(label,id)->line.addView(actionKey(label,id),LayoutParams(0,dp(44),1f))};repeat(4-chunk.size){line.addView(Space(context),LayoutParams(0,1,1f))};grid.addView(line)}
+        val offset=symbolOffsets[category]?:0
+        val scroll=ScrollView(context).apply {tag="symbol_grid_scroll";isFillViewport=false;setOnScrollChangeListener {_,_,y,_,_->symbolOffsets[category]=y}}
+        val grid=LinearLayout(context).apply {orientation=VERTICAL};scroll.addView(grid,FrameLayout.LayoutParams(-1,-2));row.addView(scroll,LayoutParams(0,-1,1f))
+        items.chunked(4).forEach {chunk->val line=LinearLayout(context);chunk.forEach {(label,id)->line.addView(actionKey(label,id).apply {typingKey=true;scrollable=true},LayoutParams(0,dp(44),1f))};repeat(4-chunk.size){line.addView(Space(context),LayoutParams(0,1,1f))};grid.addView(line)}
+        scroll.post {scroll.scrollTo(0,offset)}
     }
     fun emojiBoard(category:String,categories:List<String>,items:List<String>,kaomoji:Set<String>,choose:(String)->Unit,change:(String)->Unit,search:(String)->List<String> = {emptyList()}){
         val reset=panel!="emoji"

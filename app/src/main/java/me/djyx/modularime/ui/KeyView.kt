@@ -21,6 +21,8 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
     private var pointer=-1;private var flick=false;private var repeated=false;private var movedCursor=false
     private var held=false;private var visual=0f
     var accessoryIcon=false
+    /** Palette keys yield vertical drags to their ScrollView; typing keys own gestures. */
+    var scrollable=false
     var typingKey=false
         set(value){field=value;updatePaintTokens();invalidate()}
     var gestureDelegate:((MotionEvent)->Boolean)?=null
@@ -48,7 +50,7 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
         val legacy=prefs.number("gapDp",2).coerceIn(0,8)*density
         capGapX=if(typingKey)AppearancePreferences.keyGapDp(prefs,"keyGapHorizontalDp")*density else legacy
         capGapY=if(typingKey)AppearancePreferences.keyGapDp(prefs,"keyGapVerticalDp")*density else legacy
-        val fn=spec.action.length!=1&&spec.action!="literal:"+spec.label
+        val fn=spec.action.length!=1&&spec.action!="literal:"+spec.label&&!spec.action.startsWith("symbol:")&&!spec.action.startsWith("pair:")
         val accept=spec.action=="enter"
         surfaceBase=if(accept)theme.accent else if(fn)ThemeContrast.mix(theme.fill,theme.accent2,.15f)else theme.fill
         surfaceColor=when {
@@ -187,7 +189,7 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
         if(!isEnabled||!isClickable)return false
         if(gestureDelegate?.invoke(e)==true)return true
         when(e.actionMasked) {
-            MotionEvent.ACTION_DOWN->{pointer=e.getPointerId(0);downX=e.x;downY=e.y;cursorX=e.x;flick=false;held=false;repeated=false;movedCursor=false;ghostChangedDuringPress=false;aiCharge=0f;aiPulse=0;aiDownAt=android.os.SystemClock.uptimeMillis();transition(1f);feedback.tap(this);parent.requestDisallowInterceptTouchEvent(true)
+            MotionEvent.ACTION_DOWN->{pointer=e.getPointerId(0);downX=e.x;downY=e.y;cursorX=e.x;flick=false;held=false;repeated=false;movedCursor=false;ghostChangedDuringPress=false;aiCharge=0f;aiPulse=0;aiDownAt=android.os.SystemClock.uptimeMillis();transition(1f);feedback.tap(this);parent.requestDisallowInterceptTouchEvent(!scrollable)
                 if(aiGhostAvailable)h.postDelayed(ghostHold,500)else if(spec.action=="menu")h.post(aiHold)else if(spec.action=="backspace")h.postDelayed(repeat,360)else if(spec.action=="space")h.postDelayed(voiceHold,450)else if(spec.hint.isNotEmpty() && prefs.flag("longPressHints",true))h.postDelayed(hold,420);return true}
             MotionEvent.ACTION_POINTER_DOWN->{/* Second fingers do not change this key's ownership. */return true}
             MotionEvent.ACTION_MOVE->{val i=e.findPointerIndex(pointer);if(i<0)return true;val x=e.getX(i);val y=e.getY(i)

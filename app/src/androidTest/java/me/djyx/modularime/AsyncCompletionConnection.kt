@@ -12,6 +12,7 @@ import me.djyx.modularime.ime.AsyncEditorSnapshot
 internal class AsyncCompletionConnection(private val target:InputConnection):InputConnectionWrapper(target,false),AsyncEditorSnapshot {
     private val main=Handler(Looper.getMainLooper())
     var nativeOffsetUnknown=false
+    var cachedSnapshotValid=false
     var afterComposition:(()->Unit)?=null
     var afterSelection:(()->Unit)?=null
     var selectionChanged:((Int,Int,Int,Int,Int,Int)->Unit)?=null
@@ -19,7 +20,7 @@ internal class AsyncCompletionConnection(private val target:InputConnection):Inp
         text=value.text?.toString();startOffset=value.startOffset;selectionStart=value.selectionStart;selectionEnd=value.selectionEnd
         partialStartOffset=value.partialStartOffset;partialEndOffset=value.partialEndOffset;flags=value.flags
     }}
-    override fun getExtractedText(request:ExtractedTextRequest?,flags:Int)=read()?.apply {startOffset=-1}
+    override fun getExtractedText(request:ExtractedTextRequest?,flags:Int)=read()?.apply {if(cachedSnapshotValid)partialEndOffset=text?.length?:0 else startOffset=-1}
     override fun readEditorSnapshot(done:(ExtractedText?)->Unit){main.post {done(read()?.apply {if(nativeOffsetUnknown)startOffset=-1})}}
     private fun dispatch(composition:Boolean=false,write:()->Unit):Boolean {
         main.post {

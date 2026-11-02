@@ -180,7 +180,27 @@ open class ModularImeService:InputMethodService() {
         val value=c.getExtractedText(ExtractedTextRequest(),0)?:return null
         return DraftHost(c,c.getTextBeforeCursor(1000,0)?.toString().orEmpty(),c.getTextAfterCursor(100,0)?.toString().orEmpty(),c.getSelectedText(0)?.toString().orEmpty(),value.startOffset+value.selectionStart,value.startOffset+value.selectionEnd)
     }
-    private val writer=CommitController {phraseDraft?.connection?:(if(assistantDraftFocused)assistantDraft?.connection else null)?:currentInputConnection}
+    private val aiEditNotice=AiEditNotice()
+    private val writer=CommitController {phraseDraft?.connection?:(if(assistantDraftFocused)assistantDraft?.connection else null)?:currentInputConnection}.apply {
+        onAiUndoCleared={aiEditNotice.dismiss()}
+        onAiEditCompleted={edit->
+            if(active&&viewVisible&&!privacy().sensitive&&!hasLocalDraft())root?.let {ui->
+                vocabularyReminder.dismiss()
+                aiEditNotice.show(ui,if(edit.replacement)"替换完成"else"输入完成",undo={undoAiEdit(edit.id)},expired={expireAiUndo(edit.id)})
+            }
+        }
+    }
+    private fun undoAiEdit(id:Long){
+        if(!active||!viewVisible||privacy().sensitive||hasLocalDraft())return
+        cancelAi(clearInline=true){cleared->
+            if(!cleared){root?.notice("编辑器未接受预览清理，无法撤销");return@cancelAi}
+            writer.undoAiEdit(id){restored->
+                if(!active||!viewVisible)return@undoAiEdit
+                if(restored){clearAssociations();predictionEligibility.clear();selectedPhrase.clear();selectedTail=null;gate.edit();root?.notice("已撤销")}
+                else root?.notice("输入框已变化或编辑器未接受，无法撤销")
+            }
+        }
+    }
     private val completion=CompletionClient()
     private val inlineCompletion=CompletionClient()
     private val aiContextReader=EditorContextReader()
@@ -523,7 +543,7 @@ open class ModularImeService:InputMethodService() {
         val wasVoice=workVoice;workVoice=false
         workLiveTask?.let(main::removeCallbacks);workLiveTask=null;workLiveText="";workLive=false
         workGeneration++;workClients.forEach {it.cancel()};workStamp=null;workStreaming=false;workResults.clear();workReady.clear();workReplace="";workSelection="";workTarget=null;writer.cancelStreamReplacement()
-        val kept=if(writer.hasGhost&&!aiGhostShown)if(live)writer.finishStream()else writer.discardGhost()else true
+        val kept=if(writer.hasGhost&&!aiGhostShown)if(live)writer.finishStream(completed=false)else writer.discardGhost()else true
         if(wasVoice&&root?.panel=="voice")voicePanel?.idle("已停止，已保留写入的文字")
         return kept
     }
@@ -654,12 +674,12 @@ open class ModularImeService:InputMethodService() {
         }
         beginEngine();root?.keyboard(mode,shift,enterLabel());root?.frame(frame);renderDraft()
     }
-    private fun closeDraft(restart:Boolean=true){
+    private fun closeDraft(restart:Boolean=true,preserveAiUndo:Boolean=false){
         if(assistantDraft==null)return
         cancelWork();gate.newSession();engine.finish()
         if(assistantDraftFocused){writer.compose("");writer.finish()}
         assistantDraftFocused=false;assistantDraft=null;promptEditor=null;draftHost=null;draftStatus=""
-        root?.assistantEditor(null);writer.forget();frame=EngineFrame();en="";if(restart)beginEngine()
+        root?.assistantEditor(null);writer.forget(preserveAiUndo);frame=EngineFrame();en="";if(restart)beginEngine()
     }
     private fun clearDraft(){
         if(assistantDraft==null)return
@@ -785,9 +805,9 @@ open class ModularImeService:InputMethodService() {
         val stamp=workStamp?:return
         if(!validWork(workGeneration,stamp)||workReady.getOrNull(index)!=true){aiPanel?.status("原文或输入位置已变化，请重新生成");return}
         val text=workResults[index];val target=workTarget
-        val success=if(target!=null)writer.replaceTarget(target,text)else writer.commitObserved(text).submitted
+        val success=if(target!=null)writer.replaceTarget(target,text)else writer.commitObserved(text,aiEdit=true).submitted
         cancelWork();gate.edit()
-        if(success){closeDraft(false);backPanel();showAssociations()}else aiPanel?.status("原文已变化，未替换")
+        if(success){closeDraft(false,preserveAiUndo=true);backPanel();showAssociations()}else aiPanel?.status("原文已变化，未替换")
     }
 
     private fun wakeEnabled()=!hasLocalDraft()&&prefs.flag("aiWake")&&privacy().network
@@ -968,7 +988,7 @@ open class ModularImeService:InputMethodService() {
     override fun onFinishInputView(finishingInput:Boolean){vocabularyReminder.dismiss();
         nativeDemo?.stop()
         hardwareActive=false;nativePreeditClearPending=false;root?.hardwareMode=false;resetHardwareCandidates()
-        viewVisible=false;cancelAsync();if(chinese()&&writer.composing.isNotEmpty()&&!aiGhostShown)writer.compose("");writer.finish()
+        viewVisible=false;writer.clearAiUndo();cancelAsync();if(chinese()&&writer.composing.isNotEmpty()&&!aiGhostShown)writer.compose("");writer.finish()
         // English preedit is already in the host and finish() finalizes it. Retaining en
         // would append a formerly displayed suggestion to those now committed letters.
         if(mode==InputMode.EN26 && en.isNotEmpty()){en="";frame=EngineFrame();frameStamp=gate.stamp()}
@@ -1962,7 +1982,7 @@ open class ModularImeService:InputMethodService() {
         val adoptedRaw=if(root?.panel=="ink")null else AiSpelling.evidence(frame)?.raw
         if(root?.panel=="ink"&&inkSpelling.isNotEmpty()){
             cancelAi()
-            val accepted=inkInput?.choose(text)
+            val accepted=inkInput?.choose(text,aiEdit=true)
             if(accepted?.submitted==true){
                 if(accepted.verified)rememberAiWord(exposure,adoptedWord);inkSpelling=emptyList();gate.edit();markCommitted(CommitOrigin.AI_SPELL);showAssociations()
             }else root?.notice("编辑器未接收建议，请检查输入框")
@@ -1979,7 +1999,7 @@ open class ModularImeService:InputMethodService() {
                 if(unchanged&&gate.accepts(s)){
                     aiContextReader.read(currentInputConnection,writer.composing){current->
                         if(!gate.accepts(s)||!aiCanRun()||!sameAiContext(capture,current))return@read
-                        val accepted=writer.commitObserved(text,capture.context)
+                        val accepted=writer.commitObserved(text,capture.context,aiEdit=true)
                         if(accepted.submitted){
                             if(accepted.verified)rememberAiWord(exposure,adoptedWord,adoptedRaw);markCommitted(CommitOrigin.AI_SPELL);showAssociations()
                         }else root?.notice("编辑器未接收建议，请检查输入框")
