@@ -32,6 +32,12 @@
 
 没有新增真实手机、真实拓词语义质量、所有同音词或整段长拼音分词验收。测试词语均为明确合成夹具，不是生产候选兜底；输入内容不进入性能报告。
 
+## 安装包
+
+`dist/lanxin-ime-beta-1.0.0-beta1-personal-ranking-debug.apk`，生产源提交 `d8cdfcdf43bc5f0a4fde4adc86dc11f3ed58bcb3`，107748434字节。SHA-256：`19b91f071cc9e1e41362063c3b530d87b11006dedb25879ba2d728346e2c2121`。
+
+v2签名、16KB ZIP对齐、双ABI原生库与Gradle strip产物，以及模拟器实际安装包摘要一致，见[包证据](personal-candidate-ranking/artifact.json)。其他任务编辑保留，因此构建信息如实记录 `sourceDirty=true`；主程序源码单独核对与生产提交一致。私有内测配置仅来自本机忽略目录，没有加入源码，APK没有上传公开发布附件。
+
 ## 重点实测
 
 1. 原来已保存的AI词直接输入完整拼音／声母编码，无须重新拓词；检查是否靠前、第一格颜色与点选结果一致。
