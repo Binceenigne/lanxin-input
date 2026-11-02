@@ -1,0 +1,20 @@
+{
+  "filename": "lanxin-ime-beta-1.0.0-beta1-palette-undo-stability-debug.apk",
+  "sourceCommit": "7b9aa3a614bf2f3f36f05acf0c92aa9d1152b36a",
+  "sourceDirty": true,
+  "trackedProductionSourceMatchesCommit": true,
+  "sizeBytes": 107748434,
+  "sha256": "f3948a510fdc50b50886f086494f6a4f3afc55a75e1c44dc410e3daff9bdfc52",
+  "signatureV2": true,
+  "zipAlignment16KB": true,
+  "nativeSha256": {
+    "arm64-v8a": "0b0e68f00e4d0bc6ea1950bb86f3faabc9fa8a4457678f760f4875de99ef8b1f",
+    "x86_64": "439a55e776d9f5ad744d9ac1930cb6c6a2f98eaaa5cd1aa526eaebe86b1fda87"
+  },
+  "installedEmulatorSha256Matches": true,
+  "installedEmulator": "emulator-5554",
+  "notReverified": [
+    "Physical phone"
+  ],
+  "unrelatedWorkspaceEditsPreserved": true
+}

@@ -19,3 +19,9 @@
 原生候选栏位图：[联想就绪](candidate-strip-stability/associations-before.png)、[点击后等待](candidate-strip-stability/associations-pending.png)、[联想转拼写等待](candidate-strip-stability/association-to-spelling.png)、[新拼写候选](candidate-strip-stability/association-to-spelling-ready.png)。这些位图证明组件状态，不能替代真机屏幕帧率或全部宿主实测。
 
 305静态、214 Core JVM（缓存通过）／229 App JVM、Android主／测试包、双ABI任务及lint通过；native源码未修改并复用产物，lint 0错误／164警告。实际范围仅Android 15 x86_64模拟器，未新增手机／云服务测试。忽略目录保留 `.dev/candidate-stability-{before,after,regression,build,unit,static}.log`。
+
+## 交付
+
+生产提交 `7b9aa3a`。更新包 `dist/lanxin-ime-beta-1.0.0-beta1-palette-undo-stability-debug.apk`，107748434字节，SHA-256 `f3948a510fdc50b50886f086494f6a4f3afc55a75e1c44dc410e3daff9bdfc52`。v2签名、16KB对齐、双ABI原生字节链、模拟器实际安装摘要均一致，见[产物校验](candidate-strip-stability/artifact.json)。命名包旁同时提供BUILD-INFO与sha256文件。
+
+生产源码与该提交一致；工作区因其他任务宣传片文件而保持有修改，没有将其纳入本次提交。除本轮候选修复外，更新包包含此前完整四列键盘配色预览与默认开启的1.5秒直角撤销提示。
