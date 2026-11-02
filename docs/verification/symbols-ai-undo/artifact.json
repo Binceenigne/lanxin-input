@@ -1,0 +1,16 @@
+{
+  "sourceCommit": "7cad8b966454a834767e32f3c194611b56926c50",
+  "mainSourceMatchesCommit": true,
+  "apkSha256": "c214b2db833509d3c69567d5464059ac4483042a17f841944a0598cee60a4fb8",
+  "installedEmulatorApkSha256": "c214b2db833509d3c69567d5464059ac4483042a17f841944a0598cee60a4fb8",
+  "native": {
+    "arm64-v8a": {
+      "matchesStrippedOutput": true,
+      "sha256": "0b0e68f00e4d0bc6ea1950bb86f3faabc9fa8a4457678f760f4875de99ef8b1f"
+    },
+    "x86_64": {
+      "matchesStrippedOutput": true,
+      "sha256": "439a55e776d9f5ad744d9ac1930cb6c6a2f98eaaa5cd1aa526eaebe86b1fda87"
+    }
+  }
+}
