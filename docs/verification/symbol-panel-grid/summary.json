@@ -1,0 +1,149 @@
+{
+  "baseline": "7c262c1",
+  "branch": "codex/symbol-panel-grid",
+  "date": "2026-11-02",
+  "staticAssertions": 303,
+  "coreJvm": {
+    "tests": 206,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "coreUnchangedResultsReused": true,
+  "appJvm": {
+    "tests": 229,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "android": {
+    "mainAndTestApkBuilt": true,
+    "nativeSourcesChanged": false,
+    "nativeAbiTasks": [
+      "arm64-v8a",
+      "x86_64"
+    ],
+    "nativeCompiledArtifactsReused": true,
+    "lintErrors": 0,
+    "lintWarnings": 172
+  },
+  "batches": [
+    {
+      "log": ".dev/symbol-grid-device.log",
+      "tests": [
+        {
+          "class": "me.djyx.modularime.SymbolAndNoticeTest",
+          "name": "completionNoticeExpiresAndDoesNotLeaveAnInvisibleUndoTarget",
+          "code": 0
+        },
+        {
+          "class": "me.djyx.modularime.SymbolAndNoticeTest",
+          "name": "aDragStartingOnASymbolScrollsTheRightGridWithoutTyping",
+          "code": 0
+        },
+        {
+          "class": "me.djyx.modularime.SymbolAndNoticeTest",
+          "name": "symbolsShareAFlatSurfaceAcrossTexturesAndStillFollowThePalette",
+          "code": 0
+        },
+        {
+          "class": "me.djyx.modularime.SymbolAndNoticeTest",
+          "name": "smallAndWideFlatPanelsKeepFourColumnsAndTheirActionsInBounds",
+          "code": 0
+        },
+        {
+          "class": "me.djyx.modularime.SymbolAndNoticeTest",
+          "name": "completionNoticeIsTappableAndKeepsEditorFocusAndKeyboardHeight",
+          "code": 0
+        },
+        {
+          "class": "me.djyx.modularime.PalettePanelTest",
+          "name": "expressionsHaveOneScrollableTierAndFixedActions",
+          "code": 0
+        },
+        {
+          "class": "me.djyx.modularime.PalettePanelTest",
+          "name": "modeTilesAreSquareAndHaveSingleClickTargets",
+          "code": 0
+        },
+        {
+          "class": "me.djyx.modularime.PalettePanelTest",
+          "name": "voiceCompletionStaysIdleAndLanguagePickerDoesNotRecord",
+          "code": 0
+        },
+        {
+          "class": "me.djyx.modularime.PalettePanelTest",
+          "name": "emojiPaletteHasNoSearchOrHiddenLetterKeyboard",
+          "code": 0
+        },
+        {
+          "class": "me.djyx.modularime.PalettePanelTest",
+          "name": "symbolCategoriesScrollButLockAndReturnStayOutside",
+          "code": 0
+        }
+      ],
+      "passed": 10,
+      "seconds": 8.439
+    },
+    {
+      "log": ".dev/symbol-grid-device-receipt.log",
+      "tests": [
+        {
+          "class": "me.djyx.modularime.SymbolAndNoticeTest",
+          "name": "flatPanelsRememberBothScrollsAcrossCategoriesAndThemeRefresh",
+          "code": 0
+        }
+      ],
+      "passed": 1,
+      "seconds": 3.516
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "panel-320.png",
+      "sha256": "c5c1068f5a3d5e2895b2d01d3bcea9d850fe0e16bdded413dc15b4f4b5bce1a0",
+      "source": "Native production View.draw test render"
+    },
+    {
+      "file": "panel-640.png",
+      "sha256": "cac2c3564761316f3c47c54d07db6d7aec7c0d64dd5f7455397d2ad08dbb47b6",
+      "source": "Native production View.draw test render"
+    },
+    {
+      "file": "reference-native.png",
+      "sha256": "4ddff83d56718d046fd94ac2ec1c11ead5d2cb8bc717f8a472602b587e9bbc79",
+      "source": "Actual emulator window crop"
+    },
+    {
+      "file": "symbols-dark.png",
+      "sha256": "b013807c06aad2e33b9e1983ef05ba00520a0d896072615c6335807aaa755d8e",
+      "source": "Native production View.draw test render"
+    },
+    {
+      "file": "symbols-glass.png",
+      "sha256": "bdc78916b8cf652bd2ac64904f9bc819919946978a0c6b0155bfa3e906061ef7",
+      "source": "Native production View.draw test render"
+    },
+    {
+      "file": "symbols-jelly.png",
+      "sha256": "bdc78916b8cf652bd2ac64904f9bc819919946978a0c6b0155bfa3e906061ef7",
+      "source": "Native production View.draw test render"
+    },
+    {
+      "file": "symbols-lan.png",
+      "sha256": "534059dcb6727194d04d8e9586877085ce668acb8a65d97e6c83e5e741d569c5",
+      "source": "Native production View.draw test render"
+    },
+    {
+      "file": "symbols-material.png",
+      "sha256": "bdc78916b8cf652bd2ac64904f9bc819919946978a0c6b0155bfa3e906061ef7",
+      "source": "Native production View.draw test render"
+    }
+  ],
+  "limits": [
+    "No new physical-phone, real system rotation or input-performance testing.",
+    "Reference native capture is the actual emulator window cropped to the app-owned symbol component.",
+    "Other PNGs are View.draw renders from production native controls using explicit test data.",
+    "No frontend or native-engine source changes."
+  ]
+}

@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+符号面板的原生平面网格由 `SymbolPanel` 管理四列、共享底板、轻量按压及自适应行高；`KeyboardRoot.symbolBoard` 保留分类／网格各自的滚动位置。符号单格使用普通原生文字点击区，独立于 `KeyView` 键帽质感与键帽间距。见[符号网格验收](verification/symbol-panel-grid.md)。
+
 个人词排序由 `PersonalLexicon` 的已就绪索引和 `CandidateWeights.savedWordWeight/rankLocal` 统一决定；`ModularImeService.publishFrame` 在建立点击快照前召回和排序，原生地址与显示位置分开。`AiWordMemory` 按既有半小时热度桶缓存权重，真实确认／恢复／清空后失效；`KeyboardRoot` 按首个显示项着色。见[个人词优先级验收](verification/personal-candidate-ranking.md)。
 
 助手交互由 `AiPanel.setBusy` 统一锁定情景／语言及重复启动；`AssistantPreferences.orderedLanguages` 保存首格默认语言；`AssistantPromptEditor` 提供叉号／铅笔与多行回车。`EditorDirectionPad` 长按重复，`TouchpadJoystick` 固定速度，`HistoryToolGesture` 与 `CommitController.editHistory` 连接左右划动、宿主编辑历史及外设快捷键，仍区分精确AI撤销。详见[本轮验收](verification/assistant-controls.md)。

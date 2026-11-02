@@ -12,6 +12,7 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -48,30 +49,93 @@ class SymbolAndNoticeTest {
         root.symbolBoard("数学",true,listOf("常用","数学"),symbols);layout(root)
         val scroll=descendants(root).filterIsInstance<ScrollView>().single {it.tag=="symbol_grid_scroll"}
         assertTrue(scroll.getChildAt(0).height>scroll.height)
-        val cell=descendants(scroll).filterIsInstance<KeyView>().first {it.top+it.height<scroll.height&&it.spec.action=="symbol:12"}
+        val cell=descendants(scroll).filterIsInstance<TextView>().single {it.tag=="symbol:12"}
         val rect=Rect(0,0,cell.width,cell.height);root.offsetDescendantRectToMyCoords(cell,rect)
         val x=rect.exactCenterX();val y=rect.exactCenterY();val start=SystemClock.uptimeMillis()
         fun send(action:Int,dy:Float,t:Long){val e=MotionEvent.obtain(start,start+t,action,x,y+dy,0);try{root.dispatchTouchEvent(e)}finally{e.recycle()}}
         send(MotionEvent.ACTION_DOWN,0f,0);for(n in 1..8)send(MotionEvent.ACTION_MOVE,-n*root.dp(12).toFloat(),n*20L);send(MotionEvent.ACTION_CANCEL,-root.dp(96).toFloat(),180)
         assertTrue("Symbol key intercepted the vertical drag",scroll.scrollY>root.dp(20));assertTrue(actions.isEmpty())
-        val key=descendants(scroll).filterIsInstance<KeyView>().first();key.performClick();assertEquals("symbol:0",actions.single())
+        val key=descendants(scroll).filterIsInstance<TextView>().first();key.performClick();assertEquals("symbol:0",actions.single())
     }
-    @Test fun everyTextureRepaintsTheSymbolCapsAndDefaultSpacingWorksOnShortLandscape()=withRoot {root,prefs,_->
+    @Test fun symbolsShareAFlatSurfaceAcrossTexturesAndStillFollowThePalette()=withRoot {root,prefs,_->
         val symbols=listOf("！","？","（","）","＋","－","×","÷").map {it to "symbol:$it"}
-        val images=mutableListOf<IntArray>()
         for(texture in listOf("jelly","material","glass","lan")){
             prefs.put("texture",texture)
             if(root.panel!="symbols")root.symbolBoard("数学",true,listOf("常用","数学"),symbols)else root.refreshTheme()
             layout(root)
-            val key=descendants(root).filterIsInstance<KeyView>().first {it.spec.action=="symbol:！"}
-            assertTrue(key.typingKey);assertTrue(key.scrollable)
-            val bitmap=Bitmap.createBitmap(root.width,root.height,Bitmap.Config.ARGB_8888);root.draw(Canvas(bitmap))
-            val folder=File(i.targetContext.filesDir,"symbols-ai-undo").apply {mkdirs()};File(folder,"symbols-$texture.png").outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
+            val scroll=descendants(root).filterIsInstance<ScrollView>().single {it.tag=="symbol_grid_scroll"}
+            assertTrue(descendants(scroll).none {it is KeyView})
+            val key=descendants(scroll).filterIsInstance<TextView>().single {it.tag=="symbol:！"}
+            assertEquals(0f,key.elevation,0f)
+            val bitmap=Bitmap.createBitmap(root.width,root.height,Bitmap.Config.ARGB_8888);bitmap.eraseColor(root.theme.canvas.toInt());root.draw(Canvas(bitmap))
+            val folder=File(i.targetContext.filesDir,"symbol-panel-grid").apply {mkdirs()};File(folder,"symbols-$texture.png").outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
             val rect=Rect(0,0,key.width,key.height);root.offsetDescendantRectToMyCoords(key,rect)
-            val pixels=IntArray(rect.width()*rect.height());bitmap.getPixels(pixels,0,rect.width(),rect.left,rect.top,rect.width(),rect.height());images+=pixels;bitmap.recycle()
+            assertEquals("Symbol cells gained a per-key surface",root.theme.fill.toInt(),bitmap.getPixel(rect.left+root.dp(2),rect.top+root.dp(2)));bitmap.recycle()
         }
-        for(n in 1 until images.size)assertFalse("Texture did not change the symbol cap",images[0].contentEquals(images[n]))
-        layout(root,720);val scroll=descendants(root).filterIsInstance<ScrollView>().single {it.tag=="symbol_grid_scroll"};assertTrue(scroll.width>0);assertTrue(scroll.height>0)
+        prefs.put("theme","ink");root.refreshTheme();layout(root)
+        val scroll=descendants(root).filterIsInstance<ScrollView>().single {it.tag=="symbol_grid_scroll"}
+        val key=descendants(scroll).filterIsInstance<TextView>().single {it.tag=="symbol:！"}
+        assertEquals(me.djyx.modularime.core.ThemeContrast.readable(root.theme.label,listOf(root.theme.fill),4.5).toInt(),key.currentTextColor)
+        val bitmap=Bitmap.createBitmap(root.width,root.height,Bitmap.Config.ARGB_8888);bitmap.eraseColor(root.theme.canvas.toInt());root.draw(Canvas(bitmap))
+        val folder=File(i.targetContext.filesDir,"symbol-panel-grid").apply {mkdirs()};File(folder,"symbols-dark.png").outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()
+    }
+    @Test fun smallAndWideFlatPanelsKeepFourColumnsAndTheirActionsInBounds()=withRoot {root,_,actions->
+        val symbols=(0..79).map {"符$it" to "symbol:$it"}
+        for((width,height) in listOf(320 to 240,640 to 180)){
+            val panel=me.djyx.modularime.ui.SymbolPanel(root,"常用",false,listOf("常用","中文","英文","数学","日文"),symbols,0,0,{},{})
+            panel.measure(View.MeasureSpec.makeMeasureSpec(root.dp(width),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(root.dp(height),View.MeasureSpec.EXACTLY));panel.layout(0,0,panel.measuredWidth,panel.measuredHeight)
+            val scroll=descendants(panel).filterIsInstance<ScrollView>().single {it.tag=="symbol_grid_scroll"}
+            assertTrue(scroll.getChildAt(0).height>scroll.height)
+            val cells=descendants(scroll).filterIsInstance<TextView>().filter {it.tag in listOf("symbol:0","symbol:1","symbol:2","symbol:3")}.toList()
+            assertEquals(4,cells.size);assertTrue(cells.all {kotlin.math.abs(it.width-cells.first().width)<=1})
+            val back=descendants(panel).single {it.tag=="back_panel"};val bounds=Rect(0,0,back.width,back.height);panel.offsetDescendantRectToMyCoords(back,bounds)
+            assertTrue(bounds.left>=0&&bounds.bottom<=panel.height);back.performClick();assertEquals("back_panel",actions.last())
+            val bitmap=Bitmap.createBitmap(panel.width,panel.height,Bitmap.Config.ARGB_8888);bitmap.eraseColor(root.theme.canvas.toInt());panel.draw(Canvas(bitmap))
+            val folder=File(i.targetContext.filesDir,"symbol-panel-grid").apply {mkdirs()};File(folder,"panel-$width.png").outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()
+        }
+    }
+    @Test fun flatPanelsRememberBothScrollsAcrossCategoriesAndThemeRefresh(){
+        val base=i.targetContext;val name="symbol-scroll-${java.util.UUID.randomUUID()}";lateinit var root:KeyboardRoot;lateinit var prefs:AppPrefs;lateinit var feedback:Feedback
+        val categories=listOf("常用","中文","英文","网址","邮箱","数字","数学","序号","拼音","日文","音标","希腊","拉丁","制表","箭头","货币")
+        val japanese="あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんアイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン".map {it.toString() to "symbol:$it"}
+        val math="＋－×÷＝≠≈≡≤≥±∞∑∏√∫∂∈∉∩∪∅∧∨¬∀∃⊂⊃⊆⊇∠⊥∥°′″".map {it.toString() to "symbol:$it"}
+        fun scroll(tag:String)=descendants(root).filterIsInstance<ScrollView>().single {it.tag==tag}
+        ActivityScenario.launch(PhraseEditorActivity::class.java).use {scenario->
+            try {
+                scenario.onActivity {activity->
+                    activity.window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+                    activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(activity.window.decorView.windowToken,0)
+                    val context=object:ContextWrapper(activity){override fun getSharedPreferences(n:String,m:Int)=base.getSharedPreferences(name,m)}
+                    prefs=AppPrefs(context);prefs.put("animations",false);prefs.put("haptic",false);feedback=Feedback(context,prefs);root=KeyboardRoot(context,prefs,feedback){}
+                    root.symbolBoard("日文",true,categories,japanese)
+                    activity.setContentView(FrameLayout(activity).apply {isFocusableInTouchMode=true;addView(root,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));requestFocus()})
+                }
+                i.waitForIdleSync();var categoryY=0;var japaneseY=0
+                scenario.onActivity {
+                    scroll("symbol_category_scroll").scrollTo(0,root.dp(90));scroll("symbol_grid_scroll").scrollTo(0,root.dp(80))
+                    categoryY=scroll("symbol_category_scroll").scrollY;japaneseY=scroll("symbol_grid_scroll").scrollY
+                    assertTrue(categoryY>0&&japaneseY>0);root.symbolBoard("数学",true,categories,math)
+                }
+                i.waitForIdleSync()
+                scenario.onActivity {assertEquals(categoryY,scroll("symbol_category_scroll").scrollY);assertEquals(0,scroll("symbol_grid_scroll").scrollY)
+                    scroll("symbol_grid_scroll").scrollTo(0,root.dp(60));root.symbolBoard("日文",true,categories,japanese)}
+                i.waitForIdleSync()
+                scenario.onActivity {assertEquals(categoryY,scroll("symbol_category_scroll").scrollY);assertEquals(japaneseY,scroll("symbol_grid_scroll").scrollY)
+                    prefs.put("texture","material");root.refreshTheme()}
+                i.waitForIdleSync()
+                scenario.onActivity {
+                    assertEquals(categoryY,scroll("symbol_category_scroll").scrollY);assertEquals(japaneseY,scroll("symbol_grid_scroll").scrollY)
+                    root.keyboard(InputMode.ZH26)
+                    val common=listOf("#","（）","“”",":","*","/","+","!","《》",";","=","-","！","_","[]","()","?","%")
+                    root.symbolBoard("常用",false,categories,common.map {it to if(it in setOf("（）","“”","《》","[]","()"))"pair:$it"else"symbol:$it"})
+                }
+                i.waitForIdleSync();val bounds=Rect()
+                scenario.onActivity {assertTrue(descendants(root).single {it.tag=="symbol_panel"}.getGlobalVisibleRect(bounds))}
+                val screenshot=i.uiAutomation.takeScreenshot()?:error("No native capture")
+                val cropped=Bitmap.createBitmap(screenshot,bounds.left,bounds.top,bounds.width(),bounds.height())
+                val folder=File(base.filesDir,"symbol-panel-grid").apply {mkdirs()};File(folder,"reference-native.png").outputStream().use {cropped.compress(Bitmap.CompressFormat.PNG,100,it)};cropped.recycle();screenshot.recycle()
+            }finally {scenario.onActivity {root.dispose();feedback.close()};base.deleteSharedPreferences(name)}
+        }
     }
     @androidx.test.filters.SdkSuppress(minSdkVersion=29)
     @Test fun completionNoticeIsTappableAndKeepsEditorFocusAndKeyboardHeight(){
