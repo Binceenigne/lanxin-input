@@ -329,7 +329,7 @@ class MeetingInteractionTest {
                 f.frame.raw==raw&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.any {it.source==CandidateSource.MEMORY&&it.text==word}
             }
             main {
-                if(priorUses==1)assertEquals("A one-off word bypassed both decoder preferences",2,f.frame.candidates.indexOfFirst {it.text==word})
+                if(priorUses==1)assertEquals("One confirmed custom word should lead the default decoder choices",0,f.frame.candidates.indexOfFirst {it.text==word})
                 val candidate=f.frame.candidates.single {it.source==CandidateSource.MEMORY&&it.text==word}
                 f.action("candidate:${f.frame.candidateVersion}:${candidate.index}")
             }
@@ -534,7 +534,7 @@ class MeetingInteractionTest {
         val wanted=original[3];adopt(wanted.text,AiWordHistory.Kind.SPELL)
         main {f.action("clear")};waitFor("Native composition did not clear"){f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
         main {f.clearHost();"nihao".forEach {f.action(it.toString())}}
-        waitFor("Native duplicate did not receive its learned weight"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.indexOfFirst {it.text==wanted.text}==2}
+        waitFor("Native duplicate did not receive its learned weight"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.firstOrNull()?.text==wanted.text}
         val weight=main {memory.weights(true).getValue(wanted.text)}
         main {val candidate=f.frame.candidates.single {it.text==wanted.text};assertEquals(wanted.index,candidate.index);assertEquals(CandidateSource.NATIVE,candidate.source);f.action("candidate:${f.frame.candidateVersion}:${candidate.index}")}
         waitFor("Weighted real candidate could not commit"){f.editor.text.toString()==wanted.text&&field<Int>(f.service,"nativePending")==0}
@@ -579,16 +579,16 @@ class MeetingInteractionTest {
         }
         waitFor("Prior local composition cleared"){f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
         main {f.clearHost();"nihao".forEach {f.action(it.toString())}}
-        waitFor("Recalled local choice"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.indexOfFirst {it.text==wanted.text}==2}
+        waitFor("Recalled local choice"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.firstOrNull()?.text==wanted.text}
         main {f.action("candidates")}
-        waitFor("Weighted real expanded page"){field<EngineFrame?>(f.service,"expandedFrame")?.candidates?.getOrNull(2)?.text==wanted.text}
+        waitFor("Weighted real expanded page"){field<EngineFrame?>(f.service,"expandedFrame")?.candidates?.firstOrNull()?.text==wanted.text}
         main {
-            val displayed=field<EngineFrame>(f.service,"expandedFrame").candidates[2]
+            val displayed=field<EngineFrame>(f.service,"expandedFrame").candidates.first()
             assertEquals(wanted.index,displayed.index);assertTrue(displayed.nativeAbsolute)
             f.action("back_panel");f.press(KeyEvent.KEYCODE_DPAD_RIGHT)
         }
-        waitFor("Weighted peripheral slice"){!field<Boolean>(f.service,"hardwareLoading")&&field<EngineFrame?>(f.service,"hardwareFrame")?.candidates?.getOrNull(2)?.text==wanted.text}
-        main {f.press(KeyEvent.KEYCODE_3)}
+        waitFor("Weighted peripheral slice"){!field<Boolean>(f.service,"hardwareLoading")&&field<EngineFrame?>(f.service,"hardwareFrame")?.candidates?.firstOrNull()?.text==wanted.text}
+        main {f.press(KeyEvent.KEYCODE_1)}
         waitFor("Weighted peripheral candidate commits its real native word"){f.editor.text.toString()==wanted.text&&f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
     }
     @Test fun repeatedlyConfirmedNativeChoiceCanLeadExpandedAndPeripheralPagesWithItsRealIndex()=fixture(InputMode.ZH26){f->
@@ -743,7 +743,11 @@ class MeetingInteractionTest {
         f.press(KeyEvent.KEYCODE_A,KeyEvent.META_SHIFT_ON)
         f.service.onKeyUp(KeyEvent.KEYCODE_SHIFT_LEFT,e(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_SHIFT_LEFT))
         assertEquals(InputMode.EN26,field<InputMode>(f.service,"mode"));assertEquals("A",f.editor.text.toString())
-        for(code in listOf(KeyEvent.KEYCODE_A,KeyEvent.KEYCODE_C,KeyEvent.KEYCODE_V,KeyEvent.KEYCODE_X,KeyEvent.KEYCODE_Z))assertFalse(f.service.onKeyDown(code,e(KeyEvent.ACTION_DOWN,code,KeyEvent.META_CTRL_ON)))
+        for(code in listOf(KeyEvent.KEYCODE_A,KeyEvent.KEYCODE_C,KeyEvent.KEYCODE_V,KeyEvent.KEYCODE_X))assertFalse(f.service.onKeyDown(code,e(KeyEvent.ACTION_DOWN,code,KeyEvent.META_CTRL_ON)))
+        // Native history shortcuts use the shared host-history controller since the toolbar
+        // change; actual TextView undo/redo readback is exercised by AiWakeFlowTest.
+        assertTrue(f.service.onKeyDown(KeyEvent.KEYCODE_Z,e(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_Z,KeyEvent.META_CTRL_ON)))
+        assertTrue(f.service.onKeyUp(KeyEvent.KEYCODE_Z,e(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_Z,KeyEvent.META_CTRL_ON)))
         assertFalse(f.service.onKeyDown(KeyEvent.KEYCODE_DPAD_LEFT,e(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DPAD_LEFT,KeyEvent.META_SHIFT_ON)))
         f.service.onKeyDown(KeyEvent.KEYCODE_SHIFT_LEFT,e(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_SHIFT_LEFT))
         f.service.onKeyUp(KeyEvent.KEYCODE_SHIFT_LEFT,e(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_SHIFT_LEFT))

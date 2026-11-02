@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import me.djyx.modularime.core.CandidateWeights
+import me.djyx.modularime.data.AiWordMemory
 import me.djyx.modularime.data.AppPrefs
 import me.djyx.modularime.data.ExternalLexiconStore
 import me.djyx.modularime.data.PersonalLexicon
@@ -55,6 +57,23 @@ class VocabularyStoreTest {
         val before = lexicon.snapshot().toString()
         assertThrows(IllegalArgumentException::class.java) { lexicon.addWords(listOf("valid", "bad\u0000")) }
         assertEquals(before, lexicon.snapshot().toString())
+    }
+    @Test fun savedAiAndConstructedWordsHaveImmediateExactCodeWeightsWithoutFakeUsage() = scoped { context ->
+        val prefs=AppPrefs(context);val lexicon=PersonalLexicon(prefs);val memory=AiWordMemory(context)
+        prefs.put("learning",true);prefs.put("private",false);lexicon.warmUp()
+        assertEquals(1,lexicon.addWords(listOf("蓝心词舟"),"ai").added)
+        val once=lexicon.candidateWeights("lanxincizhou","zh")
+        assertEquals(CandidateWeights.savedWordWeight(1),once.getValue("蓝心词舟"),1e-8)
+        assertEquals(once,lexicon.candidateWeights("l'x'c'z","zh"));assertTrue(lexicon.candidateWeights("lanxin","zh").isEmpty())
+        assertEquals("",memory.snapshot().getString("words"))
+        val item=lexicon.items().single();lexicon.recordUse(item.id,true)
+        assertTrue(lexicon.candidateWeights("lanxincizhou","zh").getValue(item.word)>once.getValue(item.word))
+        assertEquals("ai",lexicon.source(item.id));assertEquals(2,PersonalLexicon(prefs).items().single().frequency)
+        assertTrue(lexicon.learnConstructed("词舟", "ci zhou",true,true))
+        assertEquals(CandidateWeights.savedWordWeight(1),lexicon.candidateWeights("cizhou","zh").getValue("词舟"),1e-8)
+        assertTrue(lexicon.candidateWeights("cizhou","zh",false).isEmpty())
+        prefs.put("private",true);assertTrue(lexicon.candidateWeights("cizhou","zh").isEmpty())
+        prefs.put("private",false);prefs.put("learning",false);assertTrue(lexicon.candidateWeights("cizhou","zh").isEmpty())
     }
     @Test fun constructedWordsRequireHostConfirmationAndThePrivacyGate() = scoped { context ->
         val prefs = AppPrefs(context); val lexicon = PersonalLexicon(prefs); lexicon.warmUp()

@@ -30,6 +30,8 @@ import me.djyx.modularime.ui.KeyboardRoot
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.json.JSONObject
+import java.io.File
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
@@ -128,6 +130,69 @@ class ImeCandidateLifecycleTest {
         }
         waitFor("Real Rime did not retain the synthetic spelling"){fixture.frame.raw==raw&&fixture.pending()==0}
     }
+    private fun personal(f:Fixture,block:(PersonalLexicon)->Unit){
+        val folder=File(f.base.cacheDir,"candidate-personal-${UUID.randomUUID()}")
+        val context=object:ContextWrapper(f.context){override fun getFilesDir()=folder;override fun getApplicationContext():Context=this}
+        val lexicon=PersonalLexicon(AppPrefs(context));lexicon.warmUp()
+        main {put(f.service,"personalLexicon\$delegate",lazy {lexicon});f.prefs.put("learning",true)}
+        try {block(lexicon)}finally {
+            val drained=CountDownLatch(1);field<ExecutorService>(f.service,"localWorker").execute {drained.countDown()};assertTrue(drained.await(20,TimeUnit.SECONDS));folder.deleteRecursively()
+        }
+    }
+    private fun wordUses(f:Fixture,word:String):Long = field<AiWordMemory>(f.service,"aiWords").snapshot().getString("words")
+        .lineSequence().firstOrNull {it.substringAfterLast('\t')==word}?.substringBefore('\t')?.toLong()?:0
+    private fun capturePersonalRanking(f:Fixture){
+        val folder=File(instrumentation.targetContext.filesDir,"personal-ranking").apply {mkdirs()}
+        repeat(8){f.publish(f.frame)}
+        val times=(0 until 96).map {val start=SystemClock.elapsedRealtimeNanos();f.publish(f.frame);(SystemClock.elapsedRealtimeNanos()-start)/1e6}.sorted()
+        File(folder,"performance.json").writeText(JSONObject().put("samples",times.size).put("p50Ms",times[47]).put("p95Ms",times[91]).put("maxMs",times.last())
+            .put("scope","Warm production publishFrame including personal recall, ranking and native view binding; excludes decoding and physical screen presentation").toString(2))
+        layout(f.root)
+        val image=android.graphics.Bitmap.createBitmap(f.root.width,f.root.height,android.graphics.Bitmap.Config.ARGB_8888)
+        image.eraseColor(f.root.theme.canvas.toInt());f.root.draw(android.graphics.Canvas(image))
+        File(folder,"ai-word-first.png").outputStream().use {image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};image.recycle()
+    }
+    @Test fun savedAiWordLeadsImmediatelyAndSurvivesSpaceExpandedSelectionAndReentry()=fixture(InputMode.ZH26,true){f->personal(f){lexicon->
+        val word="蓝心词舟";val raw="lanxincizhou"
+        startRime(f,raw)
+        main {assertTrue(f.frame.candidates.none {it.source==CandidateSource.NATIVE&&it.text==word})}
+        assertEquals(1,lexicon.addWords(listOf(word),"ai").added)
+        main {f.publish(f.frame);layout(f.root);assertEquals(word,f.frame.candidates.first().text);assertEquals(CandidateSource.MEMORY,f.frame.candidates.first().source)
+            capturePersonalRanking(f)
+            val label=views(f.root).filterIsInstance<TextView>().single {it.text.toString()==word};assertEquals(f.root.theme.accent.toInt(),label.currentTextColor)
+            assertEquals(0L,wordUses(f,word));f.action("space")}
+        waitFor("Saved AI first choice was not committed by Space"){f.frame.raw.isEmpty()&&f.pending()==0&&f.editor.text.toString()==word}
+        waitFor("Personal usage was not persisted"){lexicon.items().single().frequency==2}
+        assertEquals(1L,main {wordUses(f,word)})
+        main {raw.forEach {f.action(it.toString())}}
+        waitFor("Saved word did not return as first choice"){f.frame.raw==raw&&f.pending()==0&&f.frame.candidates.firstOrNull()?.text==word}
+        main {f.action("candidates")}
+        waitFor("Expanded native menu lost the personal word"){field<EngineFrame?>(f.service,"expandedFrame")?.candidates?.firstOrNull()?.text==word&&field<Boolean>(f.service,"candidateLoading")==false}
+        main {layout(f.root);views(f.root).filterIsInstance<TextView>().single {it.text.toString()==word}.performClick()}
+        waitFor("Expanded personal choice did not commit"){f.frame.raw.isEmpty()&&f.pending()==0&&f.editor.text.toString()==word+word}
+        waitFor("Second personal usage was not persisted"){lexicon.items().single().frequency==3}
+        assertEquals(2L,main {wordUses(f,word)})
+    }}
+    @Test fun aSavedNativeDuplicateKeepsItsAddressAndVisualHighlightAndLearnsEachChoiceOnce()=fixture(InputMode.ZH26,true){f->personal(f){lexicon->
+        startRime(f)
+        val original=main {f.frame};val target=original.candidates.first {it.source==CandidateSource.NATIVE&&it.index>0&&it.text.length==2&&it.text.codePoints().allMatch {c->Character.UnicodeScript.of(c)==Character.UnicodeScript.HAN}}
+        lexicon.upsertBatch(listOf(JSONObject().put("id","saved_duplicate").put("word",target.text).put("code","ni hao").put("language","zh").put("frequency",1)),"ai")
+        repeat(2){round->
+            main {
+                f.publish(f.frame);layout(f.root)
+                assertEquals(target.text,f.frame.candidates.first().text);assertEquals(target.index,f.frame.candidates.first().index);assertEquals(CandidateSource.NATIVE,f.frame.candidates.first().source)
+                assertEquals(1,f.frame.candidates.count {it.text==target.text})
+                val labels=views(f.root).filterIsInstance<TextView>()
+                assertEquals(f.root.theme.accent.toInt(),labels.single {it.text.toString()==target.text}.currentTextColor)
+                assertEquals(f.root.theme.label.toInt(),labels.single {it.text.toString()==original.candidates.first().text}.currentTextColor)
+                labels.single {it.text.toString()==target.text}.performClick()
+            }
+            waitFor("Promoted native address selected a different word"){f.pending()==0&&f.frame.raw.isEmpty()&&f.editor.text.toString()==target.text.repeat(round+1)}
+            waitFor("Native duplicate did not update its personal frequency"){lexicon.items().single().frequency==round+2}
+            assertEquals((round+1).toLong(),main {wordUses(f,target.text)})
+            if(round==0){main {"nihao".forEach {f.action(it.toString())}};waitFor("Native duplicate did not decode again"){f.frame.raw=="nihao"&&f.pending()==0}}
+        }
+    }}
     @Test fun hideShowRetainsRealRimeSessionAndAcceptsCandidateBeforeTheNextQueuedKey()=fixture(InputMode.ZH26){fixture->
         startRime(fixture)
         val before=main {fixture.frame};val stamp=main {fixture.gate.stamp()}

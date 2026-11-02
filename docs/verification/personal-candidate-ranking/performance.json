@@ -1,0 +1,7 @@
+{
+  "samples": 96,
+  "p50Ms": 0.4141,
+  "p95Ms": 2.4789,
+  "maxMs": 4.3465,
+  "scope": "Warm production publishFrame including personal recall, ranking and native view binding; excludes decoding and physical screen presentation"
+}

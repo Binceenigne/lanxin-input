@@ -123,4 +123,14 @@ class AiWordMemoryTest {
         PreferenceBundle.restore(context,contents,setOf("dictionaries"))
         assertFalse(memory.accept(pending,"hello there",true,true));assertTrue(memory.english("hel",true).isEmpty())
     }
+    @Test fun cachedRankingKeepsDecayExternalLearningAndResetVisibleWithoutMutatingOnRead()=isolated {context->
+        var time=0L;val memory=AiWordMemory(context,now={time});memory.learn("金渐层",true,true)
+        val warm=memory.weights(true);val snapshot=memory.snapshot().toString()
+        repeat(100){assertEquals(warm,memory.weights(true))};assertEquals(snapshot,memory.snapshot().toString())
+        assertTrue(memory.weights(false).isEmpty())
+        time=6*60*60*1000L;val cold=memory.weights(true).getValue("金渐层");assertTrue(cold<warm.getValue("金渐层"))
+        AiWordMemory(context,now={time}).learn("金渐层",true,true)
+        assertTrue(memory.weights(true).getValue("金渐层")>cold)
+        LocalStore(context).clearEnglish();assertTrue(memory.weights(true).isEmpty())
+    }
 }

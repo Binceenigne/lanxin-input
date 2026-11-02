@@ -1,0 +1,758 @@
+{
+  "baseline": "5562da2",
+  "branch": "codex/personal-candidate-ranking",
+  "date": "2026-11-02",
+  "staticAssertions": 302,
+  "coreJvm": {
+    "tests": 206,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "appJvm": {
+    "tests": 229,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "android": {
+    "mainAndTestApkBuilt": true,
+    "abis": [
+      "arm64-v8a",
+      "x86_64"
+    ],
+    "nativeSourcesChanged": false,
+    "nativeCompiledArtifactsReused": true,
+    "lintErrors": 0,
+    "lintWarnings": 167
+  },
+  "batches": [
+    {
+      "log": ".dev/personal-ranking-device.log",
+      "seconds": 29.213,
+      "tests": [
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "commitEligibilityReadsOneConsistentHostContext",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "acceptedExpandedCandidateClearsWhileItsNativeSelectionIsStillQueued",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "onlyVerifiedAcceptedRealCorrectionsLearnAndReachTheRunningNativeSession",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "privacyRestartInvalidatesAnAcceptedChoiceBeforeItsDelayedNativeCallback",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "aSavedNativeDuplicateKeepsItsAddressAndVisualHighlightAndLearnsEachChoiceOnce",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "finalizedEnglishLettersAreNotReofferedForDuplicateCommitAfterShow",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "delayedOwnCandidateCommitAcknowledgementPreservesTheNextRealPinyin",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "hideShowRetainsRealRimeSessionAndAcceptsCandidateBeforeTheNextQueuedKey",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "savedAiWordLeadsImmediatelyAndSurvivesSpaceExpandedSelectionAndReentry",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "confirmedWordLeavesNoOldCandidateWhileAssociationsAreStillLoading",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "provenLateHostPreeditAckPreservesRealPinyinButStillInvalidatesAiRevision",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "disabledAiFeaturesNeverReadTheHostOnLocalPinyinCallbacksEvenWithCloudConsent",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "acceptedCandidateClearsBeforeABusyNativeQueueCanCommitIt",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "ownCommitAcknowledgementRebindsARealKeyStillWaitingOnTheNativeQueue",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "lateHiddenRevisionReadsCurrentNativeStateAndPreservesRawEnter",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "realPinyinWakeShowsAFirstEntryWithoutAutomaticallyOpeningTheAssistant",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "acceptedAuxiliaryResultLeavesChineseNativeExpandedPageUntouched",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "lengthFilteredNativeDispatchCannotHideARealMoveToItsPredictedCaret",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "sameLengthHostReplacementInvalidatesRealPinyinDespiteAnOldComposingRange",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "aRealCursorMoveAfterACommitStillInvalidatesTheFollowingPinyin",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "lateRealEnglishSuggestionsRefreshAnOpenBoardWithUsableSnapshot",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "delayedOwnCommitRebindsAnOpenChineseCandidateBoard",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.VocabularyStoreTest",
+          "name": "restoreRollbackAndLegacyPreferenceReplacementDoNotLoseSourceMetadata",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.VocabularyStoreTest",
+          "name": "bulkPlainWordsDedupeAndUnresolvedReadingsStayEditable",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.VocabularyStoreTest",
+          "name": "legacyWordsBeyondOldCapacityAndLongPhrasesSurviveTheCombinedPage",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.VocabularyStoreTest",
+          "name": "savedAiAndConstructedWordsHaveImmediateExactCodeWeightsWithoutFakeUsage",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.VocabularyStoreTest",
+          "name": "importedSourcesStaySeparateAndDeletionRemovesOnlyTheirCandidatesAndFiles",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.VocabularyStoreTest",
+          "name": "constructedWordsRequireHostConfirmationAndThePrivacyGate",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiWordMemoryTest",
+          "name": "existingClearLearningErasesWordsCountersAndInvalidatesPendingExposure",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiWordMemoryTest",
+          "name": "dictionaryBackupRestoresAdoptedWordsAndAggregateCounts",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiWordMemoryTest",
+          "name": "cachedRankingKeepsDecayExternalLearningAndResetVisibleWithoutMutatingOnRead",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiWordMemoryTest",
+          "name": "resetRevisionInvalidatesLiveExposuresEvenAfterAnIdenticalBackupIsRestored",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiWordMemoryTest",
+          "name": "privacyOrLearningOffDoesNotPersistOrContributePersonalResults",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiWordMemoryTest",
+          "name": "failedSettingsRestoreRollsBackAiMemoryWithTheOtherDictionaryCounts",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiWordMemoryTest",
+          "name": "confirmedEmojiAndOrdinaryAssociationsSurviveDictionaryBackupWithoutAiCounterInflation",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiWordMemoryTest",
+          "name": "exposureCountersPersistWithoutSavingUnacceptedTextOrContext",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiWordMemoryTest",
+          "name": "olderDictionaryBackupsRemainValidAndDoNotInventAdoptionHistory",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiWordMemoryTest",
+          "name": "invalidMemoryRejectsEverySelectedGroupBeforeAnyWrite",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.HardwareCandidateFlowTest",
+          "name": "iteratorCandidatesKeepAbsoluteSelectionAfterNativeMenuPaging",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.HardwareCandidateFlowTest",
+          "name": "realRimeStripAndCardRenderWithTransientPointerHighlightAndIndependentPreedit",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.HardwareCandidateFlowTest",
+          "name": "declinedPhysicalConfirmationAndTheNextLetterStayOnTheSameNativeQueue",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.HardwareCandidateFlowTest",
+          "name": "selectingOnlyTheFirstSyllableCommitsItAndKeepsTheRealSuffix",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.HardwareCandidateFlowTest",
+          "name": "idleEnglishControlsAndShortRealCandidatePagesMeasureToContent",
+          "code": 0,
+          "outcome": "passed"
+        }
+      ],
+      "counts": {
+        "passed": 43,
+        "skipped": 0,
+        "failed": 0
+      }
+    },
+    {
+      "log": ".dev/personal-ranking-device-more.log",
+      "seconds": 161.308,
+      "tests": [
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "explicitEnglishCodeCandidateLearnsOnlyAfterRealCommitAndIsAbsentFromProtectedFields",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "physicalMenuAfterAnotherScreenPageUsesAbsoluteNativeIndices",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "screenSourceShowsEveryLetterBeforeTheNativeQueueCanAcknowledgeIt",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "cloudVoiceCannotCreateARecorderInAPasswordFieldEvenWithConsent",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "committedWordLateAckIsProvenAcrossTheNextOwnedHostComposition",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "hostCompositionAcknowledgementsDoNotClearTheNextSpelling",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "touchedPrefixCandidateReachesTheHostBeforeTheRemainingSyllables",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "ordinaryAssociationAcceptanceChangesItsNextRealDictionaryOrder",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "physicalPinyinUsesRealRimeAndAnExplicitChineseCodeCommitsAndLearns",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "validBufferedTranscriptionReplacesTheRealSelectionAndAnOldEpochCannotCommit",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "rapidPhysicalSpellingSpaceAndNextLettersKeepOrderedNativeCommits",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "selectedEmojiLearnsAndReordersItsCachedPinyinAliases",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "softImeKeyboardEventsDoNotReenterThePhysicalRoute",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "emptyPhysicalDeleteUsesTextConnectionAndHidingRestoresScreenKeyboard",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "physicalCandidateArrowsCrossPagesAndNumberingRestartsWithoutDroppingSpelling",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "firstPhysicalArrowAfterScreenTypingBuildsAnActionableCandidatePage",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "menuPreeditDoesNotWriteHostAndEnterAlwaysCommitsOriginalCode",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "aRejectedHostCommitDoesNotIncreaseTheExplicitWordFrequency",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "peripheralPageBeyondTheFirstIteratorBatchCommitsItsDisplayedAbsoluteWord",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "clearingARemainingSourceDoesNotMergeItsConfirmedPrefixIntoTheNextWord",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "heldVoiceRejectsSamePrefixAtAnotherCursorAndCancelLeaksNoBufferedText",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "arrowImmediatelyAfterQueuedLettersIsNotLostOrSentToHost",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "screenBatchesCannotCrossAConfirmationOrSwallowTheFollowingSpelling",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "bareShiftTogglesButShiftLettersAndControlShortcutsKeepHostSemantics",
+          "code": -2,
+          "outcome": "failed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "restartedScreenSessionDoesNotReplayItsOldPendingSource",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "confirmedNativeRepairLearnsItsWordButARejectedCommitDoesNot",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "virtualDeviceKeyboardSourceStillUsesTheFocusedTextEditor",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "verticalDragWaitsForHostBeforeHorizontalReversalAndLift",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "nativeSingleSyllableChoicesLearnTheCompletePhraseEvenWithANewerQueuedKey",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "verifiedAiChoicesTeachWordsNativeDuplicatesAndAggregateCorrectionRules",
+          "code": -2,
+          "outcome": "failed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "horizontallyAppendedCandidateBeyondTheFirstBatchCommitsItsDisplayedWord",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "aForeignHostEditOrNoLearningCannotTrainAnAssembledPhrase",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "doubleSpaceSelectionKeepsPreSpaceOriginAcrossLateDuplicateAndLongDragAcks",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "pendingAppendAndDeleteKeepTheAlreadyDecodedSyllablePresentation",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "repeatedApostropheSeparatedCustomWordReachesFirstAndSoftSpaceCommitsThatWord",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "screenBatchesKeepDeletionCaretClearAndRawEnterInOrder",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "deferredSpaceRemovalEstablishesOriginBeforeQueuedMovesAndRelease",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "missingInputConnectionPassesPhysicalKeysWithoutEnteringTheIme",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "repeatedlyConfirmedNativeChoiceCanLeadExpandedAndPeripheralPagesWithItsRealIndex",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "cursorSelectionUsesTheRealGraphemeRangeAndRejectsAnOwnerChange",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "editableEnglishUsesTextConnectionAndNeverRequestsDirectKeyHiding",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "physicalTypingKeepsThePinnedOwnAppearanceKeyboardSurface",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "emptyDeleteNeverUnmountsOrClearsTheIdleToolbar",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "pendingSpellingRetainsRealCandidatePixelsButCannotCommitTheirOldBinding",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "keyOnlyRemoteTargetReceivesOriginalKeysWithoutTextConversion",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "cloudVoiceCannotCreateARecorderWhenGlobalNetworkConsentIsOff",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "clearEditorRefusesPartialExtractedTextButClearsACompleteRealEditor",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "physicalEnglishKeepsEventCaseHidesScreenKeysAndTabAcceptsOnlyTheOwnedGhost",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "learnedNativeChoicesKeepTheirWeightAndAbsoluteIndexInExpandedAndPeripheralPages",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiInteractionTest",
+          "name": "candidateRebindingReusesViewsAndRejectsFingerDownOnAnOlderList",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiInteractionTest",
+          "name": "cachedToolbarReturnsWithoutStuckPressScaleOrDelayedRelease",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiInteractionTest",
+          "name": "wakeEntryIsFirstAndRequiresItsOwnDeliberateTap",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiInteractionTest",
+          "name": "newAssociationResetsHorizontalScrollButKeywordRedrawKeepsIt",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiInteractionTest",
+          "name": "aReplacementGhostRequiresAFreshAcceptanceTap",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiInteractionTest",
+          "name": "aGhostArrivingDuringAnEnterPressCannotBeAcceptedOnRelease",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiInteractionTest",
+          "name": "localPromptBarPreservesTheFixedCandidateSlotAndNormalToolbar",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiInteractionTest",
+          "name": "menuTapDispatchesOnlyMenuAndCancelsAiHold",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiInteractionTest",
+          "name": "streamingPanelKeepsViewsAndOnlyReadyCardsCanBeAdopted",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiInteractionTest",
+          "name": "menuHoldDispatchesAiOnceAfterHalfSecondAndReleaseDoesNotOpenMenu",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiInteractionTest",
+          "name": "draftRoutesPinyinCommitsAndSpeechRevisionsAwayFromHost",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiInteractionTest",
+          "name": "refreshingGhostDoesNotDispatchEnterOnRelease",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiInteractionTest",
+          "name": "movingOutsideMenuCancelsAiAndReenteringDoesNotClick",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiInteractionTest",
+          "name": "committedCandidateDisappearsBeforeAssociationsWithoutFlashingTheToolbar",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiInteractionTest",
+          "name": "aDisappearingGhostCannotTurnTheAcceptanceTapIntoANewline",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.ImeCandidateLifecycleTest",
+          "name": "savedAiWordLeadsImmediatelyAndSurvivesSpaceExpandedSelectionAndReentry",
+          "code": 0,
+          "outcome": "passed"
+        }
+      ],
+      "counts": {
+        "passed": 63,
+        "skipped": 0,
+        "failed": 2
+      }
+    },
+    {
+      "log": ".dev/personal-ranking-device-receipt.log",
+      "seconds": 8.229,
+      "tests": [
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "bareShiftTogglesButShiftLettersAndControlShortcutsKeepHostSemantics",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.MeetingInteractionTest",
+          "name": "verifiedAiChoicesTeachWordsNativeDuplicatesAndAggregateCorrectionRules",
+          "code": 0,
+          "outcome": "passed"
+        },
+        {
+          "class": "me.djyx.modularime.AiWakeFlowTest",
+          "name": "physicalCtrlZAndToolbarRedoShareTheActualNativeEditorHistory",
+          "code": 0,
+          "outcome": "passed"
+        }
+      ],
+      "counts": {
+        "passed": 3,
+        "skipped": 0,
+        "failed": 0
+      }
+    }
+  ],
+  "uniqueLatestOutcomes": {
+    "passed": 108,
+    "skipped": 0,
+    "failed": 0
+  },
+  "performance": {
+    "samples": 96,
+    "p50Ms": 0.4141,
+    "p95Ms": 2.4789,
+    "maxMs": 4.3465,
+    "scope": "Warm production publishFrame including personal recall, ranking and native view binding; excludes decoding and physical screen presentation"
+  },
+  "performanceFixture": "One saved synthetic Chinese phrase plus the actual Rime candidates; 8 warmups and 96 production frame publishes. No model decoding, screen presentation or real-phone timing claim.",
+  "screenshot": {
+    "file": "ai-word-first.png",
+    "sha256": "9ad0a5a806e52c4ef84925109d91504f9deaaea910f4381ce78c7fdd2e9e6586",
+    "source": "Native View.draw with a real Rime frame and one explicitly saved synthetic AI phrase."
+  },
+  "iterationNotes": [
+    "Two expanded-suite failures were obsolete assertions: rank after one acceptance was still expected at position 3, and Ctrl+Z was still expected to bypass the shared host-history route introduced in the preceding baseline.",
+    "Updated to require first position while preserving native index, and explicit Ctrl+Z handling with a separate real TextView history test. All three targeted cases passed without production changes after the first full build."
+  ],
+  "limits": [
+    "No new physical-phone testing.",
+    "No new real provider vocabulary expansion or semantic quality run.",
+    "Independent exact-code/initial recall and candidate ranking, not retraining the Rime model or all long-composition segmentation paths.",
+    "No change to decoder cadence or queue."
+  ]
+}

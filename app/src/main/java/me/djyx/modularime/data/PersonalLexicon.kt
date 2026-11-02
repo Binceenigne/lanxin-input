@@ -1,6 +1,7 @@
 package me.djyx.modularime.data
 
 import me.djyx.modularime.core.HanReadingTable
+import me.djyx.modularime.core.CandidateWeights
 import me.djyx.modularime.core.LocalLexiconIndex
 import org.json.JSONArray
 import org.json.JSONObject
@@ -259,6 +260,12 @@ class PersonalLexicon(private val prefs: AppPrefs) {
         if (cached.legacyRaw !== prefs.text("personalWords", "[]")) return emptyList()
         return cached.index.suggest(raw, language, limit).mapNotNull { cached.state.byId[it.id] }
     }
+    /** Same exact-code matches as recall; bounded immutable-index reads only, never file IO.
+     * Existing AI/manual/constructed entries participate immediately, including native duplicates. */
+    fun candidateWeights(raw: String, language: String, learningAllowed: Boolean = true): Map<String,Double> =
+        suggest(raw,language,learningAllowed).groupBy {it.word}.mapValues {(_,entries)->
+            CandidateWeights.savedWordWeight(entries.maxOf {it.frequency})
+        }
     fun recordUse(id: String, learningAllowed: Boolean): Unit = synchronized(lock) {
         if (!mayLearn(learningAllowed)) return@synchronized
         val old = current(); val entry = old.byId[id] ?: return@synchronized

@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+个人词排序由 `PersonalLexicon` 的已就绪索引和 `CandidateWeights.savedWordWeight/rankLocal` 统一决定；`ModularImeService.publishFrame` 在建立点击快照前召回和排序，原生地址与显示位置分开。`AiWordMemory` 按既有半小时热度桶缓存权重，真实确认／恢复／清空后失效；`KeyboardRoot` 按首个显示项着色。见[个人词优先级验收](verification/personal-candidate-ranking.md)。
+
 助手交互由 `AiPanel.setBusy` 统一锁定情景／语言及重复启动；`AssistantPreferences.orderedLanguages` 保存首格默认语言；`AssistantPromptEditor` 提供叉号／铅笔与多行回车。`EditorDirectionPad` 长按重复，`TouchpadJoystick` 固定速度，`HistoryToolGesture` 与 `CommitController.editHistory` 连接左右划动、宿主编辑历史及外设快捷键，仍区分精确AI撤销。详见[本轮验收](verification/assistant-controls.md)。
 
 符号网格的原生质感与独立滚动由 `KeyboardRoot.symbolBoard`／`KeyView.scrollable` 维护；`CommitController` 统一记录已确认的 AI 逆操作，`AiEditNotice` 提供不抢焦点的完成提示和撤销。见[符号与 AI 撤销验收](verification/symbols-ai-undo.md)。

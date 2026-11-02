@@ -12,19 +12,28 @@ class AiWordMemory(context:Context,private val now:()->Long=System::currentTimeM
     private var saved:String?=null
     private var resetEpoch:Int?=null
     private var history=AiWordHistory(now=now)
+    private var cachedWeights:Map<String,Double>?=null
+    private var weightBucket=Long.MIN_VALUE
     private fun current():AiWordHistory {
         val value=prefs.getString(PREF_KEY,"").orEmpty()
         val reset=settings.getInt("resetLearning",0)
-        if(value!=saved || reset!=resetEpoch){history=runCatching {if(value.isEmpty())AiWordHistory(now=now)else parse(JSONObject(value),now)}.getOrElse {AiWordHistory(now=now)};saved=value;resetEpoch=reset}
+        if(value!=saved || reset!=resetEpoch){history=runCatching {if(value.isEmpty())AiWordHistory(now=now)else parse(JSONObject(value),now)}.getOrElse {AiWordHistory(now=now)};saved=value;resetEpoch=reset;cachedWeights=null}
         return history
     }
-    private fun persist(){saved=encode(history).toString();prefs.edit().putString(PREF_KEY,saved).apply()}
+    private fun persist(){cachedWeights=null;saved=encode(history).toString();prefs.edit().putString(PREF_KEY,saved).apply()}
     @Synchronized fun exposure(kind:AiWordHistory.Kind)=current().exposure(kind)
     @Synchronized fun shown(exposure:AiWordHistory.Exposure?,allowed:Boolean):Boolean = current().shown(exposure,allowed).also {if(it)persist()}
     @Synchronized fun accept(exposure:AiWordHistory.Exposure?,text:String,hostAccepted:Boolean,allowed:Boolean):Boolean = current().accept(exposure,text,hostAccepted,allowed).also {if(it)persist()}
     @Synchronized fun reuse(text:String,allowed:Boolean):Boolean = current().reuse(text,allowed).also {if(it)persist()}
     @Synchronized fun learn(text:String,hostAccepted:Boolean,allowed:Boolean):Boolean = current().learn(text,hostAccepted,allowed).also {if(it)persist()}
-    @Synchronized fun weights(allowed:Boolean)=if(allowed)current().weights(true)else emptyMap()
+    /** Heat changes only on the existing half-hour bucket or an accepted learning mutation.
+     * Publishing a new native frame must not rebuild all 512 word weights on every key. */
+    @Synchronized fun weights(allowed:Boolean):Map<String,Double>{
+        if(!allowed)return emptyMap()
+        val value=current();val bucket=(now()/1_800_000L).coerceAtLeast(0)
+        cachedWeights?.takeIf {weightBucket==bucket}?.let {return it}
+        return value.weights(true).also {cachedWeights=it;weightBucket=bucket}
+    }
     @Synchronized fun contains(text:String)=current().contains(text)
     @Synchronized fun learnAssociation(context:String,text:String,hostAccepted:Boolean,allowed:Boolean):Boolean = current().learnAssociation(context,text,hostAccepted,allowed).also {if(it)persist()}
     @Synchronized fun pinyin(raw:String,readings:PinyinReadingValidator?,allowed:Boolean)=current().pinyin(raw,readings,allowed)

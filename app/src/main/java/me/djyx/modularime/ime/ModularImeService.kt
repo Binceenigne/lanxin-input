@@ -122,7 +122,7 @@ open class ModularImeService:InputMethodService() {
             result.onSuccess {batch->
                 val existing=frame.candidates
                 val added=batch.candidates.filter {item->existing.none {it.source==CandidateSource.NATIVE&&it.index==item.index}}
-                publishFrame(frame.copy(candidates=rankLearnedChoices(existing+added),hasNext=batch.hasNext&&batch.candidates.isNotEmpty()),stamp)
+                publishFrame(frame.copy(candidates=existing+added,hasNext=batch.hasNext&&batch.candidates.isNotEmpty()),stamp)
             }.onFailure {root?.notice("更多候选暂未加载，滑动可重试")}
         }
     }
@@ -262,7 +262,7 @@ open class ModularImeService:InputMethodService() {
     private var expandedSnapshot:CandidateSnapshot?=null
     private var expandedFrame:EngineFrame?=null
     private fun publishFrame(value:EngineFrame,stamp:SessionStamp,holdCandidates:Boolean=false){
-        frame=value.copy(commit="",candidateVersion=++candidateVersion);frameStamp=stamp
+        frame=value.copy(commit="",candidates=if(chinese())rankLearnedChoices(value.candidates,value.raw)else value.candidates,candidateVersion=++candidateVersion);frameStamp=stamp
         candidateSnapshot=if(eagerPreedit()&&pendingPreedit.isPending)null else CandidateSnapshot(frame.candidateVersion,stamp,mode,frame.raw,frame.candidates)
         syncPreeditLocation()
         if(eagerPreedit()&&pendingPreedit.isPending)root?.pendingNativeInput(pendingPreedit.preview()?:frame.copy(candidates=emptyList()))
@@ -270,14 +270,22 @@ open class ModularImeService:InputMethodService() {
         if(hardwareActive)updateHardwareCandidates()
     }
     private fun publishCandidateBoard(value:EngineFrame,stamp:SessionStamp){
-        val displayed=value.copy(candidates=if(chinese())rankLearnedChoices(value.candidates)else value.candidates,candidateVersion=++candidateVersion)
+        val displayed=value.copy(candidates=if(chinese())rankLearnedChoices(value.candidates,value.raw)else value.candidates,candidateVersion=++candidateVersion)
         expandedFrame=displayed
         expandedSnapshot=CandidateSnapshot(displayed.candidateVersion,stamp,mode,displayed.raw,displayed.candidates,true)
         root?.candidateBoard(displayed)
     }
     /** Reorder real local choices by confirmed use without changing their source indices. */
-    private fun rankLearnedChoices(items:List<Candidate>):List<Candidate> = CandidateWeights.rankLocal(
-        items,aiWords.weights(personalLearning()),items.takeWhile {it.source==CandidateSource.MEMORY&&it.comment=="个人词库"}.size)
+    private fun rankLearnedChoices(items:List<Candidate>,raw:String,recall:Boolean=true):List<Candidate> {
+        if(raw.isEmpty()||!personalLearning())return items
+        val personal=personalLexicon.suggest(raw,"zh")
+        val savedWeights=personal.groupBy {it.word}.mapValues {(_,entries)->CandidateWeights.savedWordWeight(entries.maxOf {it.frequency})}
+        val saved=if(recall)personal.mapIndexed {i,item->Candidate(item.word,if(personalLexicon.sourceOf(item.id) in setOf("learned","ai"))"个人学习"else"个人词库",-1000-i,CandidateSource.MEMORY)}else emptyList()
+        val byText=saved.associateBy {it.text};val present=items.map {it.text}.toHashSet()
+        // Preserve native addresses/readings; personal metadata replaces auxiliary copies only.
+        val merged=items.map {if(it.source==CandidateSource.NATIVE)it else byText[it.text]?:it}+saved.filter {it.text !in present}
+        return CandidateWeights.rankLocal(merged,aiWords.weights(true),savedWords=savedWeights)
+    }
     private var en=""
     private var engineAvailable=false
     private var nativePending=0
@@ -349,7 +357,7 @@ open class ModularImeService:InputMethodService() {
             // Rank within this page, not the entire returned batch: otherwise arrow paging
             // could repeat a promoted native candidate from a later absolute slice.
             val visible=value.candidates.take(count)
-            val page=value.copy(raw=frame.raw,preedit=frame.preedit,candidates=if(chinese())rankLearnedChoices(visible)else visible,hasNext=value.hasNext||value.candidates.size>count,candidateVersion=++candidateVersion)
+            val page=value.copy(raw=frame.raw,preedit=frame.preedit,candidates=if(chinese())rankLearnedChoices(visible,raw,false)else visible,hasNext=value.hasNext||value.candidates.size>count,candidateVersion=++candidateVersion)
             hardwareFrame=page;hardwareSnapshot=CandidateSnapshot(page.candidateVersion,gate.stamp(),mode,raw,page.candidates,absolute)
             root?.hardwareCandidates(page,hardwareSelected,target>0,page.hasNext)
             val navigation=hardwareNavigation.toList();hardwareNavigation.clear()
@@ -1667,18 +1675,26 @@ open class ModularImeService:InputMethodService() {
             if(rules.isEmpty()&&!reuse&&!nativeChoice&&!selectedPhrase.pending)writer.commit(value.commit)
             else {
                 val accepted=writer.commitObserved(value.commit)
-                if(accepted.verified){
-                    if(reuse)aiWords.reuse(value.commit,personalLearning())else if(rules.isNotEmpty())rememberChoice(value.commit)
-                    if(rules.isEmpty()||reuse)recordVocabularyWord(value.commit,"rime")
-                }
                 if(accepted.verified&&personalLearning()&&correctionMemory.record(rules,true))
                     engine.updateCorrectionWeights(gate.stamp(),correctionMemory.nativeWeights(true))
                 val step=selectedPhrase.advance(stamp.epoch,frame.raw,value,nativeChoice,accepted.verified,learnPhrase)
+                var completeWord=false
                 if(step!=null){
                     val tail=writer.confirmedWordTail(step.text,if(step.continued)selectedTail else null,value.commit.length)
                     if(tail==null){selectedPhrase.clear();selectedTail=null}
-                    else if(step.complete){selectedTail=null;rememberChoice(step.text);learnConstructedWord(step.text,step.spelling)}else selectedTail=tail
+                    else if(step.complete){selectedTail=null;rememberChoice(step.text);learnConstructedWord(step.text,step.spelling);completeWord=true}else selectedTail=tail
                 }else if(!selectedPhrase.pending)selectedTail=null
+                // A full native choice is already recorded by the completed-phrase path.
+                // Do not count it again merely because the same word was remembered before.
+                if(accepted.verified&&!completeWord){
+                    if(nativeChoice){
+                        val personal=personalLexicon.suggest(frame.raw,"zh").firstOrNull {it.word==value.commit}
+                        if(personal!=null)recordPersonalUse(personal.id,value.commit)else rememberChoice(value.commit)
+                    }else {
+                        if(reuse)aiWords.reuse(value.commit,personalLearning())else if(rules.isNotEmpty())rememberChoice(value.commit)
+                        if(rules.isEmpty()||reuse)recordVocabularyWord(value.commit,"rime")
+                    }
+                }
             }
         }else {selectedPhrase.advance(stamp.epoch,frame.raw,value,nativeChoice,false,learnPhrase);if(!selectedPhrase.pending)selectedTail=null}
         // Chinese preedit belongs to the transparent ghost, not to the host editor.
@@ -1709,7 +1725,7 @@ open class ModularImeService:InputMethodService() {
         val words=english;val icons=emojis;val pinyin=readings
         val learningReset=prefs.number("resetLearning",0)
         val expressions=if(learn&&prefs.number("paletteLearningReset",0)==learningReset)prefs.text("expressionUsage")else ""
-        val personal=if(learn)personalLexicon.suggest(value.raw,if(lookupMode==InputMode.EN26)"en"else"zh")else emptyList()
+        val personal=if(learn&&lookupMode==InputMode.EN26)personalLexicon.suggest(value.raw,"en")else emptyList()
         // Capture all editor-dependent decisions and engine references before leaving main.
         auxiliary.submit({
             val weights=CandidateWeights.merge(aiWords.weights(learn),PaletteUsage(expressions).weights())
@@ -1721,13 +1737,7 @@ open class ModularImeService:InputMethodService() {
                 }
                 val items=(personal.map {Candidate(it.word,if(personalLexicon.sourceOf(it.id) in setOf("learned","ai"))"个人学习"else"个人词库",source=CandidateSource.MEMORY)}+englishItems+icons.search(value.raw,4,weights).map {Candidate(it,source=CandidateSource.EMOJI)})
                 CandidateWeights.rank(items.distinctBy {it.text},weights,1).mapIndexed {index,candidate->candidate.copy(index=index)}
-            }else {
-                val items=mixedCandidates(value,lookupMode,learn,words,icons,pinyin,weights)
-                val extra=personal.mapIndexed {index,item->Candidate(item.word,if(personalLexicon.sourceOf(item.id) in setOf("learned","ai"))"个人学习"else"个人词库",-1000-index,CandidateSource.MEMORY)}
-                val explicit=extra.filter {it.comment=="个人词库"}
-                val learned=extra.filter {it.comment!="个人词库"}
-                (explicit+items+learned).distinctBy {it.text}
-            }
+            }else mixedCandidates(value,lookupMode,learn,words,icons,pinyin,weights)
         }){result->
             if(!active||!viewVisible||voiceOwnsEditor()||inkOwnsEditor()||!gate.accepts(stamp)||mode!=lookupMode||privacy().sensitive||personalLearning()!=learn||prefs.number("resetLearning",0)!=learningReset||frame.candidateVersion!=version||frame.raw!=value.raw)return@submit
             result.onSuccess {publishAuxiliaryResult(value.copy(candidates=it),stamp)}

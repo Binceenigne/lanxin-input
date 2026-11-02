@@ -571,7 +571,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         mountSlot(toolbarRow!!)
     }
     private fun candidates(value:EngineFrame) {
-        val cells=value.candidates.map {word->Cell(word.text,if(word.index==0)theme.accent.toInt()else theme.label.toInt(),word.text+" "+word.comment,
+        val cells=value.candidates.mapIndexed {position,word->Cell(word.text,if(position==0)theme.accent.toInt()else theme.label.toInt(),word.text+" "+word.comment,
             {action("candidate:${value.candidateVersion}:${word.index}")},{Toast.makeText(context,word.comment.ifEmpty {word.text},Toast.LENGTH_SHORT).show()})}
         bindCandidates(cells,if(hardwareMode)""else"candidates",value.raw)
     }
