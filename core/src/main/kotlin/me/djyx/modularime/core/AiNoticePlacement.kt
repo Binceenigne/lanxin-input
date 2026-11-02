@@ -7,12 +7,13 @@ object AiNoticePlacement {
         val height get()=(bottom-top).coerceAtLeast(0)
     }
     data class Position(val x:Int,val y:Int,val atCaret:Boolean)
-    fun place(viewport:Bounds,lane:Bounds,hostBottom:Int,caret:Bounds?,width:Int,height:Int,margin:Int,gap:Int):Position {
+    fun place(viewport:Bounds,lane:Bounds,hostBottom:Int,caret:Bounds?,width:Int,height:Int,margin:Int,gap:Int,
+              mode:AiNoticePreferences.Position=AiNoticePreferences.Position.CARET):Position {
         val maxX=(viewport.right-width).coerceAtLeast(viewport.left)
         val maxY=(viewport.bottom-height).coerceAtLeast(viewport.top)
         val valid=caret!=null&&caret.height>0&&caret.left in viewport.left..viewport.right&&
             caret.top>=viewport.top&&caret.bottom<=minOf(viewport.bottom,hostBottom)
-        if(valid){
+        if(mode==AiNoticePreferences.Position.CARET&&valid){
             val cursor=caret!!;val below=cursor.bottom+gap;val above=cursor.top-height-gap
             val top=when {
                 below+height<=minOf(viewport.bottom,hostBottom)-gap->below
@@ -21,6 +22,7 @@ object AiNoticePlacement {
             }
             if(top!=null)return Position((cursor.left+gap).coerceIn(viewport.left,maxX),top.coerceIn(viewport.top,maxY),true)
         }
-        return Position((lane.left+margin).coerceIn(viewport.left,maxX),(lane.bottom-height).coerceIn(viewport.top,maxY),false)
+        val corner=if(mode==AiNoticePreferences.Position.RIGHT)lane.right-width-margin else lane.left+margin
+        return Position(corner.coerceIn(viewport.left,maxX),(lane.bottom-height).coerceIn(viewport.top,maxY),false)
     }
 }

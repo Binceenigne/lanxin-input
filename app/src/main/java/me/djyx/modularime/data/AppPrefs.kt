@@ -26,7 +26,7 @@ class AppPrefs(val context:Context) {
     fun number(key:String,default:Int)=raw.getInt(key,default)
     fun put(key:String,value:String){
         if(key in AiPreferences.passiveThinkingDefaults)AiPreferences.validatePassiveThinking(key,value)
-        val normalized=when(key){"toolbar"->ToolbarConfig.normalize(value).joinToString(",");"model"->AiPreferences.validateModel(value,allowEmpty=true);"fimBaseUrl"->AiPreferences.validateBaseUrl(value,allowEmpty=true);"aiCompletionMode"->AiPreferences.validateCompletionMode(value);"aiReasoningFormat"->AiPreferences.validateReasoningFormat(value);"speechExpressionEngine"->value.also {require(it in setOf("llm","bailian"))};"touchpadMode"->value.also {require(it in setOf("follow","joystick"))};else->value}
+        val normalized=when(key){"aiUndoPosition"->value.also {require(it in AiNoticePreferences.choices.getValue(key))};"toolbar"->ToolbarConfig.normalize(value).joinToString(",");"model"->AiPreferences.validateModel(value,allowEmpty=true);"fimBaseUrl"->AiPreferences.validateBaseUrl(value,allowEmpty=true);"aiCompletionMode"->AiPreferences.validateCompletionMode(value);"aiReasoningFormat"->AiPreferences.validateReasoningFormat(value);"speechExpressionEngine"->value.also {require(it in setOf("llm","bailian"))};"touchpadMode"->value.also {require(it in setOf("follow","joystick"))};else->value}
         val edit=raw.edit().putString(key,normalized)
         if(key=="aiTranslateLanguages"&&normalized.isNotBlank())edit.putString("aiTranslateLanguage",AssistantPreferences.languageOrder(normalized).first())
         if(key=="aiTranslateLanguage"&&normalized in AssistantPreferences.languages){

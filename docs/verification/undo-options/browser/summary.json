@@ -1,0 +1,47 @@
+{
+  "scope": "Compiled production Vue settings with an explicit browser-only bridge fixture. No Android settings UI claim.",
+  "runs": [
+    {
+      "name": "portrait",
+      "width": 360,
+      "height": 640,
+      "passed": true,
+      "positions": [
+        "left",
+        "right",
+        "caret"
+      ],
+      "duration": 2500,
+      "fadeOff": true,
+      "toggleRetainsOptions": true
+    },
+    {
+      "name": "small",
+      "width": 320,
+      "height": 540,
+      "passed": true,
+      "positions": [
+        "left",
+        "right",
+        "caret"
+      ],
+      "duration": 2500,
+      "fadeOff": true,
+      "toggleRetainsOptions": true
+    },
+    {
+      "name": "landscape",
+      "width": 740,
+      "height": 360,
+      "passed": true,
+      "positions": [
+        "left",
+        "right",
+        "caret"
+      ],
+      "duration": 2500,
+      "fadeOff": true,
+      "toggleRetainsOptions": true
+    }
+  ]
+}

@@ -26,6 +26,21 @@ import java.util.zip.ZipOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class PreferenceBundleTest {
+    @Test fun undoPresentationOptionsRoundTripAndInvalidChangesAreAtomic()=isolated {context->
+        val prefs=context.getSharedPreferences("preferences",0)
+        val defaults=PreferenceBundle.snapshot(context,setOf("settings")).sections.getValue("settings")
+        assertTrue(defaults.getBoolean("aiUndoBadge"));assertTrue(defaults.getBoolean("aiUndoFade"))
+        assertEquals("caret",defaults.getString("aiUndoPosition"));assertEquals(1500,defaults.getInt("aiUndoDuration"))
+        prefs.edit().putBoolean("aiUndoFade",false).putString("aiUndoPosition","right").putInt("aiUndoDuration",5000).commit()
+        val archive=encoded(PreferenceBundle.snapshot(context,setOf("settings")))
+        prefs.edit().clear().commit();PreferenceBundle.restore(context,PreferenceBundle.read(archive.inputStream()),setOf("settings"))
+        assertFalse(prefs.getBoolean("aiUndoFade",true));assertEquals("right",prefs.getString("aiUndoPosition",null));assertEquals(5000,prefs.getInt("aiUndoDuration",0))
+        for(invalid in listOf(JSONObject().put("aiUndoDuration",10001),JSONObject().put("aiUndoPosition","invalid").put("aiUndoDuration",2000))){
+            mustReject {PreferenceBundle.restore(context,PreferenceBundle.Contents(mapOf("settings" to invalid)),setOf("settings"))}
+            assertEquals(5000,prefs.getInt("aiUndoDuration",0));assertEquals("right",prefs.getString("aiUndoPosition",null))
+        }
+        assertThrows(IllegalArgumentException::class.java){AppPrefs(context).put("aiUndoPosition","invalid")}
+    }
     @Test fun passiveThinkingSettingsRoundTripIndependentlyAndRejectInvalidDepthAtomically()=isolated {context->
         val prefs=context.getSharedPreferences("preferences",0)
         val keys=me.djyx.modularime.data.AiPreferences.passiveThinkingDefaults.keys

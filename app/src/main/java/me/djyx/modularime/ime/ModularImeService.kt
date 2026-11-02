@@ -195,7 +195,7 @@ open class ModularImeService:InputMethodService() {
             else if(active&&viewVisible&&!privacy().sensitive&&!hasLocalDraft())root?.let {ui->
                 vocabularyReminder.dismiss()
                 ui.undoCursor(null)
-                aiEditNotice.show(ui,if(edit.replacement)"替换完成"else"输入完成",undo={undoAiEdit(edit.id)},expired={expireAiUndo(edit.id)},closed={requestGhostCursor()})
+                aiEditNotice.show(ui,if(edit.replacement)"替换完成"else"输入完成",undo={undoAiEdit(edit.id)},expired={expireAiUndo(edit.id)},closed={requestGhostCursor()},cursorResolved={main.post(::requestGhostCursor)})
                 requestGhostCursor()
             }
         }
@@ -444,7 +444,7 @@ open class ModularImeService:InputMethodService() {
         "backgroundEnabled","backgroundRevision","backgroundPaletteEnabled","backgroundAverage","backgroundBottomAverage","backgroundTextColor","backgroundBarColor","imageOpacity","imageBlur",
         "keyWidthPercent","keyHeightPercent","keyGapHorizontalDp","keyGapVerticalDp","gapDp","fontScale","keyFontSize","rowHeight","layout","splitGap","oneHandWidth","oneHandSide","editTouchpad","spaceTouchpad","touchpadLocation","touchpadMode","bottomMode","bottomActions","bottomHeight","bottomIconSize","bottomMargin","toolbar","imageScale") + BackgroundCoverage.defaults.keys
     private val preferenceListener=android.content.SharedPreferences.OnSharedPreferenceChangeListener {_,key->
-        if(!serviceDestroyed&&(key==null||key=="aiUndoBadge")&&!prefs.flag("aiUndoBadge",true))aiEditNotice.dismiss()
+        if(!serviceDestroyed&&(key==null||key in AiNoticePreferences.keys))aiEditNotice.dismiss()
         if(!serviceDestroyed&&(key==null||key in setOf("private","clipboardHistory","excludedApps")))refreshClipboardPolicy()
         if(!serviceDestroyed&&key in setOf("apiBase","model","aiCompatibility","fimBaseUrl","aiPartialMode","aiCompletionMode")){cancelAi();cancelWork();if(captureEditor!=null)cancelCapture()}
         if(!serviceDestroyed&&key in AiPreferences.passiveThinkingDefaults)cancelAi()
@@ -1122,17 +1122,18 @@ open class ModularImeService:InputMethodService() {
     }
     private var cursorMonitoring=false
     private fun requestGhostCursor(){
-        if(active&&viewVisible&&(hardwareActive||aiEditNotice.showing||prefs.flag("aiInputMode")&&privacy().network)){
+        if(active&&viewVisible&&(hardwareActive||aiEditNotice.wantsCursor||prefs.flag("aiInputMode")&&privacy().network)){
             val flags=InputConnection.CURSOR_UPDATE_IMMEDIATE or InputConnection.CURSOR_UPDATE_MONITOR
-            val connection=currentInputConnection?:return
-            val detailed=if(hardwareActive&&Build.VERSION.SDK_INT>=33)connection.requestCursorUpdates(flags,InputConnection.CURSOR_UPDATE_FILTER_EDITOR_BOUNDS or InputConnection.CURSOR_UPDATE_FILTER_INSERTION_MARKER)else false
-            cursorMonitoring=detailed||connection.requestCursorUpdates(flags)
-        }else if(cursorMonitoring){currentInputConnection?.requestCursorUpdates(0);cursorMonitoring=false}
+            val connection=currentInputConnection?:run {aiEditNotice.cursorUnavailable();return}
+            val detailed=if(hardwareActive&&Build.VERSION.SDK_INT>=33)runCatching {connection.requestCursorUpdates(flags,InputConnection.CURSOR_UPDATE_FILTER_EDITOR_BOUNDS or InputConnection.CURSOR_UPDATE_FILTER_INSERTION_MARKER)}.getOrDefault(false)else false
+            cursorMonitoring=detailed||runCatching {connection.requestCursorUpdates(flags)}.getOrDefault(false)
+            if(!cursorMonitoring)aiEditNotice.cursorUnavailable()
+        }else if(cursorMonitoring){runCatching {currentInputConnection?.requestCursorUpdates(0)};cursorMonitoring=false}
     }
     override fun onUpdateCursorAnchorInfo(info:android.view.inputmethod.CursorAnchorInfo?){
         super.onUpdateCursorAnchorInfo(info)
         nativeDemo?.let {it.cursor(info);return}
-        if(active&&viewVisible&&aiEditNotice.showing&&!privacy().sensitive)root?.undoCursor(info)
+        if(active&&viewVisible&&aiEditNotice.wantsCursor&&!privacy().sensitive){root?.undoCursor(info);aiEditNotice.cursorChanged()}
         if(hardwareActive)root?.hardwareAnchor(info)
         if(!active||!viewVisible||!aiGhostShown||!writer.hasGhost||writer.hasHostGhost)return
         if(info==null||info.selectionStart!=writer.ghostStart||info.selectionEnd!=writer.ghostStart){cancelAi();return}

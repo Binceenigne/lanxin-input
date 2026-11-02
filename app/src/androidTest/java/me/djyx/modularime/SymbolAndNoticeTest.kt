@@ -147,7 +147,7 @@ class SymbolAndNoticeTest {
                 s.onActivity {a->
                     a.window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
                     val ctx=object:ContextWrapper(a){override fun getSharedPreferences(n:String,m:Int)=base.getSharedPreferences(name,m)}
-                    val prefs=AppPrefs(ctx);prefs.put("animations",false);prefs.put("haptic",false);feedback=Feedback(ctx,prefs);root=KeyboardRoot(ctx,prefs,feedback){};root.keyboard(InputMode.ZH26)
+                    val prefs=AppPrefs(ctx);prefs.put("aiUndoPosition","left");prefs.put("animations",false);prefs.put("haptic",false);feedback=Feedback(ctx,prefs);root=KeyboardRoot(ctx,prefs,feedback){};root.keyboard(InputMode.ZH26)
                     val frame=FrameLayout(a);editor=EditText(a).apply {setText("保留焦点");setSelection(2);showSoftInputOnFocus=false}
                     frame.addView(editor,FrameLayout.LayoutParams(-1,root.dp(60),Gravity.TOP).apply {topMargin=root.dp(80)});frame.addView(root,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));a.setContentView(frame);editor.requestFocus()
                     root.aiText("独立联想区域",true,"inline")
@@ -175,6 +175,7 @@ class SymbolAndNoticeTest {
                     val point=IntArray(2);editor.getLocationOnScreen(point)
                     val caretX=point[0]+editor.compoundPaddingLeft+editor.layout.getPrimaryHorizontal(editor.selectionEnd)
                     val caretTop=point[1]+editor.compoundPaddingTop.toFloat()
+                    root.prefs.put("aiUndoPosition","caret")
                     root.undoCursor(android.view.inputmethod.CursorAnchorInfo.Builder().setMatrix(android.graphics.Matrix())
                         .setSelectionRange(2,2).setInsertionMarkerLocation(caretX,caretTop,caretTop+root.dp(20),caretTop+root.dp(24),android.view.inputmethod.CursorAnchorInfo.FLAG_HAS_VISIBLE_REGION).build())
                     assertTrue(notice.show(root,"输入完成",{invoked++},{expired++}))
@@ -199,7 +200,7 @@ class SymbolAndNoticeTest {
             try{
                 s.onActivity {a->
                     val ctx=object:ContextWrapper(a){override fun getSharedPreferences(n:String,m:Int)=base.getSharedPreferences(name,m)}
-                    val prefs=AppPrefs(ctx);prefs.put("animations",false);feedback=Feedback(ctx,prefs);root=KeyboardRoot(ctx,prefs,feedback){};root.keyboard(InputMode.ZH26)
+                    val prefs=AppPrefs(ctx);prefs.put("aiUndoPosition","left");prefs.put("animations",false);feedback=Feedback(ctx,prefs);root=KeyboardRoot(ctx,prefs,feedback){};root.keyboard(InputMode.ZH26)
                     a.setContentView(FrameLayout(a).apply {addView(root,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))});root.post {assertTrue(notice.show(root,"输入完成",{fail("Expired action clicked")},{ready.countDown()}))}
                 }
                 assertTrue(ready.await(5,TimeUnit.SECONDS));s.onActivity {assertFalse(notice.showing)}
@@ -217,7 +218,7 @@ class SymbolAndNoticeTest {
             try{
                 s.onActivity {a->
                     val ctx=object:ContextWrapper(a){override fun getSharedPreferences(n:String,m:Int)=base.getSharedPreferences(name,m)}
-                    val prefs=AppPrefs(ctx);prefs.put("animations",true);feedback=Feedback(ctx,prefs);root=KeyboardRoot(ctx,prefs,feedback){};root.keyboard(InputMode.ZH26)
+                    val prefs=AppPrefs(ctx);prefs.put("aiUndoPosition","left");prefs.put("animations",true);feedback=Feedback(ctx,prefs);root=KeyboardRoot(ctx,prefs,feedback){};root.keyboard(InputMode.ZH26)
                     a.setContentView(FrameLayout(a).apply {addView(root,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))});root.aiText("保留联想",true,"inline")
                     root.post {
                         start=SystemClock.uptimeMillis();assertTrue(notice.show(root,"输入完成",{fail("Expired badge clicked")},{elapsed=SystemClock.uptimeMillis()-start;ready.countDown()}))

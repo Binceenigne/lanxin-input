@@ -17,18 +17,31 @@ import android.view.accessibility.AccessibilityManager
 import android.widget.FrameLayout
 import android.widget.PopupWindow
 import android.widget.TextView
+import me.djyx.modularime.core.AiNoticePreferences
+import me.djyx.modularime.core.AiNoticePlacement
 
-/** A small independent undo badge near a fresh caret, falling back to the lane's left. */
-class AiEditNotice(private val timeoutMillis:Int=1_500) {
+/** Resolve the first anchor before revealing; a fallback never jumps to a late caret. */
+class AiEditNotice(private val timeoutMillis:Int?=null) {
     private val handler=Handler(Looper.getMainLooper())
     private var popup:PopupWindow?=null
     private var cleanup:(()->Unit)?=null
+    private var cursorRequested=false
+    private var cursorMissing:(()->Unit)?=null
+    private var reposition:(()->Unit)?=null
     val showing get()=popup?.isShowing==true
+    val active get()=cleanup!=null
+    val wantsCursor get()=active&&cursorRequested
+    fun cursorUnavailable(){cursorMissing?.invoke()}
+    fun cursorChanged(){reposition?.invoke()}
     fun dismiss(){cleanup?.invoke()}
 
-    fun show(root:KeyboardRoot,message:String,undo:()->Unit,expired:()->Unit,closed:()->Unit={}):Boolean {
+    fun show(root:KeyboardRoot,message:String,undo:()->Unit,expired:()->Unit,closed:()->Unit={},cursorResolved:()->Unit={}):Boolean {
         dismiss()
         if(!root.prefs.flag("aiUndoBadge",true)||!root.isAttachedToWindow||!root.isShown||root.windowToken==null)return false
+        val requested=AiNoticePreferences.position(root.prefs.text("aiUndoPosition","caret"))
+        val configuredDuration=timeoutMillis?:AiNoticePreferences.duration(root.prefs.number("aiUndoDuration",AiNoticePreferences.DEFAULT_DURATION))
+        val animate=root.prefs.flag("aiUndoFade",true)&&root.prefs.flag("animations",true)&&android.animation.ValueAnimator.areAnimatorsEnabled()
+        var resolved:AiNoticePreferences.Position?=requested.takeUnless {it==AiNoticePreferences.Position.CARET}
         val action=TextView(root.context).apply {
             this.text="撤销";textSize=10f;gravity=Gravity.CENTER;includeFontPadding=false
             contentDescription="$message，撤销本次 AI 输入或替换";tag="ai_edit_undo";isClickable=true;isFocusable=true
@@ -54,18 +67,19 @@ class AiEditNotice(private val timeoutMillis:Int=1_500) {
         lateinit var attachment:View.OnAttachStateChangeListener
         lateinit var timeout:Runnable
         lateinit var fade:Runnable
-        var durationMillis=timeoutMillis.coerceAtLeast(1)
+        lateinit var caretWait:Runnable
+        var durationMillis=configuredDuration.coerceAtLeast(1)
         var expiresAt=0L
         fun close(){
             if(isClosed)return
-            isClosed=true;handler.removeCallbacks(timeout);handler.removeCallbacks(fade);content.removeCallbacks(fade);root.removeOnAttachStateChangeListener(attachment)
+            isClosed=true;handler.removeCallbacks(timeout);handler.removeCallbacks(caretWait);handler.removeCallbacks(fade);content.removeCallbacks(fade);root.removeOnAttachStateChangeListener(attachment)
             if(tree.isAlive)tree.removeOnPreDrawListener(listener)
             window.setOnDismissListener(null);window.dismiss()
-            if(popup===window){popup=null;cleanup=null}
+            if(popup===window){popup=null;cleanup=null;cursorRequested=false;cursorMissing=null;reposition=null}
             if(!consumed)expired()
             closed()
         }
-        fun position():Boolean {
+        fun position(fallback:Boolean=false):Boolean {
             if(!root.prefs.flag("aiUndoBadge",true)||!root.isAttachedToWindow||!root.isShown||root.windowToken!=token)return false
             val frame=Rect();root.getWindowVisibleDisplayFrame(frame)
             if(frame.isEmpty)return false
@@ -81,10 +95,19 @@ class AiEditNotice(private val timeoutMillis:Int=1_500) {
             if(Build.VERSION.SDK_INT>=30)root.rootWindowInsets?.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())?.let {
                 screen.set(it.left,it.top,screen.right-it.right,screen.bottom-it.bottom)
             }
-            val viewport=if(caret!=null)screen else frame
-            fun area(value:Rect)=me.djyx.modularime.core.AiNoticePlacement.Bounds(value.left,value.top,value.right,value.bottom)
-            val placed=me.djyx.modularime.core.AiNoticePlacement.place(area(viewport),
-                me.djyx.modularime.core.AiNoticePlacement.Bounds(location[0],location[1],location[0]+anchor.width,baseline),candidate[1],caret?.let(::area),width,height,root.dp(4),root.dp(3))
+            val viewport=if((resolved?:requested)==AiNoticePreferences.Position.CARET&&caret!=null)screen else frame
+            fun area(value:Rect)=AiNoticePlacement.Bounds(value.left,value.top,value.right,value.bottom)
+            val lane=AiNoticePlacement.Bounds(location[0],location[1],location[0]+anchor.width,baseline)
+            var placed=AiNoticePlacement.place(area(viewport),lane,candidate[1],caret?.let(::area),width,height,root.dp(4),root.dp(3),resolved?:requested)
+            if(resolved==null){
+                if(placed.atCaret)resolved=AiNoticePreferences.Position.CARET
+                else if(fallback){
+                    resolved=AiNoticePreferences.Position.LEFT;cursorRequested=false
+                    placed=AiNoticePlacement.place(area(frame),lane,candidate[1],null,width,height,root.dp(4),root.dp(3),AiNoticePreferences.Position.LEFT)
+                    cursorResolved()
+                }else return true // Still waiting: no popup and no lifetime timer yet.
+            }
+            if(resolved==AiNoticePreferences.Position.CARET&&!placed.atCaret)return false
             val left=placed.x;val top=placed.y
             val next=Rect(left,top,left+width,top+height)
             if(bounds!=next){
@@ -92,7 +115,15 @@ class AiEditNotice(private val timeoutMillis:Int=1_500) {
                 val origin=IntArray(2)
                 if(Build.VERSION.SDK_INT<29){val screen=IntArray(2);root.rootView.getLocationOnScreen(screen);root.rootView.getLocationInWindow(origin);origin[0]=screen[0]-origin[0];origin[1]=screen[1]-origin[1]}
                 if(window.isShowing)window.update(left-origin[0],top-origin[1],width,height)
-                else {window.width=width;window.height=height;window.showAtLocation(root,Gravity.TOP or Gravity.LEFT,left-origin[0],top-origin[1])}
+                else {
+                    window.width=width;window.height=height;window.showAtLocation(root,Gravity.TOP or Gravity.LEFT,left-origin[0],top-origin[1])
+                    handler.removeCallbacks(caretWait)
+                    val manager=root.context.getSystemService(AccessibilityManager::class.java)
+                    durationMillis=if(Build.VERSION.SDK_INT>=29&&manager!=null)manager.getRecommendedTimeoutMillis(configuredDuration,AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS).coerceAtLeast(configuredDuration)else configuredDuration
+                    durationMillis=durationMillis.coerceAtLeast(1);expiresAt=SystemClock.uptimeMillis()+durationMillis
+                    if(animate)content.postOnAnimation(fade)
+                    handler.postDelayed(timeout,durationMillis.toLong())
+                }
             }
             return true
         }
@@ -108,13 +139,13 @@ class AiEditNotice(private val timeoutMillis:Int=1_500) {
         attachment=object:View.OnAttachStateChangeListener {override fun onViewAttachedToWindow(v:View){};override fun onViewDetachedFromWindow(v:View){close()}}
         val accept=View.OnClickListener {if(!isClosed){root.feedback.tap(action);consumed=true;close();undo()}}
         action.setOnClickListener(accept);content.setOnClickListener(accept)
+        caretWait=Runnable {if(!isClosed&&!runCatching {position(fallback=true)}.getOrDefault(false))close()}
+        popup=window;cleanup=::close;cursorRequested=requested==AiNoticePreferences.Position.CARET
+        cursorMissing={if(!isClosed&&resolved==null){handler.removeCallbacks(caretWait);caretWait.run()}}
+        reposition={if(!isClosed&&!runCatching {position()}.getOrDefault(false))close()}
+        window.setOnDismissListener {close()};root.addOnAttachStateChangeListener(attachment);tree.addOnPreDrawListener(listener)
         if(!runCatching {position()}.getOrDefault(false)){close();return false}
-        popup=window;cleanup=::close;window.setOnDismissListener {close()};root.addOnAttachStateChangeListener(attachment);tree.addOnPreDrawListener(listener)
-        val manager=root.context.getSystemService(AccessibilityManager::class.java)
-        val timeoutMs=if(Build.VERSION.SDK_INT>=29&&manager!=null)manager.getRecommendedTimeoutMillis(timeoutMillis,AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS).coerceAtLeast(timeoutMillis)else timeoutMillis
-        durationMillis=timeoutMs.coerceAtLeast(1)
-        expiresAt=SystemClock.uptimeMillis()+timeoutMs
-        if(root.prefs.flag("animations",true)&&android.animation.ValueAnimator.areAnimatorsEnabled())content.postOnAnimation(fade)
-        handler.postDelayed(timeout,timeoutMs.toLong());return true
+        if(resolved==null)handler.postDelayed(caretWait,AiNoticePreferences.CURSOR_WAIT_MILLIS)
+        return true
     }
 }

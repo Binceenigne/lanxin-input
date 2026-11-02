@@ -1,0 +1,17 @@
+{
+  "baseline": "47be0b7",
+  "static": 307,
+  "corePassed": 223,
+  "appJvmPassed": 232,
+  "frontendPassed": 93,
+  "nativePassed": 59,
+  "nativeSkipped": 0,
+  "nativeFailed": 0,
+  "androidBuild": true,
+  "lint": {
+    "errors": 0,
+    "warnings": 174
+  },
+  "browserViewports": 3,
+  "scope": "Native EditText/PopupWindow coordinates and timing, actual editor undo ownership, backup validation; compiled Vue with explicit browser bridge. No physical-phone or full Android settings-page acceptance."
+}

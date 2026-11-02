@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+撤销反馈配置由Core `AiNoticePreferences` 统一提供开关、位置、渐隐及时长范围，原生MainActivity／PreferenceBundle与前端模型服务页同步。`AiNoticePlacement` 支持左右角与光标坐标，`AiEditNotice` 区分定位等待和实际展示：`wantsCursor` 只在需要时由IME订阅，回退锁定后退订，显示计时不包含等待。`AiNoticeOptionsTest` 验证首个PopupWindow位置、迟到坐标、两种消失方式与寿命，`AiEditUndoTest` 保留宿主安全回归。见[撤销选项验证](verification/undo-options.md)。
+
 本轮外观与语音：`BackgroundCoverage` 计算联合视口与居中填充，`KeyboardRoot`／`KeyboardImageDrawable` 分发连续照片切片，`BackgroundCropDialog` 共享同一覆盖比例，`BackgroundCoverageOptions.vue` 管理三个覆盖区域。`AiNoticePlacement` 与 `AiEditNotice` 优先宿主光标、失效靠左，IME仅在小撤销可见时追加坐标订阅。配色示意 `functionKeyFill` 优先读取原生功能键元数据。
 
 独立语音由 `SpeechApiPreferences` 隔离来源，`CloudSpeechDiscovery` 进行有界同源目录探测，既有 `CloudSpeechProbe` 实际验证无音频会话，`ModularImeService` 用对应指纹与Key执行识别。`SpeechApiEntry.vue` 的语音／模型双入口进入 `SpeechApiSettings.vue`，引导使用内嵌模态层；`BetaEnrollment` 与原生绑定流程不把Key回传页面。见[外观与独立语音验收](verification/appearance-voice.md)。
