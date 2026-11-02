@@ -16,3 +16,7 @@
 浏览器截图：[默认四列示意](palette-preview-modes/browser/portrait-scheme-trigger.png)、[勾选后的完整缩略图](palette-preview-modes/browser/portrait-live-trigger.png)、[小屏默认](palette-preview-modes/browser/small-scheme-jelly.png)、[横屏默认](palette-preview-modes/browser/landscape-scheme-flat.png)。均为设置前端的浏览器夹具截图，没有原生键盘画面或设备效果保证。
 
 实际计数与范围见[验收汇总](palette-preview-modes/summary.json)。后续重点在手机上检查：进入配色页默认示意图、勾选／取消后的切换、选色与自定义配色长按管理，以及原生键盘仍保持展开。日志位于忽略目录 `.dev/palette-preview-modes-*.log`；其他任务的宣传片修改保留。
+
+## 更新包
+
+生产提交 `3b91929`，`dist/lanxin-ime-beta-1.0.0-beta1-palette-preview-modes-debug.apk`，107748434字节。SHA-256 `10c48e21e58430b28e14318f81c8b8035b2530ac1e4b8165710a0d9c343cf09a`。v2签名、16KB对齐、双ABI原生字节链通过；生产源码与提交一致。命名包旁提供BUILD-INFO及sha256文件，见[产物校验](palette-preview-modes/artifact.json)。本轮未完成实际安装摘要及设备UI验收。

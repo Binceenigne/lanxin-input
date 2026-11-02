@@ -1,0 +1,18 @@
+{
+  "filename": "lanxin-ime-beta-1.0.0-beta1-palette-preview-modes-debug.apk",
+  "sourceCommit": "3b919298968e951cb8ee1646aefbca852760fe10",
+  "sourceDirty": true,
+  "trackedProductionSourceMatchesCommit": true,
+  "sizeBytes": 107748434,
+  "sha256": "10c48e21e58430b28e14318f81c8b8035b2530ac1e4b8165710a0d9c343cf09a",
+  "signatureV2": true,
+  "zipAlignment16KB": true,
+  "nativeSha256": {
+    "arm64-v8a": "0b0e68f00e4d0bc6ea1950bb86f3faabc9fa8a4457678f760f4875de99ef8b1f",
+    "x86_64": "439a55e776d9f5ad744d9ac1930cb6c6a2f98eaaa5cd1aa526eaebe86b1fda87"
+  },
+  "installedEmulatorSha256Verified": false,
+  "deviceUiAccepted": false,
+  "browserFixturePassed": true,
+  "unrelatedWorkspaceEditsPreserved": true
+}
