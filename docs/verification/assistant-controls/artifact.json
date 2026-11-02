@@ -1,0 +1,24 @@
+{
+  "apk": "dist\\lanxin-ime-beta-1.0.0-beta1-assistant-controls-debug.apk",
+  "sizeBytes": 107748434,
+  "sha256": "40652215707c44f6c58e20c95e1074c36e2c8c8d7c999214a54feb04f054df5b",
+  "productionCommit": "2b956e70b160e30fdcda5564279d7b9c6ac61ea6",
+  "sourceDirty": true,
+  "mainSourceMatchesCommit": true,
+  "nativeLibraries": [
+    {
+      "abi": "arm64-v8a",
+      "sha256": "0b0e68f00e4d0bc6ea1950bb86f3faabc9fa8a4457678f760f4875de99ef8b1f",
+      "matchesGradleStripOutput": true
+    },
+    {
+      "abi": "x86_64",
+      "sha256": "439a55e776d9f5ad744d9ac1930cb6c6a2f98eaaa5cd1aa526eaebe86b1fda87",
+      "matchesGradleStripOutput": true
+    }
+  ],
+  "emulatorInstalledApkSha256": "40652215707c44f6c58e20c95e1074c36e2c8c8d7c999214a54feb04f054df5b",
+  "emulatorInstalledPackageMatches": true,
+  "signatureV2Verified": true,
+  "zipAlignment16KbVerified": true
+}
