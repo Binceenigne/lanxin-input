@@ -1,0 +1,27 @@
+{
+  "staticAssertions": 315,
+  "coreTests": 234,
+  "appJvmTests": 232,
+  "frontendTests": 93,
+  "lint": {
+    "errors": 0,
+    "warnings": 176
+  },
+  "nativeGeometryTests": 22,
+  "nativeInputPenTests": 14,
+  "candidateCorrectionHardwareTests": 35,
+  "actualModelSpacedPenFlow": true,
+  "visibleColdProcesses": 3,
+  "defaultProfilesExactlyEqualToBeta2": 16,
+  "geometryCases": 48,
+  "currentPerformanceRuns": 30,
+  "priorBaselineRuns": 30,
+  "decodeCadenceMs": 0,
+  "physicalDeviceTested": false,
+  "fullAndroidWebViewSettingsTested": false,
+  "animationRestored": {
+    "window_animation_scale": "1.0",
+    "transition_animation_scale": "1.0",
+    "animator_duration_scale": "null"
+  }
+}

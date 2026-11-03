@@ -1,0 +1,117 @@
+{
+  "baseline": "Beta2 7aac919",
+  "candidate": "Beta3 16b6fbd",
+  "current_runs": 30,
+  "prior_baseline_runs": 30,
+  "decode_cadence_ms": 0,
+  "groups": [
+    {
+      "learned": 0,
+      "pace_ms": 0,
+      "runs_per_version": 6,
+      "old_new": {
+        "widget_ack_ms": [
+          5.193,
+          5.24
+        ],
+        "widget_from_request_ms": [
+          5.669,
+          5.692
+        ],
+        "native_ack_ms": [
+          53.097,
+          56.35
+        ],
+        "native_cpu_total_ms": [
+          131.543,
+          133.767
+        ],
+        "maximum_widget_from_request_ms": [
+          15.324,
+          12.959
+        ]
+      }
+    },
+    {
+      "learned": 0,
+      "pace_ms": 5,
+      "runs_per_version": 6,
+      "old_new": {
+        "widget_ack_ms": [
+          5.96,
+          5.804
+        ],
+        "widget_from_request_ms": [
+          7.061,
+          6.805
+        ],
+        "native_ack_ms": [
+          50.486,
+          51.472
+        ],
+        "native_cpu_total_ms": [
+          480.163,
+          490.071
+        ],
+        "maximum_widget_from_request_ms": [
+          12.208,
+          10.601
+        ]
+      }
+    },
+    {
+      "learned": 512,
+      "pace_ms": 0,
+      "runs_per_version": 9,
+      "old_new": {
+        "widget_ack_ms": [
+          4.844,
+          4.943
+        ],
+        "widget_from_request_ms": [
+          5.529,
+          5.251
+        ],
+        "native_ack_ms": [
+          13.016,
+          13.482
+        ],
+        "native_cpu_total_ms": [
+          112.871,
+          98.489
+        ],
+        "maximum_widget_from_request_ms": [
+          117.742,
+          97.773
+        ]
+      }
+    },
+    {
+      "learned": 512,
+      "pace_ms": 5,
+      "runs_per_version": 9,
+      "old_new": {
+        "widget_ack_ms": [
+          6.031,
+          5.921
+        ],
+        "widget_from_request_ms": [
+          7.233,
+          7.266
+        ],
+        "native_ack_ms": [
+          13.592,
+          15.167
+        ],
+        "native_cpu_total_ms": [
+          229.452,
+          258.611
+        ],
+        "maximum_widget_from_request_ms": [
+          90.83,
+          102.861
+        ]
+      }
+    }
+  ]
+}
