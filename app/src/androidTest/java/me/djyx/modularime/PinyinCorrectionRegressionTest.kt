@@ -21,6 +21,7 @@ class PinyinCorrectionRegressionTest {
     private fun frame(data:Array<String>):EngineFrame {
         val n=data[7].toInt();val offset=8+n*2;val known=data.getOrNull(offset+4)=="ce1"
         return EngineFrame(raw=data[0],preedit=data[1],preview=data[2],commit=data[3],
+            page=data[4].toInt(),hasNext=data[5]=="1",
             candidates=(0 until n).map {i->val metadata=CorrectionMetadata.decode(data.getOrNull(offset+5+i).orEmpty(),data[0])
                 Candidate(data[8+i*2],data[9+i*2],i,corrections=metadata.edits,fullSpelling=metadata.fullSpelling)},
             selectionStart=data[offset].toInt(),selectionEnd=data[offset+1].toInt(),caret=data[offset+2].toInt(),
@@ -56,12 +57,20 @@ class PinyinCorrectionRegressionTest {
                         type(raw);val accepted=command(2,0)
                         assertEquals(raw,wanted,accepted.commit);assertEquals(raw,"",accepted.raw)
                     }
+                    for(raw in listOf("shneg","sheg","shengg","shebg")){
+                        type(raw);val value=command(10,0)
+                        val repaired=value.candidates.firstOrNull {it.comment=="sheng"&&it.corrections.isNotEmpty()}
+                        assertNotNull("A whole corrected syllable must remain available alongside legitimate shorthand: $raw",repaired)
+                        val accepted=command(11,repaired!!.index);assertEquals(repaired.text,accepted.commit);assertEquals("",accepted.raw)
+                        type(raw)
+                        assertEquals(raw,command(7).commit)
+                    }
                     for((raw,wanted) in listOf("shenqi" to "神奇","shia" to "是啊","jinjianceng" to "金渐层",
                         "hedianreshui" to "喝点热水","hedianjishu" to "核电技术","xi''an" to "西安")){
                         val value=type(raw);assertEquals(raw,wanted,value.candidates.first().text)
                         assertTrue(raw,value.candidates.first().corrections.isEmpty());assertEquals(raw,command(7).commit)
                     }
-                    for(raw in listOf("n","b","nb","nh","nhao","nu","lu","nv","lv","nve","lve","jvzi","shengq","zh'ne")){
+                    for(raw in listOf("n","b","nb","nh","nhao","nu","lu","nv","lv","nve","lve","jvzi","shengq","zh'ne","shng")){
                         val value=type(raw);assertTrue(raw,value.candidates.isNotEmpty())
                         assertTrue("No marker for genuine spelling/initial/umlaut: $raw",value.candidates.first().corrections.isEmpty())
                         assertEquals(raw,command(7).commit)
@@ -83,8 +92,11 @@ class PinyinCorrectionRegressionTest {
                         val next=command(11,selected!!.index);assertEquals(prefix,next.commit);assertEquals(suffix,next.raw)
                         val ending=next.candidates.firstOrNull {it.text==word};assertNotNull("Suffix candidate missing for $raw",ending)
                         assertEquals(word,command(2,ending!!.index).commit);assertEquals("",command(0).raw)
-                        type(raw);repeat(selected.index/8){command(6)}
-                        val digit=command(12,'1'.code+selected.index%8)
+                        type(raw);val fresh=command(10,0).candidates.first {it.text==prefix}
+                        repeat(fresh.index/8){command(5)} // Rime change_page(false) advances.
+                        val page=command(0)
+                        assertEquals("Physical confirmation uses the current menu, never an older composition index",prefix,page.candidates[fresh.index%8].text)
+                        val digit=command(12,'1'.code+fresh.index%8)
                         assertEquals("Physical digit must preserve the same prefix carry",prefix,digit.commit)
                         assertEquals(suffix,digit.raw)
                     }

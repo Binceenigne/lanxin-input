@@ -100,10 +100,43 @@ function(modular_patch_rime_syllabifier target source_root)
     "    const auto& entry = iter.Peek();\n    if (!modular_ime::AdmissibleEntry(syllabifier_->syllable_graph(), *entry, phrase_code_length)) { if (!iter.Next()) ++phrase_iter_; goto iter_incremented; }" translator_patched "${translator_patched}")
   string(REPLACE "            if (user_is_correction) {"
     "            if (user_is_correction) {\n              if (iter.Peek()->IsExactMatch() && !syllabifier_->IsCorrection(iter.Peek()->code, phrase_code_length)) return false;" translator_patched "${translator_patched}")
+  set(literal_word_guard [=[  // Protect an actual whole literal word, including a genuine initial
+  // abbreviation, from a one-character repair that just discards its final
+  // initial (shengq -> sheng). A mere possible abbreviation segmentation is
+  // insufficient: shneg/shng/shengg must still recover the real single syllable.
+  if (phrase_ && !phrase_->empty()) {
+    auto& longest = *phrase_->rbegin();
+    if (longest.first == consumed && !longest.second.exhausted() &&
+        longest.second.Peek()->code.size() == 1 &&
+        syllabifier_->IsCorrection(longest.second.Peek()->code, consumed)) {
+      SyllableGraph literal; modular_ime::CopyUneditedGraph(syllable_graph, &literal);
+      auto unedited = dict->Lookup(literal, 0, &translator_->blacklist(), predict_word);
+      if (unedited && !unedited->empty() && unedited->rbegin()->first == consumed &&
+          !unedited->rbegin()->second.exhausted() && unedited->rbegin()->second.Peek()->IsExactMatch()) {
+        auto entry = unedited->rbegin()->second.Peek();
+        if (user_dict) {
+          auto personal = user_dict->Lookup(literal, 0, 0, predict_word ? 4 : 0);
+          if (personal && !personal->empty() && personal->rbegin()->first == consumed &&
+              !personal->rbegin()->second.exhausted() && personal->rbegin()->second.Peek()->IsExactMatch())
+            entry = personal->rbegin()->second.Peek();
+        }
+        literal_preference_ = New<Phrase>(translator_->language(), "phrase", start_, start_ + consumed, entry);
+        literal_preference_->set_quality(std::exp(entry->weight) + translator_->initial_quality() +
+                                        entry->quality_len / (end_of_input_ - start_));
+      }
+    }
+  }
+]=])
+  string(REPLACE "  if (!phrase_ && !user_phrase_)"
+    "${literal_word_guard}  if (!phrase_ && !user_phrase_)" translator_patched "${translator_patched}")
   string(REPLACE "  const int kMaxSyllablesForUserPhraseQuery = 5;\n  const auto& syllable_graph = syllabifier_->syllable_graph();"
     "  const int kMaxSyllablesForUserPhraseQuery = 5;\n  SyllableGraph literal_graph;\n  const auto& syllable_graph = sentence_graph_override_ ? *sentence_graph_override_ : modular_ime::SentenceSpellingGraph(syllabifier_->syllable_graph(), &literal_graph);" translator_patched "${translator_patched}")
   string(REPLACE "  an<Phrase> candidate_ = nullptr;"
-    "  const SyllableGraph* sentence_graph_override_ = nullptr;\n  an<Phrase> candidate_ = nullptr;" translator_patched "${translator_patched}")
+    "  const SyllableGraph* sentence_graph_override_ = nullptr;\n  an<Phrase> literal_preference_;\n  an<Phrase> candidate_ = nullptr;" translator_patched "${translator_patched}")
+  string(REPLACE "    kSentence," "    kLiteral,\n    kSentence," translator_patched "${translator_patched}")
+  string(REPLACE "      case kSentence:" "      case kLiteral: literal_preference_.reset(); break;\n      case kSentence:" translator_patched "${translator_patched}")
+  string(REPLACE "  if (!sentences_.empty()) {\n    candidate_source_"
+    "  if (literal_preference_ && candidate_index_ == 0) { candidate_source_ = kLiteral; candidate_ = literal_preference_; return true; }\n  if (!sentences_.empty()) {\n    candidate_source_" translator_patched "${translator_patched}")
   # The upstream four-correction display cap hides all corrected prefix choices
   # after four homophones. Keep lazy menu iteration and the existing 8/64-entry
   # JNI request bounds; semantic edit budgets already constrain every candidate.

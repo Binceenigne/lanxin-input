@@ -240,15 +240,14 @@ inline bool HasCompleteLiteralSpelling(const rime::SyllableGraph& graph) {
         if (!c.second.is_correction && c.second.type == rime::kNormalSpelling) { reached[b.first] = true; break; }
   return reached.back();
 }
-inline bool HasUneditedMultiSyllableSpelling(const rime::SyllableGraph& graph) {
-  if (!graph.input_length || graph.interpreted_length != graph.input_length) return false;
-  std::vector<unsigned> reached(graph.input_length + 1); reached[0] = 1;
-  for (const auto& a : graph.edges) if (a.first < reached.size() && reached[a.first])
-    for (const auto& b : a.second) if (b.first < reached.size()) for (const auto& c : b.second)
-      if (!c.second.is_correction && c.second.type <= rime::kAbbreviation) {
-        reached[b.first] |= ((reached[a.first] << 1) & 3) | (reached[a.first] & 6 ? 4 : 0); break;
-      }
-  return reached.back() & 4;
+inline void CopyUneditedGraph(const rime::SyllableGraph& original, rime::SyllableGraph* literal) {
+  literal->input_length = original.input_length;
+  literal->interpreted_length = original.interpreted_length;
+  literal->vertices = original.vertices;
+  for (const auto& a : original.edges) for (const auto& b : a.second) for (const auto& c : b.second)
+    if (!c.second.is_correction) literal->edges[a.first][b.first].emplace(c);
+  for (const auto& a : literal->edges) for (auto b = a.second.rbegin(); b != a.second.rend(); ++b)
+    for (const auto& c : b->second) literal->indices[a.first][c.first].push_back(&c.second);
 }
 // Sentence composition is weaker evidence than an actual whole dictionary word.
 // If the raw input has a complete literal spelling, retain its sentence lattice:
@@ -257,13 +256,7 @@ inline bool HasUneditedMultiSyllableSpelling(const rime::SyllableGraph& graph) {
 inline const rime::SyllableGraph& SentenceSpellingGraph(const rime::SyllableGraph& original,
                                                      rime::SyllableGraph* literal) {
   if (!HasTaggedCorrections(original) || !HasCompleteLiteralSpelling(original)) return original;
-  literal->input_length = original.input_length;
-  literal->interpreted_length = original.interpreted_length;
-  literal->vertices = original.vertices;
-  for (const auto& a : original.edges) for (const auto& b : a.second) for (const auto& c : b.second)
-    if (!c.second.is_correction) literal->edges[a.first][b.first].emplace(c);
-  for (const auto& a : literal->edges) for (auto b = a.second.rbegin(); b != a.second.rend(); ++b)
-    for (const auto& c : b->second) literal->indices[a.first][c.first].push_back(&c.second);
+  CopyUneditedGraph(original, literal);
   return *literal;
 }
 inline std::vector<CorrectionEdit> SentenceRepairChoices(const rime::SyllableGraph& graph) {
@@ -378,7 +371,7 @@ inline bool ValidCorrectionPath(const rime::SyllableGraph& graph, const rime::Co
 inline bool IsBoundedCorrection(const rime::SyllableGraph& graph, const rime::Code& code, size_t end) {
   // A one-character repair must not replace a genuine multi-syllable phrase
   // merely by deleting a valid final syllable (shi+a -> shi).
-  if (code.size() < 2 && HasUneditedMultiSyllableSpelling(graph)) return false;
+  if (code.size() < 2 && HasCompleteLiteralSpelling(graph)) return false;
   std::vector<bool> path;
   return WalkCorrectionPath(graph, code, end, 0, 0,
     [&](auto depth, auto start, auto finish) { path.push_back(graph.edges.at(start).at(finish).at(code[depth]).is_correction); },
