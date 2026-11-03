@@ -95,11 +95,20 @@ class PinyinCorrectionAuditTest {
         }
         val expectedIme=if(engine=="ifly")"com.iflytek.inputmethod"else"me.djyx.modularime"
         val readyDeadline=SystemClock.uptimeMillis()+15000
+        var lastReadyTap=SystemClock.uptimeMillis();var readinessTapCount=0
         while(true){
             val hostReady=runCatching {editor()}.isSuccess
             val imeReady=automation.windows.any {it.type==android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD&&it.root?.packageName?.toString()==expectedIme}
             if(hostReady&&imeReady)break
             check(SystemClock.uptimeMillis()<readyDeadline){"Synthetic host/IME did not become ready"}
+            if(hostReady&&!imeReady&&SystemClock.uptimeMillis()-lastReadyTap>800){
+                // Instrumentation has just restarted its own IME process. The
+                // host's initial showSoftInput may precede Android's rebind.
+                // Re-tap only the guarded empty audit editor, as a user would.
+                val bounds=Rect();editor().getBoundsInScreen(bounds)
+                tap(bounds.centerX().toFloat(),bounds.centerY().toFloat(),50,true)
+                lastReadyTap=SystemClock.uptimeMillis();readinessTapCount++
+            }
             SystemClock.sleep(100)
         }
         SystemClock.sleep(args.getString("warmupMs",if(engine=="lanxin")"2000"else"200").toLong().also {require(it in 0..15000)})
@@ -146,20 +155,28 @@ class PinyinCorrectionAuditTest {
             require(case.getString("mode")==declaredMode)
             require(raw.all {it in keys})
             val field=editor()
-            repeat(previousLength+2){tap(back.first,back.second,8,it==previousLength+1)}
-            SystemClock.sleep(60)
+            // An accepted composition has no pending spelling to erase. Sending a
+            // redundant burst here can reach the asynchronously seeded context later.
+            if(accept=="none"&&previousLength>0){
+                repeat(previousLength+2){tap(back.first,back.second,8,it==previousLength+1)}
+                SystemClock.sleep(resetWait)
+            }
             val before=case.optString("before");val after=case.optString("after")
             check(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,Bundle().apply {putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,before+after)}))
             if(before.isNotEmpty()||after.isNotEmpty()){
-                field.refresh()
-                // Android returns false for an already-satisfied selection action.
-                if(field.textSelectionStart!=before.length||field.textSelectionEnd!=before.length){
-                    check(field.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION,Bundle().apply {
+                // Accessibility text/selection acknowledgements can race each other.
+                // Judge the fresh editor state, not the Boolean of a now-no-op action.
+                val selectionDeadline=SystemClock.uptimeMillis()+1500
+                while(true){
+                    val current=editor().apply {refresh()}
+                    if(current.textSelectionStart==before.length&&current.textSelectionEnd==before.length)break
+                    check(SystemClock.uptimeMillis()<selectionDeadline){"Synthetic context selection did not settle"}
+                    current.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION,Bundle().apply {
                         putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT,before.length)
                         putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT,before.length)
-                    }))
+                    })
+                    SystemClock.sleep(50)
                 }
-                field.refresh();check(field.textSelectionStart==before.length&&field.textSelectionEnd==before.length)
             }
             SystemClock.sleep(resetWait)
             val began=SystemClock.uptimeMillis()
@@ -183,6 +200,7 @@ class PinyinCorrectionAuditTest {
             val captureStart=SystemClock.uptimeMillis()
             snapshot(folder,case.getString("id"),top,bottom)
             val row=JSONObject().put("case",case).put("engine",engine).put("profile",profile).put("typedMs",typed-began)
+                .put("readinessTapCount",readinessTapCount)
                 .put("settleMs",settle).put("intervalMs",interval).put("cropTop",top).put("cropBottom",bottom).put("a11y",observed)
                 .put("holdMs",holdMs).put("resetWaitMs",resetWait)
                 .put("asynchronousInjection",asynchronous).put("platformInjectionOverload",directInjection!=null)
@@ -201,8 +219,8 @@ class PinyinCorrectionAuditTest {
             completed++
             if(completed%20==0)inst.sendStatus(2,Bundle().apply {putString("stream","AUDIT $engine $profile completed=$completed last=${case.getString("id")}\n")})
         }
-        // End with no unconfirmed test input; no candidate was selected by this baseline batch.
-        if(args.getString("keepComposition")!="true")repeat(previousLength+2){tap(back.first,back.second,8,it==previousLength+1)}
+        // Only a non-accepting batch can still have an unconfirmed composition.
+        if(accept=="none"&&args.getString("keepComposition")!="true")repeat(previousLength+2){tap(back.first,back.second,8,it==previousLength+1)}
         assertTrue(results.isFile)
         if(selected.isNotEmpty())assertEquals("Some requested synthetic cases were not exercised",selected.size,completed)
         if(asynchronous)automation.dropShellPermissionIdentity()

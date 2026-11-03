@@ -24,7 +24,7 @@
 .venv/Scripts/python.exe tools/audit_project.py
 .venv/Scripts/python.exe tools/gradle.py --offline :core:test :app:assembleDebug :app:assembleDebugAndroidTest
 adb -s emulator-5556 shell am start -n me.djyx.modularime.test/me.djyx.modularime.ImeHostActivity
-adb -s emulator-5556 shell am instrument -w -r -e class me.djyx.modularime.PinyinCorrectionAuditTest -e correctionAudit true -e engine ifly -e profile final-offline -e asyncInjection true -e limit 963 me.djyx.modularime.test/androidx.test.runner.AndroidJUnitRunner
+adb -s emulator-5556 shell am instrument -w -r -e class me.djyx.modularime.PinyinCorrectionAuditTest -e correctionAudit true -e engine ifly -e profile final-offline -e asyncInjection true -e resetWaitMs 600 -e intervalMs 80 -e holdMs 20 -e warmupMs 2500 -e limit 963 me.djyx.modularime.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 26键讯飞中心坐标：Q行y1696／A行y1865／Z行y2028，分词x80／退格x994；候选和预编辑裁图y1350–1630。切换布局、尺寸或输入类型后必须重新校准。
@@ -63,3 +63,10 @@ OCR先分离蓝色首候选，并排除实际截图校准的蓝色纠错图标�
 
 无选词基线仍记录测试框是否被自动写入，以发现长度上限或特殊模式的自动提交。学习实验安排在基线之后。几分钟的重复选词不能证明长期衰减、永久权重或闭源模型内部实现。具体已跑范围以最终报告为准。
 
+## 最终交付数据
+
+[逐例CSV](comparison.csv)、[分类汇总](summary.json)、[环境与profile收据](receipt.json)、[人工覆盖](manual-review.json)。`interactions.json`最终82条，包含新增61/62/63/64/65/129长度哨兵。屏幕专项只运行所选mode与caseIds，不能把未执行的交叉组合视为通过。
+
+合并主语料的讯飞来源依次为final-offline、fidelity-return、fidelity-context-final、fidelity-first-final，后者覆盖同ID但保留来源。手动覆盖以profile加ID定位，避免套用到重新运行后的候选。`ifly-mark-off`等早期profile名是实验标签，实际开关条件以receipt.json和XML确认状态为准。
+
+原文回读将exact、delimiters-elided和prefix-shortened分别记录；九键与英文的原文操作另看专项，不套用26键定义。屏幕工具的预热与专用空宿主重试只解决测试绑定；完整冷启动首输入仍需实体手机验证。

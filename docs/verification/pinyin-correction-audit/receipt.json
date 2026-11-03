@@ -1,0 +1,618 @@
+{
+  "date": "2026-11-03",
+  "baseline": "7c6e45660226debedab4cf75b676e766e0d226fc",
+  "productionSource": "6553b52",
+  "branch": "codex/pinyin-correction-audit",
+  "productionChanged": false,
+  "device": {
+    "kind": "isolated emulator, not physical phone",
+    "android": 15,
+    "api": 35,
+    "pixels": [
+      1080,
+      2400
+    ],
+    "density": 420,
+    "lanxinAbi": "x86_64",
+    "iflyAbi": "arm64-v8a under translation",
+    "offlineBaseline": "airplane on, WiFi off, no active default network"
+  },
+  "ifly": {
+    "package": "com.iflytek.inputmethod",
+    "version": "16.0.1",
+    "versionCode": 15972,
+    "sha256": "6a0319234660250c5d67e93da6f46b42c48cf8423da93c78e593ddb56eba3a56",
+    "factoryLayout": "ZH9",
+    "correction": true,
+    "correctionMarks": true,
+    "fuzzyPairsEnabled": [],
+    "cloudInputSwitch": true,
+    "signedIn": false
+  },
+  "lanxin": {
+    "sha256": "7dfe988a049662629fb1ea0f395839e13f4109f0a0136762bc0248fa6acc1fa3",
+    "models": "Only four verified public dictionaries and Wanxiang grammar; no personal preferences, API or speech models copied",
+    "aiConfigured": false
+  },
+  "corpora": {
+    "cases.json": {
+      "sha256": "b2774fb36f6bca298b9743fff539ad254b940c7194bf8b857e67457d9e12ae3b",
+      "cases": 963
+    },
+    "interactions.json": {
+      "sha256": "7d6e7044048886135066cc039e244a7e43ea727dfe45363d445e1a78211492e5",
+      "cases": 82
+    }
+  },
+  "nativeFinal": {
+    "native-per-key-final.jsonl": {
+      "sha256": "92ef526e183a64cd75925c841dd094fbaa11f4b171ceb2066ca142c5294b16f1",
+      "cases": 963
+    },
+    "native-append-final.jsonl": {
+      "sha256": "b2f9319ef1a45822107073284db08b216e327a404e088763baf19cf38077c032",
+      "cases": 963
+    }
+  },
+  "screenProfiles": [
+    {
+      "directory": "ifly-correction-off",
+      "records": 9,
+      "uniqueCaseIds": 9,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        1000
+      ],
+      "readinessTaps": [
+        0
+      ]
+    },
+    {
+      "directory": "ifly-correction-restored",
+      "records": 9,
+      "uniqueCaseIds": 9,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        1000
+      ],
+      "readinessTaps": [
+        0
+      ]
+    },
+    {
+      "directory": "ifly-english",
+      "records": 8,
+      "uniqueCaseIds": 8,
+      "modes": [
+        "EN26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        800
+      ],
+      "readinessTaps": [
+        0
+      ]
+    },
+    {
+      "directory": "ifly-fidelity-context-final",
+      "records": 11,
+      "uniqueCaseIds": 11,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        1000
+      ],
+      "readinessTaps": [
+        0
+      ]
+    },
+    {
+      "directory": "ifly-fidelity-first-final",
+      "records": 1,
+      "uniqueCaseIds": 1,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        1000
+      ],
+      "readinessTaps": [
+        0
+      ]
+    },
+    {
+      "directory": "ifly-fidelity-return",
+      "records": 277,
+      "uniqueCaseIds": 277,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        400
+      ],
+      "readinessTaps": [
+        0
+      ]
+    },
+    {
+      "directory": "ifly-final-offline",
+      "records": 963,
+      "uniqueCaseIds": 963,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        35,
+        80
+      ],
+      "settleMs": [
+        400
+      ],
+      "readinessTaps": [
+        0
+      ]
+    },
+    {
+      "directory": "ifly-length-boundary",
+      "records": 6,
+      "uniqueCaseIds": 6,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        1000
+      ],
+      "readinessTaps": [
+        0
+      ]
+    },
+    {
+      "directory": "ifly-mark-off",
+      "records": 9,
+      "uniqueCaseIds": 9,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        1000
+      ],
+      "readinessTaps": [
+        0
+      ]
+    },
+    {
+      "directory": "ifly-offline",
+      "records": 188,
+      "uniqueCaseIds": 188,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        35
+      ],
+      "settleMs": [
+        400
+      ],
+      "readinessTaps": [
+        0
+      ]
+    },
+    {
+      "directory": "ifly-offline-matched",
+      "records": 8,
+      "uniqueCaseIds": 8,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        3000
+      ],
+      "readinessTaps": [
+        0
+      ]
+    },
+    {
+      "directory": "ifly-online",
+      "records": 8,
+      "uniqueCaseIds": 8,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        3000
+      ],
+      "readinessTaps": [
+        0
+      ]
+    },
+    {
+      "directory": "ifly-pilot-offline2",
+      "records": 4,
+      "uniqueCaseIds": 4,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        35
+      ],
+      "settleMs": [
+        400
+      ],
+      "readinessTaps": [
+        0
+      ]
+    },
+    {
+      "directory": "ifly-privacy-no-learning",
+      "records": 1,
+      "uniqueCaseIds": 1,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        800
+      ],
+      "readinessTaps": [
+        1
+      ]
+    },
+    {
+      "directory": "ifly-privacy-password",
+      "records": 1,
+      "uniqueCaseIds": 1,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        800
+      ],
+      "readinessTaps": [
+        1
+      ]
+    },
+    {
+      "directory": "ifly-raw-pilot",
+      "records": 6,
+      "uniqueCaseIds": 6,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        400
+      ],
+      "readinessTaps": [
+        0
+      ]
+    },
+    {
+      "directory": "ifly-space",
+      "records": 1,
+      "uniqueCaseIds": 1,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        800
+      ],
+      "readinessTaps": [
+        0
+      ]
+    },
+    {
+      "directory": "ifly-t9",
+      "records": 9,
+      "uniqueCaseIds": 9,
+      "modes": [
+        "ZH9"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        800
+      ],
+      "readinessTaps": [
+        0
+      ]
+    },
+    {
+      "directory": "ifly-touch-b-600",
+      "records": 1,
+      "uniqueCaseIds": 1,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        800
+      ],
+      "readinessTaps": [
+        0
+      ]
+    },
+    {
+      "directory": "ifly-touch-b-692",
+      "records": 1,
+      "uniqueCaseIds": 1,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        800
+      ],
+      "readinessTaps": [
+        0
+      ]
+    },
+    {
+      "directory": "lanxin-english-false",
+      "records": 8,
+      "uniqueCaseIds": 8,
+      "modes": [
+        "EN26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        800
+      ],
+      "readinessTaps": [
+        0
+      ]
+    },
+    {
+      "directory": "lanxin-english-true-final",
+      "records": 8,
+      "uniqueCaseIds": 8,
+      "modes": [
+        "EN26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        800
+      ],
+      "readinessTaps": [
+        5
+      ]
+    },
+    {
+      "directory": "lanxin-final-control",
+      "records": 1,
+      "uniqueCaseIds": 1,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        1000
+      ],
+      "readinessTaps": [
+        4
+      ]
+    },
+    {
+      "directory": "lanxin-length-boundary",
+      "records": 6,
+      "uniqueCaseIds": 6,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        1000
+      ],
+      "readinessTaps": [
+        0
+      ]
+    },
+    {
+      "directory": "lanxin-privacy-no-learning",
+      "records": 1,
+      "uniqueCaseIds": 1,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        800
+      ],
+      "readinessTaps": [
+        4
+      ]
+    },
+    {
+      "directory": "lanxin-privacy-password",
+      "records": 1,
+      "uniqueCaseIds": 1,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        800
+      ],
+      "readinessTaps": [
+        4
+      ]
+    },
+    {
+      "directory": "lanxin-t9-final",
+      "records": 9,
+      "uniqueCaseIds": 9,
+      "modes": [
+        "ZH9"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        800
+      ],
+      "readinessTaps": [
+        2
+      ]
+    },
+    {
+      "directory": "lanxin-t9-first-warm",
+      "records": 1,
+      "uniqueCaseIds": 1,
+      "modes": [
+        "ZH9"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        2000
+      ],
+      "readinessTaps": [
+        4
+      ]
+    },
+    {
+      "directory": "lanxin-ui-core",
+      "records": 22,
+      "uniqueCaseIds": 22,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        400
+      ],
+      "readinessTaps": [
+        0
+      ]
+    },
+    {
+      "directory": "lanxin-ui-interactions",
+      "records": 59,
+      "uniqueCaseIds": 59,
+      "modes": [
+        "ZH26"
+      ],
+      "intervalMs": [
+        80
+      ],
+      "settleMs": [
+        400
+      ],
+      "readinessTaps": [
+        0
+      ]
+    }
+  ],
+  "actualSwitchConditions": {
+    "ifly-correction-off": {
+      "correction": false,
+      "marks": true
+    },
+    "ifly-mark-off": {
+      "correction": true,
+      "marks": true,
+      "note": "Initial second toggle was not applied during re-enable; actual state confirmed from XML, this is the ON control."
+    },
+    "ifly-correction-restored": {
+      "correction": true,
+      "marks": false,
+      "note": "Actual mark-OFF condition, verified from XML, irrespective of provisional profile name."
+    }
+  },
+  "checks": {
+    "corpusUnitTests": 5,
+    "staticAssertions": 311,
+    "coreJvmTests": 223,
+    "coreFreshRerun": true,
+    "androidMainAndTestBuild": true,
+    "nativeSourcesChanged": false,
+    "nativeCompilation": "existing artifacts reused"
+  },
+  "excludedAndRetained": [
+    "Main screen batch stopped at a fixture selection assertion: 944 completed records plus 19-case resumed batch.",
+    "Fidelity return stopped after 277 records; fixed clear/selection race, completed 11 remaining cases in separate profile.",
+    "One fidelity first-frame blank replaced by explicit warmed first-case replay; preserved original.",
+    "Native initial T9 and EN-word runs had no ready IME and no case records. Guarded empty-host retap resolved rebind; final T9 first frame still blank and was separately warmed and verified.",
+    "Windows QEMU host access violation, 0xc0000005, not Android app crash.",
+    "Low-memory auxiliary AVD system failures not used."
+  ],
+  "limits": [
+    "Finite fixed synthetic corpus, not daily population accuracy.",
+    "Screen OCR and private-schema native measurements are distinct layers.",
+    "No isolated fresh-snapshot causal cloud comparison after online stage.",
+    "No physical touch-pressure, multi-touch, long-term learning or proprietary internals verified."
+  ],
+  "nativeAcceptance": "Per-key profile only; fresh private session for 962 nonempty first candidates, all consume full raw spelling; literal v has no native candidate.",
+  "auditFiles": {
+    "tools/correction_cases.py": "0c958fecb788e826c37b52caf299c5518c64988d6e1ccaa8853b185aad91b787",
+    "tools/correction_audit_collect.py": "1fa15fb02aac87eae62ffa65d04970cc0d9913ccd2a44f5b210fe67a0091f452",
+    "tools/correction_audit_ocr.py": "42550ce7fadf0bd02e08e5055515c5e953d4683dd967e6e3352bed2d4a242183",
+    "tools/correction_audit_compare.py": "ba28a99fcc63b221fc9e49963158385df33a5140882b4a4f5cdd2483fa3b0a7a",
+    "app/src/androidTest/java/me/djyx/modularime/PinyinCorrectionAuditTest.kt": "f5a0ccb091da1dbd46bb0c62c4129a78ded62b2ef8cf3f1ba7aaa31c4e7ff34e",
+    "app/src/androidTest/java/me/djyx/modularime/PinyinDecoderAuditTest.kt": "cb32815672b6c21e872ff667111e02f437f1ca0ae8c17c7a0233807a603f43bc"
+  }
+}

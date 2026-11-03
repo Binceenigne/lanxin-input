@@ -1,0 +1,48 @@
+{
+  "final-offline": {
+    "0063": {
+      "top1": "习惯",
+      "reason": "Original candidate screenshot manually inspected."
+    },
+    "0145": {
+      "top1": "习惯",
+      "reason": "OCR misread 惯 as 愤; original screenshot checked."
+    },
+    "0697": {
+      "top1": "敞口",
+      "reason": "Manual image review; OCR omitted the first glyph."
+    },
+    "0923": {
+      "top1": "v",
+      "reason": "Manual image review; lowercase Latin v, not uppercase V."
+    },
+    "0542": {
+      "top1": "长斑",
+      "reason": "Manually checked low-confidence candidate crop."
+    },
+    "0879": {
+      "top1": "中共",
+      "reason": "Manually checked low-confidence candidate crop."
+    }
+  },
+  "fidelity-return": {
+    "0063": {
+      "top1": "习惯",
+      "reason": "Low-confidence OCR checked against the replay screenshot."
+    },
+    "0909": {
+      "top1": "何灵",
+      "reason": "Manually checked original replay PNG."
+    },
+    "0923": {
+      "top1": "v",
+      "reason": "Manually checked lowercase Latin v."
+    }
+  },
+  "fidelity-context-final": {
+    "0957": {
+      "top1": "啊",
+      "reason": "Manually checked low-confidence single glyph."
+    }
+  }
+}

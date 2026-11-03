@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+纠错研究由`tools/correction_cases.py`固定963条语料，`PinyinCorrectionAuditTest`在专用宿主真实点按，`PinyinDecoderAuditTest`隔离测量真实JNI逐键／批量路径；收集、OCR、人工覆盖和分层比较见`tools/correction_audit_*.py`。所有记录仅限显式启用的固定合成语料，不进入生产输入日志。见[纠错对照报告](verification/pinyin-correction-audit.md)与[复现协议](verification/pinyin-correction-audit/PROTOCOL.md)。
+
 撤销反馈配置由Core `AiNoticePreferences` 统一提供开关、位置、渐隐及时长范围，原生MainActivity／PreferenceBundle与前端模型服务页同步。`AiNoticePlacement` 支持左右角与光标坐标，`AiEditNotice` 区分定位等待和实际展示：`wantsCursor` 只在需要时由IME订阅，回退锁定后退订，显示计时不包含等待。`AiNoticeOptionsTest` 验证首个PopupWindow位置、迟到坐标、两种消失方式与寿命，`AiEditUndoTest` 保留宿主安全回归。见[撤销选项验证](verification/undo-options.md)。
 
 本轮外观与语音：`BackgroundCoverage` 计算联合视口与居中填充，`KeyboardRoot`／`KeyboardImageDrawable` 分发连续照片切片，`BackgroundCropDialog` 共享同一覆盖比例，`BackgroundCoverageOptions.vue` 管理三个覆盖区域。`AiNoticePlacement` 与 `AiEditNotice` 优先宿主光标、失效靠左，IME仅在小撤销可见时追加坐标订阅。配色示意 `functionKeyFill` 优先读取原生功能键元数据。

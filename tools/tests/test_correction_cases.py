@@ -45,4 +45,12 @@ class CorrectionCorpusTest(unittest.TestCase):
         for identifier in ['0040','0041','0042']:
             self.assertEqual('64426',cases[identifier]['clean'])
 
+    def test_length_boundary_has_a_terminal_sentinel(self):
+        data=json.loads((ROOT/'app/src/androidTest/assets/correction-audit/interactions.json').read_text(encoding='utf-8'))
+        cases=[x for x in data['cases'] if x['family']=='length_boundary']
+        self.assertEqual([61,62,63,64,65,129],[len(x['raw']) for x in cases])
+        for case in cases:
+            self.assertTrue(case['raw'].endswith('k'))
+            self.assertEqual(1,case['raw'].count('k'))
+
 if __name__=='__main__':unittest.main()

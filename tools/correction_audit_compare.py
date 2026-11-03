@@ -52,11 +52,18 @@ def main():
         if y is None or x['case']!=y['case']:raise ValueError('Corpus/id mismatch')
         case=x['case'];target=case['target'];left=ifly_first(x)
         needs_review=x['ocr']['needsReview'] and not override(x)
+        before=case.get('before','');after=case.get('after','');returned=x.get('afterHostText','')
+        disposition='not-tested'
+        if x.get('acceptedWith')=='enter':
+            if returned==before+case['raw']+after:disposition='exact'
+            elif "'" in case['raw'] and returned==before+case['raw'].replace("'",'')+after:disposition='delimiters-elided'
+            elif not before and not after and returned and len(returned)<len(case['raw']) and case['raw'].startswith(returned):disposition='prefix-shortened'
+            else:disposition='other'
         table.append(dict(id=key,family=case['family'],raw=case['raw'],target=target,
             fullySegmentable=valid(case['raw']),iflyTop1=left,iflyNeedsReview=needs_review,nativeTop1=first(y),
             iflyProfile=x['profile'],iflyPreedit=x['ocr']['preedit'],
-            iflyRawReturnVerified=x.get('acceptedWith')=='enter' and x.get('afterHostText')==case.get('before','')+case['raw']+case.get('after',''),
-            iflyReturnedHost=x.get('afterHostText',''),
+            iflyRawReturnVerified=disposition=='exact',iflyReturnDisposition=disposition,
+            iflyReturnedHost=returned,
             iflyUnexpectedHostWrite=x['hostText']!=case.get('before','')+case.get('after',''),
             iflyHostText=x['hostText'],
             iflyTargetHit=bool(target and target==left),nativeTargetHit=bool(target and target==first(y)),
@@ -82,6 +89,7 @@ def main():
     (args.output/'summary.json').write_text(json.dumps(dict(cases=len(table),families=summary,mutationSplits=split,
         iflyProfiles={profile:sum(x['iflyProfile']==profile for x in table) for profile in dict.fromkeys(x['iflyProfile'] for x in table)},
         rawReturnsVerified=sum(x['iflyRawReturnVerified'] for x in table),
+        rawReturnDispositions={kind:sum(x['iflyReturnDisposition']==kind for x in table) for kind in dict.fromkeys(x['iflyReturnDisposition'] for x in table)},
         caveats=['Fixed 14-anchor mutation corpus, not population accuracy.',
                  'A first-candidate hit is not proof that selection consumes the full spelling.',
                  'Native private-schema output is not the complete application candidate pipeline.',

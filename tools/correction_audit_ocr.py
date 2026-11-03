@@ -48,7 +48,7 @@ def main():
                 if case['id'] in seen:
                     if seen[case['id']]!=(case,row['engine'],row['profile']):raise ValueError('Resume profile/corpus mismatch')
                     continue
-                if case.get('mode')!='ZH26':raise ValueError('Expected the fixed synthetic corpus')
+                if case.get('mode') not in {'ZH26','ZH9','EN26'}:raise ValueError('Expected a supported synthetic keyboard mode')
                 path=args.folder/(case['id']+'.png')
                 pixels=np.asarray(Image.open(path).convert('RGB'))
                 texts,_=ocr(str(path)) if args.full else (None,None)

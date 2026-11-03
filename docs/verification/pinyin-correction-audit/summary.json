@@ -1,0 +1,274 @@
+{
+  "cases": 963,
+  "families": {
+    "clean": {
+      "cases": 14,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 14,
+      "nativeTargetTop1": 13,
+      "nativeTargetTop5": 14,
+      "iflyOwnCleanTop1": 14,
+      "nativeOwnCleanTop1": 14
+    },
+    "delete": {
+      "cases": 100,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 48,
+      "nativeTargetTop1": 5,
+      "nativeTargetTop5": 10,
+      "iflyOwnCleanTop1": 48,
+      "nativeOwnCleanTop1": 5
+    },
+    "neighbor_diagonal": {
+      "cases": 315,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 254,
+      "nativeTargetTop1": 93,
+      "nativeTargetTop5": 116,
+      "iflyOwnCleanTop1": 254,
+      "nativeOwnCleanTop1": 100
+    },
+    "transpose": {
+      "cases": 86,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 78,
+      "nativeTargetTop1": 45,
+      "nativeTargetTop5": 50,
+      "iflyOwnCleanTop1": 78,
+      "nativeOwnCleanTop1": 48
+    },
+    "insert_extra": {
+      "cases": 101,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 8,
+      "nativeTargetTop1": 0,
+      "nativeTargetTop5": 10,
+      "iflyOwnCleanTop1": 8,
+      "nativeOwnCleanTop1": 0
+    },
+    "neighbor_horizontal": {
+      "cases": 182,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 155,
+      "nativeTargetTop1": 73,
+      "nativeTargetTop5": 123,
+      "iflyOwnCleanTop1": 155,
+      "nativeOwnCleanTop1": 81
+    },
+    "duplicate": {
+      "cases": 100,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 88,
+      "nativeTargetTop1": 0,
+      "nativeTargetTop5": 20,
+      "iflyOwnCleanTop1": 88,
+      "nativeOwnCleanTop1": 0
+    },
+    "explicit_boundary": {
+      "cases": 5,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 5,
+      "nativeTargetTop1": 5,
+      "nativeTargetTop5": 5,
+      "iflyOwnCleanTop1": 3,
+      "nativeOwnCleanTop1": 3
+    },
+    "wrong_boundary": {
+      "cases": 1,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 0,
+      "nativeTargetTop1": 0,
+      "nativeTargetTop5": 1,
+      "iflyOwnCleanTop1": 0,
+      "nativeOwnCleanTop1": 0
+    },
+    "repeated_boundary": {
+      "cases": 1,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 1,
+      "nativeTargetTop1": 0,
+      "nativeTargetTop5": 0,
+      "iflyOwnCleanTop1": 0,
+      "nativeOwnCleanTop1": 0
+    },
+    "multi_error": {
+      "cases": 5,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 1,
+      "nativeTargetTop1": 0,
+      "nativeTargetTop5": 2,
+      "iflyOwnCleanTop1": 1,
+      "nativeOwnCleanTop1": 0
+    },
+    "abbreviation": {
+      "cases": 4,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 2,
+      "nativeTargetTop1": 0,
+      "nativeTargetTop5": 1,
+      "iflyOwnCleanTop1": 2,
+      "nativeOwnCleanTop1": 0
+    },
+    "valid_control": {
+      "cases": 5,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 5,
+      "nativeTargetTop1": 5,
+      "nativeTargetTop5": 5,
+      "iflyOwnCleanTop1": 1,
+      "nativeOwnCleanTop1": 1
+    },
+    "v_alias": {
+      "cases": 3,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 2,
+      "nativeTargetTop1": 3,
+      "nativeTargetTop5": 3,
+      "iflyOwnCleanTop1": 0,
+      "nativeOwnCleanTop1": 0
+    },
+    "v_literal": {
+      "cases": 3,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 1,
+      "nativeTargetTop1": 0,
+      "nativeTargetTop5": 0,
+      "iflyOwnCleanTop1": 0,
+      "nativeOwnCleanTop1": 0
+    },
+    "initial": {
+      "cases": 2,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 0,
+      "nativeTargetTop1": 0,
+      "nativeTargetTop5": 0,
+      "iflyOwnCleanTop1": 0,
+      "nativeOwnCleanTop1": 0
+    },
+    "fuzzy_initial": {
+      "cases": 3,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 1,
+      "nativeTargetTop1": 0,
+      "nativeTargetTop5": 0,
+      "iflyOwnCleanTop1": 1,
+      "nativeOwnCleanTop1": 0
+    },
+    "fuzzy_final": {
+      "cases": 3,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 0,
+      "nativeTargetTop1": 0,
+      "nativeTargetTop5": 0,
+      "iflyOwnCleanTop1": 0,
+      "nativeOwnCleanTop1": 0
+    },
+    "rare_word": {
+      "cases": 2,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 2,
+      "nativeTargetTop1": 1,
+      "nativeTargetTop5": 1,
+      "iflyOwnCleanTop1": 0,
+      "nativeOwnCleanTop1": 0
+    },
+    "homophone": {
+      "cases": 2,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 1,
+      "nativeTargetTop1": 2,
+      "nativeTargetTop5": 2,
+      "iflyOwnCleanTop1": 0,
+      "nativeOwnCleanTop1": 0
+    },
+    "domain": {
+      "cases": 1,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 0,
+      "nativeTargetTop1": 1,
+      "nativeTargetTop5": 1,
+      "iflyOwnCleanTop1": 0,
+      "nativeOwnCleanTop1": 0
+    },
+    "mixed_english": {
+      "cases": 6,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 2,
+      "nativeTargetTop1": 0,
+      "nativeTargetTop5": 0,
+      "iflyOwnCleanTop1": 0,
+      "nativeOwnCleanTop1": 0
+    },
+    "context": {
+      "cases": 6,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 4,
+      "nativeTargetTop1": 6,
+      "nativeTargetTop5": 6,
+      "iflyOwnCleanTop1": 2,
+      "nativeOwnCleanTop1": 2
+    },
+    "long_invalid": {
+      "cases": 4,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 0,
+      "nativeTargetTop1": 0,
+      "nativeTargetTop5": 0,
+      "iflyOwnCleanTop1": 0,
+      "nativeOwnCleanTop1": 0
+    },
+    "long_sentence": {
+      "cases": 2,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 0,
+      "nativeTargetTop1": 0,
+      "nativeTargetTop5": 0,
+      "iflyOwnCleanTop1": 0,
+      "nativeOwnCleanTop1": 0
+    },
+    "valid_short_or_distant_control": {
+      "cases": 7,
+      "iflyNeedsReview": 0,
+      "iflyTargetTop1": 4,
+      "nativeTargetTop1": 4,
+      "nativeTargetTop5": 6,
+      "iflyOwnCleanTop1": 0,
+      "nativeOwnCleanTop1": 0
+    }
+  },
+  "mutationSplits": {
+    "not_fully_segmentable": {
+      "cases": 678,
+      "iflyTargetTop1": 546,
+      "nativeTargetTop1": 187,
+      "iflyOwnCleanTop1": 546,
+      "nativeOwnCleanTop1": 204
+    },
+    "segmentable": {
+      "cases": 206,
+      "iflyTargetTop1": 85,
+      "nativeTargetTop1": 29,
+      "iflyOwnCleanTop1": 85,
+      "nativeOwnCleanTop1": 30
+    }
+  },
+  "iflyProfiles": {
+    "fidelity-first-final": 1,
+    "fidelity-return": 276,
+    "final-offline": 675,
+    "fidelity-context-final": 11
+  },
+  "rawReturnsVerified": 283,
+  "rawReturnDispositions": {
+    "exact": 283,
+    "not-tested": 675,
+    "delimiters-elided": 3,
+    "prefix-shortened": 2
+  },
+  "caveats": [
+    "Fixed 14-anchor mutation corpus, not population accuracy.",
+    "A first-candidate hit is not proof that selection consumes the full spelling.",
+    "Native private-schema output is not the complete application candidate pipeline.",
+    "Fully segmentable is an offline reading-table classification, not the iFlytek internal parser."
+  ]
+}
