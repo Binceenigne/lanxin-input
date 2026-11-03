@@ -8,6 +8,7 @@
 #include <rime/service.h>
 #include <rime/schema.h>
 #include <rime/config.h>
+#include <rime/candidate.h>
 #include <filesystem>
 #include <map>
 #include <cstdint>
@@ -16,13 +17,13 @@
 #include <vector>
 #include <stdexcept>
 #include <cstring>
-#include "rime_correction_weights.h"
+#include "rime_bounded_correction.h"
 namespace {
 std::mutex lock;
 RimeApi* api=nullptr;
 bool initialized=false;
 std::string shared_dir,user_dir;
-struct WeightedSession { bool learning; modular_ime::CorrectionWeights weights; };
+struct WeightedSession { bool learning; modular_ime::CorrectionWeights weights; bool physical=false; };
 std::map<RimeSessionId,WeightedSession> weighted_sessions;
 std::string fromJava(JNIEnv* env,jstring value) {
   if(!value) return {};
@@ -91,7 +92,48 @@ int utf16pos(const std::string& s,int bytes) {
 // Mobile selection commits a confirmed prefix immediately. Keep the real Rime
 // segment/candidate and commit notifier (learning/formatters), then compose only
 // the untouched suffix, on this same serialized queue.
-void commit_selected_prefix(RimeSessionId id) {
+struct PrefixCarry { size_t position=0; char expected=0, replacement=0; };
+PrefixCarry prefix_carry(RimeSessionId id, int index=-1) {
+  auto session=rime::Service::instance().GetSession(id);
+  auto* context=session?session->context():nullptr;
+  if(!context||context->composition().empty())return {};
+  const auto& segment=context->composition().back();
+  auto candidate=index<0?segment.GetSelectedCandidate():segment.GetCandidateAt(size_t(index));
+  if(!candidate)return {};
+  const auto comment=candidate->comment();auto marker=comment.find(char(30));
+  if(marker==std::string::npos)return {};
+  auto value=comment.substr(marker+1);auto bar=value.find('|');if(bar==std::string::npos)return {};
+  value=value.substr(bar+1);
+  auto a=value.find(','),b=a==value.npos?a:value.find(',',a+1),c=b==value.npos?b:value.find(',',b+1);
+  if(c==value.npos||value.substr(b+1,c-b-1)!="t"||value.size()!=c+3)return {};
+  size_t start=0,end=0;
+  auto x=std::from_chars(value.data(),value.data()+a,start),y=std::from_chars(value.data()+a+1,value.data()+b,end);
+  if(x.ec!=std::errc()||y.ec!=std::errc()||end!=start+2||candidate->end()!=start+1||end>context->input().size())return {};
+  const auto& raw=context->input();
+  if(raw[start]!=value[c+2]||raw[start+1]!=value[c+1])return {};
+  return {start+1,raw[start+1],value[c+2]};
+}
+PrefixCarry confirmation_carry(RimeSessionId id, int key) {
+  if (key == 0x20) return prefix_carry(id);
+  if (key < '1' || key > '9') return {};
+  RIME_STRUCT(RimeContext, ctx);
+  if (!api->get_context(id, &ctx)) return {};
+  const int local = key - '1';
+  const int index = local < ctx.menu.num_candidates ? ctx.menu.page_no * ctx.menu.page_size + local : -1;
+  api->free_context(&ctx);
+  return index >= 0 ? prefix_carry(id, index) : PrefixCarry{};
+}
+bool retain_repeated_delimiter(RimeSessionId id, int key) {
+  if (key != '\'') return false;
+  auto session = rime::Service::instance().GetSession(id);
+  auto* ctx = session ? session->context() : nullptr;
+  if (!ctx || !ctx->caret_pos() || ctx->input()[ctx->caret_pos()-1] != '\'') return false;
+  // The upstream speller declines a second delimiter, after which express_editor
+  // commits the old candidate. Delimiters belong to unconfirmed spelling here;
+  // keep them in the same real Rime composition, including raw Enter/backspace.
+  ctx->PushInput(char(key)); ctx->BeginEditing(); return true;
+}
+void commit_selected_prefix(RimeSessionId id,PrefixCarry carry={}) {
   auto session=rime::Service::instance().GetSession(id);
   auto* context=session?session->context():nullptr;
   if(!context)return;
@@ -103,6 +145,10 @@ void commit_selected_prefix(RimeSessionId id) {
   }
   if(!end || end>=context->input().size())return;
   std::string remaining=context->input().substr(end);
+  // A confirmed prefix may end between the two raw letters of a cross-joint
+  // swap. Only that verified selected candidate can carry the displaced letter
+  // into its suffix; unconfirmed typing and raw Enter stay byte-for-byte intact.
+  if(carry.position==end&&!remaining.empty()&&remaining.front()==carry.expected)remaining.front()=carry.replacement;
   while(!remaining.empty() && remaining.front()=='\'')remaining.erase(0,1);
   composition.resize(count);
   composition.Reset(context->input().substr(0,end));
@@ -110,6 +156,13 @@ void commit_selected_prefix(RimeSessionId id) {
 }
 jobjectArray snapshot(JNIEnv* env,RimeSessionId session,bool handled,const std::string& raw_commit={},int candidate_offset=-1,bool include_source=false,const std::string& source={}) {
   std::vector<std::string> values(8);
+  std::vector<std::string> edits;
+  auto candidate=[&](const char* text,const char* comment){
+    auto visible=safe(comment);const auto marker=visible.find(char(30));
+    edits.push_back(marker==visible.npos?"":visible.substr(marker+1));
+    if(marker!=visible.npos)visible.resize(marker);
+    values.push_back(safe(text));values.push_back(std::move(visible));
+  };
   values[0]=safe(api->get_input(session));
   values[4]="0";values[5]="0";values[6]=handled?"1":"0";values[7]="0";
   RIME_STRUCT(RimeCommit, commit);
@@ -123,12 +176,12 @@ jobjectArray snapshot(JNIEnv* env,RimeSessionId session,bool handled,const std::
     values[4]=std::to_string(ctx.menu.page_no);values[5]=ctx.menu.is_last_page?"0":"1";
     if(candidate_offset<0){
       int count=ctx.menu.num_candidates; values[7]=std::to_string(count);
-      for(int i=0;i<count;i++){ values.push_back(safe(ctx.menu.candidates[i].text));values.push_back(safe(ctx.menu.candidates[i].comment)); }
+      for(int i=0;i<count;i++)candidate(ctx.menu.candidates[i].text,ctx.menu.candidates[i].comment);
     }else{
       RimeCandidateListIterator iterator{};int count=0;bool more=false;
       if(api->candidate_list_from_index(session,&iterator,candidate_offset)){
         while(count<64 && api->candidate_list_next(&iterator)){
-          values.push_back(safe(iterator.candidate.text));values.push_back(safe(iterator.candidate.comment));count++;
+          candidate(iterator.candidate.text,iterator.candidate.comment);count++;
         }
         more=count==64 && api->candidate_list_next(&iterator);
         api->candidate_list_end(&iterator);
@@ -138,6 +191,7 @@ jobjectArray snapshot(JNIEnv* env,RimeSessionId session,bool handled,const std::
     api->free_context(&ctx);
   }
   values.push_back(std::to_string(sel_start));values.push_back(std::to_string(sel_end));values.push_back(std::to_string(caret));values.push_back(std::to_string(api->get_caret_pos(session)));
+  values.push_back("ce1");values.insert(values.end(),edits.begin(),edits.end());
   if(include_source)values.push_back(source);
   jclass cls=env->FindClass("java/lang/String");
   auto out=env->NewObjectArray((jsize)values.size(),cls,nullptr);
@@ -185,21 +239,26 @@ Java_me_djyx_modularime_engine_RimeNative_command(JNIEnv* env,jobject,jlong hand
   try {
     const auto weights=weighted_sessions.find(s);
     modular_ime::CorrectionWeightsScope learned(weights==weighted_sessions.end()?nullptr:&weights->second.weights);
+    modular_ime::CorrectionKeyboardScope keyboard(weights!=weighted_sessions.end()&&weights->second.physical);
     bool handled=true;std::string raw_commit;
     switch(op) {
       case 0: break;
       case 1:
-        handled=api->process_key(s,value,0);
-        if(handled&&(value==0x20||(value>='1'&&value<='9')))commit_selected_prefix(s);
+      {
+        const auto carry=confirmation_carry(s,value);
+        handled=retain_repeated_delimiter(s,value)||api->process_key(s,value,0);
+        if(handled&&(value==0x20||(value>='1'&&value<='9')))commit_selected_prefix(s,carry);
         break;
+      }
       case 2: {
         RIME_STRUCT(RimeContext,ctx);
         if(api->get_context(s,&ctx)) {
           int index=ctx.menu.page_no*ctx.menu.page_size+value;
           bool valid=value>=0 && value<ctx.menu.num_candidates;
           api->free_context(&ctx);
+          const auto carry=valid?prefix_carry(s,index):PrefixCarry{};
           handled=valid && api->select_candidate(s,(size_t)index);
-          if(handled)commit_selected_prefix(s);
+          if(handled)commit_selected_prefix(s,carry);
         } else handled=false;
         break;
       }
@@ -213,16 +272,22 @@ Java_me_djyx_modularime_engine_RimeNative_command(JNIEnv* env,jobject,jlong hand
       case 8: api->set_caret_pos(s,std::min((size_t)std::max(0,value),safe(api->get_input(s)).size()));break;
       case 10: break; // Incremental iterator request does not change the native menu page.
       case 11:
+      {
+        const auto carry=value>=0?prefix_carry(s,value):PrefixCarry{};
         handled=value>=0 && api->select_candidate(s,(size_t)value);
-        if(handled)commit_selected_prefix(s);
+        if(handled)commit_selected_prefix(s,carry);
         break;
+      }
       // Physical confirmation must stay ordered even when the schema declines a digit.
       case 12:
+      {
         if(value<32||value>126)throw std::runtime_error("Invalid physical confirmation");
+        const auto carry=confirmation_carry(s,value);
         handled=api->process_key(s,value,0);
-        if(handled)commit_selected_prefix(s);
+        if(handled)commit_selected_prefix(s,carry);
         if(!handled){raw_commit=safe(api->get_input(s));api->clear_composition(s);raw_commit.push_back((char)value);handled=true;}
         break;
+      }
       default: handled=false;
     }
     return snapshot(env,s,handled,raw_commit,op==10?std::max(0,value):-1);
@@ -258,6 +323,7 @@ Java_me_djyx_modularime_engine_RimeNative_appendSpelling(JNIEnv* env,jobject,jlo
     for(const auto& segment:ctx->composition())if(segment.status>=rime::Segment::kSelected)return nullptr;
     const auto weighted=weighted_sessions.find(id);
     modular_ime::CorrectionWeightsScope learned(weighted==weighted_sessions.end()?nullptr:&weighted->second.weights);
+    modular_ime::CorrectionKeyboardScope keyboard(weighted!=weighted_sessions.end()&&weighted->second.physical);
     const auto before=ctx->input();
     // Exactly the accepted speller source edit, with one real composition update.
     // No candidates are fabricated and the full translator/grammar remain active.
@@ -275,6 +341,13 @@ Java_me_djyx_modularime_engine_RimeNative_setCorrectionWeights(JNIEnv* env,jobje
     found->second.weights=found->second.learning?std::move(parsed):modular_ime::CorrectionWeights{};
     return (jint)found->second.weights.size();
   }catch(...){error(env,"Invalid correction learning state");return -1;}
+}
+extern "C" JNIEXPORT void JNICALL
+Java_me_djyx_modularime_engine_RimeNative_setPhysicalKeyboard(JNIEnv* env,jobject,jlong handle,jboolean physical) {
+  std::lock_guard<std::mutex> guard(lock);
+  auto found=weighted_sessions.find((RimeSessionId)handle);
+  if(!initialized||found==weighted_sessions.end()||!api->find_session((RimeSessionId)handle)){error(env,"Expired input session");return;}
+  found->second.physical=physical;
 }
 extern "C" JNIEXPORT jdouble JNICALL
 Java_me_djyx_modularime_engine_RimeNative_correctionBoost(JNIEnv* env,jobject,jlong handle,jstring rule) {

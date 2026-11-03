@@ -4,14 +4,15 @@ enum class InputMode(val label: String) { ZH26("中文 26 键"), ZH9("中文九�
 enum class CandidateSource { NATIVE, RAW, ENGLISH, EMOJI, MEMORY }
 /** Iterator indices address the complete native list; ordinary menu indices address its current page. */
 data class Candidate(val text: String, val comment: String = "", val index: Int = 0,val source:CandidateSource=CandidateSource.NATIVE,
-                     val nativeAbsolute:Boolean=false)
+                     val nativeAbsolute:Boolean=false,val corrections:List<SpellingCorrection> = emptyList(),val fullSpelling:Boolean=false)
 data class EngineFrame(
     val raw: String = "", val preedit: String = "", val preview: String = "",
     val candidates: List<Candidate> = emptyList(), val commit: String = "",
     val hasNext: Boolean = false, val page: Int = 0, val handled: Boolean = true,
     val selectionStart:Int=0,val selectionEnd:Int=0,val caret:Int=0,val rawCaret:Int=0,
     val candidateVersion:Long=0,
-    val displayDeferred:Boolean=false
+    val displayDeferred:Boolean=false,
+    val nativeCorrectionMetadata:Boolean=false,val pendingCorrections:List<SpellingCorrection> = emptyList()
 )
 data class SessionStamp(val epoch: Long, val revision: Long)
 /** Main-thread owned. Captured stamps never survive focus, cursor, or privacy changes. */

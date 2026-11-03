@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import me.djyx.modularime.core.EngineFrame
 import me.djyx.modularime.core.Candidate
 import me.djyx.modularime.core.PreeditMapping
+import me.djyx.modularime.core.CorrectionMetadata
 import me.djyx.modularime.engine.RimeEngine
 import me.djyx.modularime.engine.RimeNative
 import me.djyx.modularime.resources.ResourceCatalog
@@ -28,7 +29,8 @@ class PinyinDecoderAuditTest {
     @Test fun measureSyntheticDecoderCorpus(){
         val inst=InstrumentationRegistry.getInstrumentation();val args=InstrumentationRegistry.getArguments()
         assumeTrue("Explicit synthetic decoder audit only",args.getString("correctionAudit")=="true")
-        val corpus=inst.context.assets.open("correction-audit/cases.json").bufferedReader().use {JSONObject(it.readText())}
+        val corpusName=args.getString("corpus","cases");require(corpusName in setOf("cases","heldout"))
+        val corpus=inst.context.assets.open("correction-audit/$corpusName.json").bufferedReader().use {JSONObject(it.readText())}
         require(corpus.getBoolean("syntheticOnly"));val cases=corpus.getJSONArray("cases")
         val profile=args.getString("profile","native-private");require(profile.matches(Regex("[a-z0-9_-]{1,40}")))
         val feed=args.getString("feed","per-key");require(feed in setOf("per-key","append"))
@@ -66,12 +68,19 @@ class PinyinDecoderAuditTest {
                             caret=frame.getOrNull(offset+2)?.toIntOrNull()?:0,
                             rawCaret=frame.getOrNull(offset+3)?.toIntOrNull()?:0)
                         val candidates=JSONArray();repeat(count){i->candidates.put(JSONObject().put("text",frame[8+i*2]).put("comment",frame[9+i*2]))}
-                        val waves=JSONArray();PreeditMapping.correctedRanges(preview).forEach {waves.put(JSONArray(listOf(it.first,it.last)))}
+                        val known=frame.getOrNull(offset+4)=="ce1"
+                        val decoded=(0 until count).map {i->
+                            val metadata=CorrectionMetadata.decode(if(known)frame.getOrNull(offset+5+i).orEmpty()else"",frame[0])
+                            Candidate(frame[8+i*2],frame[9+i*2],i,corrections=metadata.edits,fullSpelling=metadata.fullSpelling)
+                        }
+                        val actual=preview.copy(candidates=decoded,nativeCorrectionMetadata=known)
+                        val waves=JSONArray();PreeditMapping.correctedRanges(actual).forEach {waves.put(JSONArray(listOf(it.first,it.last)))}
+                        val edits=JSONArray();PreeditMapping.decorations(actual).forEach {edits.put(JSONObject().put("kind",it.kind.name).put("start",it.start).put("end",it.end))}
                         val literal=RimeNative.command(handle,7,0)[3]
                         val row=JSONObject().put("case",case).put("method","native-jni-private-without-host-context")
                             .put("feed",feed).put("usedAppend",appended!=null)
                             .put("raw",frame[0]).put("preedit",frame[1]).put("preview",frame[2]).put("candidates",candidates)
-                            .put("waves",waves).put("rawCommit",literal).put("committedDuringTyping",automatic).put("decodeTotalNs",elapsed)
+                            .put("waves",waves).put("edits",edits).put("nativeMetadata",known).put("rawCommit",literal).put("committedDuringTyping",automatic).put("decodeTotalNs",elapsed)
                         if(verifyAcceptance&&count>0){
                             // A fresh private session prevents confirmed choices from influencing
                             // later measurements through session history, even with learning off.

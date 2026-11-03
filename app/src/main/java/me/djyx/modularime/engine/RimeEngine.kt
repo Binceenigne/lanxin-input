@@ -13,7 +13,7 @@ import java.nio.charset.CodingErrorAction
 import me.djyx.modularime.resources.RimeResources
 
 class RimeEngine(private val context: Context) {
-    private data class Typing(val stamp:SessionStamp,val value:Int,val result:(Result<EngineFrame>)->Unit)
+    private data class Typing(val stamp:SessionStamp,val value:Int,val physical:Boolean,val result:(Result<EngineFrame>)->Unit)
     // JNI is process-global. Onboarding and the IME must share one ordered queue.
     companion object {
         private val worker=Executors.newSingleThreadExecutor { r -> Thread(r,"ime-rime").apply { priority=Thread.NORM_PRIORITY } }
@@ -160,6 +160,10 @@ class RimeEngine(private val context: Context) {
     @Volatile private var typingCadenceMs=0L
     @Volatile private var typingObserver:((Int,Boolean,Long,Long)->Unit)?=null
     private var lastTypingStarted=0L // exclusive native worker
+    private var physicalKeyboard=false // exclusive native worker
+    private fun keyboardGeometry(physical:Boolean){
+        if(physicalKeyboard!=physical){RimeNative.setPhysicalKeyboard(handle,physical);physicalKeyboard=physical}
+    }
     internal fun typingCadenceForTest(millis:Long){
         require(context.filesDir.name.startsWith("resource-test-")&&millis in setOf(0L,16L,32L))
         typingCadenceMs=millis
@@ -175,11 +179,15 @@ class RimeEngine(private val context: Context) {
     /** Coalesce only uninterrupted plain letters. Control operations use ordered()
      * and close the shared tail, so no confirmation/lifecycle operation can be crossed. */
     fun commandTyping(stamp:SessionStamp,value:Int,result:(Result<EngineFrame>)->Unit){
+        commandTyping(stamp,value,false,result)
+    }
+    fun commandTyping(stamp:SessionStamp,value:Int,physical:Boolean,result:(Result<EngineFrame>)->Unit){
         if(closed.get())return
         if(value !in 'a'.code..'z'.code){command(stamp,1,value,result);return}
-        orderedQueue.submit(Typing(stamp,value,result),this to stamp.epoch,::paceTyping){items->
+        orderedQueue.submit(Typing(stamp,value,physical,result),Triple(this,stamp.epoch,physical),::paceTyping){items->
             if(stamp.epoch!=epoch||handle==0L||handleGeneration!=sessionGeneration)return@submit
             val outcomes=try {
+                keyboardGeometry(physical)
                 val letters=items.map {it.value.toChar()}.joinToString("")
                 val observer=typingObserver
                 val started=if(observer!=null)System.nanoTime()else 0L
@@ -243,10 +251,17 @@ class RimeEngine(private val context: Context) {
         }
     }
     fun command(stamp:SessionStamp,op:Int,value:Int=0,result:(Result<EngineFrame>)->Unit) {
+        commandInternal(stamp,op,value,null,result)
+    }
+    fun commandFromKeyboard(stamp:SessionStamp,op:Int,value:Int,physical:Boolean,result:(Result<EngineFrame>)->Unit){
+        commandInternal(stamp,op,value,physical,result)
+    }
+    private fun commandInternal(stamp:SessionStamp,op:Int,value:Int,physical:Boolean?,result:(Result<EngineFrame>)->Unit) {
         if(closed.get())return
         ordered {
             if(stamp.epoch!=epoch || handle==0L || handleGeneration!=sessionGeneration) return@ordered
             val outcome=runCatching {
+                physical?.let(::keyboardGeometry)
                 val frame=decode(RimeNative.command(handle,op,value))
                 if(op==10)frame.copy(candidates=frame.candidates.map {it.copy(index=it.index+value.coerceAtLeast(0),nativeAbsolute=true)})else frame
             }
@@ -273,13 +288,19 @@ class RimeEngine(private val context: Context) {
     }
     private fun destroyHandle() {
         if(handle!=0L && handleGeneration==sessionGeneration)RimeNative.destroySession(handle)
-        handle=0;handleGeneration=-1
+        handle=0;handleGeneration=-1;physicalKeyboard=false
     }
     private fun decode(a:Array<String>):EngineFrame {
         require(a.size>=8)
         val n=a[7].toInt();require(n>=0 && n<=(a.size-8)/2)
         val offset=8+n*2
-        return EngineFrame(a[0],a[1],a[2],(0 until n).map {Candidate(a[8+it*2],a[9+it*2],it)},a[3],a[5]=="1",a[4].toInt(),a[6]=="1",
-            a.getOrNull(offset)?.toIntOrNull()?:0,a.getOrNull(offset+1)?.toIntOrNull()?:0,a.getOrNull(offset+2)?.toIntOrNull()?:0,a.getOrNull(offset+3)?.toIntOrNull()?:0)
+        val known=a.getOrNull(offset+4)=="ce1"
+        val candidates=(0 until n).map {index->
+            val edit=CorrectionMetadata.decode(if(known)a.getOrNull(offset+5+index).orEmpty()else"",a[0])
+            Candidate(a[8+index*2],a[9+index*2],index,corrections=edit.edits,fullSpelling=edit.fullSpelling)
+        }
+        return EngineFrame(a[0],a[1],a[2],candidates,a[3],a[5]=="1",a[4].toInt(),a[6]=="1",
+            a.getOrNull(offset)?.toIntOrNull()?:0,a.getOrNull(offset+1)?.toIntOrNull()?:0,a.getOrNull(offset+2)?.toIntOrNull()?:0,a.getOrNull(offset+3)?.toIntOrNull()?:0,
+            nativeCorrectionMetadata=known,pendingCorrections=candidates.firstOrNull()?.corrections.orEmpty())
     }
 }

@@ -49,6 +49,7 @@ internal object PreeditProjection {
             })
         }
         return EngineFrame(raw=raw,preedit=text.toString(),selectionStart=selectionStart,
-            selectionEnd=caret,caret=caret,rawCaret=rawCaret)
+            selectionEnd=caret,caret=caret,rawCaret=rawCaret,nativeCorrectionMetadata=previous.nativeCorrectionMetadata,
+            pendingCorrections=previous.candidates.firstOrNull()?.corrections?:previous.pendingCorrections)
     }
 }

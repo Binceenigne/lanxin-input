@@ -10,7 +10,7 @@ class SelectedPhrase {
     val pending get()=prefix.isNotEmpty()
     fun clear(){epoch=Long.MIN_VALUE;suffix="";prefix="";originalSpelling=""}
 
-    fun advance(session:Long,before:String,result:EngineFrame,chosen:Boolean,verified:Boolean,allowed:Boolean):Step? {
+    fun advance(session:Long,before:String,result:EngineFrame,chosen:Boolean,verified:Boolean,allowed:Boolean,correctedBefore:String?=null):Step? {
         if(epoch!=session){clear();epoch=session}
         if(!allowed){clear();return null}
         if(pending&&before!=suffix){clear();epoch=session}
@@ -24,12 +24,14 @@ class SelectedPhrase {
         }
         val remainder=result.raw.trimStart('\'')
         val word=result.commit
-        if(!verified||before.isEmpty()||before.length>2048||remainder.length>=before.length||!before.endsWith(remainder)||
+        val canonical=correctedBefore?.takeIf {it.isNotEmpty()&&it.length<=2048&&it.all {c->c in 'a'..'z'||c=='\''}}?:before
+        if(!verified||before.isEmpty()||before.length>2048||remainder.length>=canonical.length||!canonical.endsWith(remainder)||
             word.length>128||word.codePoints().anyMatch {Character.UnicodeScript.of(it)!=Character.UnicodeScript.HAN}){
             clear();return null
         }
         val continued=pending
-        if(!continued)originalSpelling=before
+        if(!continued)originalSpelling=canonical
+        else if(canonical!=before&&originalSpelling.endsWith(before))originalSpelling=originalSpelling.dropLast(before.length)+canonical
         val joined=prefix+word
         if(joined.length>128){clear();return null}
         if(remainder.isEmpty()){

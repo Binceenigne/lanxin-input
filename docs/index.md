@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+有界拼音纠错由 `rime_bounded_correction.h` 和受SHA校验的 `PatchedSyllabifier.cmake` 接入真实Rime词图。`SpellingCorrection`／`CorrectionMetadata` 携带真实编辑轨迹，`PreeditMapping`／`CompositionOverlay` 绘制分类提示，`SelectedPhrase` 在跨音节分字确认后保留规范拼写；`CorrectionHabits` 仅聚合已确认错误类别。`PinyinCorrectionRegressionTest` 验证真实消费与保护边界，`correction_regression_cases.py` 提供独立20组词语的1229条扩大回归。见[修复和对照验收](verification/pinyin-correction-fix.md)。
+
 纠错研究由`tools/correction_cases.py`固定963条语料，`PinyinCorrectionAuditTest`在专用宿主真实点按，`PinyinDecoderAuditTest`隔离测量真实JNI逐键／批量路径；收集、OCR、人工覆盖和分层比较见`tools/correction_audit_*.py`。所有记录仅限显式启用的固定合成语料，不进入生产输入日志。见[纠错对照报告](verification/pinyin-correction-audit.md)与[复现协议](verification/pinyin-correction-audit/PROTOCOL.md)。
 
 撤销反馈配置由Core `AiNoticePreferences` 统一提供开关、位置、渐隐及时长范围，原生MainActivity／PreferenceBundle与前端模型服务页同步。`AiNoticePlacement` 支持左右角与光标坐标，`AiEditNotice` 区分定位等待和实际展示：`wantsCursor` 只在需要时由IME订阅，回退锁定后退订，显示计时不包含等待。`AiNoticeOptionsTest` 验证首个PopupWindow位置、迟到坐标、两种消失方式与寿命，`AiEditUndoTest` 保留宿主安全回归。见[撤销选项验证](verification/undo-options.md)。

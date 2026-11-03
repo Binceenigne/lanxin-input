@@ -15,12 +15,12 @@ class CorrectionHabits(serialized:String="",now:()->Long=System::currentTimeMill
     fun nativeWeights(allowed:Boolean)=if(!allowed)""else usage.ranked(emptyList(),128).joinToString("\n"){"$it\t${boost(it)}"}
     fun serialize()=usage.serialize()
     companion object {
-        fun validRule(rule:String)=rule.length==3&&rule[0] in "st"&&rule[1] in 'a'..'z'&&rule[2] in 'a'..'z'&&rule[1]!=rule[2]
+        fun validRule(rule:String)=rule.length==3&&rule[0] in "stid"&&rule[1] in 'a'..'z'&&rule[2] in 'a'..'z'&&(rule[0] in "id"||rule[1]!=rule[2])
     }
 }
 
 object CorrectionEvidence {
-    data class Intent(val prefix:String,val rules:List<String>)
+    data class Intent(val prefix:String,val rules:List<String>,val correctedSpelling:String?=null)
     private val letters=Regex("[a-zA-ZüÜ]+")
     private val comment=Regex("[a-zA-ZüÜ' ]+")
     private val jqxy=Regex("^([jqxy])v")
@@ -28,8 +28,16 @@ object CorrectionEvidence {
     private fun normal(value:String)=value.lowercase().replace('ü','v').replace(jqxy,"$1u").replace(nl,"$1ve")
     /** Only a real native reading, explicitly chosen against actually supplied spelling, is evidence. */
     fun intent(frame:EngineFrame,chosen:Candidate):Intent? {
-        if(chosen.source!=CandidateSource.NATIVE||frame.raw.length !in 3..512||!comment.matches(chosen.comment)||PreeditMapping.hasInvalidUmlautInput(frame.raw))return null
+        if(chosen.source!=CandidateSource.NATIVE||frame.raw.length !in 3..512||!PreeditMapping.allowsChineseCandidate(frame.raw,chosen))return null
         val evidence=AiSpelling.evidence(frame)?:return null
+        if(frame.nativeCorrectionMetadata){
+            val edits=chosen.corrections.filter {it.appliesTo(frame.raw)}
+            val rules=edits.mapNotNull {it.learningRule()}.distinct()
+            var spelling=frame.raw
+            for(edit in edits.sortedByDescending {it.start})spelling=spelling.replaceRange(edit.start,edit.end,edit.replacement)
+            return if(rules.isNotEmpty())Intent(evidence.confirmedPrefix+chosen.text,rules,spelling)else null
+        }
+        if(!comment.matches(chosen.comment))return null
         val start=frame.selectionStart.coerceIn(0,frame.preedit.length)
         val end=(if(frame.caret>start)minOf(frame.selectionEnd,frame.caret)else frame.selectionEnd).coerceIn(start,frame.preedit.length)
         val words=letters.findAll(frame.preedit.substring(start,end)).map {normal(it.value)}.toList()
@@ -45,7 +53,7 @@ object CorrectionEvidence {
                 else->null
             }
         }
-        // The production decoder admits at most one neighbor/swap per complete path.
+        // Compatibility with older native DTOs; new kernels supply actual edit evidence above.
         return if(rules.size==1)Intent(evidence.confirmedPrefix+chosen.text,rules)else null
     }
     /** Partial selections are temporary evidence, not learning, until a verified full host commit. */

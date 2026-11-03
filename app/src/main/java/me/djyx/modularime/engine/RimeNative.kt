@@ -10,6 +10,7 @@ object RimeNative {
     external fun appendSpelling(handle:Long,text:String):Array<String>?
     external fun destroySession(handle: Long)
     external fun setCorrectionWeights(handle:Long,serialized:String):Int
+    external fun setPhysicalKeyboard(handle:Long,physical:Boolean)
     external fun correctionBoost(handle:Long,rule:String):Double
     external fun exportUserDictionary(privateTextFile: String): Int
     external fun importUserDictionary(privateTextFile: String): Int

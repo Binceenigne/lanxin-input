@@ -59,6 +59,11 @@ class CorrectionWeightsTest {
             assertTrue("Learned credibility must change at least one real competing correction rank",improved)
             assertEquals(0,RimeNative.setCorrectionWeights(normal,""))
             assertEquals(0.0,RimeNative.correctionBoost(normal,"sse"),0.0)
+            assertEquals(3,RimeNative.setCorrectionWeights(normal,"ihe\t1.5\ndii\t2.0\nthi\t1.0"))
+            assertEquals(1.5,RimeNative.correctionBoost(normal,"ihe"),0.0)
+            assertEquals(2.0,RimeNative.correctionBoost(normal,"dii"),0.0)
+            assertEquals(0.0,RimeNative.correctionBoost(private,"ihe"),0.0)
+            assertEquals(0,RimeNative.setCorrectionWeights(private,"ihe\t1.5\ndii\t2.0"))
         }finally {handles.forEach {RimeNative.destroySession(it)};engine.close()}
     }
 }

@@ -9,6 +9,14 @@ spec=importlib.util.spec_from_file_location('correction_cases',ROOT/'tools/corre
 module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
 
 class CorrectionCorpusTest(unittest.TestCase):
+    def test_independent_regression_anchors_and_checked_asset(self):
+        spec=importlib.util.spec_from_file_location('correction_regression_cases',ROOT/'tools/correction_regression_cases.py')
+        held=importlib.util.module_from_spec(spec);spec.loader.exec_module(held)
+        cases=held.build();self.assertEqual(1229,len(cases));self.assertEqual(cases,held.build())
+        self.assertFalse({x.replace("'",'') for x,_ in held.ANCHORS}&{x for x,_ in module.WORDS})
+        checked=json.loads((ROOT/'app/src/androidTest/assets/correction-audit/heldout.json').read_text(encoding='utf-8'))
+        self.assertTrue(checked['syntheticOnly']);self.assertEqual(cases,checked['cases'])
+        self.assertEqual(len(cases),len({x['id'] for x in cases}))
     def test_stable_corpus_and_unique_ids(self):
         cases=module.build()
         self.assertEqual(cases,module.build())

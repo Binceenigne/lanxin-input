@@ -29,14 +29,26 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
             val lines=layout?:return
             val density=resources.displayMetrics.density;wave.strokeWidth=density
             canvas.save();canvas.translate(totalPaddingLeft.toFloat(),extendedPaddingTop.toFloat())
-            for(range in corrections){
-                val first=lines.getLineForOffset(range.first);val last=lines.getLineForOffset(range.last)
+            for(mark in corrections){
+                val first=lines.getLineForOffset(mark.start);val last=lines.getLineForOffset(maxOf(mark.start,mark.end-1))
                 for(line in first..last){
-                    val from=maxOf(range.first,lines.getLineStart(line));val until=minOf(range.last+1,lines.getLineEnd(line))
-                    val x1=lines.getPrimaryHorizontal(from);val x2=lines.getPrimaryHorizontal(until)
-                    val base=lines.getLineBaseline(line)+3*density;val path=android.graphics.Path();path.moveTo(x1,base)
-                    var x=x1;var up=true
-                    while(x<x2){val next=minOf(x+2*density,x2);path.lineTo(next,base+if(up)density else -density);up=!up;x=next}
+                    val from=maxOf(mark.start,lines.getLineStart(line));val until=minOf(mark.end,lines.getLineEnd(line))
+                    val x1=lines.getPrimaryHorizontal(from);val x2=if(until==lines.getLineEnd(line)&&line<last)lines.getLineRight(line)else lines.getPrimaryHorizontal(until)
+                    val base=lines.getLineBaseline(line).toFloat();val top=lines.getLineTop(line)+density
+                    val path=android.graphics.Path()
+                    when(mark.kind){
+                        CorrectionKind.REPLACE->{
+                            val bottom=minOf(base+3*density,lines.getLineBottom(line)-2*density);path.moveTo(x1,bottom)
+                            var x=x1;var up=true
+                            while(x<x2){val next=minOf(x+2*density,x2);path.lineTo(next,bottom+if(up)density else -density);up=!up;x=next}
+                        }
+                        CorrectionKind.TRANSPOSE->{
+                            path.moveTo(x1,top+3*density);path.quadTo((x1+x2)/2,top-2*density,x2,top+3*density)
+                            path.moveTo(x2-3*density,top+2*density);path.lineTo(x2,top+3*density);path.lineTo(x2-density,top)
+                        }
+                        CorrectionKind.MISSING->{path.moveTo(x1-2*density,top);path.lineTo(x1,top+3*density);path.lineTo(x1+2*density,top)}
+                        CorrectionKind.EXTRA->{path.moveTo(x1,base+density);path.lineTo(x2,top+3*density)}
+                    }
                     canvas.drawPath(path,wave)
                 }
             }
@@ -48,7 +60,7 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
     private val right=ScrollView(context)
     private val collapse=ImageButton(context)
     private var frame=EngineFrame()
-    private var corrections=emptyList<IntRange>()
+    private var corrections=emptyList<PreeditMapping.Decoration>()
     private var lastRender:List<Any>?=null
     private val sparkleIcon by lazy {context.getDrawable(R.drawable.lucide_sparkles)!!.mutate().apply {setTint(Color.WHITE);setBounds(0,0,dp(12),dp(12))}}
     private var expanded=0
@@ -78,10 +90,11 @@ class CompositionOverlay(context:Context,private val action:(String)->Unit):Fram
     fun reset(){fullscreenMode=false;expanded=0;lastRender=null;removeAllViews();addView(left);addView(right);addView(collapse);render()}
     fun frame(value:EngineFrame){
         val same=frame.raw==value.raw&&frame.preedit==value.preedit&&frame.caret==value.caret&&frame.rawCaret==value.rawCaret&&
-            frame.selectionStart==value.selectionStart&&frame.selectionEnd==value.selectionEnd&&frame.candidates.firstOrNull()==value.candidates.firstOrNull()
+            frame.selectionStart==value.selectionStart&&frame.selectionEnd==value.selectionEnd&&frame.candidates.firstOrNull()==value.candidates.firstOrNull()&&
+            frame.nativeCorrectionMetadata==value.nativeCorrectionMetadata&&frame.pendingCorrections==value.pendingCorrections
         frame=value
         if(same)return
-        corrections=PreeditMapping.correctedRanges(value)
+        corrections=PreeditMapping.decorations(value)
         if(value.preedit.isEmpty() && expanded==1)expanded=0;render()
     }
     fun aiText(text:String,done:Boolean,kind:String="spell"){this.kind=kind;prompt=false;suggestion=text;ready=done&&text.isNotEmpty();if(text.isEmpty()&&expanded==2)expanded=0;render()}

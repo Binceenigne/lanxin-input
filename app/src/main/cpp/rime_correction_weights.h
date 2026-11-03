@@ -11,11 +11,11 @@ namespace modular_ime {
 // Three-character aggregate classes have a fixed finite key space. Lookup on the
 // decoder hot path needs no tree walk, string construction, allocation or hashing.
 class CorrectionWeights {
-  std::array<double,2*26*26> values_{};
-  std::bitset<2*26*26> present_;
+  std::array<double,4*26*26> values_{};
+  std::bitset<4*26*26> present_;
   size_t size_=0;
   static size_t index(char kind,char first,char second) {
-    return (kind=='t'?26*26:0)+(first-'a')*26+(second-'a');
+    return (kind=='t'?1:kind=='i'?2:kind=='d'?3:0)*26*26+(first-'a')*26+(second-'a');
   }
 public:
   bool empty() const { return size_==0; }
@@ -40,7 +40,7 @@ public:
   ~CorrectionWeightsScope() { active_correction_weights = previous_; }
 };
 inline bool ValidCorrectionRule(std::string_view rule) {
-  return rule.size()==3 && (rule[0]=='s'||rule[0]=='t') && rule[1]>='a' && rule[1]<='z' && rule[2]>='a' && rule[2]<='z' && rule[1]!=rule[2];
+  return rule.size()==3 && std::string_view("stid").find(rule[0])!=std::string_view::npos && rule[1]>='a' && rule[1]<='z' && rule[2]>='a' && rule[2]<='z' && (rule[0]=='i'||rule[0]=='d'||rule[1]!=rule[2]);
 }
 inline double CorrectionBoost(char kind, char first, char second) {
   if (!active_correction_weights || active_correction_weights->empty()) return 0;

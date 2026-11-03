@@ -135,7 +135,7 @@ open class ModularImeService:InputMethodService() {
     private fun expandedCandidates(reset:Boolean){
         val ui=root?:return
         if(reset){candidateRequest++;expandedCandidates.clear();candidateLoading=false}
-        if(!chinese() || PreeditMapping.hasInvalidUmlautInput(frame.raw)){publishCandidateBoard(frame,frameStamp);return}
+        if(!chinese() || literalUmlautOnly(frame)){publishCandidateBoard(frame,frameStamp);return}
         if(candidateLoading)return
         candidateLoading=true;val ticket=candidateRequest;val stamp=gate.stamp()
         if(reset)publishCandidateBoard(frame.copy(candidates=emptyList(),hasNext=true),frameStamp)
@@ -373,7 +373,7 @@ open class ModularImeService:InputMethodService() {
             val navigation=hardwareNavigation.toList();hardwareNavigation.clear()
             navigation.filter {gate.sameEditor(it.stamp)}.forEach {moveHardwareCandidate(it.delta,it.page)}
         }
-        if(chinese()&&engineAvailable&&!PreeditMapping.hasInvalidUmlautInput(raw)){
+        if(chinese()&&engineAvailable&&!literalUmlautOnly(frame)){
             // Fetch absolute native indices even when the screen menu was on another page.
             // Personal codes lead; ordinary English/emoji extras follow two native choices.
             val extra=frame.candidates.filter {it.source!=CandidateSource.NATIVE}.mapIndexed {i,item->item.copy(index=-20000-i)}
@@ -1141,7 +1141,12 @@ open class ModularImeService:InputMethodService() {
         val atEnd=currentInputConnection?.getTextAfterCursor(1,0).isNullOrEmpty()
         root?.completionCursor(if(atEnd)info else null)
     }
+    private var physicalDispatch=false
     override fun onKeyDown(keyCode:Int,event:KeyEvent?):Boolean {
+        val previous=physicalDispatch;physicalDispatch=event!=null&&isPhysicalEvent(event)
+        return try {dispatchKeyDown(keyCode,event)}finally{physicalDispatch=previous}
+    }
+    private fun dispatchKeyDown(keyCode:Int,event:KeyEvent?):Boolean {
         if(workVoice&&workStreaming){if(keyCode==KeyEvent.KEYCODE_ESCAPE)stopVoiceAssistant();return true}
         if(nativeDemo!=null){nativeDemo?.stop();return true}
         if(event!=null&&isPhysicalEvent(event)&&event.isCtrlPressed&&!event.isAltPressed&&!event.isMetaPressed&&keyCode==KeyEvent.KEYCODE_Z&&hasPhysicalEditor()&&!privacy().sensitive){
@@ -1670,9 +1675,12 @@ open class ModularImeService:InputMethodService() {
             nativePending=(nativePending-1).coerceAtLeast(0)
             result.onSuccess {f -> applyFrame(f,s);after?.invoke(f)}.onFailure {selectionRequests.remove(s);selectedPhrase.clear();selectedTail=null;root?.notice("本地引擎错误，请切换布局重新载入")}
         }
-        if(eagerPreedit()&&op==1&&value in 'a'.code..'z'.code&&after==null)engine.commandTyping(s,value,receive)
+        if(eagerPreedit()&&op==1&&value in 'a'.code..'z'.code&&after==null)engine.commandTyping(s,value,physicalDispatch,receive)
+        else if(op==1&&value in 'a'.code..'z'.code)engine.commandFromKeyboard(s,op,value,physicalDispatch,receive)
         else engine.command(s,op,value,receive)
     }
+    private fun literalUmlautOnly(value:EngineFrame)=PreeditMapping.hasInvalidUmlautInput(value.raw)&&
+        value.candidates.none {it.source==CandidateSource.NATIVE&&PreeditMapping.allowsChineseCandidate(value.raw,it)}
     private fun applyFrame(value:EngineFrame,stamp:SessionStamp) {
         pendingPreedit.acknowledge(stamp,value)
         if(value.displayDeferred)return // source ACK only; no invented menu/preedit/learning event
@@ -1693,7 +1701,7 @@ open class ModularImeService:InputMethodService() {
                 val accepted=writer.commitObserved(value.commit)
                 if(accepted.verified&&personalLearning()&&correctionMemory.record(rules,true))
                     engine.updateCorrectionWeights(gate.stamp(),correctionMemory.nativeWeights(true))
-                val step=selectedPhrase.advance(stamp.epoch,frame.raw,value,nativeChoice,accepted.verified,learnPhrase)
+                val step=selectedPhrase.advance(stamp.epoch,frame.raw,value,nativeChoice,accepted.verified,learnPhrase,intent?.correctedSpelling)
                 var completeWord=false
                 if(step!=null){
                     val tail=writer.confirmedWordTail(step.text,if(step.continued)selectedTail else null,value.commit.length)
@@ -1714,13 +1722,14 @@ open class ModularImeService:InputMethodService() {
             }
         }else {selectedPhrase.advance(stamp.epoch,frame.raw,value,nativeChoice,false,learnPhrase);if(!selectedPhrase.pending)selectedTail=null}
         // Chinese preedit belongs to the transparent ghost, not to the host editor.
-        val native=if(mode==InputMode.ZH26&&PreeditMapping.hasInvalidUmlautInput(value.raw))emptyList()else value.candidates
+        val invalidUmlaut=mode==InputMode.ZH26&&PreeditMapping.hasInvalidUmlautInput(value.raw)
+        val native=if(invalidUmlaut)value.candidates.filter {PreeditMapping.allowsChineseCandidate(value.raw,it)}else value.candidates
         val immediate=if(decision.sensitive&&native.isEmpty()&&value.raw.isNotEmpty())listOf(Candidate(value.raw,"原文",-1,CandidateSource.RAW))else native
         val acknowledgedNativeDisplay=nativeCommitAcknowledged&&nativePending==0&&gate.sameEditor(stamp)
         val displayStamp=if(acknowledgedNativeDisplay){
             nativeCommitAcknowledged=false;gate.stamp()
         }else stamp
-        publishFrame(value.copy(candidates=immediate,preedit=if(PreeditMapping.hasInvalidUmlautInput(value.raw))value.raw else value.preedit),displayStamp,
+        publishFrame(value.copy(candidates=immediate,preedit=if(invalidUmlaut&&native.isEmpty())value.raw else value.preedit),displayStamp,
             holdCandidates=value.commit.isNotEmpty()&&value.raw.isEmpty()&&!decision.sensitive)
         if(acknowledgedNativeDisplay)rebindAcknowledgedNativeBoard(displayStamp)
         if(gate.accepts(displayStamp)){
@@ -1798,7 +1807,7 @@ open class ModularImeService:InputMethodService() {
     private fun flushThen(callback:(String)->Unit) {
         if(chinese()) {
             if(!engineAvailable && !engine.busy){if(frame.raw.isEmpty()&&nativePending==0)callback("")else root?.notice(lastEngineError.ifEmpty {"中文引擎尚未就绪"});return}
-            command(if(PreeditMapping.hasInvalidUmlautInput(frame.raw))7 else 3){callback(it.commit)}
+            command(if(literalUmlautOnly(frame))7 else 3){callback(it.commit)}
         }else {changed();val text=en;commitEnglish();callback(text)}
     }
     private fun flushForAi(callback:()->Unit){
@@ -2220,7 +2229,7 @@ open class ModularImeService:InputMethodService() {
             "backspace"->{if(chinese())command(1,0xff08) {if(!it.handled)writer.delete()}else {changed();if(en.isNotEmpty()){en=en.dropLast(1);updateEnglish()}else writer.delete()}}
             "clear"->{if(chinese())command(4)else {changed();en="";writer.compose("");updateEnglish()}}
             "space"->{
-                if(chinese()&&PreeditMapping.hasInvalidUmlautInput(frame.raw))command(7)
+                if(chinese()&&literalUmlautOnly(frame))command(7)
                 else if(chinese()){
                     val first=frame.candidates.firstOrNull();val snapshot=candidateSnapshot
                     val action=if(first!=null&&snapshot!=null)"candidate:${snapshot.version}:${first.index}"else ""

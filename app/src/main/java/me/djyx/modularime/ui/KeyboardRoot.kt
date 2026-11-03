@@ -276,13 +276,24 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     private var candidateRaw=""
     private var toolbarRow:LinearLayout?=null
     private var toolbarSignature=""
-    private data class Cell(val text:String,val color:Int,val description:String,val tap:()->Unit,val hold:()->Unit,val ai:Boolean=false)
+    private data class Cell(val text:String,val color:Int,val description:String,val tap:()->Unit,val hold:()->Unit,val ai:Boolean=false,val corrected:Boolean=false)
     /** Rebinding while a finger is down must never retarget its eventual click. */
     private inner class CandidateLabel:androidx.appcompat.widget.AppCompatTextView(context) {
         var cell:Cell?=null
         var binding=0L
         private var downBinding:Long?=null
         private var star:android.graphics.drawable.Drawable?=null
+        private val correctionPaint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {style=android.graphics.Paint.Style.STROKE}
+        override fun onDraw(canvas:android.graphics.Canvas){
+            super.onDraw(canvas)
+            if(cell?.corrected==true){
+                val x=width-dp(6).toFloat();val y=height/2f+dp(5);val radius=dp(3).toFloat()
+                correctionPaint.color=currentTextColor;correctionPaint.strokeWidth=resources.displayMetrics.density*.8f
+                canvas.drawCircle(x,y,radius,correctionPaint)
+                canvas.drawLine(x-radius*.5f,y,x-radius*.1f,y+radius*.4f,correctionPaint)
+                canvas.drawLine(x-radius*.1f,y+radius*.4f,x+radius*.55f,y-radius*.4f,correctionPaint)
+            }
+        }
         init {
             textSize=21f;gravity=Gravity.CENTER_VERTICAL;isClickable=true;isFocusable=true
             setPadding(dp(12),0,dp(12),0)
@@ -304,6 +315,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         }
         override fun onDetachedFromWindow(){downBinding=null;super.onDetachedFromWindow()}
         fun bind(value:Cell,revision:Long){
+            val markerChanged=cell?.corrected!=value.corrected
             typeface=android.graphics.Typeface.create(if(prefs.texture()==KeyboardTexture.LAN)"serif"else"sans-serif",android.graphics.Typeface.NORMAL)
             cell=value;binding=revision;isEnabled=true;visibility=VISIBLE
             if(text.toString()!=value.text)text=value.text
@@ -316,6 +328,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
             }
             val icon=if(value.ai)star else null
             if(compoundDrawables[0]!==icon){setCompoundDrawables(icon,null,null,null);compoundDrawablePadding=if(icon==null)0 else dp(4)}
+            if(markerChanged)invalidate()
         }
     }
     fun touchRegion():android.graphics.Region {
@@ -622,7 +635,8 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     }
     private fun candidates(value:EngineFrame) {
         val cells=value.candidates.mapIndexed {position,word->Cell(word.text,if(position==0)theme.accent.toInt()else theme.label.toInt(),word.text+" "+word.comment,
-            {action("candidate:${value.candidateVersion}:${word.index}")},{Toast.makeText(context,word.comment.ifEmpty {word.text},Toast.LENGTH_SHORT).show()})}
+            {action("candidate:${value.candidateVersion}:${word.index}")},{Toast.makeText(context,word.comment.ifEmpty {word.text},Toast.LENGTH_SHORT).show()},
+            corrected=word.corrections.isNotEmpty())}
         bindCandidates(cells,if(hardwareMode)""else"candidates",value.raw)
     }
     private fun mountSlot(view:View){

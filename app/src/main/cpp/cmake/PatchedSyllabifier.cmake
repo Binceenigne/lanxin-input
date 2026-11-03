@@ -8,18 +8,60 @@ function(modular_patch_rime_syllabifier target source_root)
     message(FATAL_ERROR "Pinned Rime syllabifier SHA256 mismatch; refusing local patch")
   endif()
   file(READ "${upstream}" original)
-  string(REPLACE "#include \"syllabifier.h\"" "#include \"rime_adjacent_correction.h\"" patched "${original}")
+  string(REPLACE "#include \"syllabifier.h\"" "#include \"rime_bounded_correction.h\"" patched "${original}")
   string(REPLACE "  size_t farthest = 0;"
-    "  modular_ime::AdjacentEdges adjacent_edges, transposed_edges;\n  size_t farthest = 0;" patched "${patched}")
-  string(REPLACE "    if (corrector_) {"
-    "    std::set<std::pair<int, size_t>> adjacent_matches, transposed_matches;\n    std::map<std::pair<int, size_t>, double> adjacent_boosts;\n    if (corrector_) {" patched "${patched}")
-  string(REPLACE "      Corrections corrections;"
-    "      for (const auto& m : modular_ime::AdjacentFullSyllables(current_input, prism, &transposed_matches, &adjacent_boosts)) {\n        matches.push_back(m); adjacent_matches.insert({m.value, m.length});\n      }\n      Corrections corrections;" patched "${patched}")
-  string(REPLACE "              props.credibility = kCorrectionCredibility;"
-    "              props.credibility = kCorrectionCredibility;\n              if (adjacent_matches.count({m.value, m.length})) {\n                auto boost = adjacent_boosts.find({m.value, m.length});\n                if (boost != adjacent_boosts.end()) props.credibility += boost->second;\n                adjacent_edges.insert({current_pos, end_pos, syllable_id});\n                if (transposed_matches.count({m.value, m.length})) {\n                  transposed_edges.insert({current_pos, end_pos, syllable_id});\n                  props.tips = modular_ime::kTranspositionCorrectionTag;\n                } else {\n                  props.tips = modular_ime::kAdjacentCorrectionTag;\n                }\n              }" patched "${patched}")
+    "  modular_ime::BoundedCorrectionSearch correction_search(prism, input, corrector_ != nullptr);\n  size_t farthest = 0;" patched "${patched}")
+  set(old_search [=[    if (corrector_) {
+      for (auto& m : matches) {
+        exact_match_syllables.insert(m.value);
+      }
+      Corrections corrections;
+      corrector_->ToleranceSearch(prism, string{current_input}, &corrections,
+                                  5);
+      for (const auto& m : corrections) {
+        for (auto accessor = prism.QuerySpelling(m.first);
+             !accessor.exhausted(); accessor.Next()) {
+          auto props = accessor.properties();
+          if (props.type == kNormalSpelling && !props.is_correction) {
+            matches.push_back({m.first, m.second.length});
+            break;
+          }
+        }
+      }
+    }]=])
+  string(FIND "${patched}" "${old_search}" anchor)
+  if(anchor LESS 0)
+    message(FATAL_ERROR "Pinned Rime correction search anchor unavailable")
+  endif()
+  string(REPLACE "${old_search}" "    correction_search.expand(begin_pos, &matches);" patched "${patched}")
+  set(old_properties [=[            if (corrector_ && exact_match_syllables.find(m.value) ==
+                                  exact_match_syllables.end()) {
+              props.is_correction = true;
+              props.credibility = kCorrectionCredibility;
+            }]=])
+  set(new_properties [=[            if (const auto* edit = correction_search.edit(m.value, m.length)) {
+              if (props.type != kNormalSpelling || props.is_correction) { accessor.Next(); continue; }
+              props.is_correction = true;
+              props.credibility = edit->credibility;
+              props.tips = modular_ime::EditTag(*edit);
+            }]=])
+  string(FIND "${patched}" "${old_properties}" anchor)
+  if(anchor LESS 0)
+    message(FATAL_ERROR "Pinned Rime correction properties anchor unavailable")
+  endif()
+  string(REPLACE "${old_properties}" "${new_properties}" patched "${patched}")
+  string(REPLACE "              it->second.type = (std::min)(it->second.type, props.type);"
+    "              if ((!props.is_correction && it->second.is_correction) || props.credibility > it->second.credibility) it->second = props;\n              else it->second.type = (std::min)(it->second.type, props.type);" patched "${patched}")
+  # Correction alternatives must not create false overlap penalties on the
+  # original syllables. Only literal Y+X paths can make a literal Z ambiguous.
+  string(REPLACE "    size_t joint = y.first;"
+    "    if (std::none_of(y.second.begin(), y.second.end(), [](const auto& p) { return !p.second.is_correction && p.second.type < kAbbreviation; })) continue;\n    size_t joint = y.first;" patched "${patched}")
+  string(REPLACE "      if (x.first == end) {"
+    "      if (x.first == end && std::any_of(x.second.begin(), x.second.end(), [](const auto& p) { return !p.second.is_correction && p.second.type < kAbbreviation; })) {" patched "${patched}")
+  string(REPLACE "          spelling.second.ambiguous_source_positions.insert(start);"
+    "          if (!spelling.second.is_correction) spelling.second.ambiguous_source_positions.insert(start);" patched "${patched}")
   string(REPLACE "  Transpose(graph);"
-    "  modular_ime::PreferMinimumAbbreviations(input, delimiters_, graph, adjacent_edges, transposed_edges);\n  Transpose(graph);"
-    patched "${patched}")
+    "  modular_ime::PruneBoundedCorrections(input, delimiters_, graph);\n  Transpose(graph);" patched "${patched}")
   if(patched STREQUAL original)
     message(FATAL_ERROR "Rime syllabifier patch anchors unavailable")
   endif()
@@ -33,11 +75,65 @@ function(modular_patch_rime_syllabifier target source_root)
   endif()
   file(READ "${translator_upstream}" translator_original)
   string(REPLACE "#include <rime/algo/syllabifier.h>"
-    "#include <rime/algo/syllabifier.h>\n#include \"rime_adjacent_correction.h\"" translator_patched "${translator_original}")
+    "#include <rime/algo/syllabifier.h>\n#include \"rime_bounded_correction.h\"" translator_patched "${translator_original}")
+  # Use the same edit-state constraints for dictionary candidates, preedit, spans
+  # and correction metadata. A cross-joint swap is a paired, single edit.
+  string(FIND "${translator_patched}" "  if (depth == task->code.size()) {" dfs_start)
+  string(FIND "${translator_patched}" "\n}  // anonymous namespace" dfs_end)
+  if(dfs_start LESS 0 OR dfs_end LESS dfs_start)
+    message(FATAL_ERROR "Pinned Rime path traversal anchor unavailable")
+  endif()
+  string(SUBSTRING "${translator_patched}" 0 ${dfs_start} dfs_prefix)
+  string(SUBSTRING "${translator_patched}" ${dfs_end} -1 dfs_suffix)
+  set(translator_patched "${dfs_prefix}  return modular_ime::WalkCorrectionPath(task->graph, task->code, task->target_pos, depth, current_pos,\n    [task](size_t d, size_t a, size_t b) { task->push(task, d, a, b); },\n    [task](size_t d) { task->pop(task, d); });\n}\n${dfs_suffix}")
   string(REPLACE "      !is_correction_match(*phrase_iter_, consumed);"
-    "      (!is_correction_match(*phrase_iter_, consumed) ||\n       modular_ime::HasSingleAdjacentCorrection(syllable_graph, phrase_iter_->second.Peek()->code, consumed));" translator_patched "${translator_patched}")
+    "      modular_ime::AdmissibleEntry(syllable_graph, *phrase_iter_->second.Peek(), consumed) &&\n      (!is_correction_match(*phrase_iter_, consumed) ||\n       modular_ime::IsBoundedCorrection(syllable_graph, phrase_iter_->second.Peek()->code, consumed));" translator_patched "${translator_patched}")
   string(REPLACE "      !is_correction_match(*user_phrase_iter_, consumed);"
-    "      (!is_correction_match(*user_phrase_iter_, consumed) ||\n       modular_ime::HasSingleAdjacentCorrection(syllable_graph, user_phrase_iter_->second.Peek()->code, consumed));" translator_patched "${translator_patched}")
+    "      modular_ime::AdmissibleEntry(syllable_graph, *user_phrase_iter_->second.Peek(), consumed) &&\n      (!is_correction_match(*user_phrase_iter_, consumed) ||\n       modular_ime::IsBoundedCorrection(syllable_graph, user_phrase_iter_->second.Peek()->code, consumed));" translator_patched "${translator_patched}")
+  string(REPLACE "  candidate_->set_syllabifier(syllabifier_);"
+    "  auto visible = candidate_->comment();\n  auto marker = visible.find(char(30)); if (marker != string::npos) visible.resize(marker);\n  auto edits = modular_ime::CorrectionEnvelope(syllabifier_->syllable_graph(), candidate_->matching_code(), candidate_->end() - start_, start_);\n  candidate_->set_comment(visible + (edits.empty() ? string() : string(1, char(30)) + edits));\n  candidate_->set_syllabifier(syllabifier_);" translator_patched "${translator_patched}")
+  string(REPLACE "    candidate_ = sentences_[0];\n    return true;"
+    "    candidate_ = sentences_[0];\n    if (!modular_ime::ValidCorrectionPath(syllabifier_->syllable_graph(), candidate_->matching_code(), candidate_->end() - start_)) { sentences_.pop_front(); goto iter_incremented; }\n    return true;" translator_patched "${translator_patched}")
+  string(REPLACE "    const auto& entry = uter.Peek();"
+    "    const auto& entry = uter.Peek();\n    if (!modular_ime::AdmissibleEntry(syllabifier_->syllable_graph(), *entry, user_phrase_code_length)) { if (!uter.Next()) ++user_phrase_iter_; goto iter_incremented; }" translator_patched "${translator_patched}")
+  string(REPLACE "    const auto& entry = iter.Peek();"
+    "    const auto& entry = iter.Peek();\n    if (!modular_ime::AdmissibleEntry(syllabifier_->syllable_graph(), *entry, phrase_code_length)) { if (!iter.Next()) ++phrase_iter_; goto iter_incremented; }" translator_patched "${translator_patched}")
+  string(REPLACE "  const int kMaxSyllablesForUserPhraseQuery = 5;\n  const auto& syllable_graph = syllabifier_->syllable_graph();"
+    "  const int kMaxSyllablesForUserPhraseQuery = 5;\n  SyllableGraph literal_graph;\n  const auto& syllable_graph = sentence_graph_override_ ? *sentence_graph_override_ : modular_ime::SentenceSpellingGraph(syllabifier_->syllable_graph(), &literal_graph);" translator_patched "${translator_patched}")
+  string(REPLACE "  an<Phrase> candidate_ = nullptr;"
+    "  const SyllableGraph* sentence_graph_override_ = nullptr;\n  an<Phrase> candidate_ = nullptr;" translator_patched "${translator_patched}")
+  # The upstream four-correction display cap hides all corrected prefix choices
+  # after four homophones. Keep lazy menu iteration and the existing 8/64-entry
+  # JNI request bounds; semantic edit budgets already constrain every candidate.
+  set(correction_cap [=[  } while (enable_correction_ &&
+           syllabifier_->IsCorrection(candidate_->code(),
+                                      candidate_->end() - start_) &&
+           // limit the number of correction candidates
+           ++correction_count_ > max_corrections_);]=])
+  string(FIND "${translator_patched}" "${correction_cap}" cap_anchor)
+  if(cap_anchor LESS 0)
+    message(FATAL_ERROR "Pinned Rime correction display cap anchor unavailable")
+  endif()
+  string(REPLACE "${correction_cap}" "  } while (false);" translator_patched "${translator_patched}")
+  string(REPLACE "  const size_t max_corrections_ = 4;\n  size_t correction_count_ = 0;\n" "" translator_patched "${translator_patched}")
+  string(REPLACE "    sentence->Offset(start_);\n    sentence->set_syllabifier(syllabifier_);\n    return sentence;"
+    "    if (!modular_ime::ValidCorrectionPath(syllable_graph, sentence->matching_code(), sentence->end())) sentence.reset();\n    if (sentence) { sentence->Offset(start_); sentence->set_syllabifier(syllabifier_); return sentence; }" translator_patched "${translator_patched}")
+  set(sentence_fallback [=[  if (!sentence_graph_override_ && modular_ime::HasTaggedCorrections(syllable_graph) &&
+      !modular_ime::HasCompleteLiteralSpelling(syllable_graph)) {
+    // Only when the broad poet beam produced no valid complete sentence. Retry
+    // at most three single-edit lattices; never enumerate spelling variants or
+    // repeat this work on an already valid literal composition.
+    for (const auto& edit : modular_ime::SentenceRepairChoices(syllable_graph)) {
+      SyllableGraph repair; modular_ime::SingleRepairGraph(syllable_graph, edit, &repair);
+      sentence_graph_override_ = &repair;
+      auto sentence = MakeSentence(dict, user_dict);
+      sentence_graph_override_ = nullptr;
+      if (sentence) return sentence;
+    }
+  }
+]=])
+  string(REPLACE "  return nullptr;\n}\n\n}  // namespace rime"
+    "${sentence_fallback}  return nullptr;\n}\n\n}  // namespace rime" translator_patched "${translator_patched}")
   set(translator_generated "${CMAKE_CURRENT_BINARY_DIR}/patched-rime/script_translator.cc")
   file(CONFIGURE OUTPUT "${translator_generated}" CONTENT "${translator_patched}" @ONLY)
   get_target_property(original_sources ${target} SOURCES)
