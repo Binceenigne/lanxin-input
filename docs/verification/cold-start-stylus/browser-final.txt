@@ -1,0 +1,3 @@
+{"name":"portrait","width":360,"height":640,"passed":true,"source":"Explicit simulated device capability response, not Lenovo hardware detection","range":70,"toggle":true,"probeAction":true,"noHorizontalOverflow":true}
+{"name":"small","width":320,"height":540,"passed":true,"source":"Explicit simulated device capability response, not Lenovo hardware detection","range":70,"toggle":true,"probeAction":true,"noHorizontalOverflow":true}
+{"name":"landscape","width":740,"height":360,"passed":true,"source":"Explicit simulated device capability response, not Lenovo hardware detection","range":70,"toggle":true,"probeAction":true,"noHorizontalOverflow":true}

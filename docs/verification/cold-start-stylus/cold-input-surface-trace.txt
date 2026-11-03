@@ -1,0 +1,26 @@
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ColdKeyWindowTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.ColdKeyWindowTest:
+INSTRUMENTATION_STATUS: test=actualColdWindowKeepsFirstKeyWithoutEngineWarmup
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: stream=SYNTHETIC_COLD_WINDOW [{"phase":"before","ordinal":0,"at":38166615,"rootId":77700259,"active":true,"visible":true,"ready":false,"busy":true,"epoch":1,"pending":1,"rawLength":0,"viewId":217974734,"left":113,"top":1618,"width":106,"height":168},{"phase":"touch","ordinal":0,"at":38166643,"matched":true,"event":0,"viewId":217974734,"x":53,"y":84,"rawX":166,"rawY":1702},{"phase":"touch","ordinal":0,"at":38166658,"matched":true,"event":1,"viewId":217974734,"x":53,"y":84,"rawX":166,"rawY":1702},{"phase":"after","ordinal":0,"at":38166708,"rootId":77700259,"active":true,"visible":true,"ready":false,"busy":true,"epoch":1,"pending":2,"rawLength":0},{"phase":"before","ordinal":1,"at":38166713,"rootId":77700259,"active":true,"visible":true,"ready":false,"busy":true,"epoch":1,"pending":2,"rawLength":0,"viewId":64050177,"left":860,"top":1618,"width":106,"height":168},{"phase":"touch","ordinal":1,"at":38166727,"matched":true,"event":0,"viewId":64050177,"x":53,"y":84,"rawX":913,"rawY":1702},{"phase":"touch","ordinal":1,"at":38166747,"matched":true,"event":1,"viewId":64050177,"x":53,"y":84,"rawX":913,"rawY":1702},{"phase":"after","ordinal":1,"at":38166777,"rootId":77700259,"active":true,"visible":true,"ready":false,"busy":true,"epoch":1,"pending":3,"rawLength":0},{"phase":"before","ordinal":2,"at":38166780,"rootId":77700259,"active":true,"visible":true,"ready":false,"busy":true,"epoch":1,"pending":3,"rawLength":0,"viewId":100544317,"left":59,"top":1786,"width":107,"height":168},{"phase":"touch","ordinal":2,"at":38166792,"matched":true,"event":0,"viewId":100544317,"x":53.5,"y":84,"rawX":112.5,"rawY":1870},{"phase":"touch","ordinal":2,"at":38166811,"matched":true,"event":1,"viewId":100544317,"x":53.5,"y":84,"rawX":112.5,"rawY":1870},{"phase":"after","ordinal":2,"at":38166835,"rootId":77700259,"active":true,"visible":true,"ready":false,"busy":true,"epoch":1,"pending":4,"rawLength":0},{"phase":"before","ordinal":3,"at":38166840,"rootId":77700259,"active":true,"visible":true,"ready":false,"busy":true,"epoch":1,"pending":4,"rawLength":0,"viewId":149140968,"left":753,"top":1618,"width":107,"height":168},{"phase":"touch","ordinal":3,"at":38166861,"matched":true,"event":0,"viewId":149140968,"x":53.5,"y":84,"rawX":806.5,"rawY":1702},{"phase":"touch","ordinal":3,"at":38166882,"matched":true,"event":1,"viewId":149140968,"x":53.5,"y":84,"rawX":806.5,"rawY":1702},{"phase":"after","ordinal":3,"at":38166908,"rootId":77700259,"active":true,"visible":true,"ready":false,"busy":true,"epoch":1,"pending":5,"rawLength":0},{"phase":"before","ordinal":4,"at":38166912,"rootId":77700259,"active":true,"visible":true,"ready":false,"busy":true,"epoch":1,"pending":5,"rawLength":0,"viewId":169901282,"left":700,"top":1954,"width":106,"height":168},{"phase":"touch","ordinal":4,"at":38166930,"matched":true,"event":0,"viewId":169901282,"x":53,"y":84,"rawX":753,"rawY":2038},{"phase":"touch","ordinal":4,"at":38166959,"matched":true,"event":1,"viewId":169901282,"x":53,"y":84,"rawX":753,"rawY":2038},{"phase":"after","ordinal":4,"at":38166978,"rootId":77700259,"active":true,"visible":true,"ready":false,"busy":true,"epoch":1,"pending":6,"rawLength":0},{"phase":"before","ordinal":5,"at":38166995,"rootId":77700259,"active":true,"visible":true,"ready":false,"busy":true,"epoch":1,"pending":6,"rawLength":0,"viewId":149140968,"left":753,"top":1618,"width":107,"height":168},{"phase":"touch","ordinal":5,"at":38167009,"matched":true,"event":0,"viewId":149140968,"x":53.5,"y":84,"rawX":806.5,"rawY":1702},{"phase":"touch","ordinal":5,"at":38167026,"matched":true,"event":1,"viewId":149140968,"x":53.5,"y":84,"rawX":806.5,"rawY":1702},{"phase":"after","ordinal":5,"at":38167062,"rootId":77700259,"active":true,"visible":true,"ready":false,"busy":true,"epoch":1,"pending":7,"rawLength":0},{"phase":"before","ordinal":6,"at":38167803,"rootId":77700259,"active":true,"visible":true,"ready":true,"busy":false,"epoch":1,"pending":0,"rawLength":6,"viewId":13649992,"left":913,"top":2122,"width":160,"height":168},{"phase":"touch","ordinal":6,"at":38167827,"matched":true,"event":0,"viewId":13649992,"x":80,"y":84,"rawX":993,"rawY":2206},{"phase":"touch","ordinal":6,"at":38167847,"matched":true,"event":1,"viewId":13649992,"x":80,"y":84,"rawX":993,"rawY":2206},{"phase":"after","ordinal":6,"at":38167905,"rootId":77700259,"active":true,"visible":true,"ready":true,"busy":false,"epoch":1,"pending":0,"rawLength":0}]
+
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ColdKeyWindowTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=actualColdWindowKeepsFirstKeyWithoutEngineWarmup
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 5.332
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1

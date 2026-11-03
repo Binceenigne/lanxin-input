@@ -3,7 +3,7 @@
   <h1>蓝心输入法 · Lanxin Input</h1>
   <p>本地输入，随心表达。把拼音、手写、语音和 AI 放进同一块键盘。</p>
   <p>
-    <img alt="Version" src="https://img.shields.io/badge/version-1.1.0--beta1-31558C">
+    <img alt="Version" src="https://img.shields.io/badge/version-1.1.0--beta2-31558C">
     <img alt="Android 9 and later" src="https://img.shields.io/badge/Android-9%2B-3DDC84?logo=android&amp;logoColor=white">
     <a href="LICENSE"><img alt="GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-697586"></a>
   </p>
@@ -12,7 +12,7 @@
 
 蓝心是一款 **Kotlin 原生 Android 输入法**。中文输入使用 Rime 与本地词库，离线语音使用 SenseVoice；AI 是可选能力，由你配置服务、选择接口、授权应用。设置工作区使用 Vue，实际键盘、候选词、手写画板和编辑工具均为原生 Android View。
 
-当前版本 **1.1.0-beta1**（versionCode `10101`），支持 Android 9+，提供 `arm64-v8a`、`x86_64`。本版合入有界拼音纠错、学习词查询性能、稳定候选栏、助手操作与六种质感等更新，详见[完整更新记录](CHANGELOG.md#110-beta1--2026-11-03)。公开仓库提供项目源码及构建流程，不包含 API Key、内测账号、签名私钥或大型模型权重。
+当前开发版本 **1.1.0-beta2**（versionCode `10102`），以已发布的 `v1.1.0-beta1` 为基线，支持 Android 9+，提供 `arm64-v8a`、`x86_64`。本轮修复两个可复现首键丢失条件，加入通用手写笔输入与按设备能力启用的摩擦触感；[更新记录](CHANGELOG.md#110-beta2--2026-11-04)、[本地验证与硬件边界](docs/verification/cold-start-stylus.md)。公开仓库提供项目源码及构建流程，不包含 API Key、内测账号、签名私钥或大型模型权重。
 
 品牌落地页使用真实原生截图与响应式交互，源码见 [website](website/README.md)，可独立本地运行和部署；[页面预览](docs/verification/landing-page/desktop.jpg)。
 
@@ -90,6 +90,7 @@
 - **可选云语音**：可配置兼容的百炼千问 Audio 实时识别，切换前检测；服务配置变为不兼容时回退本地。
 - **语音表情**：可选由语言模型为已确认分句添加 Emoji / 颜文字；同类情绪有多种表达，单次会话内保持稳定。兼容的百炼原生情感能力另行选择。
 - **手写**：ML Kit Digital Ink 中文/英文识别，支持半屏、全屏与快捷手写，需先下载官方语言模型。
+- **手写笔**：跟踪笔指针、压感、历史点及系统取消，支持防掌触；中／英26键笔尖可直接进入快捷手写。仅对系统开放的输入设备触觉执行器发送移动反馈，未实测认证具体厂商的笔端马达。
 - **连续使用**：语音完成后留在待机页，点开始再录音；手写首选可自动上屏，并继续书写或改选候选。
 
 手写模型由 Google SDK 官方分发，不能承诺所有无 GMS 或国内网络环境均可下载。固定语音、词库和语法资源采用多源回退与 SHA-256 校验，见 [资源下载记录](docs/verification/resource-download-recovery.md)。
@@ -205,21 +206,22 @@ python tools/package_demo.py
 
 ## 验证与当前边界
 
-最近一次功能基线验收（2026-11-01）：
+本轮冷启动与手写笔本地验收（2026-11-04）：
 
 | 检查 | 实际结果 |
 | --- | --- |
-| 工程静态检查 | 298项通过 |
-| Core / App JVM / 前端测试 | 203 / 213 / 88项通过 |
+| 工程静态检查 | 315项通过 |
+| Core / App JVM / 前端测试 | 232 / 232 / 93项通过；最终构建复用未变化JVM任务 |
 | Android主包、测试包、双ABI任务 | 通过；该轮未改C++，复用已编译原生产物 |
-| Lint | 0错误，162警告 |
-| 相关模拟器用例 | 192通过、2条件跳过、0最终失败 |
-| 真实模型专项 | 千问3.7 Flash：2场景/80拓展词及严格八色主题通过，包含在设备专项计数内 |
+| Lint | 0错误，176警告 |
+| 相关模拟器用例 | 14项首键／笔输入专项、35项候选／纠错／外设回归，另5个独立冷进程窗口通过 |
+| 真实模型专项 | ML Kit中文笔迹：半屏改选、全屏完成、快捷自动收起通过 |
+| 快速输入对照 | 新旧版120轮，未限频，未发现明显控件回显退化；仍保留请求长尾 |
 | 安装包检查 | v2签名、16KB对齐、原生字节链与安装摘要一致 |
 
 这是固定环境与明确范围的结果，不等于所有ROM、远控软件、供应商或长期语义质量都已验收。长串声母的原生候选解码仍有延迟；控件回显不能等同于解码或屏幕帧率。模型缺失时显示真实不可用状态，下载仍受网络和上游服务影响。
 
-[当前交付状态](docs/STATUS.md) · [本轮验收与重点实测](docs/verification/vocabulary-studio.md) · [测试指南](docs/TESTING.md)。GitHub Actions 的结果以仓库页面为准，本地检查不代替云端执行。
+[当前交付状态](docs/STATUS.md) · [本轮验收与重点实测](docs/verification/cold-start-stylus.md) · [测试指南](docs/TESTING.md)。本轮依用户要求只做本地测试，未实测认证联想或其他品牌的物理笔尖触感；完整Android设置页也未重验。GitHub Actions 的结果以仓库页面为准，本地检查不代替云端执行。
 
 ## 工程导航
 

@@ -1,0 +1,264 @@
+{
+  "baseline": "v1.1.0-beta1",
+  "candidate": "1.1.0-beta2",
+  "cadence_ms": 0,
+  "total_full_runs": 120,
+  "groups": [
+    {
+      "touch": false,
+      "learned": 0,
+      "pace_ms": 0,
+      "runs_per_version": 6,
+      "old_new": {
+        "widget_ack_ms": [
+          5.21,
+          4.619
+        ],
+        "widget_from_request_ms": [
+          5.455,
+          4.714
+        ],
+        "native_ack_ms": [
+          56.985,
+          58.051
+        ],
+        "native_cpu_total_ms": [
+          126.452,
+          115.291
+        ],
+        "marker_widget_from_request_ms": [
+          2.469,
+          1.581
+        ],
+        "maximum_widget_from_request_ms": [
+          13.264,
+          13.427
+        ]
+      }
+    },
+    {
+      "touch": false,
+      "learned": 0,
+      "pace_ms": 5,
+      "runs_per_version": 6,
+      "old_new": {
+        "widget_ack_ms": [
+          5.871,
+          5.798
+        ],
+        "widget_from_request_ms": [
+          6.861,
+          6.852
+        ],
+        "native_ack_ms": [
+          52.851,
+          52.329
+        ],
+        "native_cpu_total_ms": [
+          494.84,
+          468.406
+        ],
+        "marker_widget_from_request_ms": [
+          5.494,
+          4.257
+        ],
+        "maximum_widget_from_request_ms": [
+          9.622,
+          14.738
+        ]
+      }
+    },
+    {
+      "touch": false,
+      "learned": 512,
+      "pace_ms": 0,
+      "runs_per_version": 9,
+      "old_new": {
+        "widget_ack_ms": [
+          4.381,
+          4.664
+        ],
+        "widget_from_request_ms": [
+          4.785,
+          5.085
+        ],
+        "native_ack_ms": [
+          13.432,
+          13.524
+        ],
+        "native_cpu_total_ms": [
+          102.717,
+          103.638
+        ],
+        "marker_widget_from_request_ms": [
+          3.229,
+          2.714
+        ],
+        "maximum_widget_from_request_ms": [
+          102.323,
+          108.007
+        ]
+      }
+    },
+    {
+      "touch": false,
+      "learned": 512,
+      "pace_ms": 5,
+      "runs_per_version": 9,
+      "old_new": {
+        "widget_ack_ms": [
+          6.164,
+          5.911
+        ],
+        "widget_from_request_ms": [
+          7.321,
+          7.031
+        ],
+        "native_ack_ms": [
+          12.672,
+          12.25
+        ],
+        "native_cpu_total_ms": [
+          230.388,
+          233.949
+        ],
+        "marker_widget_from_request_ms": [
+          4.194,
+          3.476
+        ],
+        "maximum_widget_from_request_ms": [
+          81.236,
+          77.863
+        ]
+      }
+    },
+    {
+      "touch": true,
+      "learned": 0,
+      "pace_ms": 0,
+      "runs_per_version": 6,
+      "old_new": {
+        "widget_ack_ms": [
+          5.522,
+          5.193
+        ],
+        "widget_from_request_ms": [
+          6.023,
+          5.669
+        ],
+        "native_ack_ms": [
+          57.606,
+          53.097
+        ],
+        "native_cpu_total_ms": [
+          156.419,
+          131.543
+        ],
+        "marker_widget_from_request_ms": [
+          3.634,
+          2.186
+        ],
+        "maximum_widget_from_request_ms": [
+          17.21,
+          15.324
+        ]
+      }
+    },
+    {
+      "touch": true,
+      "learned": 0,
+      "pace_ms": 5,
+      "runs_per_version": 6,
+      "old_new": {
+        "widget_ack_ms": [
+          5.837,
+          5.96
+        ],
+        "widget_from_request_ms": [
+          6.876,
+          7.061
+        ],
+        "native_ack_ms": [
+          53.785,
+          50.486
+        ],
+        "native_cpu_total_ms": [
+          505.343,
+          480.163
+        ],
+        "marker_widget_from_request_ms": [
+          4.761,
+          2.434
+        ],
+        "maximum_widget_from_request_ms": [
+          13.447,
+          12.208
+        ]
+      }
+    },
+    {
+      "touch": true,
+      "learned": 512,
+      "pace_ms": 0,
+      "runs_per_version": 9,
+      "old_new": {
+        "widget_ack_ms": [
+          4.858,
+          4.844
+        ],
+        "widget_from_request_ms": [
+          5.331,
+          5.529
+        ],
+        "native_ack_ms": [
+          12.226,
+          13.016
+        ],
+        "native_cpu_total_ms": [
+          97.07,
+          112.871
+        ],
+        "marker_widget_from_request_ms": [
+          1.791,
+          3.551
+        ],
+        "maximum_widget_from_request_ms": [
+          116.691,
+          117.742
+        ]
+      }
+    },
+    {
+      "touch": true,
+      "learned": 512,
+      "pace_ms": 5,
+      "runs_per_version": 9,
+      "old_new": {
+        "widget_ack_ms": [
+          6.104,
+          6.031
+        ],
+        "widget_from_request_ms": [
+          7.243,
+          7.233
+        ],
+        "native_ack_ms": [
+          14.129,
+          13.592
+        ],
+        "native_cpu_total_ms": [
+          241.428,
+          229.452
+        ],
+        "marker_widget_from_request_ms": [
+          3.153,
+          4.074
+        ],
+        "maximum_widget_from_request_ms": [
+          108.067,
+          90.83
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.StylusInputTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.StylusInputTest:
+INSTRUMENTATION_STATUS: test=stationaryScreenTapIsNotAFlickWhenTheKeyboardWindowMoves
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.StylusInputTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Window movement must not erase a real finger tap expected:<[w]> but was:<[]>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at me.djyx.modularime.StylusInputTest.stationaryScreenTapIsNotAFlickWhenTheKeyboardWindowMoves$lambda$7(StylusInputTest.kt:49)
+	at me.djyx.modularime.StylusInputTest.$r8$lambda$bHBRAR9o0JVZXHLhTTf2dw1V3tw(Unknown Source:0)
+	at me.djyx.modularime.StylusInputTest$$ExternalSyntheticLambda16.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.StylusInputTest.run$lambda$4(StylusInputTest.kt:35)
+	at me.djyx.modularime.StylusInputTest.$r8$lambda$uIBLzny67rGpbSUjJPz7AcW7cgg(Unknown Source:0)
+	at me.djyx.modularime.StylusInputTest$$ExternalSyntheticLambda1.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: stream=
+Error in stationaryScreenTapIsNotAFlickWhenTheKeyboardWindowMoves(me.djyx.modularime.StylusInputTest):
+java.lang.AssertionError: Window movement must not erase a real finger tap expected:<[w]> but was:<[]>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at me.djyx.modularime.StylusInputTest.stationaryScreenTapIsNotAFlickWhenTheKeyboardWindowMoves$lambda$7(StylusInputTest.kt:49)
+	at me.djyx.modularime.StylusInputTest.$r8$lambda$bHBRAR9o0JVZXHLhTTf2dw1V3tw(Unknown Source:0)
+	at me.djyx.modularime.StylusInputTest$$ExternalSyntheticLambda16.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.StylusInputTest.run$lambda$4(StylusInputTest.kt:35)
+	at me.djyx.modularime.StylusInputTest.$r8$lambda$uIBLzny67rGpbSUjJPz7AcW7cgg(Unknown Source:0)
+	at me.djyx.modularime.StylusInputTest$$ExternalSyntheticLambda1.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: test=stationaryScreenTapIsNotAFlickWhenTheKeyboardWindowMoves
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 0.085
+There was 1 failure:
+1) stationaryScreenTapIsNotAFlickWhenTheKeyboardWindowMoves(me.djyx.modularime.StylusInputTest)
+java.lang.AssertionError: Window movement must not erase a real finger tap expected:<[w]> but was:<[]>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at me.djyx.modularime.StylusInputTest.stationaryScreenTapIsNotAFlickWhenTheKeyboardWindowMoves$lambda$7(StylusInputTest.kt:49)
+	at me.djyx.modularime.StylusInputTest.$r8$lambda$bHBRAR9o0JVZXHLhTTf2dw1V3tw(Unknown Source:0)
+	at me.djyx.modularime.StylusInputTest$$ExternalSyntheticLambda16.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.StylusInputTest.run$lambda$4(StylusInputTest.kt:35)
+	at me.djyx.modularime.StylusInputTest.$r8$lambda$uIBLzny67rGpbSUjJPz7AcW7cgg(Unknown Source:0)
+	at me.djyx.modularime.StylusInputTest$$ExternalSyntheticLambda1.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

@@ -1,6 +1,6 @@
 # 组件与页面索引
 
-冷启动与手写笔：`ModularImeService`用主线程拥有的启动令牌放行已有有序队列；`InkCanvas`按指针工具类型和ID收集笔迹、拒绝掌触与取消笔画，`GlobalInkArea`支持中／英26键笔尖直接进入快捷手写。`StylusFriction`与`StylusHaptics`对系统开放的当前笔设备执行器提供有界短脉冲，设备检测仅在手写笔设置页主动执行。实现及实际验收边界见[本轮记录](verification/cold-start-stylus.md)。
+冷启动与手写笔：`ModularImeService`用主线程拥有的启动令牌放行已有有序队列；`InkCanvas`按指针工具类型和ID收集笔迹、拒绝掌触与取消笔画，`GlobalInkArea`支持中／英26键笔尖直接进入快捷手写。`StylusFriction`与`StylusHaptics`对系统开放的当前笔设备执行器提供有界短脉冲，设备检测仅在手写笔设置页主动执行。`KeyView`按屏幕位移判定按键手势；确定性旧包失败、冷进程窗口与真实模型、120轮快输数据见[本轮记录](verification/cold-start-stylus.md)及[机器摘要](verification/cold-start-stylus/checks.json)。
 
 
 Beta `1.1.0-beta1` / code10101：比较main `53310d4`的[详细更新记录](../CHANGELOG.md)与[版本构建核验](verification/beta-1.1.0.md)。本次版本整理沿用已有功能验收，新增版本号／签名／安装收据，不把历史阶段的用例数量累加为全量回归。

@@ -1,0 +1,17 @@
+{
+  "applicationId": "me.djyx.modularime",
+  "displayName": "¿∂–ƒ ‰»Î∑®",
+  "versionName": "1.1.0-beta2",
+  "sourceCommit": "7aac9197bfab8f8ce784e21595e7fc7958913b75",
+  "sourceDirty": true,
+  "apkSha256": "322e5ac4a0edda4375c8766cf90881020751f3328bbbc7e696d9097698b764bd",
+  "sizeBytes": 104214426,
+  "abis": [
+    "arm64-v8a",
+    "x86_64"
+  ],
+  "versionCode": 10102,
+  "installedSha256": "322e5ac4a0edda4375c8766cf90881020751f3328bbbc7e696d9097698b764bd",
+  "signatureSha256": "d82167906b4a07b87d4d7048422cc572ab79e427c80f1845fd321d696c4b2e4f",
+  "nativePayloadIdenticalToBeta1": true
+}

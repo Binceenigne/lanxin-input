@@ -1,0 +1,89 @@
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ColdKeyWindowTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.ColdKeyWindowTest:
+INSTRUMENTATION_STATUS: test=actualColdWindowKeepsFirstKeyWithoutEngineWarmup
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ColdKeyWindowTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=org.junit.ComparisonFailure: expected:<[w]oaini> but was:<[]oaini>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at org.junit.Assert.assertEquals(Assert.java:146)
+	at me.djyx.modularime.ColdKeyWindowTest.actualColdWindowKeepsFirstKeyWithoutEngineWarmup$lambda$23(ColdKeyWindowTest.kt:131)
+	at me.djyx.modularime.ColdKeyWindowTest.$r8$lambda$TXqDPVjfWvL4KOoOINEqJ8tkpGE(Unknown Source:0)
+	at me.djyx.modularime.ColdKeyWindowTest$$ExternalSyntheticLambda2.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.ColdKeyWindowTest.main$lambda$0(ColdKeyWindowTest.kt:37)
+	at me.djyx.modularime.ColdKeyWindowTest.$r8$lambda$REZr7ppUeXnOJt9uuYB05GSa0RI(Unknown Source:0)
+	at me.djyx.modularime.ColdKeyWindowTest$$ExternalSyntheticLambda5.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: stream=
+Error in actualColdWindowKeepsFirstKeyWithoutEngineWarmup(me.djyx.modularime.ColdKeyWindowTest):
+org.junit.ComparisonFailure: expected:<[w]oaini> but was:<[]oaini>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at org.junit.Assert.assertEquals(Assert.java:146)
+	at me.djyx.modularime.ColdKeyWindowTest.actualColdWindowKeepsFirstKeyWithoutEngineWarmup$lambda$23(ColdKeyWindowTest.kt:131)
+	at me.djyx.modularime.ColdKeyWindowTest.$r8$lambda$TXqDPVjfWvL4KOoOINEqJ8tkpGE(Unknown Source:0)
+	at me.djyx.modularime.ColdKeyWindowTest$$ExternalSyntheticLambda2.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.ColdKeyWindowTest.main$lambda$0(ColdKeyWindowTest.kt:37)
+	at me.djyx.modularime.ColdKeyWindowTest.$r8$lambda$REZr7ppUeXnOJt9uuYB05GSa0RI(Unknown Source:0)
+	at me.djyx.modularime.ColdKeyWindowTest$$ExternalSyntheticLambda5.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: test=actualColdWindowKeepsFirstKeyWithoutEngineWarmup
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 5.016
+There was 1 failure:
+1) actualColdWindowKeepsFirstKeyWithoutEngineWarmup(me.djyx.modularime.ColdKeyWindowTest)
+org.junit.ComparisonFailure: expected:<[w]oaini> but was:<[]oaini>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at org.junit.Assert.assertEquals(Assert.java:146)
+	at me.djyx.modularime.ColdKeyWindowTest.actualColdWindowKeepsFirstKeyWithoutEngineWarmup$lambda$23(ColdKeyWindowTest.kt:131)
+	at me.djyx.modularime.ColdKeyWindowTest.$r8$lambda$TXqDPVjfWvL4KOoOINEqJ8tkpGE(Unknown Source:0)
+	at me.djyx.modularime.ColdKeyWindowTest$$ExternalSyntheticLambda2.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.ColdKeyWindowTest.main$lambda$0(ColdKeyWindowTest.kt:37)
+	at me.djyx.modularime.ColdKeyWindowTest.$r8$lambda$REZr7ppUeXnOJt9uuYB05GSa0RI(Unknown Source:0)
+	at me.djyx.modularime.ColdKeyWindowTest$$ExternalSyntheticLambda5.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

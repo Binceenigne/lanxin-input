@@ -1,0 +1,35 @@
+{
+  "baseline": "524564e5695a3a8f22753acbc6949fda7d7714ef",
+  "sourceCommit": "7aac9197bfab8f8ce784e21595e7fc7958913b75",
+  "staticAssertions": 315,
+  "jvm": {
+    "core": {
+      "tests": 232,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 232,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "frontendTests": 93,
+  "lint": {
+    "errors": 0,
+    "warnings": 176
+  },
+  "nativeTests": 14,
+  "candidateCorrectionHardwareRegression": 35,
+  "coldWindowProcesses": 5,
+  "officialInkReady": true,
+  "actualStylusThreeModeFlow": true,
+  "fullPerformanceRuns": 120,
+  "decodeCadenceMs": 0,
+  "device": "Android 15 API35 x86_64 emulator",
+  "physicalPenTested": false,
+  "fullAndroidWebViewSettingsTested": false,
+  "environmentRestored": true
+}
