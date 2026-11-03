@@ -1,0 +1,613 @@
+{
+  "syntheticOnly": true,
+  "cases": [
+    {
+      "id": "0001",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "woaini",
+      "clean": "woaini",
+      "target": "我爱你"
+    },
+    {
+      "id": "0002",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "shebgqi",
+      "clean": "shebgqi",
+      "target": "生气"
+    },
+    {
+      "id": "0003",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "znemele",
+      "clean": "znemele",
+      "target": "怎么了"
+    },
+    {
+      "id": "0004",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "zne'me'le",
+      "clean": "zne'me'le",
+      "target": "怎么了"
+    },
+    {
+      "id": "0005",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "shengqik",
+      "clean": "shengqik",
+      "target": "生气"
+    },
+    {
+      "id": "0006",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "shengqii",
+      "clean": "shengqii",
+      "target": "生气"
+    },
+    {
+      "id": "0007",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "shngqi",
+      "clean": "shngqi",
+      "target": "生气"
+    },
+    {
+      "id": "0008",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "shnegqi",
+      "clean": "shnegqi",
+      "target": "生气"
+    },
+    {
+      "id": "0009",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "pengyuo",
+      "clean": "pengyuo",
+      "target": "朋友"
+    },
+    {
+      "id": "0010",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "pengyouu",
+      "clean": "pengyouu",
+      "target": "朋友"
+    },
+    {
+      "id": "0011",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "kzaijian",
+      "clean": "kzaijian",
+      "target": "再见"
+    },
+    {
+      "id": "0012",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "beijnig",
+      "clean": "beijnig",
+      "target": "北京"
+    },
+    {
+      "id": "0013",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "fanghian",
+      "clean": "fanghian",
+      "target": "方便"
+    },
+    {
+      "id": "0014",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "shenqi",
+      "clean": "shenqi",
+      "target": "神奇"
+    },
+    {
+      "id": "0015",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "nihai",
+      "clean": "nihai",
+      "target": "你还"
+    },
+    {
+      "id": "0016",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "shia",
+      "clean": "shia",
+      "target": "是啊"
+    },
+    {
+      "id": "0017",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "n",
+      "clean": "n",
+      "target": ""
+    },
+    {
+      "id": "0018",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "b",
+      "clean": "b",
+      "target": ""
+    },
+    {
+      "id": "0019",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "v",
+      "clean": "v",
+      "target": "v"
+    },
+    {
+      "id": "0020",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "va",
+      "clean": "va",
+      "target": "va"
+    },
+    {
+      "id": "0021",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "ve",
+      "clean": "ve",
+      "target": "ve"
+    },
+    {
+      "id": "0022",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "nvhai",
+      "clean": "nvhai",
+      "target": "女孩"
+    },
+    {
+      "id": "0023",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "lvse",
+      "clean": "lvse",
+      "target": "绿色"
+    },
+    {
+      "id": "0024",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "jvzi",
+      "clean": "jvzi",
+      "target": "句子"
+    },
+    {
+      "id": "0025",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "jinjianceng",
+      "clean": "jinjianceng",
+      "target": "金渐层"
+    },
+    {
+      "id": "0026",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "jijnianceng",
+      "clean": "jijnianceng",
+      "target": "金渐层"
+    },
+    {
+      "id": "0027",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "hedianreshui",
+      "clean": "hedianreshui",
+      "target": "喝点热水"
+    },
+    {
+      "id": "0028",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "qianhouduanliantiao",
+      "clean": "qianhouduanliantiao",
+      "target": "前后端联调"
+    },
+    {
+      "id": "0029",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "xi''an",
+      "clean": "xi''an",
+      "target": "西安"
+    },
+    {
+      "id": "0030",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "hello",
+      "clean": "hello",
+      "target": "hello"
+    },
+    {
+      "id": "0031",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "bug",
+      "clean": "bug",
+      "target": "bug"
+    },
+    {
+      "id": "0032",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "java",
+      "clean": "java",
+      "target": "java"
+    },
+    {
+      "id": "0033",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "vscode",
+      "clean": "vscode",
+      "target": "vscode"
+    },
+    {
+      "id": "0034",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "deepseek",
+      "clean": "deepseek",
+      "target": "deepseek"
+    },
+    {
+      "id": "0035",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "api",
+      "clean": "api",
+      "target": "api"
+    },
+    {
+      "id": "0036",
+      "family": "t9",
+      "mode": "ZH9",
+      "raw": "64426",
+      "clean": "64426",
+      "target": "你好"
+    },
+    {
+      "id": "0037",
+      "family": "t9",
+      "mode": "ZH9",
+      "raw": "7436474",
+      "clean": "7436474",
+      "target": "生气"
+    },
+    {
+      "id": "0038",
+      "family": "t9",
+      "mode": "ZH9",
+      "raw": "9366353",
+      "clean": "9366353",
+      "target": "怎么了"
+    },
+    {
+      "id": "0039",
+      "family": "t9",
+      "mode": "ZH9",
+      "raw": "7364968",
+      "clean": "7364968",
+      "target": "朋友"
+    },
+    {
+      "id": "0040",
+      "family": "t9",
+      "mode": "ZH9",
+      "raw": "644266",
+      "clean": "64426",
+      "target": "你好"
+    },
+    {
+      "id": "0041",
+      "family": "t9",
+      "mode": "ZH9",
+      "raw": "6446",
+      "clean": "64426",
+      "target": "你好"
+    },
+    {
+      "id": "0042",
+      "family": "t9",
+      "mode": "ZH9",
+      "raw": "64436",
+      "clean": "64426",
+      "target": "你好"
+    },
+    {
+      "id": "0043",
+      "family": "t9",
+      "mode": "ZH9",
+      "raw": "526",
+      "clean": "526",
+      "target": "看"
+    },
+    {
+      "id": "0044",
+      "family": "t9",
+      "mode": "ZH9",
+      "raw": "96744",
+      "clean": "96744",
+      "target": "我是"
+    },
+    {
+      "id": "0045",
+      "family": "english",
+      "mode": "EN26",
+      "raw": "hello",
+      "clean": "hello",
+      "target": "hello"
+    },
+    {
+      "id": "0046",
+      "family": "english",
+      "mode": "EN26",
+      "raw": "helo",
+      "clean": "helo",
+      "target": "helo"
+    },
+    {
+      "id": "0047",
+      "family": "english",
+      "mode": "EN26",
+      "raw": "helllo",
+      "clean": "helllo",
+      "target": "helllo"
+    },
+    {
+      "id": "0048",
+      "family": "english",
+      "mode": "EN26",
+      "raw": "teh",
+      "clean": "teh",
+      "target": "teh"
+    },
+    {
+      "id": "0049",
+      "family": "english",
+      "mode": "EN26",
+      "raw": "recieve",
+      "clean": "recieve",
+      "target": "recieve"
+    },
+    {
+      "id": "0050",
+      "family": "english",
+      "mode": "EN26",
+      "raw": "vscode",
+      "clean": "vscode",
+      "target": "vscode"
+    },
+    {
+      "id": "0051",
+      "family": "english",
+      "mode": "EN26",
+      "raw": "deepseek",
+      "clean": "deepseek",
+      "target": "deepseek"
+    },
+    {
+      "id": "0052",
+      "family": "english",
+      "mode": "EN26",
+      "raw": "api",
+      "clean": "api",
+      "target": "api"
+    },
+    {
+      "id": "0053",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "ghuangkou",
+      "clean": "ghuangkou",
+      "target": "窗口"
+    },
+    {
+      "id": "0054",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "bongzuo",
+      "clean": "bongzuo",
+      "target": "工作"
+    },
+    {
+      "id": "0055",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "nihso",
+      "clean": "nihso",
+      "target": "你好"
+    },
+    {
+      "id": "0056",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "shenvqi",
+      "clean": "shenvqi",
+      "target": "生气"
+    },
+    {
+      "id": "0057",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "xihuab",
+      "clean": "xihuab",
+      "target": "喜欢"
+    },
+    {
+      "id": "0058",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "ziajian",
+      "clean": "ziajian",
+      "target": "再见"
+    },
+    {
+      "id": "0059",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "z'ne'me'le",
+      "clean": "z'ne'me'le",
+      "target": ""
+    },
+    {
+      "id": "0060",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "sh'neg'qi",
+      "clean": "sh'neg'qi",
+      "target": ""
+    },
+    {
+      "id": "0061",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "xian",
+      "clean": "xian",
+      "target": ""
+    },
+    {
+      "id": "0062",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "chang'an",
+      "clean": "chang'an",
+      "target": "长安"
+    },
+    {
+      "id": "0063",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "changan",
+      "clean": "changan",
+      "target": "长安"
+    },
+    {
+      "id": "0064",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "nv",
+      "clean": "nv",
+      "target": "女"
+    },
+    {
+      "id": "0065",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "lv",
+      "clean": "lv",
+      "target": "绿"
+    },
+    {
+      "id": "0066",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "nve",
+      "clean": "nve",
+      "target": "虐"
+    },
+    {
+      "id": "0067",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "lve",
+      "clean": "lve",
+      "target": "略"
+    },
+    {
+      "id": "0068",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "nu",
+      "clean": "nu",
+      "target": ""
+    },
+    {
+      "id": "0069",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "lu",
+      "clean": "lu",
+      "target": ""
+    },
+    {
+      "id": "0070",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "shnebgqo",
+      "clean": "shnebgqo",
+      "target": "生气"
+    },
+    {
+      "id": "0071",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "ahebgqi",
+      "clean": "ahebgqi",
+      "target": "生气"
+    },
+    {
+      "id": "0072",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "sh",
+      "clean": "sh",
+      "target": ""
+    },
+    {
+      "id": "0073",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "sheng",
+      "clean": "sheng",
+      "target": ""
+    },
+    {
+      "id": "0074",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "shengq",
+      "clean": "shengq",
+      "target": "生气"
+    },
+    {
+      "id": "0075",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "zenm",
+      "clean": "zenm",
+      "target": ""
+    },
+    {
+      "id": "0076",
+      "family": "interaction",
+      "mode": "ZH26",
+      "raw": "jinjian",
+      "clean": "jinjian",
+      "target": ""
+    }
+  ]
+}

@@ -60,9 +60,17 @@ public class ImeHostActivity extends Activity {
         editor.setTextSize(20);editor.setGravity(Gravity.TOP);
         editor.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         if(getIntent().getBooleanExtra("password",false))editor.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        if(getIntent().getBooleanExtra("syntheticCorrectionAudit",false)){
+            String kind=getIntent().getStringExtra("auditInputKind");
+            if("email".equals(kind))editor.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+            if("url".equals(kind))editor.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
+            if("number".equals(kind))editor.setInputType(InputType.TYPE_CLASS_NUMBER);
+        }
         String seed=getIntent().getStringExtra("seed");
         if(seed!=null){editor.setText(seed);editor.setSelection(editor.length());}
         editor.setImeOptions(EditorInfo.IME_FLAG_NO_ENTER_ACTION|EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        if(getIntent().getBooleanExtra("syntheticCorrectionAudit",false)&&"no-learning".equals(getIntent().getStringExtra("auditInputKind")))
+            editor.setImeOptions(editor.getImeOptions()|EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         editor.setBackgroundColor(0xffeff1f5);
         editor.setPadding((int)(12*d),(int)(12*d),(int)(12*d),(int)(12*d));
         root.addView(editor,new LinearLayout.LayoutParams(-1,0,1));
