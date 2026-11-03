@@ -68,12 +68,13 @@ class ActualHandwritingFlowTest {
     @Test fun downloadedInkAutoPreviewReplacesByTouchAndQuickGestureCompletes(){
         assumeTrue("Run the downloaded real handwriting replay explicitly",InstrumentationRegistry.getArguments().getString("actualInkReplay")=="true")
         val context=instrumentation.targetContext;val prefs=AppPrefs(context)
-        val keys=setOf("onboardingVersion","aiConsent","learning","mode","globalHandwriting","stylusQuickInk")
+        val keys=setOf("onboardingVersion","aiConsent","learning","mode","globalHandwriting","stylusQuickInk","keyGapHorizontalDp","keyGapVerticalDp")
         val saved=prefs.raw.all.filterKeys {it in keys}
         val stylus=InstrumentationRegistry.getArguments().getString("stylusReplay")=="true"
         var scenario:ActivityScenario<*>?=null
         try {
             main {prefs.raw.edit().putInt("onboardingVersion",2).putBoolean("aiConsent",false).putBoolean("learning",false).putString("mode","ZH26").putBoolean("globalHandwriting",true).putBoolean("stylusQuickInk",true).commit()}
+            if(InstrumentationRegistry.getArguments().getString("spacingReplay")=="true")main {prefs.raw.edit().putInt("keyGapHorizontalDp",6).putInt("keyGapVerticalDp",5).commit()}
             if(stylus)instrumentation.context.startActivity(Intent().setClassName(instrumentation.context.packageName,"me.djyx.modularime.ImeHostActivity")
                 .putExtra("syntheticCorrectionAudit",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             else scenario=ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java).putExtra("page","appearance").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

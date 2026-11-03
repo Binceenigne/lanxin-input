@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+键位间距：`core/KeySpacingGeometry`从基准单元计算可伸缩键距；`TypingRow`保留键帽尺寸并移动／扩展触控格，`KeyboardRoot`调整键盘body范围和行间位置，候选与工具栏不扩张。默认2dp旧包像素对照、独立轴、缩放／分体与真实点按见[本轮验证](verification/key-spacing.md)。
+
 冷启动与手写笔：`ModularImeService`用主线程拥有的启动令牌放行已有有序队列；`InkCanvas`按指针工具类型和ID收集笔迹、拒绝掌触与取消笔画，`GlobalInkArea`支持中／英26键笔尖直接进入快捷手写。`StylusFriction`与`StylusHaptics`对系统开放的当前笔设备执行器提供有界短脉冲，设备检测仅在手写笔设置页主动执行。`KeyView`按屏幕位移判定按键手势；确定性旧包失败、冷进程窗口与真实模型、120轮快输数据见[本轮记录](verification/cold-start-stylus.md)及[机器摘要](verification/cold-start-stylus/checks.json)。
 
 
@@ -42,7 +44,7 @@ Beta `1.1.0-beta1` / code10101：比较main `53310d4`的[详细更新记录](../
 
 公开项目入口见[README](../README.md)，首次构建见[开发指南](DEVELOPMENT.md)，特色截图见[来源目录](images/README.md)。GitHub公开前检查、CI资源准备及联想生成脚本修订见[发布记录](verification/github-publication.md)。
 
-`VocabularyWorkspace`把分页、连续加词、外部来源管理和周期分析接到生产Vue桥，文件/词典读取均在worker；`VocabularyManager`用个人/外部/整理三个页签统一管理。`SelectedPhrase.Step.spelling`保留同一已确认组合的原始拼写用于自造词入库；`VocabularyReminder`在原透明区显示到期入口。`AppearancePreferences.keyGapDp`与`KeyView.surfaceBounds`统一分轴键面和Glass遮罩，配色卡同时完整展示两强调色。`VocabularyUiReplayTest`覆盖实际Vue横竖屏与持久化，`VocabularyProviderTest`以固定合成资料验证真实场景拓词/主题接口。见[总体验收](verification/vocabulary-studio.md)、[词库与备份边界](verification/vocabulary-backend.md)、[周期拓词流水线](verification/vocabulary-review-pipeline.md)。
+`VocabularyWorkspace`把分页、连续加词、外部来源管理和周期分析接到生产Vue桥，文件/词典读取均在worker；`VocabularyManager`用个人/外部/整理三个页签统一管理。`SelectedPhrase.Step.spelling`保留同一已确认组合的原始拼写用于自造词入库；`VocabularyReminder`在原透明区显示到期入口。`AppearancePreferences.keyGapDp`、`KeySpacingGeometry`与`KeyView.surfaceBounds`分别统一分轴键距、固定键面和Glass遮罩，配色卡同时完整展示两强调色。`VocabularyUiReplayTest`覆盖实际Vue横竖屏与持久化，`VocabularyProviderTest`以固定合成资料验证真实场景拓词/主题接口。见[总体验收](verification/vocabulary-studio.md)、[词库与备份边界](verification/vocabulary-backend.md)、[周期拓词流水线](verification/vocabulary-review-pipeline.md)。
 
 个人词库后端由 `data/PersonalLexicon` 保持五字段词条与单独来源元数据，兼容旧偏好、原子加密快照、50000条容量、离线可靠读音生成、待补编码、常用语统一分页及宿主确认构词入口。`data/ExternalLexiconStore` 按独立来源保存、预览和删除外部Rime/TSV词库，不写入Rime用户库；`core/HanReadingTable`、`LocalLexiconIndex`、`ExternalLexiconParser` 提供有证据的读音消歧、无逐键全库扫描的索引及有界整批解析。见[后端API、迁移和实际定向验证](verification/vocabulary-backend.md)。
 

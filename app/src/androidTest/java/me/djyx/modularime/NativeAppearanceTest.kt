@@ -22,7 +22,7 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class NativeAppearanceTest {
-    private fun isolated(block:(AppPrefs,KeyboardRoot)->Unit){
+    private fun isolated(action:(String)->Unit={},block:(AppPrefs,KeyboardRoot)->Unit){
         val instrumentation=InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
             val base=instrumentation.targetContext;val name="appearance-${UUID.randomUUID()}";val names=mutableSetOf<String>()
@@ -32,36 +32,84 @@ class NativeAppearanceTest {
                 override fun getSharedPreferences(key:String,mode:Int)=base.getSharedPreferences("$name-$key",mode).also {names+="$name-$key"}
             }
             val prefs=AppPrefs(context);prefs.put("animations",false)
-            val feedback=Feedback(context,prefs);val root=KeyboardRoot(context,prefs,feedback){}
+            val feedback=Feedback(context,prefs);val root=KeyboardRoot(context,prefs,feedback,action)
             try {block(prefs,root)}finally{root.dispose();feedback.close();names.forEach {base.deleteSharedPreferences(it)};check(directory.canonicalFile.parentFile==base.cacheDir.canonicalFile);directory.deleteRecursively()}
         }
     }
     private fun layout(root:KeyboardRoot,width:Int=1200){root.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(2400,View.MeasureSpec.AT_MOST));root.layout(0,0,root.measuredWidth,root.measuredHeight)}
     private fun keys(view:View):List<KeyView> = if(view is KeyView)listOf(view)else if(view is ViewGroup)(0 until view.childCount).flatMap {keys(view.getChildAt(it))}else emptyList()
-    @Test fun independentCapGapsRefreshTheRealKeysWithoutMovingTheirTouchPitches()=isolated {prefs,root->
-        prefs.put("texture","glass");root.keyboard(InputMode.ZH26);layout(root)
-        val typing=keys(root.getChildAt(2));val q=typing.single {it.spec.action=="q"}
-        val before=typing.map {listOf(it.left,it.top,it.width,it.height)};val cap=q.capBounds()
-        val density=root.resources.displayMetrics.density
-        assertEquals(cap.left+2*density,q.surfaceBounds().left,.01f)
-        assertEquals(cap.top+2*density,q.surfaceBounds().top,.01f)
-        prefs.put("keyGapHorizontalDp",8);prefs.put("keyGapVerticalDp",1);root.refreshTheme();layout(root)
-        assertSame(q,keys(root.getChildAt(2)).single {it.spec.action=="q"})
-        assertEquals(before,typing.map {listOf(it.left,it.top,it.width,it.height)})
-        assertEquals(cap,q.capBounds())
-        assertEquals(cap.left+8*density,q.surfaceBounds().left,.01f)
-        assertEquals(cap.top+density,q.surfaceBounds().top,.01f)
-        assertEquals(root.dp(42),root.getChildAt(1).height)
+    @Test fun independentGapsMoveKeyCentresAndPreserveCapSizesAcrossTexturesAndModes()=isolated {prefs,root->
+        for(texture in KeyboardTexture.entries)for(mode in listOf(InputMode.ZH26,InputMode.EN26,InputMode.ZH9,InputMode.NUMBERS)){
+            prefs.put("texture",texture.id);prefs.put("keyGapHorizontalDp",2);prefs.put("keyGapVerticalDp",2)
+            root.keyboard(mode);layout(root)
+            val before=keys(root.keyboardContentView).filter {it.typingKey&&it.spec.action!="spacer"}.map {it.surfaceBounds()}
+            val width=root.keyboardContentView.width;val height=root.keyboardContentView.height
+            prefs.put("keyGapHorizontalDp",8);prefs.put("keyGapVerticalDp",1);root.keyboard(mode);layout(root)
+            val after=keys(root.keyboardContentView).filter {it.typingKey&&it.spec.action!="spacer"}.map {it.surfaceBounds()}
+            assertEquals(before.size,after.size)
+            before.zip(after).forEach {(a,b)->assertEquals("$texture/$mode width",a.width(),b.width(),.01f);assertEquals("$texture/$mode height",a.height(),b.height(),.01f)}
+            assertTrue(root.keyboardContentView.width>width);assertEquals(height+3*KeySpacingGeometry.deltaPx(1,root.d),root.keyboardContentView.height)
+            assertEquals(root.dp(42),root.getChildAt(1).height)
+        }
     }
-    @Test fun anOldSharedGapStillSuppliesEitherUnsetAxis()=isolated {prefs,root->
+    @Test fun oldSharedGapMovesEitherUnsetAxisWithoutResizingCaps()=isolated {prefs,root->
         prefs.put("gapDp",6);root.keyboard(InputMode.ZH26);layout(root)
-        val q=keys(root.getChildAt(2)).single {it.spec.action=="q"};val cap=q.capBounds()
-        val density=root.resources.displayMetrics.density
-        assertEquals(cap.left+6*density,q.surfaceBounds().left,.01f)
-        assertEquals(cap.top+6*density,q.surfaceBounds().top,.01f)
-        prefs.put("keyGapHorizontalDp",0);root.refreshTheme()
-        assertEquals(cap.left,q.surfaceBounds().left,.01f)
-        assertEquals(cap.top+6*density,q.surfaceBounds().top,.01f)
+        val q=keys(root.keyboardContentView).single {it.spec.action=="q"};val cap=q.surfaceBounds()
+        val width=root.keyboardContentView.width;val height=root.keyboardContentView.height
+        prefs.put("keyGapHorizontalDp",0);root.keyboard(InputMode.ZH26);layout(root)
+        val next=keys(root.keyboardContentView).single {it.spec.action=="q"}
+        assertTrue(root.keyboardContentView.width<width);assertEquals(height,root.keyboardContentView.height)
+        assertEquals(cap.width(),next.surfaceBounds().width(),.01f);assertEquals(cap.height(),next.surfaceBounds().height(),.01f)
+    }
+    @Test fun spacingKeepsScaledCapsAndMovesWorkingTouchTargetsInEachProfile(){
+        val actions=mutableListOf<String>()
+        isolated(action={actions.add(it)}){prefs,root->
+            prefs.put("haptic",false);prefs.put("sound",false)
+            for(profile in listOf("full","one-handed","split","floating"))for(percent in listOf(50,100,200)){
+                prefs.put("layout",profile);prefs.put("keyboardWidth",80);prefs.put("keyWidthPercent",percent);prefs.put("keyHeightPercent",percent)
+                prefs.put("keyGapHorizontalDp",2);prefs.put("keyGapVerticalDp",2);root.keyboard(InputMode.ZH26);layout(root)
+                val before=keys(root.keyboardContentView).map {it.surfaceBounds()}
+                val slot=root.candidateContentView.let {listOf(it.left,it.width,it.height)}
+                prefs.put("keyGapHorizontalDp",7);prefs.put("keyGapVerticalDp",8);root.keyboard(InputMode.ZH26);layout(root)
+                val after=keys(root.keyboardContentView)
+                before.zip(after).forEach {(a,key)->assertEquals(a.width(),key.surfaceBounds().width(),.01f);assertEquals(a.height(),key.surfaceBounds().height(),.01f)}
+                assertEquals(slot,root.candidateContentView.let {listOf(it.left,it.width,it.height)})
+                val key=after.first {it.spec.action=="t"};val rect=android.graphics.Rect(0,0,key.width,key.height);root.offsetDescendantRectToMyCoords(key,rect)
+                actions.clear();val time=android.os.SystemClock.uptimeMillis()
+                for(action in listOf(android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP)){
+                    val e=android.view.MotionEvent.obtain(time,time+12,action,rect.exactCenterX(),rect.exactCenterY(),0)
+                    try {assertTrue(root.dispatchTouchEvent(e))}finally {e.recycle()}
+                }
+                assertEquals("$profile/$percent touch",listOf("t"),actions)
+            }
+        }
+    }
+    /** Fixed geometry only, explicitly requested; can run against the unmodified Beta2 APK. */
+    @Test fun captureOptInDefaultAndExpandedCapGeometry()=isolated {prefs,root->
+        org.junit.Assume.assumeTrue(androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("gapSnapshot")=="true")
+        val rows=JSONArray()
+        for(profile in listOf("full","split","one-handed","floating"))for(mode in listOf(InputMode.ZH26,InputMode.EN26,InputMode.ZH9,InputMode.NUMBERS))for(gap in listOf(2,8,0)){
+            prefs.put("layout",profile);prefs.put("keyGapHorizontalDp",gap);prefs.put("keyGapVerticalDp",gap);root.keyboard(mode);layout(root,1080)
+            val body=root.keyboardContentView
+            val items=JSONArray();keys(body).forEach {key->
+                val r=android.graphics.Rect(0,0,key.width,key.height);root.offsetDescendantRectToMyCoords(key,r);val cap=key.surfaceBounds()
+                items.put(JSONObject().put("action",key.spec.action).put("x",r.left+cap.left).put("y",r.top+cap.top)
+                    .put("width",cap.width()).put("height",cap.height()).put("touchX",r.left).put("touchY",r.top).put("touchWidth",key.width).put("touchHeight",key.height))
+            }
+            rows.put(JSONObject().put("profile",profile).put("mode",mode.name).put("gap",gap).put("bodyWidth",body.width).put("bodyHeight",body.height).put("keys",items))
+        }
+        InstrumentationRegistry.getInstrumentation().sendStatus(2,android.os.Bundle().apply {putString("stream","KEY_SPACING_GEOMETRY "+rows.toString()+"\n")})
+    }
+    @Test fun captureOptInSpacingSurfaces()=isolated {prefs,root->
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("gapSnapshot")=="true")
+        prefs.put("keyboardWidth",80);prefs.put("texture","material");prefs.put("haptic",false);prefs.put("sound",false)
+        for((label,gap) in listOf("default" to 2,"expanded" to 8,"compact" to 0)){
+            prefs.put("keyGapHorizontalDp",gap);prefs.put("keyGapVerticalDp",gap);root.keyboard(InputMode.ZH26);layout(root,1080)
+            val image=android.graphics.Bitmap.createBitmap(root.width,root.height,android.graphics.Bitmap.Config.ARGB_8888)
+            root.draw(android.graphics.Canvas(image))
+            File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,"spacing-$label.png").outputStream().use {image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)}
+            image.recycle()
+        }
     }
     @Test fun splitPreservesEveryActionAndAnEmptyCentreTouchGap()=isolated {prefs,root->
         prefs.put("layout","split");prefs.put("splitGap",30);root.keyboard(InputMode.ZH26);layout(root)

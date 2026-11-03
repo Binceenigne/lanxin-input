@@ -7,7 +7,6 @@ import android.view.*
 import android.view.accessibility.AccessibilityNodeInfo
 import me.djyx.modularime.core.*
 import me.djyx.modularime.data.AppPrefs
-import me.djyx.modularime.data.AppearancePreferences
 
 class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,private val prefs:AppPrefs,
               private val feedback:Feedback,private val action:(String)->Unit):View(context) {
@@ -56,8 +55,8 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
     private var pressMotion:android.animation.ValueAnimator?=null
     private fun updatePaintTokens(){
         val legacy=prefs.number("gapDp",2).coerceIn(0,8)*density
-        capGapX=if(typingKey)AppearancePreferences.keyGapDp(prefs,"keyGapHorizontalDp")*density else legacy
-        capGapY=if(typingKey)AppearancePreferences.keyGapDp(prefs,"keyGapVerticalDp")*density else legacy
+        capGapX=if(typingKey)KeySpacingGeometry.REFERENCE_DP*density else legacy
+        capGapY=if(typingKey)KeySpacingGeometry.REFERENCE_DP*density else legacy
         val fn=spec.action.length!=1&&spec.action!="literal:"+spec.label&&!spec.action.startsWith("symbol:")&&!spec.action.startsWith("pair:")
         val accept=spec.action=="enter"
         blockColors=if(typingKey&&texture in setOf(KeyboardTexture.TRIGGER,KeyboardTexture.FLAT))TextureKeyColors.resolve(texture,theme,fn,accept,isSelected)else null

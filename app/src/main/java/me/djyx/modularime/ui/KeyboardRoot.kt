@@ -9,6 +9,7 @@ import android.view.WindowInsets
 import android.widget.*
 import me.djyx.modularime.core.*
 import me.djyx.modularime.data.AppPrefs
+import me.djyx.modularime.data.AppearancePreferences
 import java.io.File
 
 /** Three geometry-independent areas: transparent ghosts, fixed candidate/toolbar slot, keyboard. */
@@ -88,6 +89,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     }
     private var accessorySignature=""
     private var canvas:LinearLayout?=null
+    private var typingExtraWidthPx=0
     var hardwareMode=false
         set(value){if(field!=value){field=value;if(value)panel="";applySurfaceVisibility();applyWidth();renderAccessory();if(value)frame(lastFrame);requestLayout();onFloatingGeometryChanged()}}
     var featureAvailability:(String)->Boolean={true}
@@ -192,7 +194,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     private val floatingHandle=FloatingKeyboardHandle(context,{dragStartX=prefs.number("floatX",50);dragStartY=prefs.number("floatY",0)},{dx,dy->moveFloating(dx,dy)},{setFloatingAdjusting(!floatingAdjusting)})
     private val floatingResize=FloatingKeyboardResize(context,{resizeStartWidth=prefs.number("floatWidth",70);resizeStartHeight=prefs.number("floatHeight",100)}){dx,dy->resizeFloating(dx,dy)}
     fun setFloatingViewportHeight(value:Int){if(floatingViewport!=value){floatingViewport=value;requestLayout()}}
-    fun refreshLayoutGeometry(){applyWidth();renderAccessory();if(canvas!=null)body.layoutParams.height=dp(keyboardHeight());requestLayout();onFloatingGeometryChanged()}
+    fun refreshLayoutGeometry(){applyWidth();renderAccessory();if(canvas!=null)body.layoutParams.height=typingHeightPx();requestLayout();onFloatingGeometryChanged()}
     fun setFloatingAdjusting(value:Boolean){
         floatingAdjusting=value
         if(floatingMode&&value&&floatingResize.parent==null)body.addView(floatingResize,FrameLayout.LayoutParams(dp(40),dp(40),Gravity.RIGHT or Gravity.BOTTOM))
@@ -342,10 +344,13 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     val solidTop:Int get()=if(floatingMode||hardwareMode)height else ghosts.bottom
     fun rowHeight()=prefs.number("rowHeight",62).coerceIn(40,76)
     private fun shortLandscape()=resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE&&resources.configuration.screenHeightDp<600
-    fun keyboardHeight():Int {
+    private fun baseKeyboardHeight():Int {
         val normal=minOf(rowHeight()*4*(if(floatingMode)prefs.number("floatHeight",100).coerceIn(65,125)else 100)/100,maxOf(140,(resources.displayMetrics.heightPixels/d).toInt()-190))
         return if(shortLandscape())minOf(normal,140)else normal
     }
+    private fun spacingPx(key:String)=KeySpacingGeometry.deltaPx(AppearancePreferences.keyGapDp(prefs,key),d)
+    fun keyboardHeight()=baseKeyboardHeight()+3*(AppearancePreferences.keyGapDp(prefs,"keyGapVerticalDp")-KeySpacingGeometry.REFERENCE_DP)
+    private fun typingHeightPx()=dp(baseKeyboardHeight())+3*spacingPx("keyGapVerticalDp")
     fun dp(n:Int)=(n*d+.5f).toInt()
     init {
         orientation=VERTICAL;setBackgroundColor(Color.TRANSPARENT);setChildrenDrawingOrderEnabled(true)
@@ -422,25 +427,42 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         renderAccessory()
         resetGhosts()
         globalInk?.endInk();globalInk=null
-        body.removeAllViews();val rows=LinearLayout(context).apply {orientation=VERTICAL;isMotionEventSplittingEnabled=true}
-        val height=keyboardHeight()
-        animateHeights(listOf(body to dp(height)),animate)
+        body.removeAllViews()
+        val keyRows=Layouts.rows(mode,shift,enter,Layouts.hints(prefs.text(if(mode==InputMode.EN26)"flickMapEnglish"else"flickMap"),mode)).mapIndexed {index,original->
+            val split=if(prefs.text("layout","full")=="split")SplitKeyboard.row(mode,index,original)else null
+            (split?.keys?:original) to (split?.left?.size?:0)
+        }
+        val spacingX=spacingPx("keyGapHorizontalDp");val spacingY=spacingPx("keyGapVerticalDp")
+        val steps=keyRows.map {KeySpacingGeometry.steps(it.first)}
+        typingExtraWidthPx=(if(spacingX<0)steps.min()else steps.max())*spacingX
+        val rows=object:LinearLayout(context){
+            override fun onMeasure(widthSpec:Int,heightSpec:Int){
+                // Weighted LinearLayout ignores a negative margin on a zero-height
+                // child in its first pass. Fix the reference row heights first so
+                // reducing spacing cannot accidentally shrink the caps as well.
+                var remaining=(MeasureSpec.getSize(heightSpec)-(childCount-1)*spacingY).coerceAtLeast(0)
+                for(i in 0 until childCount){
+                    val share=remaining/(childCount-i);remaining-=share
+                    (getChildAt(i).layoutParams as LayoutParams).apply {height=share;weight=0f}
+                }
+                super.onMeasure(widthSpec,heightSpec)
+            }
+        }.apply {orientation=VERTICAL;isMotionEventSplittingEnabled=true}
+        animateHeights(listOf(body to typingHeightPx()),animate)
         if(mode==InputMode.ZH26||mode==InputMode.EN26){
             val area=GlobalInkArea(context,prefs,feedback,{onGlobalInkStarted(it)},{ink,strokes->onGlobalInkStrokes(ink,strokes)}).apply {allowFingerInk=mode==InputMode.ZH26;onCharacterComplete={onGlobalInkFinished(it)}}
             area.addView(rows,FrameLayout.LayoutParams(-1,-1));body.addView(area,FrameLayout.LayoutParams(-1,-1));globalInk=area
         }else body.addView(rows,FrameLayout.LayoutParams(-1,-1))
         canvas=rows
-        Layouts.rows(mode,shift,enter,Layouts.hints(prefs.text(if(mode==InputMode.EN26)"flickMapEnglish"else"flickMap"),mode)).forEachIndexed {index,original->
-            val split=if(prefs.text("layout","full")=="split")SplitKeyboard.row(mode,index,original)else null
-            val specs=split?.keys?:original
-            val row=TypingRow(context,specs.map {it.weight},split?.left?.size?:0,prefs.number("splitGap",18),prefs.number("keyWidthPercent",100),prefs.number("keyHeightPercent",100))
+        keyRows.forEachIndexed {index,(specs,splitAt)->
+            val row=TypingRow(context,specs,splitAt,prefs.number("splitGap",18),prefs.number("keyWidthPercent",100),prefs.number("keyHeightPercent",100),spacingX,typingExtraWidthPx)
             specs.forEach {spec->row.addView(keyView(spec).apply {
                 typingKey=true
                 isSelected=(spec.action=="shift"&&shift)||(spec.action=="english_word"&&prefs.flag("englishWordMode"))
                 if(spec.action=="shift")contentDescription=if(shift)"Shift，大写已开启"else"Shift，小写"
                 if(spec.action=="english_word")contentDescription=if(isSelected)"单词模式，已开启"else"单词模式，已关闭"
             })}
-            rows.addView(row,LayoutParams(-1,0,1f))
+            rows.addView(row,LayoutParams(-1,0,1f).apply {if(index>0)topMargin=spacingY})
         };applySurfaceVisibility();applyWidth();loadBackground();setFloatingAdjusting(floatingAdjusting);frame(lastFrame)
     }
     private fun backgroundRect(view:View,trimBottom:Int=0):BackgroundCoverage.Box {
@@ -516,7 +538,8 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         val left=available*position/100
         for(view in listOfNotNull(slot,body,accessory,floatingHandle,ghosts,phraseEditor,assistantEditor)){
             val align=when(view){accessory,ghosts->floatingMode;else->true}
-            val start=if(align&&!hardwareMode)left else 0;val end=if(align&&!hardwareMode)available-left else 0
+            val extra=if(view===body&&canvas!=null&&!hardwareMode)typingExtraWidthPx else 0
+            val start=(if(align&&!hardwareMode)left else 0)-extra/2;val end=(if(align&&!hardwareMode)available-left else 0)-(extra-extra/2)
             val p=view.layoutParams as LayoutParams;if(p.leftMargin!=start||p.rightMargin!=end){p.leftMargin=start;p.rightMargin=end;view.layoutParams=p}
         }
     }
@@ -966,7 +989,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         keyboard(mode,shift,enter);panel="resize"
         body.addView(KeyboardAdjustView(context,theme,{kind,value->
             when(kind){"height"->prefs.put("rowHeight",value);"width"->prefs.put("keyboardWidth",value);"offset"->prefs.put("keyboardOffset",value)}
-            body.layoutParams=LayoutParams(-1,dp(keyboardHeight()));applyWidth();body.requestLayout()
+            body.layoutParams=LayoutParams(-1,typingHeightPx());applyWidth();body.requestLayout()
         },{prefs.put("rowHeight",Layouts.referenceRowHeight(resources.displayMetrics.widthPixels/d));prefs.put("keyboardWidth",100);prefs.put("keyboardOffset",50);keyboard(mode,shift,enter)}, {keyboard(mode,shift,enter)},prefs),FrameLayout.LayoutParams(-1,-1))
     }
     /** Host stays resized to the bottom controls; the transparent native ink layer is touchable. */
