@@ -1,0 +1,222 @@
+[
+  {
+    "side": "before",
+    "learned": 0,
+    "pace": 0,
+    "fixture": "initials",
+    "widgetP95Median": 6.621491,
+    "widgetMax": 37.880941,
+    "markerMax": 4.441661,
+    "nativeAckP95Median": 237.472138,
+    "nativeCpuMedian": 360.873285
+  },
+  {
+    "side": "before",
+    "learned": 0,
+    "pace": 0,
+    "fixture": "natural",
+    "widgetP95Median": 7.099816,
+    "widgetMax": 16.337356,
+    "markerMax": 4.406283,
+    "nativeAckP95Median": 30.180065,
+    "nativeCpuMedian": 212.990727
+  },
+  {
+    "side": "after",
+    "learned": 0,
+    "pace": 0,
+    "fixture": "initials",
+    "widgetP95Median": 4.897436,
+    "widgetMax": 9.1046,
+    "markerMax": 5.335885,
+    "nativeAckP95Median": 93.6684,
+    "nativeCpuMedian": 151.916323
+  },
+  {
+    "side": "after",
+    "learned": 0,
+    "pace": 0,
+    "fixture": "natural",
+    "widgetP95Median": 4.532568,
+    "widgetMax": 6.798588,
+    "markerMax": 2.813595,
+    "nativeAckP95Median": 12.868661,
+    "nativeCpuMedian": 89.38806500000001
+  },
+  {
+    "side": "before",
+    "learned": 0,
+    "pace": 5,
+    "fixture": "initials",
+    "widgetP95Median": 16.487587,
+    "widgetMax": 16.951486,
+    "markerMax": 15.228559,
+    "nativeAckP95Median": 192.352814,
+    "nativeCpuMedian": 1578.7541
+  },
+  {
+    "side": "before",
+    "learned": 0,
+    "pace": 5,
+    "fixture": "natural",
+    "widgetP95Median": 15.649355,
+    "widgetMax": 19.183414,
+    "markerMax": 1.953807,
+    "nativeAckP95Median": 37.486437,
+    "nativeCpuMedian": 621.5073359999999
+  },
+  {
+    "side": "after",
+    "learned": 0,
+    "pace": 5,
+    "fixture": "initials",
+    "widgetP95Median": 5.857704,
+    "widgetMax": 7.55537,
+    "markerMax": 5.534694,
+    "nativeAckP95Median": 97.350667,
+    "nativeCpuMedian": 725.7479949999998
+  },
+  {
+    "side": "after",
+    "learned": 0,
+    "pace": 5,
+    "fixture": "natural",
+    "widgetP95Median": 5.948762,
+    "widgetMax": 8.172072,
+    "markerMax": 3.998919,
+    "nativeAckP95Median": 12.177473,
+    "nativeCpuMedian": 235.85835299999997
+  },
+  {
+    "side": "before",
+    "learned": 512,
+    "pace": 0,
+    "fixture": "initials",
+    "widgetP95Median": 8.293897,
+    "widgetMax": 232.448776,
+    "markerMax": 4.533575,
+    "nativeAckP95Median": 254.970438,
+    "nativeCpuMedian": 407.92606300000006
+  },
+  {
+    "side": "before",
+    "learned": 512,
+    "pace": 0,
+    "fixture": "natural",
+    "widgetP95Median": 6.856275,
+    "widgetMax": 12.55262,
+    "markerMax": 2.932464,
+    "nativeAckP95Median": 40.904986,
+    "nativeCpuMedian": 256.169444
+  },
+  {
+    "side": "before",
+    "learned": 512,
+    "pace": 0,
+    "fixture": "memory",
+    "widgetP95Median": 7.852483,
+    "widgetMax": 56.29727,
+    "markerMax": 2.847202,
+    "nativeAckP95Median": 50.520229,
+    "nativeCpuMedian": 229.886792
+  },
+  {
+    "side": "after",
+    "learned": 512,
+    "pace": 0,
+    "fixture": "initials",
+    "widgetP95Median": 4.751298,
+    "widgetMax": 91.28811,
+    "markerMax": 2.893683,
+    "nativeAckP95Median": 104.71729,
+    "nativeCpuMedian": 159.667353
+  },
+  {
+    "side": "after",
+    "learned": 512,
+    "pace": 0,
+    "fixture": "natural",
+    "widgetP95Median": 4.513162,
+    "widgetMax": 8.248505,
+    "markerMax": 3.550614,
+    "nativeAckP95Median": 13.719867,
+    "nativeCpuMedian": 78.36234999999999
+  },
+  {
+    "side": "after",
+    "learned": 512,
+    "pace": 0,
+    "fixture": "memory",
+    "widgetP95Median": 5.311677,
+    "widgetMax": 8.935538,
+    "markerMax": 2.976348,
+    "nativeAckP95Median": 12.042947,
+    "nativeCpuMedian": 90.816764
+  },
+  {
+    "side": "before",
+    "learned": 512,
+    "pace": 5,
+    "fixture": "initials",
+    "widgetP95Median": 16.616228,
+    "widgetMax": 220.421776,
+    "markerMax": 15.076768,
+    "nativeAckP95Median": 219.307047,
+    "nativeCpuMedian": 1555.778519
+  },
+  {
+    "side": "before",
+    "learned": 512,
+    "pace": 5,
+    "fixture": "natural",
+    "widgetP95Median": 15.619784,
+    "widgetMax": 17.971218,
+    "markerMax": 13.374151,
+    "nativeAckP95Median": 36.466127,
+    "nativeCpuMedian": 573.540677
+  },
+  {
+    "side": "before",
+    "learned": 512,
+    "pace": 5,
+    "fixture": "memory",
+    "widgetP95Median": 15.803982,
+    "widgetMax": 26.595807,
+    "markerMax": 14.369347,
+    "nativeAckP95Median": 49.266449,
+    "nativeCpuMedian": 874.1969899999998
+  },
+  {
+    "side": "after",
+    "learned": 512,
+    "pace": 5,
+    "fixture": "initials",
+    "widgetP95Median": 5.838425,
+    "widgetMax": 83.709394,
+    "markerMax": 4.87502,
+    "nativeAckP95Median": 89.951653,
+    "nativeCpuMedian": 751.957631
+  },
+  {
+    "side": "after",
+    "learned": 512,
+    "pace": 5,
+    "fixture": "natural",
+    "widgetP95Median": 5.997123,
+    "widgetMax": 7.078623,
+    "markerMax": 4.41991,
+    "nativeAckP95Median": 12.632494,
+    "nativeCpuMedian": 242.71565499999997
+  },
+  {
+    "side": "after",
+    "learned": 512,
+    "pace": 5,
+    "fixture": "memory",
+    "widgetP95Median": 5.734416,
+    "widgetMax": 7.934097,
+    "markerMax": 3.483016,
+    "nativeAckP95Median": 11.873617,
+    "nativeCpuMedian": 224.7095509999999
+  }
+]

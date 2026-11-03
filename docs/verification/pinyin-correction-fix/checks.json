@@ -1,0 +1,41 @@
+{
+  "staticAssertions": 314,
+  "corpusTests": 6,
+  "coreJvmTests": 230,
+  "appJvmTests": 232,
+  "androidIntegrationTests": 35,
+  "androidIntegrationFailures": 0,
+  "androidApi": 35,
+  "runtimeAbi": "x86_64",
+  "compiledAbis": [
+    "arm64-v8a",
+    "x86_64"
+  ],
+  "lintErrors": 0,
+  "lintWarnings": 174,
+  "nativePrimaryCases": 963,
+  "nativeHeldoutCases": 1229,
+  "physicalPhoneTested": false,
+  "screenColdCases": 12,
+  "screenWarmReplayCases": 1,
+  "coldScreenMismatch": {
+    "case": "0001",
+    "expected": "woaini",
+    "observed": "oaini",
+    "accepted": "爱你",
+    "warmupMs": 2000
+  },
+  "warmScreenReplay": {
+    "case": "0001",
+    "observed": "wo'ai'ni",
+    "accepted": "我爱你",
+    "warmupMs": 10000
+  },
+  "baseline": {
+    "productionSource": "6553b52",
+    "testSource": "743baac + heldout asset/selector only",
+    "apkSha256": "7dfe988a049662629fb1ea0f395839e13f4109f0a0136762bc0248fa6acc1fa3",
+    "nativeBaselineRebuilt": false
+  },
+  "productionSource": "61c355545611133ddeec0d3306f87c6d84f623ec"
+}

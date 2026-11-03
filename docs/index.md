@@ -1,6 +1,6 @@
 # 组件与页面索引
 
-有界拼音纠错由 `rime_bounded_correction.h` 和受SHA校验的 `PatchedSyllabifier.cmake` 接入真实Rime词图。`SpellingCorrection`／`CorrectionMetadata` 携带真实编辑轨迹，`PreeditMapping`／`CompositionOverlay` 绘制分类提示，`SelectedPhrase` 在跨音节分字确认后保留规范拼写；`CorrectionHabits` 仅聚合已确认错误类别。`PinyinCorrectionRegressionTest` 验证真实消费与保护边界，`correction_regression_cases.py` 提供独立20组词语的1229条扩大回归。见[修复和对照验收](verification/pinyin-correction-fix.md)。
+有界拼音纠错由 `rime_bounded_correction.h` 和受SHA校验的 `PatchedSyllabifier.cmake` 接入真实Rime词图。`SpellingCorrection`／`CorrectionMetadata` 携带实际轨迹，`PreeditMapping`／`CompositionOverlay` 绘制分类提示，`SelectedPhrase` 保留跨音节分字后的规范拼写；`CorrectionHabits` 聚合已确认类别，`CandidateWeights` 防止高频修正抢走精确词。`PinyinCorrectionRegressionTest` 验证真实消费与保护边界，`correction_regression_cases.py` 提供独立20组／1229条回归，`correction_fix_compare.py` 校验两个解码路径与确认语义。见[数据、快输对照、UI冷启动限制及交付收据](verification/pinyin-correction-fix.md)。
 
 纠错研究由`tools/correction_cases.py`固定963条语料，`PinyinCorrectionAuditTest`在专用宿主真实点按，`PinyinDecoderAuditTest`隔离测量真实JNI逐键／批量路径；收集、OCR、人工覆盖和分层比较见`tools/correction_audit_*.py`。所有记录仅限显式启用的固定合成语料，不进入生产输入日志。见[纠错对照报告](verification/pinyin-correction-audit.md)与[复现协议](verification/pinyin-correction-audit/PROTOCOL.md)。
 

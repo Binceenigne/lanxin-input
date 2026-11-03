@@ -175,7 +175,7 @@ class ImeCandidateLifecycleTest {
     }}
     @Test fun aSavedNativeDuplicateKeepsItsAddressAndVisualHighlightAndLearnsEachChoiceOnce()=fixture(InputMode.ZH26,true){f->personal(f){lexicon->
         startRime(f)
-        val original=main {f.frame};val target=original.candidates.first {it.source==CandidateSource.NATIVE&&it.index>0&&it.text.length==2&&it.text.codePoints().allMatch {c->Character.UnicodeScript.of(c)==Character.UnicodeScript.HAN}}
+        val original=main {f.frame};val target=original.candidates.first {it.source==CandidateSource.NATIVE&&it.index>0&&it.text.length==2&&it.corrections.isEmpty()&&it.comment=="ni'hao"&&it.text.codePoints().allMatch {c->Character.UnicodeScript.of(c)==Character.UnicodeScript.HAN}}
         lexicon.upsertBatch(listOf(JSONObject().put("id","saved_duplicate").put("word",target.text).put("code","ni hao").put("language","zh").put("frequency",1)),"ai")
         repeat(2){round->
             main {

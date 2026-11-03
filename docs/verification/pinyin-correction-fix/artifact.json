@@ -1,0 +1,30 @@
+{
+  "applicationId": "me.djyx.modularime",
+  "versionName": "1.0.0-beta1",
+  "productionSource": "61c355545611133ddeec0d3306f87c6d84f623ec",
+  "productionSourcesMatch": true,
+  "apkFile": "lanxin-ime-beta-1.0.0-beta1-pinyin-correction-debug.apk",
+  "apkSha256": "3529d3a18b8ded46ff54074f48dfccb3a192bbf5ddb91189730ed2dfff903f25",
+  "sizeBytes": 113708290,
+  "signing": "v2 verified",
+  "zipAlignment": "16 KiB verified",
+  "native": {
+    "arm64-v8a": {
+      "apkAndStrippedSha256": "507773447c02d208a32728a2635d5ef6eb5d4853f14237136852a57899744af1",
+      "ptLoadAlignments": [
+        16384,
+        16384,
+        16384
+      ]
+    },
+    "x86_64": {
+      "apkAndStrippedSha256": "e3de9db9699e681d7f6b71a75ace628ee6948797830644317970b74bbc447d02",
+      "ptLoadAlignments": [
+        16384,
+        16384,
+        16384
+      ]
+    }
+  },
+  "installedApkSha256": "3529d3a18b8ded46ff54074f48dfccb3a192bbf5ddb91189730ed2dfff903f25"
+}
