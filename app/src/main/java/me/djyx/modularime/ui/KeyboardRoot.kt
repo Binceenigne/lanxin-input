@@ -425,8 +425,8 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         body.removeAllViews();val rows=LinearLayout(context).apply {orientation=VERTICAL;isMotionEventSplittingEnabled=true}
         val height=keyboardHeight()
         animateHeights(listOf(body to dp(height)),animate)
-        if(mode==InputMode.ZH26){
-            val area=GlobalInkArea(context,prefs,feedback,{onGlobalInkStarted(it)},{ink,strokes->onGlobalInkStrokes(ink,strokes)}).apply {onCharacterComplete={onGlobalInkFinished(it)}}
+        if(mode==InputMode.ZH26||mode==InputMode.EN26){
+            val area=GlobalInkArea(context,prefs,feedback,{onGlobalInkStarted(it)},{ink,strokes->onGlobalInkStrokes(ink,strokes)}).apply {allowFingerInk=mode==InputMode.ZH26;onCharacterComplete={onGlobalInkFinished(it)}}
             area.addView(rows,FrameLayout.LayoutParams(-1,-1));body.addView(area,FrameLayout.LayoutParams(-1,-1));globalInk=area
         }else body.addView(rows,FrameLayout.LayoutParams(-1,-1))
         canvas=rows

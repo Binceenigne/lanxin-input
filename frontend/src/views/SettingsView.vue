@@ -20,6 +20,7 @@ import HardwareKeyboardSettings from '../components/HardwareKeyboardSettings.vue
 import SpeechSettings from '../components/SpeechSettings.vue'
 import SpeechApiSettings from '../components/SpeechApiSettings.vue'
 import TouchpadSettings from '../components/TouchpadSettings.vue'
+import StylusSettings from '../components/StylusSettings.vue'
 import DemoCatalog from '../components/DemoCatalog.vue'
 import AppPicker from '../components/AppPicker.vue'
 import BaseModal from '../components/BaseModal.vue'
@@ -32,6 +33,7 @@ const entries=[
  {id:'input-method',label:'输入法状态',description:'查看启用状态与系统选择',icon:'keyboard',group:'日常输入',words:'系统 切换 默认 启用'},
  {id:'models',label:'本地模型',description:'全部词库、语音与中英手写模型',icon:'cpu',group:'日常输入',words:'下载 安装 暂停 本地 全部'},
  {id:'speech',label:'语音识别',description:'本地与千问云语音，按需选择',icon:'mic',group:'日常输入',words:'录音 语音 云端 百炼 实时 千问 活泼 情绪 表情 颜文字'},
+ {id:'stylus',label:'手写笔',description:'笔尖书写、防掌触与摩擦反馈',icon:'pen',group:'日常输入',words:'联想 华为 小米 vivo oppo 三星 谷歌 全屏 半屏 手写笔 触觉 压感'},
  {id:'vocabulary',label:'我的词库',description:'自造词、常用片段与外部词库',icon:'text',group:'日常输入',words:'词频 添加 导入 导出 常用语 外部 Rime 整理 拓词'},
  {id:'speech-api',label:'语音独立 API',description:'为云语音单独配置与检测服务',icon:'mic',group:'语音配置',words:'语音 独立 服务 密钥 模型'},
  {id:'vocabulary-report',label:'词汇报告',description:'新增词场景与增量拓展结果',icon:'text',group:'词库报告',words:'报告'},
@@ -65,6 +67,7 @@ function confirm(){send(confirmAction.value);confirmAction.value=''}
     <div v-if="page==='input-method'" class="card settings-list"><div class="setting-row"><div class="row-copy"><span class="setting-label">系统已启用</span><span class="setting-detail">{{ state?.enabled?'蓝心已在系统可用输入法列表中。':'先在 Android 系统中启用蓝心。' }}</span></div><span class="tag">{{ state?.enabled?'已启用':'尚未启用' }}</span></div><div class="setting-row"><div class="row-copy"><span class="setting-label">当前输入法</span><span class="setting-detail">{{ state?.selected?'当前已选择蓝心输入法。':'选择蓝心后，即可在文字输入框中使用。' }}</span></div><span class="tag">{{ state?.selected?'蓝心':'其他输入法' }}</span></div><div class="setting-field button-row"><button class="button secondary" :disabled="!native" @click="send('enable')">{{ state?.enabled?'管理系统输入法':'前往系统启用' }}<UiIcon name="keyboard" :size="17"/></button><button class="button primary" :disabled="!native" @click="send('select')">{{ state?.selected?'切换输入法':'选择蓝心输入法' }}<UiIcon name="arrow-right" :size="17"/></button></div></div>
     <ResourceOverview v-else-if="page==='models'"/>
     <SpeechSettings v-else-if="page==='speech'"/>
+    <StylusSettings v-else-if="page==='stylus'"/>
     <SpeechApiSettings v-else-if="page==='speech-api'"/>
     <DemoCatalog v-else-if="page==='demos'"/>
     <template v-else-if="page==='ai'"><div class="notice"><UiIcon name="shield" :size="20"/><p>云端默认关闭。密码、数字、私密和禁止学习字段始终拦截；各项能力还需要当前应用授权。</p></div><div class="card settings-list"><Control name="aiConsent" label="允许云端 AI" detail="先开启总授权，再逐个允许应用。"/></div><div class="card settings-list ai-feature-index"><SettingsEntry v-for="entry in aiFeatures" :key="entry.id" :label="entry.label" :description="entry.description" :icon="entry.icon" :help="entryDemos[entry.id]" @click="go(entry.id)"/></div><div class="card settings-list"><SettingRow label="应用授权" description="查看本机应用与默认场景" icon="app" @click="go('authorization')"/><SettingRow label="大模型服务" description="HTTPS 服务、加密密钥与真实连接测试" icon="globe" @click="go('service')"/></div></template>

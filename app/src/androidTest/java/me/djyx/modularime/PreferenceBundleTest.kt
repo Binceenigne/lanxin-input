@@ -26,6 +26,17 @@ import java.util.zip.ZipOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class PreferenceBundleTest {
+    @Test fun stylusOptionsRoundTripAndOutOfRangeStrengthRejectsAllWrites()=isolated {context->
+        val prefs=context.getSharedPreferences("preferences",0)
+        val defaults=PreferenceBundle.snapshot(context,setOf("settings")).sections.getValue("settings")
+        assertTrue(defaults.getBoolean("stylusQuickInk"));assertTrue(defaults.getBoolean("stylusHaptic"));assertEquals(45,defaults.getInt("stylusHapticStrength"))
+        prefs.edit().putBoolean("stylusQuickInk",false).putBoolean("stylusHaptic",false).putInt("stylusHapticStrength",70).commit()
+        val archive=encoded(PreferenceBundle.snapshot(context,setOf("settings")))
+        prefs.edit().clear().commit();PreferenceBundle.restore(context,PreferenceBundle.read(archive.inputStream()),setOf("settings"))
+        assertFalse(prefs.getBoolean("stylusQuickInk",true));assertFalse(prefs.getBoolean("stylusHaptic",true));assertEquals(70,prefs.getInt("stylusHapticStrength",0))
+        mustReject {PreferenceBundle.restore(context,PreferenceBundle.Contents(mapOf("settings" to JSONObject().put("stylusQuickInk",true).put("stylusHapticStrength",101))),setOf("settings"))}
+        assertFalse(prefs.getBoolean("stylusQuickInk",true));assertEquals(70,prefs.getInt("stylusHapticStrength",0))
+    }
     @Test fun undoPresentationOptionsRoundTripAndInvalidChangesAreAtomic()=isolated {context->
         val prefs=context.getSharedPreferences("preferences",0)
         val defaults=PreferenceBundle.snapshot(context,setOf("settings")).sections.getValue("settings")

@@ -28,7 +28,7 @@ export const state = reactive({
   get cloudEnabled() { return !!prefs.aiConsent },
   get toast() { return '' },
 })
-const pages = new Set(['root','input-method','models','speech','speech-api','ai','completion','prediction','spelling','assistant','reply','write','proofread','translate','keywords','authorization','service','privacy','about','hardware','enhancement','vocabulary','vocabulary-report','backup','licenses','demos'])
+const pages = new Set(['root','input-method','models','speech','speech-api','ai','completion','prediction','spelling','assistant','reply','write','proofread','translate','keywords','authorization','service','privacy','about','hardware','stylus','enhancement','vocabulary','vocabulary-report','backup','licenses','demos'])
 export function openNativeToolbar(){if(send('appearanceAction',{tool:'toolbar'}))state.nativeToolbarOpen=true}
 export function closeNativeToolbar(){if(state.nativeToolbarOpen){state.nativeToolbarOpen=false;send('appearancePreview',{enabled:false})}}
 export const routeScroll = new Map<string, number>()

@@ -17,6 +17,19 @@ import me.djyx.modularime.engine.AssociationEngine
 /** Explicit opt-in utility; ordinary offline tests never download a model. */
 @RunWith(AndroidJUnit4::class)
 class InkModelPreparationTest {
+    @Test fun prepareChineseForStylusWithoutOpeningSettings(){
+        assumeTrue(InstrumentationRegistry.getArguments().getString("prepareStylusInk")=="true")
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        instrumentation.context.startActivity(Intent().setClassName(instrumentation.context.packageName,"me.djyx.modularime.ImeHostActivity")
+            .putExtra("syntheticCorrectionAudit",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        val ink=InkProvider();val done=CountDownLatch(1);val available=AtomicBoolean()
+        try {
+            instrumentation.runOnMainSync {ink.download("zh-Hans",false){available.set(it);done.countDown()}}
+            assertTrue("Official ML Kit model download did not finish",done.await(180,TimeUnit.SECONDS))
+            assertTrue("Official ML Kit model download failed; no substitute recognizer",available.get())
+            instrumentation.runOnMainSync {me.djyx.modularime.settings.ResourcePreparation.checkInk()}
+        }finally{instrumentation.runOnMainSync {ink.close()}}
+    }
     @Test fun prepareChineseWhenExplicitlyRequested(){
         assumeTrue(InstrumentationRegistry.getArguments().getString("prepareInk")=="true")
         val instrumentation=InstrumentationRegistry.getInstrumentation()

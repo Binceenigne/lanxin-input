@@ -16,6 +16,7 @@ export interface PaletteFace {face:string;glyph:string;hint:string}
 export interface ThemeDefinition { id: string; title: string; dark?: boolean; colors: Record<string, string>;previewFaces?:{letter:PaletteFace;function:PaletteFace;enter:PaletteFace;shadow:string} }
 export interface PaletteKeyboard {signature:string;mode:string;toolbar:string[];rows:{label:string;action:string;hint:string;weight:number;icon:string}[][]}
 export interface NativeState {
+  stylus?:{state:'unchecked'|'checking'|'checked'|'error';devices:{name:string;pressure:boolean;haptic:boolean}[]}
   paletteKeyboard?:PaletteKeyboard
   personalWords?: PersonalWord[]
   vocabularyPage?:PersonalWordPage
@@ -111,7 +112,7 @@ export const defaults: Record<string, PrefValue> = {
   backgroundTextColor: 'auto', backgroundAverage: '#EFF1F5', imageScale: 100, imageOffsetX: 50, imageOffsetY: 50,
   floatWidth: 70, floatX: 50, floatY: 0, downloadWifi: true,
   swipeDeletePreedit: true, doubleSwipeDeleteAll: false, spaceTouchpad: true, spaceDoubleSwipeSelect: true,
-  spaceHoldVoice: true, globalHandwriting: true, editTouchpad: false, soundPreset: 'system', touchpadLocation:'space', touchpadMode:'follow', touchpadEdgeRepeat:false, touchpadJoystickSpeed:100,
+  spaceHoldVoice: true, globalHandwriting: true, stylusQuickInk:true,stylusHaptic:true,stylusHapticStrength:45,editTouchpad: false, soundPreset: 'system', touchpadLocation:'space', touchpadMode:'follow', touchpadEdgeRepeat:false, touchpadJoystickSpeed:100,
   backgroundEnabled: true, backgroundKeyboard:true,backgroundToolbar:false,backgroundBottomBar:false,backgroundPaletteEnabled: false, backgroundBarColor: 'auto', backgroundBottomAverage: '#EFF1F5', floatHeight: 100,
 }
 export const prefs = reactive<Record<string, PrefValue>>({ ...defaults })

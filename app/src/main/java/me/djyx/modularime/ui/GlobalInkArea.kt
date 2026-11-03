@@ -16,6 +16,9 @@ class GlobalInkArea(context:Context,private val prefs:AppPrefs,private val feedb
     private val events=ArrayList<MotionEvent>()
     private var ink:InkCanvas?=null
     private var drawing=false
+    private var stylusStream=false
+    private var penNearbyUntil=0L
+    var allowFingerInk=true
     var onCharacterComplete:(InkCanvas)->Unit={}
     private var keysTarget:View?=null
     private var downAt=0L;private var x=0f;private var y=0f
@@ -34,7 +37,21 @@ class GlobalInkArea(context:Context,private val prefs:AppPrefs,private val feedb
         }
         return null
     }
+    private fun pen(event:MotionEvent,index:Int):Boolean {val tool=event.getToolType(index);return tool==MotionEvent.TOOL_TYPE_STYLUS||tool==MotionEvent.TOOL_TYPE_ERASER}
+    private fun openInk():InkCanvas {
+        lateinit var canvas:InkCanvas
+        canvas=InkCanvas(context,prefs.inkColor(),{onStarted(canvas)},prefs.flag("animations",true)){strokes->onStrokes(canvas,strokes)}
+        ink=canvas;drawing=true;addView(canvas,LayoutParams(-1,(height*.75f).toInt()))
+        canvas.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec((height*.75f).toInt(),View.MeasureSpec.EXACTLY))
+        canvas.layout(0,0,width,canvas.measuredHeight);onStarted(canvas)
+        return canvas
+    }
     override fun dispatchTouchEvent(event:MotionEvent):Boolean {
+        if(event.actionMasked==MotionEvent.ACTION_DOWN)stylusStream=false
+        if(ink==null&&stylusStream){
+            if(event.actionMasked in setOf(MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL))stylusStream=false
+            return true // Remaining palm pointers must not resume a canceled key stream.
+        }
         // Ending ink can start held-space voice. Keep that key's original UP route alive.
         // A genuinely new DOWN retires an abandoned stream before choosing a new target.
         if(event.actionMasked==MotionEvent.ACTION_DOWN&&keysTarget!=null)cancelKeysTarget()
@@ -43,7 +60,7 @@ class GlobalInkArea(context:Context,private val prefs:AppPrefs,private val feedb
             if(event.actionMasked in setOf(MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL))keysTarget=null
             return handled
         }
-        ink?.takeIf {event.actionMasked==MotionEvent.ACTION_DOWN&&it.hasPreview}?.let {preview->
+        ink?.takeIf {event.actionMasked==MotionEvent.ACTION_DOWN&&!pen(event,0)&&it.hasPreview}?.let {preview->
             val next=if(childCount>0)keyAt(getChildAt(0),event.x,event.y)?.spec?.action.orEmpty()else ""
             if(next.length==1&&next[0] in 'a'..'z'){
                 // Finish before routing this DOWN: a key tap resumes pinyin, while a new
@@ -62,7 +79,21 @@ class GlobalInkArea(context:Context,private val prefs:AppPrefs,private val feedb
             if(drawing){current.onTouchEvent(event);if(event.actionMasked in setOf(MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL))drawing=false;return true}
             return super.dispatchTouchEvent(event)
         }
-        if(!prefs.flag("globalHandwriting",true))return super.dispatchTouchEvent(event)
+        val index=event.actionIndex
+        if((event.actionMasked==MotionEvent.ACTION_DOWN||event.actionMasked==MotionEvent.ACTION_POINTER_DOWN)&&pen(event,index)&&prefs.flag("stylusQuickInk",true)){
+            val px=event.getX(index);val py=event.getY(index)
+            val key=if(childCount>0)keyAt(getChildAt(0),px,py)else null
+            if(py<height*.75f&&key?.spec?.action?.let {it.length==1&&it[0] in 'a'..'z'}==true){
+                releaseEvents()
+                val cancel=MotionEvent.obtain(event).apply {action=MotionEvent.ACTION_CANCEL};super.dispatchTouchEvent(cancel);cancel.recycle()
+                stylusStream=true;penNearbyUntil=event.eventTime+350
+                val canvas=openInk()
+                if(ink===canvas)canvas.onTouchEvent(event)
+                return true
+            }
+        }
+        if(event.actionMasked==MotionEvent.ACTION_DOWN&&event.eventTime<penNearbyUntil&&!pen(event,0)&&event.y<height*.75f){stylusStream=true;return true}
+        if(!allowFingerInk||!prefs.flag("globalHandwriting",true))return super.dispatchTouchEvent(event)
         when(event.actionMasked){
             MotionEvent.ACTION_DOWN->{
                 releaseEvents()
@@ -78,11 +109,7 @@ class GlobalInkArea(context:Context,private val prefs:AppPrefs,private val feedb
                 if(events.size<256)events.add(MotionEvent.obtain(event))
                 if(TouchpadMotion.startsInk((maxX-minX)/d,(maxY-minY)/d,length/d,event.eventTime-downAt,width/d/10)){
                     val cancel=MotionEvent.obtain(event).apply {action=MotionEvent.ACTION_CANCEL};super.dispatchTouchEvent(cancel);cancel.recycle()
-                    lateinit var canvas:InkCanvas
-                    canvas=InkCanvas(context,prefs.inkColor(),{onStarted(canvas)},prefs.flag("animations",true)){strokes->onStrokes(canvas,strokes)}
-                    ink=canvas;drawing=true;addView(canvas,LayoutParams(-1,(height*.75f).toInt()))
-                    canvas.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec((height*.75f).toInt(),View.MeasureSpec.EXACTLY))
-                    canvas.layout(0,0,width,canvas.measuredHeight);feedback.tap(this,"flick");onStarted(canvas)
+                    val canvas=openInk();feedback.tap(this,"flick")
                     // A privacy/model gate may reject the canvas synchronously.
                     if(ink===canvas)events.forEach(canvas::onTouchEvent)
                     releaseEvents();return true
@@ -92,6 +119,10 @@ class GlobalInkArea(context:Context,private val prefs:AppPrefs,private val feedb
             MotionEvent.ACTION_POINTER_DOWN->releaseEvents()
         }
         return super.dispatchTouchEvent(event)
+    }
+    override fun dispatchHoverEvent(event:MotionEvent):Boolean {
+        if(pen(event,event.actionIndex))penNearbyUntil=event.eventTime+if(event.actionMasked==MotionEvent.ACTION_HOVER_EXIT)120 else 350
+        return ink?.onHoverEvent(event)?:super.dispatchHoverEvent(event)
     }
     override fun onDetachedFromWindow(){cancelKeysTarget();endInk();super.onDetachedFromWindow()}
 }

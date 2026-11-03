@@ -7,11 +7,13 @@ import android.graphics.*
 import android.os.Handler
 import android.os.Looper
 import android.view.*
+import me.djyx.modularime.core.StylusFriction
+import me.djyx.modularime.data.AppPrefs
 import me.djyx.modularime.handwriting.InkProvider.Point
 
 /** Recognition geometry and per-stroke visual fading have independent lifetimes. */
 class InkCanvas(context:Context,private val color:Int,private val begin:()->Unit={},private val animateInk:Boolean=true,private val changed:(List<List<Point>>)->Unit):View(context) {
-    private class Stroke(val points:MutableList<Point>){
+    private class Stroke(val points:MutableList<Point>,val width:Float){
         var alpha=255
     }
     private val strokes=mutableListOf<Stroke>()
@@ -22,6 +24,12 @@ class InkCanvas(context:Context,private val color:Int,private val begin:()->Unit
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {this.color=this@InkCanvas.color;strokeWidth=3.5f*resources.displayMetrics.density;style=Paint.Style.STROKE;strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND}
     private val hint=Paint(Paint.ANTI_ALIAS_FLAG).apply {this.color=this@InkCanvas.color;alpha=90;textSize=18*resources.displayMetrics.density;textAlign=Paint.Align.CENTER}
     private var active=-1
+    private var activeTool=MotionEvent.TOOL_TYPE_FINGER
+    private var penNearbyUntil=0L
+    private val friction=StylusFriction()
+    private val penFeedbackDelegate=lazy(LazyThreadSafetyMode.NONE){StylusHaptics(context,AppPrefs(context))}
+    private val penFeedback by penFeedbackDelegate
+    private val penPrefs by lazy(LazyThreadSafetyMode.NONE){AppPrefs(context)}
     private var drawing:Stroke?=null
     private var nextCharacter=false
     val hasPreview:Boolean get()=nextCharacter
@@ -29,7 +37,8 @@ class InkCanvas(context:Context,private val color:Int,private val begin:()->Unit
     init{contentDescription="手写区域";isFocusable=true}
     fun stageNext(){nextCharacter=true}
     /** Visual tails may outlive a committed character; recognition and undo data cannot. */
-    fun completeCharacter(){strokes.clear();nextCharacter=false;active=-1;drawing=null;invalidate()}
+    fun completeCharacter(){stopPen();strokes.clear();nextCharacter=false;active=-1;drawing=null;invalidate()}
+    private fun stopPen(){friction.stop();if(penFeedbackDelegate.isInitialized())penFeedback.stop()}
     private fun pauseFade(){
         fadeTask?.let(handler::removeCallbacks);fadeTask=null
         fade?.removeAllListeners();fade?.cancel();fade=null
@@ -59,7 +68,7 @@ class InkCanvas(context:Context,private val color:Int,private val begin:()->Unit
     }
     fun clearSilently(){
         pauseFade()
-        strokes.clear();visible.clear();active=-1;drawing=null;nextCharacter=false;invalidate()
+        stopPen();strokes.clear();visible.clear();active=-1;drawing=null;nextCharacter=false;invalidate()
     }
     fun clear(){clearSilently();changed(emptyList())}
     fun undo(){
@@ -71,6 +80,7 @@ class InkCanvas(context:Context,private val color:Int,private val begin:()->Unit
     override fun onDraw(c:Canvas){super.onDraw(c)
         if(strokes.isEmpty())c.drawText("在此书写 · 停笔后识别",width/2f,height/2f,hint)
         visible.forEach {stroke->
+            paint.strokeWidth=stroke.width
             paint.alpha=Color.alpha(color)*stroke.alpha/255
             val points=stroke.points
             if(points.size==1)c.drawPoint(points[0].x,points[0].y,paint)
@@ -81,34 +91,77 @@ class InkCanvas(context:Context,private val color:Int,private val begin:()->Unit
             }
         }
     }
+    private fun isPen(tool:Int)=tool==MotionEvent.TOOL_TYPE_STYLUS||tool==MotionEvent.TOOL_TYPE_ERASER
+    private fun canceled(e:MotionEvent)=android.os.Build.VERSION.SDK_INT>=33&&e.flags and MotionEvent.FLAG_CANCELED!=0
+    private fun discardDrawing(){drawing?.let {strokes.remove(it);visible.remove(it)};drawing=null;active=-1;stopPen()}
+    private fun startStroke(e:MotionEvent,index:Int){
+        val tool=e.getToolType(index)
+        if(canceled(e)||(!isPen(tool)&&e.eventTime<penNearbyUntil))return
+        if(e.actionMasked==MotionEvent.ACTION_DOWN&&active>=0)discardDrawing()
+        if(active>=0){
+            // A pen may replace a provisional palm, never the other way round.
+            if(!isPen(tool)||isPen(activeTool))return
+            discardDrawing()
+        }
+        pauseFade()
+        if(nextCharacter){begin();completeCharacter()}
+        if(strokes.size>=100)return
+        active=e.getPointerId(index);activeTool=tool
+        if(isPen(tool))penNearbyUntil=e.eventTime+350
+        parent?.requestDisallowInterceptTouchEvent(true)
+        // An eraser is not a handwriting sample and cannot delete confirmed host text.
+        if(tool!=MotionEvent.TOOL_TYPE_ERASER){
+            val pressure=e.getPressure(index).let {if(it.isFinite())it.coerceIn(.05f,1f)else .5f}
+            val width=(if(isPen(tool))2.4f+2f*pressure else 3.5f)*resources.displayMetrics.density
+            drawing=Stroke(mutableListOf(Point(e.getX(index),e.getY(index),e.eventTime)),width).also {strokes.add(it);visible.add(it)}
+            if(isPen(tool)){
+                friction.begin(e.getX(index)/resources.displayMetrics.density,e.getY(index)/resources.displayMetrics.density,e.eventTime)
+                if(penPrefs.flag("stylusHaptic",true))penFeedback.begin(e.deviceId)
+            }
+        }
+        changed(emptyList())
+    }
+    private fun append(e:MotionEvent,index:Int){
+        val stroke=drawing?:return
+        for(i in 0 until e.historySize)if(stroke.points.size<4096)
+            stroke.points.add(Point(e.getHistoricalX(index,i),e.getHistoricalY(index,i),e.getHistoricalEventTime(i)))
+        if(stroke.points.size<4096&&(e.actionMasked==MotionEvent.ACTION_MOVE||stroke.points.lastOrNull()?.let {it.x!=e.getX(index)||it.y!=e.getY(index)}!=false))
+            stroke.points.add(Point(e.getX(index),e.getY(index),e.eventTime))
+        if(isPen(activeTool)){
+            penNearbyUntil=e.eventTime+350
+            if(penPrefs.flag("stylusHaptic",true)){
+                val d=resources.displayMetrics.density
+                penFeedback.pulse(friction.move(e.getX(index)/d,e.getY(index)/d,e.getPressure(index),e.eventTime,penPrefs.number("stylusHapticStrength",45)))
+            }else stopPen()
+        }
+    }
+    private fun endStroke(e:MotionEvent,index:Int){
+        if(canceled(e))discardDrawing()else {append(e,index);drawing=null;active=-1;stopPen()}
+        resumeFade();changed(snapshot());performClick()
+    }
     override fun onTouchEvent(e:MotionEvent):Boolean{
         when(e.actionMasked){
-            MotionEvent.ACTION_DOWN->{
-                pauseFade()
-                if(nextCharacter){
-                    // First candidate is already composing in the host. Finalize it now,
-                    // then start fresh recognition geometry. Older visual tails finish fading.
-                    begin();completeCharacter()
-                }
-                if(strokes.size>=100)return true
-                active=e.getPointerId(0)
-                drawing=Stroke(mutableListOf(Point(e.x,e.y,e.eventTime))).also {strokes.add(it);visible.add(it)}
-                parent?.requestDisallowInterceptTouchEvent(true);changed(emptyList())
-            }
+            MotionEvent.ACTION_DOWN->startStroke(e,0)
+            MotionEvent.ACTION_POINTER_DOWN->startStroke(e,e.actionIndex)
             MotionEvent.ACTION_MOVE->{
-                val index=e.findPointerIndex(active);val stroke=drawing
-                if(index>=0 && stroke!=null){
-                    for(i in 0 until e.historySize)if(stroke.points.size<4096)stroke.points.add(Point(e.getHistoricalX(index,i),e.getHistoricalY(index,i),e.getHistoricalEventTime(i)))
-                    if(stroke.points.size<4096)stroke.points.add(Point(e.getX(index),e.getY(index),e.eventTime))
-                    changed(emptyList())
-                }
+                val index=e.findPointerIndex(active)
+                if(index>=0&&drawing!=null){append(e,index);changed(emptyList())}
             }
-            MotionEvent.ACTION_UP->{if(active<0)return true;active=-1;drawing=null;resumeFade();changed(snapshot());performClick()}
-            MotionEvent.ACTION_POINTER_UP->if(e.getPointerId(e.actionIndex)==active){drawing?.let {strokes.remove(it);visible.remove(it)};drawing=null;active=-1;resumeFade();changed(snapshot())}
-            MotionEvent.ACTION_CANCEL->{drawing?.let {strokes.remove(it);visible.remove(it)};drawing=null;active=-1;resumeFade();changed(snapshot())}
+            MotionEvent.ACTION_UP,MotionEvent.ACTION_POINTER_UP->{
+                val index=e.actionIndex
+                if(e.getPointerId(index)==active)endStroke(e,index)
+            }
+            MotionEvent.ACTION_CANCEL->{discardDrawing();resumeFade();changed(snapshot())}
         }
         invalidate();return true
     }
+    override fun onHoverEvent(event:MotionEvent):Boolean {
+        if(isPen(event.getToolType(event.actionIndex))){
+            penNearbyUntil=event.eventTime+if(event.actionMasked==MotionEvent.ACTION_HOVER_EXIT)120 else 350
+            return true
+        }
+        return super.onHoverEvent(event)
+    }
     override fun performClick():Boolean{super.performClick();return true}
-    override fun onDetachedFromWindow(){pauseFade();super.onDetachedFromWindow()}
+    override fun onDetachedFromWindow(){stopPen();pauseFade();active=-1;drawing=null;super.onDetachedFromWindow()}
 }

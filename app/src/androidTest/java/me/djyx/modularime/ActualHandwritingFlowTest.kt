@@ -47,7 +47,14 @@ class ActualHandwritingFlowTest {
         val down=SystemClock.uptimeMillis()
         for(i in 0..9){
             main {
-                val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),when(i){0->MotionEvent.ACTION_DOWN;9->MotionEvent.ACTION_UP;else->MotionEvent.ACTION_MOVE},x1+(x2-x1)*i/9,y1+(y2-y1)*i/9,0)
+                val action=when(i){0->MotionEvent.ACTION_DOWN;9->MotionEvent.ACTION_UP;else->MotionEvent.ACTION_MOVE}
+                val x=x1+(x2-x1)*i/9;val y=y1+(y2-y1)*i/9
+                val event=if(InstrumentationRegistry.getArguments().getString("stylusReplay")=="true")
+                    MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,1,
+                        arrayOf(MotionEvent.PointerProperties().apply {id=9;toolType=MotionEvent.TOOL_TYPE_STYLUS}),
+                        arrayOf(MotionEvent.PointerCoords().apply {this.x=x;this.y=y;pressure=.6f;size=.1f}),
+                        0,0,1f,1f,-1,0,android.view.InputDevice.SOURCE_STYLUS,0)
+                    else MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,x,y,0)
                 try{assertTrue(target.dispatchTouchEvent(event))}finally{event.recycle()}
             }
             SystemClock.sleep(20)
@@ -61,13 +68,18 @@ class ActualHandwritingFlowTest {
     @Test fun downloadedInkAutoPreviewReplacesByTouchAndQuickGestureCompletes(){
         assumeTrue("Run the downloaded real handwriting replay explicitly",InstrumentationRegistry.getArguments().getString("actualInkReplay")=="true")
         val context=instrumentation.targetContext;val prefs=AppPrefs(context)
-        val keys=setOf("onboardingVersion","aiConsent","learning","mode","globalHandwriting")
+        val keys=setOf("onboardingVersion","aiConsent","learning","mode","globalHandwriting","stylusQuickInk")
         val saved=prefs.raw.all.filterKeys {it in keys}
-        var scenario:ActivityScenario<MainActivity>?=null
+        val stylus=InstrumentationRegistry.getArguments().getString("stylusReplay")=="true"
+        var scenario:ActivityScenario<*>?=null
         try {
-            main {prefs.raw.edit().putInt("onboardingVersion",2).putBoolean("aiConsent",false).putBoolean("learning",false).putString("mode","ZH26").putBoolean("globalHandwriting",true).commit()}
-            scenario=ActivityScenario.launch(Intent(context,MainActivity::class.java).putExtra("page","appearance").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            waitFor("The real preview editor did not connect"){root()!=null&&ime().currentInputEditorInfo?.privateImeOptions=="lanxin.settings.preview"&&field<Boolean>("engineAvailable")&&field<Int>("nativePending")==0}
+            main {prefs.raw.edit().putInt("onboardingVersion",2).putBoolean("aiConsent",false).putBoolean("learning",false).putString("mode","ZH26").putBoolean("globalHandwriting",true).putBoolean("stylusQuickInk",true).commit()}
+            if(stylus)instrumentation.context.startActivity(Intent().setClassName(instrumentation.context.packageName,"me.djyx.modularime.ImeHostActivity")
+                .putExtra("syntheticCorrectionAudit",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            else scenario=ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java).putExtra("page","appearance").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            waitFor("The real preview editor did not connect"){root()!=null&&
+                (if(stylus)ime().currentInputEditorInfo?.packageName==instrumentation.context.packageName else ime().currentInputEditorInfo?.privateImeOptions=="lanxin.settings.preview")&&
+                field<Boolean>("engineAvailable")&&field<Int>("nativePending")==0}
             waitFor("Chinese handwriting model is not installed; no fabricated fallback is allowed"){ResourcePreparation.inkJson().optBoolean("zh-Hans")}
             val before=main {field<CommitController>("writer").context(400)}
             main {root()!!.action("ink_half")}
@@ -89,6 +101,16 @@ class ActualHandwritingFlowTest {
             }
             main {root()!!.action("backspace");root()!!.action("back_panel")}
             waitFor("Returning from handwriting did not restore the keyboard"){root()?.panel==""&&views(root()!!).filterIsInstance<GlobalInkArea>().any()&&field<Int>("nativePending")==0}
+            if(stylus){
+                main {root()!!.action("ink_full")}
+                waitFor("Full-screen stylus canvas did not open"){root()?.panel=="ink"&&field<InkCanvas?>("inkCanvas")?.isShown==true}
+                val full=main {field<InkCanvas>("inkCanvas")};ten(full)
+                waitFor("Full-screen pen strokes did not reach the downloaded recognizer"){full.hasPreview&&field<List<String>>("inkSpelling").isNotEmpty()}
+                val text=main {field<CommitController>("writer").composing}
+                main {root()!!.action("back_panel")}
+                waitFor("Full-screen handwriting did not finish"){root()?.panel==""&&field<CommitController>("writer").composing.isEmpty()}
+                main {assertTrue(field<CommitController>("writer").context(400).endsWith(text))}
+            }
             val area=main {views(root()!!).filterIsInstance<GlobalInkArea>().single()}
             ten(area)
             waitFor("Quick handwriting disappeared before real recognition completed"){

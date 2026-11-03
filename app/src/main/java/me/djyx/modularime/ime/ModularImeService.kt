@@ -298,6 +298,11 @@ open class ModularImeService:InputMethodService() {
     }
     private var en=""
     private var engineAvailable=false
+    // Main-thread ownership survives the worker's busy=false / ready-callback interval.
+    // Input is already ordered behind start(); it must not be rejected in that interval.
+    private var engineStarting:SessionStamp?=null
+    private var engineStartRequest=0L
+    private fun canOrderNativeInput()=engineAvailable || engineStarting?.let {gate.sameEditor(it)}==true
     private var nativePending=0
     private var nativeCommitAcknowledged=false
     private var selecting=false
@@ -1401,7 +1406,8 @@ open class ModularImeService:InputMethodService() {
         globalInkFinish?.let(main::removeCallbacks);globalInkFinish=null
         if(globalInk===canvas){inkInput?.finishCurrent();inkSpelling=emptyList();changed();root?.frame(frame);return}
         if(privacy().sensitive){root?.endGlobalInk();root?.notice("私密输入中禁用手写");return}
-        if(!ResourcePreparation.inkJson().optBoolean("zh-Hans")){root?.endGlobalInk();root?.notice("中文手写模型未就绪，请在 App 下载完成后使用");return}
+        val language=if(mode==InputMode.EN26)"en-US"else"zh-Hans"
+        if(!ResourcePreparation.inkJson().optBoolean(language)){root?.endGlobalInk();root?.notice("手写语言模型未就绪，请在 App 下载完成后使用");return}
         cancelAi();cancelWork();clearAssociations();closeSpeech();cancelInkRequest();inkRevision++
         globalInk=canvas;globalInkReady=false;globalInkWaiting=emptyList()
         val session=gate.stamp();val owner=currentInputConnection
@@ -1424,7 +1430,7 @@ open class ModularImeService:InputMethodService() {
         inkTask=Runnable {
             inkTask=null
             if(globalInk!==canvas||!active||!viewVisible||privacy().sensitive||ticket!=inkRequest)return@Runnable
-            ink.recognize(strokes,"zh-Hans"){words,error->
+            ink.recognize(strokes,if(mode==InputMode.EN26)"en-US"else"zh-Hans"){words,error->
                 if(globalInk!==canvas||!active||!viewVisible||!gate.sameEditor(session)||revision!=inkRevision||ticket!=inkRequest||privacy().sensitive)return@recognize
                 if(error!=null){finishGlobalInk();root?.notice(error);return@recognize}
                 if(words.isEmpty()){finishGlobalInk();root?.notice("未识别到文字，请重新书写");return@recognize}
@@ -1622,12 +1628,15 @@ open class ModularImeService:InputMethodService() {
     private fun chinese()=mode==InputMode.ZH26 || mode==InputMode.ZH9
     private fun beginEngine() {
         writer.trackCommitAcknowledgements(chinese()&&!privacy().sensitive)
-        engineAvailable=false;nativePending=0
+        val request=++engineStartRequest
+        engineAvailable=false;engineStarting=null;nativePending=0
         if(!chinese()){engine.finish();return}
         val s=gate.stamp();val reset=prefs.number("resetLearning",0)!=prefs.number("appliedLearningReset",0)
+        engineStarting=s
         nativePending++
         engine.start(s,mode,personalLearning(),reset){result ->
-            if(!gate.sameEditor(s)||!active)return@start
+            if(request!=engineStartRequest||!gate.sameEditor(s)||!active)return@start
+            engineStarting=null
             nativePending=(nativePending-1).coerceAtLeast(0)
             result.onSuccess {engineAvailable=true;lastEngineError="";if(reset)prefs.put("appliedLearningReset",prefs.number("resetLearning",0));applyFrame(it,s);seedHardwarePreview()}
                 .onFailure {engineAvailable=false;nativePending=0;lastEngineError="中文词库尚未就绪，请在蓝心 App 完成资源下载；现在可先使用英文。";root?.notice(lastEngineError)}
@@ -1649,7 +1658,7 @@ open class ModularImeService:InputMethodService() {
     private fun restartInputState(){cancelAsync();writer.finish();writer.forgetCommitAcknowledgements();en="";frame=EngineFrame();gate.newSession();beginEngine();root?.keyboard(mode,shift,enterLabel());root?.frame(frame)}
     private fun changed():SessionStamp {vocabularyReminder.dismiss();cancelSpeechExpression();horizontalRequest++;horizontalLoading=false;auxiliary.cancel();aiDismissedAnchor=null;aiDismissedContext=null;inlineAnchor=null;predictionEligibility.clear();root?.clearAiCandidate();cancelAi();cancelWork();if(captureEditor!=null)cancelCapture();return gate.edit()}
     private fun command(op:Int,value:Int=0,after:((EngineFrame)->Unit)?=null) {
-        if(!engineAvailable && !engine.busy){root?.notice(lastEngineError.ifEmpty {"中文引擎未就绪"});return}
+        if(!canOrderNativeInput()){root?.notice(lastEngineError.ifEmpty {"中文引擎未就绪"});return}
         val selectingNative=when(op){
             2,3,11->true
             1->value==0x20
@@ -1806,7 +1815,7 @@ open class ModularImeService:InputMethodService() {
     private fun commitEnglish(text:String=en){if(text.isNotEmpty()){val accepted=writer.commitObserved(text);if(accepted.verified)rememberChoice(text)};en="";frame=EngineFrame();root?.frame(frame);if(text.isNotEmpty())markCommitted()}
     private fun flushThen(callback:(String)->Unit) {
         if(chinese()) {
-            if(!engineAvailable && !engine.busy){if(frame.raw.isEmpty()&&nativePending==0)callback("")else root?.notice(lastEngineError.ifEmpty {"中文引擎尚未就绪"});return}
+            if(!canOrderNativeInput()){if(frame.raw.isEmpty()&&nativePending==0)callback("")else root?.notice(lastEngineError.ifEmpty {"中文引擎尚未就绪"});return}
             command(if(literalUmlautOnly(frame))7 else 3){callback(it.commit)}
         }else {changed();val text=en;commitEnglish();callback(text)}
     }
@@ -1820,7 +1829,7 @@ open class ModularImeService:InputMethodService() {
     }}
     private fun setMode(new:InputMode){
         lastInputWasInk=false
-        if(chinese() && !engineAvailable && !engine.busy){setModeWithoutEngine(new);return}
+        if(chinese() && !canOrderNativeInput()){setModeWithoutEngine(new);return}
         flushThen {
         cancelAsync(keepDraft=hasLocalDraft());gate.newSession();mode=new;en="";frame=EngineFrame()
         if(new in listOf(InputMode.ZH26,InputMode.ZH9,InputMode.EN26)){previous=new;prefs.mode=new}
@@ -2220,7 +2229,7 @@ open class ModularImeService:InputMethodService() {
                 }
                 return
             }
-            id.startsWith("mode:")->{val new=runCatching {InputMode.valueOf(id.substringAfter(':'))}.getOrNull()?:return;if(chinese()&&!engineAvailable&&!engine.busy)setModeWithoutEngine(new)else setMode(new);return}
+            id.startsWith("mode:")->{val new=runCatching {InputMode.valueOf(id.substringAfter(':'))}.getOrNull()?:return;if(chinese()&&!canOrderNativeInput())setModeWithoutEngine(new)else setMode(new);return}
         }
         when(id) {
             "ink_half"->{inkExpanded=false;flushThen {showInk()}}
@@ -2257,7 +2266,7 @@ open class ModularImeService:InputMethodService() {
             "numbers"->setMode(InputMode.NUMBERS)
             "return"->setMode(previous)
             "zh26"->setMode(InputMode.ZH26)
-            "language"->{val new=if(mode==InputMode.EN26)InputMode.ZH26 else InputMode.EN26;if(chinese()&&!engineAvailable&&!engine.busy)setModeWithoutEngine(new)else setMode(new)}
+            "language"->{val new=if(mode==InputMode.EN26)InputMode.ZH26 else InputMode.EN26;if(chinese()&&!canOrderNativeInput())setModeWithoutEngine(new)else setMode(new)}
             "layout"->showInputModes()
             "hide"->{if(prefs.flag("settingsAppearancePinned"))ui.notice("外观预览期间保持键盘展开")else {cancelAsync();requestHideSelf(0)}}
             "ime"->getSystemService(InputMethodManager::class.java).showInputMethodPicker()
@@ -2292,7 +2301,7 @@ open class ModularImeService:InputMethodService() {
             "ink"->flushThen {showInk()}
             else -> if(id.length==1) {
                 if(chinese()) {
-                    if(!engineAvailable&&!engine.busy)ui.notice(lastEngineError.ifEmpty {"引擎初始化中"})else command(1,id[0].code)
+                    if(!canOrderNativeInput())ui.notice(lastEngineError.ifEmpty {"引擎初始化中"})else command(1,id[0].code)
                 }else if(mode==InputMode.EN26 && id[0].isLetter()) {
                     changed();val letter=if(shift)id.uppercase()else id
                     if(privacy().sensitive || !prefs.flag("englishWordMode"))writer.commit(letter)else {en+=letter;updateEnglish()}
