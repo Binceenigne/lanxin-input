@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SpellingCorrectionTest {
+    @Test fun learnedCorrectionDoesNotDisplaceAnExactLeadingWordButHomophonesStillLearn(){
+        val repaired=Candidate("生气","sheng'qi",1,corrections=CorrectionMetadata.decode("1|4,4,i,g","shenqi").edits,fullSpelling=true)
+        val exact=Candidate("神奇","shen'qi",0)
+        assertEquals(exact,CandidateWeights.rankLocal(listOf(exact,repaired),mapOf("生气" to 100.0)).first())
+        val homophone=Candidate("神器","shen'qi",2)
+        assertEquals(homophone,CandidateWeights.rankLocal(listOf(exact,repaired,homophone),mapOf("生气" to 100.0,"神器" to 10.0)).first())
+        assertEquals(repaired.copy(index=0),CandidateWeights.rankLocal(listOf(repaired.copy(index=0),exact.copy(index=1)),mapOf("生气" to 10.0)).first())
+    }
     private fun frame(raw:String,display:String,wire:String):EngineFrame {
         val evidence=CorrectionMetadata.decode(wire,raw)
         return EngineFrame(raw=raw,preedit=display,candidates=listOf(Candidate("词","",corrections=evidence.edits,fullSpelling=evidence.fullSpelling)),

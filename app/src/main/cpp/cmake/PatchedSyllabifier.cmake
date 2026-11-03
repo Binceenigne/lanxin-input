@@ -98,6 +98,8 @@ function(modular_patch_rime_syllabifier target source_root)
     "    const auto& entry = uter.Peek();\n    if (!modular_ime::AdmissibleEntry(syllabifier_->syllable_graph(), *entry, user_phrase_code_length)) { if (!uter.Next()) ++user_phrase_iter_; goto iter_incremented; }" translator_patched "${translator_patched}")
   string(REPLACE "    const auto& entry = iter.Peek();"
     "    const auto& entry = iter.Peek();\n    if (!modular_ime::AdmissibleEntry(syllabifier_->syllable_graph(), *entry, phrase_code_length)) { if (!iter.Next()) ++phrase_iter_; goto iter_incremented; }" translator_patched "${translator_patched}")
+  string(REPLACE "            if (user_is_correction) {"
+    "            if (user_is_correction) {\n              if (iter.Peek()->IsExactMatch() && !syllabifier_->IsCorrection(iter.Peek()->code, phrase_code_length)) return false;" translator_patched "${translator_patched}")
   string(REPLACE "  const int kMaxSyllablesForUserPhraseQuery = 5;\n  const auto& syllable_graph = syllabifier_->syllable_graph();"
     "  const int kMaxSyllablesForUserPhraseQuery = 5;\n  SyllableGraph literal_graph;\n  const auto& syllable_graph = sentence_graph_override_ ? *sentence_graph_override_ : modular_ime::SentenceSpellingGraph(syllabifier_->syllable_graph(), &literal_graph);" translator_patched "${translator_patched}")
   string(REPLACE "  an<Phrase> candidate_ = nullptr;"

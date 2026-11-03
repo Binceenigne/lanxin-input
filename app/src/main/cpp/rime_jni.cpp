@@ -113,14 +113,18 @@ PrefixCarry prefix_carry(RimeSessionId id, int index=-1) {
   if(raw[start]!=value[c+2]||raw[start+1]!=value[c+1])return {};
   return {start+1,raw[start+1],value[c+2]};
 }
-PrefixCarry confirmation_carry(RimeSessionId id, int key) {
-  if (key == 0x20) return prefix_carry(id);
-  if (key < '1' || key > '9') return {};
+int confirmation_index(RimeSessionId id, int key) {
+  if (key < '1' || key > '9') return -1;
   RIME_STRUCT(RimeContext, ctx);
-  if (!api->get_context(id, &ctx)) return {};
+  if (!api->get_context(id, &ctx)) return -1;
   const int local = key - '1';
   const int index = local < ctx.menu.num_candidates ? ctx.menu.page_no * ctx.menu.page_size + local : -1;
   api->free_context(&ctx);
+  return index;
+}
+PrefixCarry confirmation_carry(RimeSessionId id, int key) {
+  if (key == 0x20) return prefix_carry(id);
+  const auto index = confirmation_index(id, key);
   return index >= 0 ? prefix_carry(id, index) : PrefixCarry{};
 }
 bool retain_repeated_delimiter(RimeSessionId id, int key) {
@@ -283,7 +287,11 @@ Java_me_djyx_modularime_engine_RimeNative_command(JNIEnv* env,jobject,jlong hand
       {
         if(value<32||value>126)throw std::runtime_error("Invalid physical confirmation");
         const auto carry=confirmation_carry(s,value);
-        handled=api->process_key(s,value,0);
+        // Mobile schemas deliberately omit the desktop selector processor (T9
+        // needs digits as spelling). Physical confirmation has its own ordered
+        // operation, so valid number choices select the real menu explicitly.
+        const auto selected=confirmation_index(s,value);
+        handled=selected>=0?api->select_candidate(s,size_t(selected)):api->process_key(s,value,0);
         if(handled)commit_selected_prefix(s,carry);
         if(!handled){raw_commit=safe(api->get_input(s));api->clear_composition(s);raw_commit.push_back((char)value);handled=true;}
         break;
