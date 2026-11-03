@@ -1,0 +1,29 @@
+{
+  "applicationId": "me.djyx.modularime",
+  "versionName": "1.1.0-beta1",
+  "versionCode": 10101,
+  "buildSource": "0190a63b4c22c6febde7599a09a1f64b84975b29",
+  "mainSourcesMatchBuildCommit": true,
+  "sourceDirty": true,
+  "dirtyScope": "unrelated promo/recording work plus release documentation",
+  "file": "lanxin-ime-beta-1.1.0-beta1-debug.apk",
+  "sizeBytes": 103205450,
+  "sha256": "7e4de9f156ad149b91955203ccfd4b7dc396cd6873610187b948f394d5a20775",
+  "signing": "v2 verified",
+  "zipAlignment": "16 KiB verified",
+  "native": {
+    "arm64-v8a": {
+      "sha256": "507773447c02d208a32728a2635d5ef6eb5d4853f14237136852a57899744af1",
+      "identicalToCorrectionDelivery": true
+    },
+    "x86_64": {
+      "sha256": "e3de9db9699e681d7f6b71a75ace628ee6948797830644317970b74bbc447d02",
+      "identicalToCorrectionDelivery": true
+    }
+  },
+  "signerCertificateSha256": "d82167906b4a07b87d4d7048422cc572ab79e427c80f1845fd321d696c4b2e4f",
+  "sameSignerAsPreviousDelivery": true,
+  "installedApkSha256": "7e4de9f156ad149b91955203ccfd4b7dc396cd6873610187b948f394d5a20775",
+  "installedVersion": "1.1.0-beta1",
+  "installedVersionCode": 10101
+}

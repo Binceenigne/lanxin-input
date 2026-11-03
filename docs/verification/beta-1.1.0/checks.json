@@ -1,0 +1,47 @@
+{
+  "core": {
+    "tests": 230,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "app": {
+    "tests": 232,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Error": 0,
+    "Warning": 174
+  },
+  "staticAssertions": 314,
+  "androidIntegrationTests": 35,
+  "androidIntegrationFailures": 0,
+  "androidIntegrationSkipped": 0,
+  "androidApi": 35,
+  "runtimeAbi": "x86_64",
+  "physicalPhoneTested": false,
+  "nativeRecompiledThisRelease": false,
+  "nativePayloadsMatchVerifiedCorrectionDelivery": true,
+  "coreTestCache": "Gradle up-to-date",
+  "appJvmTestsExecuted": true,
+  "performanceRerun": false,
+  "interruptedAttempt": {
+    "selectedTests": 36,
+    "completedPassingTests": 32,
+    "stage": "RimeIntegrationTest#realChineseAndT9 opened MainActivity",
+    "result": "Windows qemu host access violation c0000005; incomplete, not counted as pass"
+  },
+  "preUpgradeAvdProbe": {
+    "versionName": "1.0.0-beta1",
+    "tests": 35,
+    "failures": 3,
+    "countedAsNewVersionAcceptance": false,
+    "resolution": "Covered with verified 1.1.0-beta1 main/test APKs, asserted installed version and checksum, then reran the exact 35-test selection"
+  },
+  "firstInstallAttempt": {
+    "result": "INSTALL_FAILED_UPDATE_INCOMPATIBLE",
+    "resolution": "Rebuilt through tools/dev.ps1 using original project-local signing environment; same certificate verified, no uninstall or data clear"
+  }
+}

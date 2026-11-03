@@ -1,0 +1,4 @@
+static: RESULT: 314 static assertions passed. Android build and runtime NOT checked.
+jvm: BUILD SUCCESSFUL in 1m 24s
+main-test-lint: BUILD SUCCESSFUL in 1m 7s
+original-signature-main-test: BUILD SUCCESSFUL in 28s

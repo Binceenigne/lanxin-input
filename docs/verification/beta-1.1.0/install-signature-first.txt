@@ -1,0 +1,2 @@
+Performing Streamed Install
+adb.exe: failed to install D:/CodexRuntime/lanxin-beta-1.1.0-20261103/delivery.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package me.djyx.modularime signatures do not match newer version; ignoring!]
