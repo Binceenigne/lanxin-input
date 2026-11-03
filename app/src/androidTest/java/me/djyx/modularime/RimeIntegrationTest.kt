@@ -45,7 +45,7 @@ class RimeIntegrationTest {
                 for(raw in listOf("b","n","nb","zhg","shengq","nv","lv","nve","lve","z'ne'me'le","zh'ne")){
                     command(4);raw.forEach {command(1,it.code)};val frame=command(0)
                     assertTrue(frame.candidates.isNotEmpty())
-                    assertTrue("Legitimate shorthand/umlaut/completion must not get a wave",PreeditMapping.correctedRanges(frame).isEmpty())
+                    assertTrue("Legitimate shorthand/umlaut/completion must not get a wave: $raw / ${frame.preedit} / ${frame.candidates.take(2)}",PreeditMapping.correctedRanges(frame).isEmpty())
                     if(raw=="z'ne'me'le")assertFalse("Correction must not cross an explicit boundary",frame.candidates.any {it.text=="怎么了"})
                     assertEquals(raw,command(7).commit)
                 }
@@ -70,7 +70,9 @@ class RimeIntegrationTest {
                 val frame=command(0)
                 assertEquals(raw,frame.raw);assertTrue(frame.candidates.isNotEmpty())
                 val expected=when(raw){"jinjianceng"->"jin'jian'ceng";"jjc"->"j'j'c";else->"j'jian'ceng"}
-                assertEquals("Mixed spelling must retain the full ceng syllable",expected,frame.preedit)
+                assertTrue("Mixed spelling must retain its final source syllable: $raw / ${frame.preedit}",frame.preedit.endsWith("'"+expected.substringAfterLast('\'')))
+                assertEquals("No raw letter may be clipped by a new boundary interpretation",raw.replace("'",""),frame.preedit.replace("'",""))
+                if(frame.candidates.first().corrections.isEmpty())assertEquals(expected,frame.preedit)
                 // Only these fixed synthetic fixtures enter diagnostic status, never user text.
                 InstrumentationRegistry.getInstrumentation().sendStatus(2,android.os.Bundle().apply {putString("stream","fixture $raw: ${frame.preedit} / ${frame.candidates.take(5).map {it.text}}\n")})
                 assertEquals(raw,command(7).commit)

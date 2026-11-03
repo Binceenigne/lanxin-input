@@ -170,9 +170,11 @@ class BoundedCorrectionSearch {
     if (size < 2) return;
     const auto raw = std::string_view(input_).substr(begin, std::min<size_t>(size, 7));
     std::set<Key> exact; bool whole_exact = false;
+    const bool explicit_chunk = (begin && input_[begin - 1] == '\'') ||
+      (begin + size < input_.size() && input_[begin + size] == '\'');
     for (const auto& m : *matches) {
       exact.insert({m.value, m.length});
-      if (begin == 0 && m.length == input_.size() && normal(m.value)) whole_exact = true;
+      if (((begin == 0 && m.length == input_.size()) || (explicit_chunk && m.length == size)) && normal(m.value)) whole_exact = true;
     }
     // Do not change a legal standalone syllable, a single initial or a two-letter
     // fragment. Multi-syllable exact words still compete through dictionary scores.
@@ -237,6 +239,16 @@ inline bool HasCompleteLiteralSpelling(const rime::SyllableGraph& graph) {
       for (const auto& c : b.second)
         if (!c.second.is_correction && c.second.type == rime::kNormalSpelling) { reached[b.first] = true; break; }
   return reached.back();
+}
+inline bool HasUneditedMultiSyllableSpelling(const rime::SyllableGraph& graph) {
+  if (!graph.input_length || graph.interpreted_length != graph.input_length) return false;
+  std::vector<unsigned> reached(graph.input_length + 1); reached[0] = 1;
+  for (const auto& a : graph.edges) if (a.first < reached.size() && reached[a.first])
+    for (const auto& b : a.second) if (b.first < reached.size()) for (const auto& c : b.second)
+      if (!c.second.is_correction && c.second.type <= rime::kAbbreviation) {
+        reached[b.first] |= ((reached[a.first] << 1) & 3) | (reached[a.first] & 6 ? 4 : 0); break;
+      }
+  return reached.back() & 4;
 }
 // Sentence composition is weaker evidence than an actual whole dictionary word.
 // If the raw input has a complete literal spelling, retain its sentence lattice:
@@ -366,7 +378,7 @@ inline bool ValidCorrectionPath(const rime::SyllableGraph& graph, const rime::Co
 inline bool IsBoundedCorrection(const rime::SyllableGraph& graph, const rime::Code& code, size_t end) {
   // A one-character repair must not replace a genuine multi-syllable phrase
   // merely by deleting a valid final syllable (shi+a -> shi).
-  if (code.size() < 2 && HasCompleteLiteralSpelling(graph)) return false;
+  if (code.size() < 2 && HasUneditedMultiSyllableSpelling(graph)) return false;
   std::vector<bool> path;
   return WalkCorrectionPath(graph, code, end, 0, 0,
     [&](auto depth, auto start, auto finish) { path.push_back(graph.edges.at(start).at(finish).at(code[depth]).is_correction); },

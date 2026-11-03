@@ -38,6 +38,8 @@ class SpellingCorrectionTest {
         assertEquals("sbn",CorrectionMetadata.decode("1|3,4,s,n","shebgqi").edits.single().learningRule())
         assertEquals("ihe",CorrectionMetadata.decode("1|2,2,i,e","shngqi").edits.single().learningRule())
         assertEquals("dii",CorrectionMetadata.decode("1|7,8,d,","shengqii").edits.single().learningRule())
+        assertEquals("ihs",CorrectionMetadata.decode("1|3,3,i,s","ni'hengqi").edits.single().learningRule())
+        assertEquals("dss",CorrectionMetadata.decode("1|3,4,d,","ni'sshengqi").edits.single().learningRule())
         val habits=CorrectionHabits(now={1000L});assertTrue(habits.record(listOf("ihe","dii"),true))
         assertTrue(habits.boost("ihe")>0);assertEquals("",habits.nativeWeights(false))
     }

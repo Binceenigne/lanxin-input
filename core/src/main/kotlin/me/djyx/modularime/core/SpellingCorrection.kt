@@ -17,11 +17,12 @@ data class SpellingCorrection(val kind:CorrectionKind,val start:Int,val end:Int,
     fun learningRule():String? {
         if(start !in 0..source.length || end !in start..source.length)return null
         val typed=source.substring(start,end)
+        fun letter(at:Int)=source.getOrNull(at)?.takeIf {it in 'a'..'z'}
         val rule=when(kind){
             CorrectionKind.REPLACE->if(typed.length==1&&replacement.length==1)"s$typed$replacement"else null
             CorrectionKind.TRANSPOSE->if(typed.length==2)"t$typed"else null
-            CorrectionKind.MISSING->replacement.singleOrNull()?.let {c->"i${source.getOrNull(start-1)?:source.getOrNull(start)?:c}$c"}
-            CorrectionKind.EXTRA->typed.singleOrNull()?.let {c->"d$c${source.getOrNull(start-1)?:source.getOrNull(end)?:c}"}
+            CorrectionKind.MISSING->replacement.singleOrNull()?.let {c->"i${letter(start-1)?:letter(start)?:c}$c"}
+            CorrectionKind.EXTRA->typed.singleOrNull()?.let {c->"d$c${letter(start-1)?:letter(end)?:c}"}
         }
         return rule?.takeIf(CorrectionHabits::validRule)
     }

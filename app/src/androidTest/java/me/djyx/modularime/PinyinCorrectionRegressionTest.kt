@@ -61,7 +61,7 @@ class PinyinCorrectionRegressionTest {
                         val value=type(raw);assertEquals(raw,wanted,value.candidates.first().text)
                         assertTrue(raw,value.candidates.first().corrections.isEmpty());assertEquals(raw,command(7).commit)
                     }
-                    for(raw in listOf("n","b","nb","nh","nhao","nu","lu","nv","lv","nve","lve","jvzi")){
+                    for(raw in listOf("n","b","nb","nh","nhao","nu","lu","nv","lv","nve","lve","jvzi","shengq","zh'ne")){
                         val value=type(raw);assertTrue(raw,value.candidates.isNotEmpty())
                         assertTrue("No marker for genuine spelling/initial/umlaut: $raw",value.candidates.first().corrections.isEmpty())
                         assertEquals(raw,command(7).commit)
@@ -83,6 +83,10 @@ class PinyinCorrectionRegressionTest {
                         val next=command(11,selected!!.index);assertEquals(prefix,next.commit);assertEquals(suffix,next.raw)
                         val ending=next.candidates.firstOrNull {it.text==word};assertNotNull("Suffix candidate missing for $raw",ending)
                         assertEquals(word,command(2,ending!!.index).commit);assertEquals("",command(0).raw)
+                        type(raw);repeat(selected.index/8){command(6)}
+                        val digit=command(12,'1'.code+selected.index%8)
+                        assertEquals("Physical digit must preserve the same prefix carry",prefix,digit.commit)
+                        assertEquals(suffix,digit.raw)
                     }
                     RimeNative.setPhysicalKeyboard(handle,true)
                     assertFalse("PC geometry must not inherit mobile G/C neighbors",type("ghuangkou").candidates.any {it.text=="窗口"})

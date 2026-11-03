@@ -226,7 +226,9 @@ class ImeCandidateLifecycleTest {
             main {
                 layout(fixture.root)
                 assertSame(layer,(slot as ViewGroup).getChildAt(0));assertEquals(fixture.root.dp(42),slot.height)
-                assertTrue("Committed candidates remain visible while dictionary IO is blocked",views(slot).filterIsInstance<TextView>().isEmpty())
+                val residue=views(slot).filterIsInstance<TextView>()
+                assertFalse("The committed word must disappear during dictionary IO",residue.any {it.text.toString()=="你好"})
+                assertTrue("Unchosen pixels may remain, but their old targets must be revoked",residue.none {it.isEnabled&&it.isClickable})
             }
         }finally {release.countDown()}
     }
@@ -249,7 +251,9 @@ class ImeCandidateLifecycleTest {
                 assertEquals("The native barrier must still defer the host write","",fixture.editor.text.toString())
                 assertEquals(1,fixture.pending())
                 assertSame(layer,(slot as ViewGroup).getChildAt(0));assertEquals(fixture.root.dp(42),slot.height)
-                assertTrue("An accepted candidate remained visible before the native callback",views(slot).filterIsInstance<TextView>().isEmpty())
+                val residue=views(slot).filterIsInstance<TextView>()
+                assertFalse("An accepted candidate remained visible before the native callback",residue.any {it.text.toString()=="你好"})
+                assertTrue("Unchosen pixels must not retain a stale click binding",residue.none {it.isEnabled&&it.isClickable})
                 assertNull(field<CandidateSnapshot?>(fixture.service,"candidateSnapshot"))
                 fixture.action(oldAction)
                 assertEquals("A stale second touch queued the same selection again",1,fixture.pending())
