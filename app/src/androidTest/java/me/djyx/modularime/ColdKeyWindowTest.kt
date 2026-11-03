@@ -1,12 +1,16 @@
 package me.djyx.modularime
 
 import android.content.Intent
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.graphics.Rect
 import android.os.SystemClock
+import android.os.Bundle
 import android.view.InputDevice
 import android.view.InputEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inspector.WindowInspector
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -21,6 +25,10 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.atomic.AtomicReference
+import org.json.JSONObject
+import org.json.JSONArray
+import me.djyx.modularime.core.SessionGate
+import me.djyx.modularime.engine.RimeEngine
 
 /** Fresh instrumentation process; actual IME window, live key bounds, synthetic host only. */
 @RunWith(AndroidJUnit4::class)
@@ -29,25 +37,93 @@ class ColdKeyWindowTest {
     private fun <T> main(block:()->T):T {val result=AtomicReference<T>();inst.runOnMainSync {result.set(block())};return result.get()}
     private fun views(view:View):Sequence<View> = sequence {yield(view);if(view is ViewGroup)for(i in 0 until view.childCount)yieldAll(views(view.getChildAt(i)))}
     private fun root()=WindowInspector.getGlobalWindowViews().asSequence().flatMap(::views).filterIsInstance<KeyboardRoot>().firstOrNull {it.isShown&&it.context is ModularImeService}
+    private val trace=mutableListOf<JSONObject>()
+    private var ordinal=0
+    private var expected=""
+    private val tracing get()=InstrumentationRegistry.getArguments().getString("traceColdWindow")=="true"
+    private fun mark(phase:String):JSONObject {
+        val value=JSONObject().put("phase",phase).put("ordinal",ordinal).put("at",SystemClock.uptimeMillis())
+        root()?.let {r->
+            val s=r.context as ModularImeService
+            value.put("rootId",System.identityHashCode(r)).put("active",field<Boolean>(s,"active")).put("visible",field<Boolean>(s,"viewVisible"))
+                .put("ready",field<Boolean>(s,"engineAvailable")).put("busy",field<RimeEngine>(s,"engine").busy)
+                .put("epoch",field<SessionGate>(s,"gate").stamp().epoch).put("pending",field<Int>(s,"nativePending"))
+                .put("rawLength",field<EngineFrame>(s,"frame").raw.length)
+        }
+        return value
+    }
     @Suppress("UNCHECKED_CAST") private fun <T> field(service:ModularImeService,name:String)=ModularImeService::class.java.getDeclaredField(name).apply {isAccessible=true}.get(service) as T
     private fun waitFor(label:String,check:()->Boolean){val end=SystemClock.uptimeMillis()+30000;while(SystemClock.uptimeMillis()<end){if(main(check))return;SystemClock.sleep(5)};fail(label)}
+    private fun nodes(node:AccessibilityNodeInfo?):Sequence<AccessibilityNodeInfo> = sequence {if(node!=null){yield(node);for(i in 0 until node.childCount)yieldAll(nodes(node.getChild(i)))}}
+    private fun readyWindow(){
+        val end=SystemClock.uptimeMillis()+30000;var last=SystemClock.uptimeMillis()
+        while(SystemClock.uptimeMillis()<end){
+            if(main {root()?.let {r->
+                val position=IntArray(2).also(r::getLocationOnScreen)
+                // The initial attached layout is still at (0,0) before WindowManager
+                // places the IME. A coordinate injected there is not a visible key tap.
+                position[1]+r.height>=r.resources.displayMetrics.heightPixels*.9f&&
+                    (r.context as ModularImeService).currentInputEditorInfo?.packageName==inst.context.packageName&&
+                    views(r).filterIsInstance<KeyView>().any {it.spec.action=="w"&&it.width>0&&it.height>0}
+            }==true})return
+            if(SystemClock.uptimeMillis()-last>=800){
+                val host=inst.uiAutomation.windows.firstOrNull {it.isFocused&&it.root?.packageName==inst.context.packageName}
+                val editor=nodes(host?.root).firstOrNull {it.viewIdResourceName=="android:id/edit"&&it.isEditable}
+                if(editor!=null){val rect=Rect();editor.getBoundsInScreen(rect);tapPoint(rect.exactCenterX(),rect.exactCenterY())}
+                last=SystemClock.uptimeMillis()
+            }
+            SystemClock.sleep(5)
+        }
+        fail("Native synthetic-editor keyboard not shown")
+    }
     private fun tap(action:String){
         val point=main {
             val root=checkNotNull(root());check((root.context as ModularImeService).currentInputEditorInfo?.packageName==inst.context.packageName)
+            expected=action
+            if(tracing)views(root).filterIsInstance<KeyView>().forEach {view->view.setOnTouchListener {_,event->
+                if((root.context as ModularImeService).currentInputEditorInfo?.packageName==inst.context.packageName)
+                    trace.add(JSONObject().put("phase","touch").put("ordinal",ordinal).put("at",SystemClock.uptimeMillis())
+                        .put("matched",view.spec.action==expected).put("event",event.actionMasked).put("viewId",System.identityHashCode(view))
+                        .put("x",event.x).put("y",event.y).put("rawX",event.rawX).put("rawY",event.rawY))
+                false
+            }}
             val key=views(root).filterIsInstance<KeyView>().first {it.spec.action==action&&it.isShown&&it.width>0}
-            IntArray(2).also(key::getLocationOnScreen).let {it[0]+key.width/2f to it[1]+key.height/2f}
+            IntArray(2).also(key::getLocationOnScreen).let {
+                if(tracing)trace.add(mark("before").put("viewId",System.identityHashCode(key)).put("left",it[0]).put("top",it[1]).put("width",key.width).put("height",key.height))
+                it[0]+key.width/2f to it[1]+key.height/2f
+            }
         }
+        tapPoint(point.first,point.second)
+        if(tracing)main {trace.add(mark("after"))}
+        ordinal++
+    }
+    private fun tapPoint(x:Float,y:Float){
         val injection=android.app.UiAutomation::class.java.getDeclaredMethod("injectInputEvent",InputEvent::class.java,Boolean::class.javaPrimitiveType,Boolean::class.javaPrimitiveType)
         val down=SystemClock.uptimeMillis()
         for(kind in listOf(MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP)){
-            val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),kind,point.first,point.second,0).apply {source=InputDevice.SOURCE_TOUCHSCREEN}
+            val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),kind,x,y,0).apply {source=InputDevice.SOURCE_TOUCHSCREEN}
             try {assertEquals(true,injection.invoke(inst.uiAutomation,event,true,false))}finally{event.recycle()}
             if(kind==MotionEvent.ACTION_DOWN)SystemClock.sleep(12)
         }
     }
     @Test fun actualColdWindowKeepsFirstKeyWithoutEngineWarmup(){
         assumeTrue("Explicit isolated synthetic-host window replay",InstrumentationRegistry.getArguments().getString("coldWindow")=="true")
+        // Instrumentation restarts its target package. Android can switch a stopped
+        // default IME back to Latin during that restart; select after this process exists.
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(
+            "ime set me.djyx.modularime/.ime.ModularImeService")).use {it.readBytes()}
+        assertEquals("Isolated replay requires Lanxin selected after any package force-stop",
+            "me.djyx.modularime/.ime.ModularImeService",
+            android.provider.Settings.Secure.getString(inst.targetContext.contentResolver,android.provider.Settings.Secure.DEFAULT_INPUT_METHOD))
+        // Final key bounds cannot be replayed into a surface still translated by the
+        // system IME animation. Diagnostic mode deliberately permits this separately.
+        if(!tracing)for(key in listOf("window_animation_scale","transition_animation_scale","animator_duration_scale"))
+            assertEquals("Coordinate replay requires an externally controlled system animation scale: $key",0f,
+                android.provider.Settings.Global.getFloat(inst.targetContext.contentResolver,key,1f),0f)
         val prefs=AppPrefs(inst.targetContext)
+        val serviceInfo=inst.uiAutomation.serviceInfo
+        serviceInfo.flags=serviceInfo.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+        inst.uiAutomation.serviceInfo=serviceInfo
         val settings=mapOf<String,Any>("mode" to "ZH26","animations" to false,"haptic" to false,"sound" to false,"aiConsent" to false,"settingsAppearancePinned" to false,"settingsPreviewTour" to false)
         val saved=prefs.raw.all.filterKeys {it in settings}
         try {
@@ -55,9 +131,8 @@ class ColdKeyWindowTest {
             inst.context.startActivity(Intent().setClassName(inst.context.packageName,"me.djyx.modularime.ImeHostActivity")
                 .putExtra("syntheticCorrectionAudit",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             // Layout readiness only. There is deliberately no sleep for dictionary/engine readiness.
-            waitFor("Native synthetic-editor keyboard not shown"){
-                root()?.let {r->(r.context as ModularImeService).currentInputEditorInfo?.packageName==inst.context.packageName&&views(r).filterIsInstance<KeyView>().any {it.spec.action=="w"&&it.width>0}}==true
-            }
+            readyWindow()
+            inst.uiAutomation.javaClass.getDeclaredMethod("syncInputTransactions").invoke(inst.uiAutomation)
             "woaini".forEach {tap(it.toString())}
             waitFor("Native commands did not drain"){root()?.let {field<Int>(it.context as ModularImeService,"nativePending")==0}==true}
             main {assertEquals("woaini",field<EngineFrame>(root()!!.context as ModularImeService,"frame").raw)}
@@ -66,6 +141,7 @@ class ColdKeyWindowTest {
                 root()?.let {field<CommitController>(it.context as ModularImeService,"writer").context(40)=="woaini"}==true
             }
         }finally{
+            if(tracing)inst.sendStatus(2,Bundle().apply {putString("stream","SYNTHETIC_COLD_WINDOW "+main {JSONArray(trace.toList()).toString()}+"\n")})
             prefs.raw.edit().apply {settings.keys.forEach(::remove);saved.forEach {(key,value)->when(value){is Boolean->putBoolean(key,value);is String->putString(key,value)}}}.commit()
         }
     }

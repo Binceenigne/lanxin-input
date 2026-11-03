@@ -89,6 +89,7 @@ class ActualHandwritingFlowTest {
                 val words=field<List<String>>("inkSpelling")
                 words.size>=2&&canvas.hasPreview&&field<CommitController>("writer").composing==words.first()
             }
+            if(stylus)main {assertTrue("The fixed two-stroke pen cross did not recall 十",field<List<String>>("inkSpelling").contains("十"))}
             val alternative=main {field<List<String>>("inkSpelling")[1]}
             val candidate=main {views(root()!!).filterIsInstance<TextView>().first {it.isShown&&it.text.toString()==alternative}}
             val down=SystemClock.uptimeMillis()

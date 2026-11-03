@@ -18,6 +18,9 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
     private val h=Handler(Looper.getMainLooper())
     private val density=resources.displayMetrics.density
     private var downX=0f;private var downY=0f;private var cursorX=0f
+    // Gesture displacement belongs to the physical pointer, not a sliding/scaling IME view.
+    private fun screenX(e:MotionEvent,index:Int)=if(android.os.Build.VERSION.SDK_INT>=29)e.getRawX(index)else e.rawX+e.getX(index)-e.x
+    private fun screenY(e:MotionEvent,index:Int)=if(android.os.Build.VERSION.SDK_INT>=29)e.getRawY(index)else e.rawY+e.getY(index)-e.y
     private var pointer=-1;private var flick=false;private var repeated=false;private var movedCursor=false
     private var held=false;private var visual=0f
     var accessoryIcon=false
@@ -206,14 +209,14 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
         if(!isEnabled||!isClickable)return false
         if(gestureDelegate?.invoke(e)==true)return true
         when(e.actionMasked) {
-            MotionEvent.ACTION_DOWN->{pointer=e.getPointerId(0);downX=e.x;downY=e.y;cursorX=e.x;flick=false;held=false;repeated=false;movedCursor=false;ghostChangedDuringPress=false;aiCharge=0f;aiPulse=0;aiDownAt=android.os.SystemClock.uptimeMillis();transition(1f);feedback.tap(this);parent.requestDisallowInterceptTouchEvent(!scrollable)
+            MotionEvent.ACTION_DOWN->{pointer=e.getPointerId(0);downX=screenX(e,0);downY=screenY(e,0);cursorX=downX;flick=false;held=false;repeated=false;movedCursor=false;ghostChangedDuringPress=false;aiCharge=0f;aiPulse=0;aiDownAt=android.os.SystemClock.uptimeMillis();transition(1f);feedback.tap(this);parent.requestDisallowInterceptTouchEvent(!scrollable)
                 if(aiGhostAvailable)h.postDelayed(ghostHold,500)else if(spec.action=="menu")h.post(aiHold)else if(spec.action in setOf("backspace","left","right","up","down"))h.postDelayed(repeat,350)else if(spec.action=="space")h.postDelayed(voiceHold,450)else if(spec.hint.isNotEmpty() && prefs.flag("longPressHints",true))h.postDelayed(hold,420);return true}
             MotionEvent.ACTION_POINTER_DOWN->{/* Second fingers do not change this key's ownership. */return true}
-            MotionEvent.ACTION_MOVE->{val i=e.findPointerIndex(pointer);if(i<0)return true;val x=e.getX(i);val y=e.getY(i)
+            MotionEvent.ACTION_MOVE->{val i=e.findPointerIndex(pointer);if(i<0)return true;val x=screenX(e,i);val y=screenY(e,i)
                 if(spec.action=="menu" && (kotlin.math.abs(x-downX)>18*density||kotlin.math.abs(y-downY)>18*density)){h.removeCallbacks(aiHold);aiCharge=0f;movedCursor=true;invalidate()}
                 if(aiGhostAvailable && (kotlin.math.abs(x-downX)>18*density||kotlin.math.abs(y-downY)>18*density)){h.removeCallbacks(ghostHold);movedCursor=true}
                 if(spec.action=="backspace" && (kotlin.math.abs(x-downX)>50*density || kotlin.math.abs(y-downY)>50*density))h.removeCallbacks(repeat)
-                if(spec.action in setOf("left","right","up","down") && (x<0||x>width||y<0||y>height)){h.removeCallbacks(repeat);movedCursor=true}
+                if(spec.action in setOf("left","right","up","down") && (e.getX(i)<0||e.getX(i)>width||e.getY(i)<0||e.getY(i)>height)){h.removeCallbacks(repeat);movedCursor=true}
                 if(spec.action=="space" && kotlin.math.abs(x-downX)>12*density) {
                     movedCursor=true;h.removeCallbacks(hold)
                     while(kotlin.math.abs(x-cursorX)>14*density){val right=x>cursorX;action(if(right)"right"else"left");cursorX+=if(right)14*density else -14*density}
@@ -221,7 +224,7 @@ class KeyView(context:Context,val spec:KeySpec,private var theme:ThemeTokens,pri
                     if(!flick){feedback.tap(this,"flick");flick=true;h.removeCallbacks(hold);invalidate()}
                 };return true}
             MotionEvent.ACTION_POINTER_UP->{if(e.getPointerId(e.actionIndex)==pointer){h.removeCallbacksAndMessages(null);pointer=-1;aiCharge=0f;flick=false;transition(0f)};return true}
-            MotionEvent.ACTION_UP->{if(pointer<0)return true;val dx=e.x-downX;val dy=e.y-downY;h.removeCallbacksAndMessages(null);pointer=-1;aiCharge=0f;transition(0f)
+            MotionEvent.ACTION_UP->{if(pointer<0)return true;val dx=screenX(e,0)-downX;val dy=screenY(e,0)-downY;h.removeCallbacksAndMessages(null);pointer=-1;aiCharge=0f;transition(0f)
                 if(!repeated && !movedCursor) {
                     // A press belongs to the action visible at DOWN. A disappearing or
                     // arriving suggestion cannot turn it into Enter or adopt a new result.

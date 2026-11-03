@@ -35,6 +35,24 @@ class StylusInputTest {
             block(context)
         }}finally{context.filesDir.deleteRecursively()}
     }
+    @Test fun stationaryScreenTapIsNotAFlickWhenTheKeyboardWindowMoves()=run {context->
+        val prefs=AppPrefs(context);val feedback=Feedback(context,prefs);val actions=mutableListOf<String>()
+        val key=KeyView(context,me.djyx.modularime.core.KeySpec("W","w","2"),me.djyx.modularime.core.ThemeTokens.presets.first(),prefs,feedback){actions.add(it)}
+        val parent=android.widget.FrameLayout(context);parent.addView(key);key.layout(0,0,120,120)
+        try {
+            fun send(kind:Int,time:Long,offsetY:Float,screenY:Float=600f){
+                // Raw screen position stays fixed; local position changes as the IME slides up.
+                val e=MotionEvent.obtain(1000,time,kind,300f,screenY,0).apply {offsetLocation(-250f,offsetY)}
+                try {assertTrue(key.onTouchEvent(e))}finally{e.recycle()}
+            }
+            send(MotionEvent.ACTION_DOWN,1000,-550f);send(MotionEvent.ACTION_MOVE,1020,-390f);send(MotionEvent.ACTION_UP,1040,-390f)
+            assertEquals("Window movement must not erase a real finger tap",listOf("w"),actions)
+            actions.clear()
+            send(MotionEvent.ACTION_DOWN,2000,-550f)
+            send(MotionEvent.ACTION_MOVE,2020,-350f,400f);send(MotionEvent.ACTION_UP,2040,-350f,400f)
+            assertEquals("Real upward screen motion must still type the hint",listOf("literal:2"),actions)
+        }finally{key.resetTransientState();feedback.close()}
+    }
     @Test fun penReplacesProvisionalPalmAndOwnsItsNonzeroPointerIndex()=run {context->
         val c=InkCanvas(context,0xff334455.toInt(),animateInk=false){}
         touch(c,MotionEvent.ACTION_DOWN,1000,P(5,MotionEvent.TOOL_TYPE_FINGER,1f,2f))

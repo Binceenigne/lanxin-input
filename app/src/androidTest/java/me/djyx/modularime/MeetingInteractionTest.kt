@@ -187,6 +187,7 @@ class MeetingInteractionTest {
                 val event=android.view.MotionEvent.obtain(now,now+if(action==android.view.MotionEvent.ACTION_UP)16 else 0,action,key.width/2f,key.height/2f,0)
                 try {assertTrue(key.onTouchEvent(event))}finally{event.recycle()}
             }
+              assertEquals("The first key must echo before the native ready callback", "w", f.root.preedit.text.toString())
         }
         waitFor("Startup acknowledgement did not drain"){field<Boolean>(f.service,"engineAvailable")&&field<Int>(f.service,"nativePending")==0}
         main {"oaini".forEach {f.action(it.toString())}}

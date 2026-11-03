@@ -6,6 +6,10 @@ import android.os.Looper
 import android.os.SystemClock
 import android.system.Os
 import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.MotionEvent
+import android.graphics.Rect
 import android.widget.EditText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -15,6 +19,7 @@ import me.djyx.modularime.ime.ModularImeService
 import me.djyx.modularime.resources.ResourceCatalog
 import me.djyx.modularime.resources.RimeResources
 import me.djyx.modularime.ui.KeyboardRoot
+import me.djyx.modularime.ui.KeyView
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -29,6 +34,7 @@ import kotlin.math.ceil
  * Widget acknowledgement is not a physical screen-presentation/FPS measurement. */
 @RunWith(AndroidJUnit4::class)
 class BurstInputPerformanceTest {
+    private fun views(view:View):Sequence<View> = sequence {yield(view);if(view is ViewGroup)for(i in 0 until view.childCount)yieldAll(views(view.getChildAt(i)))}
     private val inst get()=InstrumentationRegistry.getInstrumentation()
     private fun <T> main(block:()->T):T {val result=AtomicReference<T>();inst.runOnMainSync {result.set(block())};return result.get()}
     private fun field(target:Any,name:String):Any? {
@@ -45,6 +51,7 @@ class BurstInputPerformanceTest {
         val length=(args.getString("burstLength")?.toIntOrNull()?:96).coerceIn(32,192)
         val pace=(args.getString("burstPace")?.toLongOrNull()?:10L).coerceIn(0,50)
         val route=args.getString("burstRoute","screen");require(route in setOf("screen","physical"))
+        val touch=args.getString("burstTouch")=="true";require(!touch||route=="screen")
         val rounds=(args.getString("burstRounds")?.toIntOrNull()?:1).coerceIn(1,3)
         val cadence=(args.getString("burstCadence")?.toLongOrNull()?:0L);require(cadence in setOf(0L,16L,32L))
         val learnedWords=(args.getString("burstLearnedWords")?.toIntOrNull()?:0).coerceIn(0,512)
@@ -102,6 +109,10 @@ class BurstInputPerformanceTest {
                 waitFor("Clear did not drain"){field(service,"nativePending")==0&&(field(service,"frame") as EngineFrame).raw.isEmpty()}
                 main {prefs.put("hardwareLayout","strip");prefs.put("hardwareStripPreeditLocation","host");prefs.put("screenPreeditLocation","menu");editor.setText("");editor.setSelection(0)}
                 val base=when(pattern){"initials"->"sj".repeat((length+1)/2).take(length);"memory"->"shi".repeat(length/3+1).take(length);else->"jintiantianqihenhaowoxiangqugongyuansanburanhouhuijiagongzuo".repeat(4).take(length)}
+                val keyPoints=if(touch)main {views(root).filterIsInstance<KeyView>().filter {it.typingKey&&it.spec.action.length==1&&it.spec.action[0] in 'a'..'z'}.associate {key->
+                    val rect=Rect(0,0,key.width,key.height);root.offsetDescendantRectToMyCoords(key,rect)
+                    key.spec.action[0] to (rect.exactCenterX() to rect.exactCenterY())
+                }}else emptyMap()
                 val marker=length/2
                 val raw=base.take(marker)+"k"+base.drop(marker)
                 val requested=LongArray(raw.length);val sent=LongArray(raw.length);val acknowledged=LongArray(raw.length);val nativeAcknowledged=LongArray(raw.length)
@@ -134,7 +145,14 @@ class BurstInputPerformanceTest {
                         requested[index]=SystemClock.elapsedRealtimeNanos()
                         main {
                             val t=SystemClock.elapsedRealtimeNanos();sent[index]=t
-                            if(route=="physical")call(fixture,"press",KeyEvent.KEYCODE_A+(key-'a'),0,0)else call(fixture,"action",key.toString())
+                            if(route=="physical")call(fixture,"press",KeyEvent.KEYCODE_A+(key-'a'),0,0)
+                            else if(touch){
+                                val(x,y)=keyPoints.getValue(key);val now=SystemClock.uptimeMillis()
+                                for(action in listOf(MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP)){
+                                    val event=MotionEvent.obtain(now,now,action,x,y,0).apply {this.source=android.view.InputDevice.SOURCE_TOUCHSCREEN}
+                                    try {assertTrue(root.dispatchTouchEvent(event))}finally{event.recycle()}
+                                }
+                            }else call(fixture,"action",key.toString())
                             dispatch.add((SystemClock.elapsedRealtimeNanos()-t)/1e6)
                         }
                     }
@@ -154,7 +172,7 @@ class BurstInputPerformanceTest {
                         .put("native_work_total_ms",batchTimes.sum()).put("native_cpu_ms",stats(batchCpuTimes)).put("native_cpu_total_ms",batchCpuTimes.sum()))
                 }finally{main {stopped=true;handler.removeCallbacks(poll)}}
             }
-            val report=JSONObject().put("schema",1).put("route",route).put("length",length).put("cadence_ms",cadence).put("grammar_verified",true)
+            val report=JSONObject().put("schema",1).put("route",route).put("touch_events",touch).put("length",length).put("cadence_ms",cadence).put("grammar_verified",true)
                 .put("learned_words",learnedWords).put("memory_pattern",memoryPattern)
                 .put("abi",android.os.Build.SUPPORTED_ABIS[0]).put("jni_initials_ms",stats(nativeDispatch)).put("runs",reports)
             inst.sendStatus(2,Bundle().apply {putString("stream","BURST_INPUT_PERF_JSON $report\n")})
