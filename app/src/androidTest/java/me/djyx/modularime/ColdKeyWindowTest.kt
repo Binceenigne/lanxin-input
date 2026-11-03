@@ -41,6 +41,9 @@ class ColdKeyWindowTest {
     private var ordinal=0
     private var expected=""
     private val tracing get()=InstrumentationRegistry.getArguments().getString("traceColdWindow")=="true"
+    private fun selectedIme()=android.provider.Settings.Secure.getString(inst.targetContext.contentResolver,android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)
+    private fun selectIme(){android.os.ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(
+        "ime set me.djyx.modularime/.ime.ModularImeService")).use {it.readBytes()}}
     private fun mark(phase:String):JSONObject {
         val value=JSONObject().put("phase",phase).put("ordinal",ordinal).put("at",SystemClock.uptimeMillis())
         root()?.let {r->
@@ -67,6 +70,9 @@ class ColdKeyWindowTest {
                     views(r).filterIsInstance<KeyView>().any {it.spec.action=="w"&&it.width>0&&it.height>0}
             }==true})return
             if(SystemClock.uptimeMillis()-last>=800){
+                // A late system fallback after the instrumentation process restart
+                // may arrive after the first selection, before a window exists.
+                if(selectedIme()!="me.djyx.modularime/.ime.ModularImeService")selectIme()
                 val host=inst.uiAutomation.windows.firstOrNull {it.isFocused&&it.root?.packageName==inst.context.packageName}
                 val editor=nodes(host?.root).firstOrNull {it.viewIdResourceName=="android:id/edit"&&it.isEditable}
                 if(editor!=null){val rect=Rect();editor.getBoundsInScreen(rect);tapPoint(rect.exactCenterX(),rect.exactCenterY())}
@@ -74,7 +80,7 @@ class ColdKeyWindowTest {
             }
             SystemClock.sleep(5)
         }
-        fail("Native synthetic-editor keyboard not shown")
+        fail("Native synthetic-editor keyboard not shown; selected IME="+selectedIme())
     }
     private fun tap(action:String){
         val point=main {
@@ -97,6 +103,22 @@ class ColdKeyWindowTest {
         if(tracing)main {trace.add(mark("after"))}
         ordinal++
     }
+    private fun visibleFrame(){
+        val shown=java.util.concurrent.CountDownLatch(1)
+        main {
+            val view=checkNotNull(root())
+            if(android.os.Build.VERSION.SDK_INT>=29&&view.isHardwareAccelerated)
+                view.viewTreeObserver.registerFrameCommitCallback {shown.countDown()}
+            else {
+                val listener=object:android.view.ViewTreeObserver.OnDrawListener {override fun onDraw(){view.post {if(view.viewTreeObserver.isAlive)view.viewTreeObserver.removeOnDrawListener(this);shown.countDown()}}}
+                view.viewTreeObserver.addOnDrawListener(listener)
+            }
+            view.invalidate()
+        }
+        assertTrue("The native key surface was never drawn",shown.await(5,java.util.concurrent.TimeUnit.SECONDS))
+        inst.waitForIdleSync()
+        inst.uiAutomation.javaClass.getDeclaredMethod("syncInputTransactions").invoke(inst.uiAutomation)
+    }
     private fun tapPoint(x:Float,y:Float){
         val injection=android.app.UiAutomation::class.java.getDeclaredMethod("injectInputEvent",InputEvent::class.java,Boolean::class.javaPrimitiveType,Boolean::class.javaPrimitiveType)
         val down=SystemClock.uptimeMillis()
@@ -110,11 +132,10 @@ class ColdKeyWindowTest {
         assumeTrue("Explicit isolated synthetic-host window replay",InstrumentationRegistry.getArguments().getString("coldWindow")=="true")
         // Instrumentation restarts its target package. Android can switch a stopped
         // default IME back to Latin during that restart; select after this process exists.
-        android.os.ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(
-            "ime set me.djyx.modularime/.ime.ModularImeService")).use {it.readBytes()}
+        selectIme()
         assertEquals("Isolated replay requires Lanxin selected after any package force-stop",
             "me.djyx.modularime/.ime.ModularImeService",
-            android.provider.Settings.Secure.getString(inst.targetContext.contentResolver,android.provider.Settings.Secure.DEFAULT_INPUT_METHOD))
+            selectedIme())
         // Final key bounds cannot be replayed into a surface still translated by the
         // system IME animation. Diagnostic mode deliberately permits this separately.
         if(!tracing)for(key in listOf("window_animation_scale","transition_animation_scale","animator_duration_scale"))
@@ -132,7 +153,7 @@ class ColdKeyWindowTest {
                 .putExtra("syntheticCorrectionAudit",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             // Layout readiness only. There is deliberately no sleep for dictionary/engine readiness.
             readyWindow()
-            inst.uiAutomation.javaClass.getDeclaredMethod("syncInputTransactions").invoke(inst.uiAutomation)
+            visibleFrame()
             "woaini".forEach {tap(it.toString())}
             waitFor("Native commands did not drain"){root()?.let {field<Int>(it.context as ModularImeService,"nativePending")==0}==true}
             main {assertEquals("woaini",field<EngineFrame>(root()!!.context as ModularImeService,"frame").raw)}
