@@ -171,6 +171,28 @@ class MeetingInteractionTest {
         assertTrue("Real isolated Rime did not start",done.await(180,TimeUnit.SECONDS))
         main {put(f.service,"engineAvailable",true);invoke(f.service,"applyFrame",arrayOf(EngineFrame::class.java,SessionStamp::class.java),result.get().getOrThrow(),stamp)}
     }
+    @Test fun firstScreenKeySurvivesNativeStartBeforeMainReadyCallback()=fixture(InputMode.ZH26){f->
+        startRime(f)
+        main {
+            invoke(f.service,"beginEngine")
+            val until=SystemClock.uptimeMillis()+15000
+            // Deliberately hold the UI callback, not the real JNI worker. A queued input
+            // message can run in this exact interval on a newly shown keyboard.
+            while(f.engine.busy && SystemClock.uptimeMillis()<until)SystemClock.sleep(1)
+            assertFalse("Native startup did not finish",f.engine.busy)
+            assertFalse("The main ready callback ran while its looper was held",field<Boolean>(f.service,"engineAvailable"))
+            val key=views(f.root).filterIsInstance<me.djyx.modularime.ui.KeyView>().first {it.spec.action=="w"}
+            val now=SystemClock.uptimeMillis()
+            for(action in listOf(android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP)){
+                val event=android.view.MotionEvent.obtain(now,now+if(action==android.view.MotionEvent.ACTION_UP)16 else 0,action,key.width/2f,key.height/2f,0)
+                try {assertTrue(key.onTouchEvent(event))}finally{event.recycle()}
+            }
+        }
+        waitFor("Startup acknowledgement did not drain"){field<Boolean>(f.service,"engineAvailable")&&field<Int>(f.service,"nativePending")==0}
+        main {"oaini".forEach {f.action(it.toString())}}
+        waitFor("Typing did not drain"){field<Int>(f.service,"nativePending")==0}
+        main {assertEquals("The first visible-key press must not disappear at startup","woaini",f.frame.raw)}
+    }
     @Test fun physicalEnglishKeepsEventCaseHidesScreenKeysAndTabAcceptsOnlyTheOwnedGhost()=fixture {f->main {
         f.press(KeyEvent.KEYCODE_A,KeyEvent.META_SHIFT_ON);f.press(KeyEvent.KEYCODE_B)
         assertEquals("Ab",f.editor.text.toString());assertTrue(f.root.hardwareMode)
