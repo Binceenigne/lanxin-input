@@ -56,6 +56,8 @@ open class ModularImeService:InputMethodService() {
     private val correctionIntents=linkedMapOf<SessionStamp,CorrectionEvidence.Intent>()
     private val selectedPhrase=SelectedPhrase()
     private val selectionRequests=linkedSetOf<SessionStamp>()
+    private data class SpellingChoiceIntent(val raw:String,val text:String,val reset:Int)
+    private val spellingChoiceIntents=linkedMapOf<SessionStamp,SpellingChoiceIntent>()
     private var selectedTail:CommitController.WordTail?=null
     private lateinit var secrets:SecretStore
     private var english=EnglishEngine(emptyList())
@@ -304,11 +306,17 @@ open class ModularImeService:InputMethodService() {
         if(raw.isEmpty()||!personalLearning())return items
         val personal=personalLexicon.suggest(raw,"zh")
         val savedWeights=personal.groupBy {it.word}.mapValues {(_,entries)->CandidateWeights.savedWordWeight(entries.maxOf {it.frequency})}
-        val saved=if(recall)personal.mapIndexed {i,item->Candidate(item.word,if(personalLexicon.sourceOf(item.id) in setOf("learned","ai"))"个人学习"else"个人词库",-1000-i,CandidateSource.MEMORY)}else emptyList()
-        val byText=saved.associateBy {it.text};val present=items.map {it.text}.toHashSet()
-        // Preserve native addresses/readings; personal metadata replaces auxiliary copies only.
-        val merged=items.map {if(it.source==CandidateSource.NATIVE)it else byText[it.text]?:it}+saved.filter {it.text !in present}
-        return CandidateWeights.rankLocal(merged,aiWords.weights(true),savedWords=savedWeights)
+        val nativeWords=items.filter {it.source==CandidateSource.NATIVE}.map {it.text}.toHashSet()
+        // Only an explicitly stored manual code can override a same-text native
+        // prefix/repair. Automatically resolved learning is not a custom mapping.
+        val explicit=if(recall)personal.filter {personalLexicon.sourceOf(it.id)=="manual"&&LocalLexiconIndex.matchesWholeCode(raw,it.code)}.map {it.word}.toHashSet()else emptySet()
+        val saved=if(recall)personal.distinctBy {it.word}.filter {it.word !in nativeWords||it.word in explicit}.mapIndexed {i,item->
+            Candidate(item.word,if(item.word !in explicit&&personalLexicon.sourceOf(item.id) in setOf("learned","ai"))"个人学习"else"个人词库",-1000-i,CandidateSource.MEMORY,exactMatch=true)
+        }else emptyList()
+        val byText=saved.associateBy {it.text}
+        val merged=CandidateWeights.mergeRecall(items.map {if(it.source==CandidateSource.NATIVE)it else byText[it.text]?:it}+saved,raw.length)
+        val ranked=CandidateWeights.rankLocal(merged,aiWords.weights(true),savedWords=savedWeights,rawLength=raw.length)
+        return CandidateWeights.rankSpellingChoices(ranked,aiWords.spellingChoiceWeights(raw,true),raw.length)
     }
     private var en=""
     private var engineAvailable=false
@@ -1865,6 +1873,19 @@ open class ModularImeService:InputMethodService() {
     private fun changed():SessionStamp {vocabularyReminder.dismiss();cancelSpeechExpression();horizontalRequest++;horizontalLoading=false;auxiliary.cancel();aiDismissedAnchor=null;aiDismissedContext=null;inlineAnchor=null;predictionEligibility.clear();root?.clearAiCandidate();cancelAi();cancelWork();if(captureEditor!=null)cancelCapture();return gate.edit()}
     private fun command(op:Int,value:Int=0,after:((EngineFrame)->Unit)?=null) {
         if(!canOrderNativeInput()){root?.notice(lastEngineError.ifEmpty {"中文引擎未就绪"});return}
+        // Only an explicit whole candidate selection is spelling-specific evidence.
+        // Flush/raw Enter and partial character selection must not teach a new mapping.
+        val spellingChoice=if((op==2||op==11||op==1&&value==0x20)&&mode==InputMode.ZH26&&personalLearning()&&nativePending==0&&!selectedPhrase.pending&&
+            AiSpelling.evidence(frame)?.confirmedPrefix.isNullOrEmpty()){
+            val chosen=when(op){
+                2->frame.candidates.firstOrNull {it.source==CandidateSource.NATIVE&&it.index==value}
+                11->(if(hardwareActive)hardwareFrame else if(root?.panel=="candidates")expandedFrame else frame)?.candidates?.firstOrNull {it.source==CandidateSource.NATIVE&&it.index==value}
+                1->if(value==0x20)frame.candidates.firstOrNull {it.source==CandidateSource.NATIVE&&it.index==0}else null
+                else->null
+            }
+            chosen?.takeIf {frame.raw.isNotEmpty()&&it.consumedRaw==frame.raw.length}
+                ?.let {SpellingChoiceIntent(frame.raw,it.text,prefs.number("resetLearning",0))}
+        }else null
         val selectingNative=when(op){
             2,3,11->true
             1->value==0x20
@@ -1882,13 +1903,14 @@ open class ModularImeService:InputMethodService() {
             chosen?.let {CorrectionEvidence.intent(frame,it)}
         }else null
         val s=changed();nativePending++
+        if(spellingChoice!=null){if(spellingChoiceIntents.size>=64)spellingChoiceIntents.remove(spellingChoiceIntents.keys.first());spellingChoiceIntents[s]=spellingChoice}
         if(selectingNative){if(selectionRequests.size>=64)selectionRequests.remove(selectionRequests.first());selectionRequests.add(s)}
         pendingPreedit.enqueue(s,op,value,frame);showPendingPreedit()
         if(correction!=null){if(correctionIntents.size>=32)correctionIntents.remove(correctionIntents.keys.first());correctionIntents[s]=correction}
         val receive:(Result<EngineFrame>)->Unit=receive@{result ->
             if(!active || !gate.sameEditor(s))return@receive
             nativePending=(nativePending-1).coerceAtLeast(0)
-            result.onSuccess {f -> applyFrame(f,s);after?.invoke(f)}.onFailure {selectionRequests.remove(s);selectedPhrase.clear();selectedTail=null;root?.notice("本地引擎错误，请切换布局重新载入")}
+            result.onSuccess {f -> applyFrame(f,s);after?.invoke(f)}.onFailure {selectionRequests.remove(s);spellingChoiceIntents.remove(s);selectedPhrase.clear();selectedTail=null;root?.notice("本地引擎错误，请切换布局重新载入")}
         }
         if(eagerPreedit()&&op==1&&value in 'a'.code..'z'.code&&after==null)engine.commandTyping(s,value,physicalDispatch,receive)
         else if(op==1&&value in 'a'.code..'z'.code)engine.commandFromKeyboard(s,op,value,physicalDispatch,receive)
@@ -1904,6 +1926,7 @@ open class ModularImeService:InputMethodService() {
         // Commits from older revisions in the SAME ordered native session must not be discarded.
         val intent=correctionIntents.remove(stamp)
         val requestedChoice=selectionRequests.remove(stamp)
+        val spellingChoice=spellingChoiceIntents.remove(stamp)
         val learnPhrase=(requestedChoice||selectedPhrase.pending)&&chinese()&&personalLearning()
         val nativeChoice=requestedChoice&&learnPhrase
         if(!learnPhrase){selectedPhrase.clear();selectedTail=null}
@@ -1914,6 +1937,9 @@ open class ModularImeService:InputMethodService() {
             if(rules.isEmpty()&&!reuse&&!nativeChoice&&!selectedPhrase.pending)writer.commit(value.commit)
             else {
                 val accepted=writer.commitObserved(value.commit)
+                if(spellingChoice!=null&&value.raw.isEmpty()&&value.commit==spellingChoice.text&&
+                    spellingChoice.reset==prefs.number("resetLearning",0))
+                    aiWords.learnSpellingChoice(spellingChoice.raw,value.commit,accepted.verified,personalLearning())
                 if(accepted.verified&&personalLearning()&&correctionMemory.record(rules,true))
                     engine.updateCorrectionWeights(gate.stamp(),correctionMemory.nativeWeights(true))
                 val step=selectedPhrase.advance(stamp.epoch,frame.raw,value,nativeChoice,accepted.verified,learnPhrase,intent?.correctedSpelling)
@@ -2003,14 +2029,15 @@ open class ModularImeService:InputMethodService() {
         val query=value.raw.replace("'","")
         val words=if(lookupMode==InputMode.ZH26)wordsEngine.suggest(query).take(3).map {Candidate(it,"English",source=CandidateSource.ENGLISH)}else emptyList()
         val emoji=icons.search(query,3,weights).map {Candidate(it,"Emoji",source=CandidateSource.EMOJI)}
-        val remembered=if(lookupMode==InputMode.ZH26)aiWords.pinyin(value.raw,pinyin,learn,cancelled)
-            .filter {word->native.none {it.text==word}}.map {Candidate(it,"记忆",source=CandidateSource.MEMORY)}else emptyList()
+        val remembered=if(lookupMode==InputMode.ZH26)aiWords.pinyinMatches(value.raw,pinyin,learn,cancelled)
+            .map {Candidate(it.word,"记忆",source=CandidateSource.MEMORY,exactMatch=it.exact)}else emptyList()
         if(cancelled())return native
         val imported=if(lookupMode==InputMode.ZH26)externalLexicon.suggest(value.raw,"zh",learn,6)
-            .filter {entry->native.none {it.text==entry.word}}.map {Candidate(it.word,"外部词库：${it.sourceName}",source=CandidateSource.MEMORY)}else emptyList()
+            .map {Candidate(it.word,"外部词库：${it.sourceName}",source=CandidateSource.MEMORY,exactMatch=LocalLexiconIndex.matchesWholeCode(value.raw,it.code))}else emptyList()
         val extras=(remembered+imported+words.take(1)+emoji.take(2)+words.drop(1)+emoji.drop(2))
-            .distinctBy {it.text}.mapIndexed {index,candidate->candidate.copy(index=-1-index)}
-        return CandidateWeights.rankLocal(native.take(2)+extras+native.drop(2),weights)
+            .mapIndexed {index,candidate->candidate.copy(index=-1-index)}
+        val merged=CandidateWeights.mergeRecall(native.take(2)+extras+native.drop(2),value.raw.length)
+        return CandidateWeights.rankLocal(merged,weights,rawLength=value.raw.length)
     }
     private fun updateEnglish(){
         writer.compose(en)
@@ -2086,7 +2113,7 @@ open class ModularImeService:InputMethodService() {
     private fun cancelAsync(keepDraft:Boolean=false)=cancelAsyncWork(keepDraft,false)
     private fun cancelAsyncWork(keepDraft:Boolean,keepNative:Boolean){
         stopAgentRuns();optionPending=false;optionRequest++;vocabularyReminder.dismiss();cancelSpeechExpression()
-        if(!keepNative){pendingPreedit.clear();correctionIntents.clear();correctionSession.clear();selectionRequests.clear();selectedPhrase.clear();selectedTail=null}
+        if(!keepNative){pendingPreedit.clear();correctionIntents.clear();correctionSession.clear();selectionRequests.clear();spellingChoiceIntents.clear();selectedPhrase.clear();selectedTail=null}
         horizontalRequest++;horizontalLoading=false;resetHardwareCandidates();nativeCommitAcknowledged=false;cancelGestureState();auxiliary.cancel()
         candidateSnapshot=null;expandedSnapshot=null;expandedFrame=null;clipboardRequest++;clipboardSelecting=false;clipboardSelected.clear()
         clearAssociations();predictionEligibility.clear();inlineAnchor=null;root?.clearAiCandidate();inkSpelling=emptyList();cancelAi();cancelWork()
@@ -2441,6 +2468,8 @@ open class ModularImeService:InputMethodService() {
                     if(selected.source!=CandidateSource.NATIVE){
                         if(selected.source==CandidateSource.MEMORY){
                             val before=gate.stamp();val owner=currentInputConnection
+                            val learningRaw=snapshot.raw.takeIf {mode==InputMode.ZH26&&!selectedPhrase.pending&&AiSpelling.evidence(frame)?.confirmedPrefix.isNullOrEmpty()}
+                            val learningReset=prefs.number("resetLearning",0)
                             val personal=if(selected.comment in setOf("个人词库","个人学习"))personalLexicon.suggest(snapshot.raw,"zh").firstOrNull {it.word==selected.text}else null
                             command(4){
                                 // A local manual selection has ordered commit semantics. A later
@@ -2448,7 +2477,11 @@ open class ModularImeService:InputMethodService() {
                                 if(gate.sameEditor(before)&&active&&viewVisible&&currentInputConnection===owner){
                                     val accepted=writer.commitObserved(selected.text)
                                     if(accepted.submitted){
-                                        if(accepted.verified){if(personal!=null)recordPersonalUse(personal.id,selected.text)else rememberChoice(selected.text)};backPanel();markCommitted();showAssociations()
+                                        if(accepted.verified){
+                                            if(personal!=null)recordPersonalUse(personal.id,selected.text)else rememberChoice(selected.text)
+                                            if(learningRaw!=null&&learningReset==prefs.number("resetLearning",0))
+                                                aiWords.learnSpellingChoice(learningRaw,selected.text,true,personalLearning())
+                                        };backPanel();markCommitted();showAssociations()
                                     }else ui.notice("编辑器未接收候选，请检查输入框")
                                 }
                             }

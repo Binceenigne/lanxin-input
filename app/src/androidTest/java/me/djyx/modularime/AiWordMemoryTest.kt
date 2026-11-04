@@ -19,6 +19,119 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class AiWordMemoryTest {
+    private fun isolatedSpelling(block:(Context)->Unit){
+        val context=ResourceTestFixtures.isolatedContext("spelling-choice")
+        try {block(context)} finally {ResourceTestFixtures.cleanup(context)}
+    }
+    @Test fun scopedChoicesPersistWithoutChangingOrdinaryWordsOrAiAdoptionCounters()=isolatedSpelling {context->
+        val memory=AiWordMemory(context,now={0});adopt(memory,"金渐层")
+        val ordinary=memory.snapshot().getString("words")
+        val counter=memory.counter(AiWordHistory.Kind.SPELL)
+        assertTrue(memory.learnSpellingChoice("niha","你好",true,true))
+        assertTrue(memory.learnSpellingChoice("ni'ha","你哈",true,true))
+        val snapshot=memory.snapshot()
+        assertEquals(2,snapshot.getInt("version"));assertTrue(snapshot.getString("spellingChoices").isNotEmpty())
+        assertFalse(snapshot.getString("spellingChoices").contains("niha"))
+        assertFalse(snapshot.getString("spellingChoices").contains("ni'ha"))
+        assertEquals(ordinary,snapshot.getString("words"));assertEquals(counter,memory.counter(AiWordHistory.Kind.SPELL))
+        assertFalse(memory.contains("你好"));assertFalse(memory.contains("你哈"))
+        val reloaded=AiWordMemory(context,now={0})
+        assertEquals(memory.spellingChoiceWeights("niha",true),reloaded.spellingChoiceWeights("niha",true))
+        assertEquals(setOf("你好"),reloaded.spellingChoiceWeights("niha",true).keys)
+        assertEquals(setOf("你哈"),reloaded.spellingChoiceWeights("ni'ha",true).keys)
+        assertTrue(reloaded.spellingChoiceWeights("nihao",true).isEmpty())
+        AiWordMemory.validateSnapshot(snapshot)
+    }
+    @Test fun versionOneSnapshotsUpgradeOnlyAfterAConfirmedScopedChoice()=isolatedSpelling {context->
+        val memory=AiWordMemory(context,now={0});adopt(memory,"金渐层")
+        val legacy=memory.snapshot().toString();assertEquals(1,JSONObject(legacy).getInt("version"))
+        assertTrue(memory.learnSpellingChoice("niha","你好",true,true))
+        assertEquals(2,memory.snapshot().getInt("version"))
+        context.getSharedPreferences("personal",0).edit().putString(AiWordMemory.PREF_KEY,legacy).commit()
+        assertTrue(memory.spellingChoiceWeights("niha",true).isEmpty())
+        assertEquals(legacy,memory.snapshot().toString())
+        assertEquals(listOf("金渐层"),memory.pinyin("jjc",readings,true))
+        assertEquals(AiWordHistory.Counter(1,1),memory.counter(AiWordHistory.Kind.SPELL))
+        assertTrue(memory.learnSpellingChoice("niha","你好",true,true))
+        assertEquals(2,memory.snapshot().getInt("version"))
+        assertEquals(JSONObject(legacy).getString("words"),memory.snapshot().getString("words"))
+    }
+    @Test fun scopedCacheObservesDecayOtherInstancesAndTheExistingClearLearningBoundary()=isolatedSpelling {context->
+        var time=0L;val memory=AiWordMemory(context,now={time})
+        assertTrue(memory.learnSpellingChoice("niha","你好",true,true))
+        val warm=memory.spellingChoiceWeights("niha",true);val saved=memory.snapshot().toString()
+        repeat(100){assertEquals(warm,memory.spellingChoiceWeights("niha",true))}
+        assertEquals(saved,memory.snapshot().toString())
+        time=6*60*60*1000L;val cold=memory.spellingChoiceWeights("niha",true).getValue("你好")
+        assertTrue(cold<warm.getValue("你好"))
+        assertTrue(AiWordMemory(context,now={time}).learnSpellingChoice("niha","你哈",true,true))
+        assertEquals(setOf("你好","你哈"),memory.spellingChoiceWeights("niha",true).keys)
+        val local=LocalStore(context);try {local.clearEnglish()} finally {local.close()}
+        context.getSharedPreferences("preferences",0).edit().putInt("resetLearning",1).commit()
+        assertTrue(memory.spellingChoiceWeights("niha",true).isEmpty())
+        assertFalse(context.getSharedPreferences("personal",0).contains(AiWordMemory.PREF_KEY))
+        assertTrue(memory.learnSpellingChoice("niha","你哈",true,true))
+        assertEquals(setOf("你哈"),memory.spellingChoiceWeights("niha",true).keys)
+    }
+    @Test fun scopedPreferencesRoundTripWithDictionariesAndOldArchivesClearAbsentChoices()=isolatedSpelling {context->
+        val memory=AiWordMemory(context,now={0});adopt(memory,"金渐层")
+        val legacy=memory.snapshot()
+        assertTrue(memory.learnSpellingChoice("niha","你好",true,true))
+        assertTrue(memory.learnSpellingChoice("ni'ha","你哈",true,true))
+        val before=memory.snapshot().toString()
+        val archive=encoded(PreferenceBundle.snapshot(context,setOf("dictionaries")))
+        val local=LocalStore(context);try {local.clearEnglish()} finally {local.close()}
+        assertTrue(memory.spellingChoiceWeights("niha",true).isEmpty())
+        PreferenceBundle.restore(context,PreferenceBundle.read(archive.inputStream()),setOf("dictionaries"))
+        assertEquals(before,memory.snapshot().toString())
+        assertEquals(setOf("你好"),memory.spellingChoiceWeights("niha",true).keys)
+        assertEquals(setOf("你哈"),memory.spellingChoiceWeights("ni'ha",true).keys)
+
+        val old=PreferenceBundle.Contents(mapOf("dictionaries" to JSONObject().put("englishCounts",JSONObject()).put("aiWordMemory",legacy)))
+        PreferenceBundle.restore(context,PreferenceBundle.read(encoded(old).inputStream()),setOf("dictionaries"))
+        assertTrue(memory.spellingChoiceWeights("niha",true).isEmpty())
+        assertTrue(memory.spellingChoiceWeights("ni'ha",true).isEmpty())
+        assertEquals(listOf("金渐层"),memory.pinyin("jjc",readings,true))
+        assertTrue(memory.learnSpellingChoice("niha","你好",true,true))
+        val oldest=PreferenceBundle.Contents(mapOf("dictionaries" to JSONObject().put("englishCounts",JSONObject())))
+        PreferenceBundle.restore(context,PreferenceBundle.read(encoded(oldest).inputStream()),setOf("dictionaries"))
+        assertTrue(memory.spellingChoiceWeights("niha",true).isEmpty())
+        assertFalse(context.getSharedPreferences("personal",0).contains(AiWordMemory.PREF_KEY))
+    }
+    @Test fun scopedPreferencePrivacyAndHostFailureDoNotWriteOrReadPersonalResults()=isolatedSpelling {context->
+        val memory=AiWordMemory(context,now={0})
+        assertFalse(memory.learnSpellingChoice("niha","你好",false,true))
+        assertFalse(memory.learnSpellingChoice("niha","你好",true,false))
+        assertFalse(memory.learnSpellingChoice("ni''ha","你好",true,true))
+        assertFalse(memory.learnSpellingChoice("niha","验证码123456",true,true))
+        assertFalse(context.getSharedPreferences("personal",0).contains(AiWordMemory.PREF_KEY))
+        assertTrue(memory.learnSpellingChoice("niha","你好",true,true))
+        val before=memory.snapshot().toString()
+        val settings=context.getSharedPreferences("preferences",0)
+        settings.edit().putBoolean("private",true).putBoolean("learning",false).commit()
+        assertTrue(memory.spellingChoiceWeights("niha",false).isEmpty())
+        assertFalse(memory.learnSpellingChoice("niha","你哈",true,false))
+        assertEquals(before,memory.snapshot().toString())
+    }
+    @Test fun malformedScopedBackupsRejectAllSelectedGroupsBeforeWriting()=isolatedSpelling {context->
+        val settings=context.getSharedPreferences("preferences",0);settings.edit().putInt("rowHeight",54).commit()
+        val memory=AiWordMemory(context,now={0});adopt(memory,"金渐层")
+        assertTrue(memory.learnSpellingChoice("niha","你好",true,true))
+        val before=memory.snapshot().toString()
+        for(invalid in listOf(
+            JSONObject(before).put("spellingChoices","1\t1.0\t0\tniha:你好"),
+            JSONObject(before).put("spellingChoices",17),
+            JSONObject(before).put("spellingChoices","x".repeat(196609)),
+            JSONObject(before).put("version",1),
+            JSONObject(before).apply {remove("spellingChoices")},
+            JSONObject(before).put("editorContext","不允许保存")
+        )){
+            val contents=PreferenceBundle.Contents(mapOf("settings" to JSONObject().put("rowHeight",70),
+                "dictionaries" to JSONObject().put("englishCounts",JSONObject()).put("aiWordMemory",invalid)))
+            assertThrows(IllegalArgumentException::class.java){PreferenceBundle.restore(context,contents,setOf("settings","dictionaries"))}
+            assertEquals(54,settings.getInt("rowHeight",0));assertEquals(before,memory.snapshot().toString())
+        }
+    }
     @Test fun cachedQueryViewRefreshesAfterLearningExternalRestoreAndReset()=isolated {context->
         val memory=AiWordMemory(context,now={0});memory.learn("hello there",true,true)
         assertEquals(listOf("hello there"),memory.english("hel",true))
@@ -101,7 +214,7 @@ class AiWordMemoryTest {
     }
     @Test fun failedSettingsRestoreRollsBackAiMemoryWithTheOtherDictionaryCounts()=isolated {context->
         val prefs=context.getSharedPreferences("preferences",0);prefs.edit().putInt("rowHeight",54).commit()
-        val memory=AiWordMemory(context,now={0});adopt(memory,"金渐层");val before=memory.snapshot().toString()
+        val memory=AiWordMemory(context,now={0});adopt(memory,"金渐层");assertTrue(memory.learnSpellingChoice("niha","你好",true,true));val before=memory.snapshot().toString()
         val personal=context.getSharedPreferences("personal",0);personal.edit().putInt("en.before",4).commit()
         var failNext=true
         val failing=object:ContextWrapper(context){
@@ -123,6 +236,7 @@ class AiWordMemoryTest {
             "dictionaries" to JSONObject().put("englishCounts",JSONObject().put("after",5)).put("aiWordMemory",replacement)))
         try{PreferenceBundle.restore(failing,contents,setOf("settings","dictionaries"));fail("Failed local write restored")}catch(expected:IllegalStateException){}
         assertEquals(before,memory.snapshot().toString());assertEquals(54,prefs.getInt("rowHeight",0));assertEquals(4,personal.getInt("en.before",0));assertFalse(personal.contains("en.after"))
+        assertEquals(setOf("你好"),memory.spellingChoiceWeights("niha",true).keys)
     }
     @Test fun resetRevisionInvalidatesLiveExposuresEvenAfterAnIdenticalBackupIsRestored()=isolated {context->
         val memory=AiWordMemory(context,now={0});adopt(memory,"金渐层")

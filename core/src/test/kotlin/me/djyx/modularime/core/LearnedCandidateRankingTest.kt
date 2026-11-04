@@ -4,6 +4,53 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LearnedCandidateRankingTest {
+    @Test fun spellingSpecificConfirmationCanPromoteARepairWithoutChangingItsActualMeaningOrAddress(){
+        val literal=Candidate("你哈","ni'ha",0,consumedRaw=4)
+        val repair=Candidate("你好","ni'hao",17,nativeAbsolute=true,consumedRaw=4,
+            corrections=listOf(SpellingCorrection(CorrectionKind.MISSING,4,4,"o","niha")))
+        val guarded=CandidateWeights.rankLocal(listOf(literal,repair),mapOf("你好" to 100.0),rawLength=4)
+        assertSame(literal,guarded.first())
+        val scoped=CandidateWeights.rankSpellingChoices(guarded,mapOf("你好" to 3.0),4)
+        assertSame(repair,scoped.first());assertEquals(17,scoped.first().index)
+        assertTrue(scoped.first().corrections.isNotEmpty());assertTrue(scoped.first().nativeAbsolute)
+        assertEquals(guarded,CandidateWeights.rankSpellingChoices(guarded,emptyMap(),4))
+        assertEquals(guarded,CandidateWeights.rankSpellingChoices(guarded,mapOf("你好" to 1.0),4))
+    }
+    @Test fun scopedChoicesNeverInventCandidatesOrPromotePartialLegacyNativeMatches(){
+        val full=Candidate("呃呃",index=0,consumedRaw=2)
+        val partial=Candidate("额",index=9,consumedRaw=1)
+        val unknown=Candidate("额",index=10)
+        val recalled=Candidate("额",source=CandidateSource.MEMORY,exactMatch=true)
+        val choices=listOf(full,partial,unknown)
+        assertEquals(choices,CandidateWeights.rankSpellingChoices(choices,mapOf("额" to 100.0,"不存在" to 200.0),2))
+        assertEquals(choices,CandidateWeights.rankSpellingChoices(choices,mapOf("呃呃" to Double.NaN),2))
+        assertEquals(choices,CandidateWeights.rankSpellingChoices(choices,mapOf("呃呃" to Double.POSITIVE_INFINITY),2))
+        // A real memory choice has a separate, verified whole-word commit path.
+        assertSame(recalled,CandidateWeights.rankSpellingChoices(choices+recalled,mapOf("额" to 3.0),2).first())
+    }
+    @Test fun aHotNativePrefixCannotReplaceACompleteLiteralChoiceAndKeepsItsActualAddress(){
+        val full=Candidate("呃呃","e'e",0,consumedRaw=3)
+        val homophone=Candidate("谔谔","e'e",1,consumedRaw=3)
+        val prefix=Candidate("额","e",2,nativeAbsolute=true,consumedRaw=2)
+        val ranked=CandidateWeights.rankLocal(listOf(full,homophone,prefix),mapOf(prefix.text to 100.0),rawLength=3)
+        assertSame(full,ranked.first());assertSame(prefix,ranked.last())
+        assertEquals(2,ranked.last().index);assertTrue(ranked.last().nativeAbsolute)
+        assertEquals(ranked,CandidateWeights.rankLocal(ranked,mapOf(prefix.text to 100.0),rawLength=3))
+        // With no complete candidate available, a useful confirmed prefix can still learn.
+        assertSame(prefix,CandidateWeights.rankLocal(listOf(Candidate("恶",index=0,consumedRaw=2),prefix),mapOf(prefix.text to 100.0),rawLength=3).first())
+    }
+    @Test fun fullHomophonesAndExactMemoryStillLearnWhileRepairedMemoryStaysBehindTheWholeLiteral(){
+        val literal=Candidate("写一段","xie'yi'duan",0,consumedRaw=9)
+        val repaired=Candidate("写一点","记忆",-1,CandidateSource.MEMORY,exactMatch=false)
+        val exact=Candidate("协议端","记忆",-2,CandidateSource.MEMORY,exactMatch=true)
+        assertSame(literal,CandidateWeights.rankLocal(listOf(literal,repaired),mapOf(repaired.text to 100.0),rawLength=9).first())
+        val ranked=CandidateWeights.rankLocal(listOf(literal,repaired,exact),mapOf(repaired.text to 100.0,exact.text to 3.0),rawLength=9)
+        assertEquals(listOf(exact,literal,repaired),ranked)
+        val homophone=literal.copy(text="写艺段",index=17,nativeAbsolute=true)
+        assertSame(homophone,CandidateWeights.rankLocal(listOf(literal,homophone),mapOf(homophone.text to 3.0),rawLength=9).first())
+        val legacyPrefix=Candidate("额","e",2)
+        assertSame(legacyPrefix,CandidateWeights.rankLocal(listOf(Candidate("呃呃",index=0),legacyPrefix),mapOf("额" to 100.0),rawLength=3).first())
+    }
     private val readings=PinyinReadingValidator(mapOf("金" to listOf("jin1"),"渐" to listOf("jian4"),"层" to listOf("ceng2")))
     private val native=listOf(Candidate("近建层",index=0),Candidate("金剑",index=1),Candidate("金",index=8,nativeAbsolute=true))
     private fun recalled(history:AiWordHistory,raw:String="jin'jian'ceng")=history.pinyin(raw,readings,true)

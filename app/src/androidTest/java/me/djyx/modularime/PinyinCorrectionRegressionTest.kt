@@ -23,7 +23,7 @@ class PinyinCorrectionRegressionTest {
         return EngineFrame(raw=data[0],preedit=data[1],preview=data[2],commit=data[3],
             page=data[4].toInt(),hasNext=data[5]=="1",
             candidates=(0 until n).map {i->val metadata=CorrectionMetadata.decode(data.getOrNull(offset+5+i).orEmpty(),data[0])
-                Candidate(data[8+i*2],data[9+i*2],i,corrections=metadata.edits,fullSpelling=metadata.fullSpelling)},
+                Candidate(data[8+i*2],data[9+i*2],i,corrections=metadata.edits,fullSpelling=metadata.fullSpelling,consumedRaw=metadata.consumedRaw)},
             selectionStart=data[offset].toInt(),selectionEnd=data[offset+1].toInt(),caret=data[offset+2].toInt(),
             rawCaret=data[offset+3].toInt(),nativeCorrectionMetadata=known)
     }

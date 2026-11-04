@@ -68,6 +68,12 @@ class LocalLexiconIndex(records: List<Record>, alternativeCodes: Map<String, Lis
     companion object {
         const val MAX_CANDIDATE_POINTS = 100
         fun normalize(value: String): String = value.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
+        /** Explicit full/initial codes are authoritative, including custom mappings.
+         * A longer code returned by a prefix query is still only a completion. */
+        fun matchesWholeCode(raw:String,code:String,language:String="zh"):Boolean {
+            val query=normalize(raw)
+            return query.isNotEmpty()&&query in codeKeys(code,language)
+        }
         private fun keys(record: Record, alternatives: List<String>): List<String> =
             (if (record.code.isBlank() && alternatives.isNotEmpty()) alternatives else listOf(record.code.ifBlank { if (record.language == "en") record.word else "" }))
                 .flatMap { code -> codeKeys(code, record.language) }.distinct()

@@ -29,13 +29,23 @@ data class SpellingCorrection(val kind:CorrectionKind,val start:Int,val end:Int,
 }
 
 object CorrectionMetadata {
-    data class Decoded(val fullSpelling:Boolean,val edits:List<SpellingCorrection>)
+    data class Decoded(val fullSpelling:Boolean,val edits:List<SpellingCorrection>,val consumedRaw:Int=-1)
     /** Versioned JNI tail; malformed metadata is never evidence of an input error. */
     fun decode(value:String,raw:String):Decoded {
         val empty=Decoded(false,emptyList())
         if(value.isEmpty())return empty
-        if(raw.length>512||value.length>256||value.length<3||value[0] !in "01"||value[1]!='|')return empty
-        val rows=value.substring(2).split(';');if(rows.size>2)return empty
+        if(raw.length>512||value.length>256)return empty
+        val consumed:Int;val legacy:String
+        if(value.startsWith("2|")){
+            val separator=value.indexOf('|',2);val flag=separator+1
+            if(separator<3||flag+1>=value.length||value[flag] !in "01"||value[flag+1]!='|')return empty
+            consumed=value.substring(2,separator).toIntOrNull()?.takeIf {it in 0..raw.length}?:return empty
+            if(flag+2==value.length)return Decoded(value[flag]=='1',emptyList(),consumed)
+            legacy=value.substring(flag)
+        }else {consumed=-1;legacy=value}
+        if(legacy.length<2||legacy[0] !in "01"||legacy[1]!='|')return empty
+        if(legacy.length==2)return if(consumed>=0)Decoded(legacy[0]=='1',emptyList(),consumed)else empty
+        val rows=legacy.substring(2).split(';');if(rows.size>2)return empty
         val edits=mutableListOf<SpellingCorrection>()
         for(row in rows){
             val parts=row.split(',');if(parts.size!=4)return empty
@@ -52,6 +62,6 @@ object CorrectionMetadata {
             }
             edits+=SpellingCorrection(kind,start,end,replacement,raw)
         }
-        return Decoded(value[0]=='1',edits.distinct())
+        return Decoded(legacy[0]=='1',edits.distinct(),consumed)
     }
 }

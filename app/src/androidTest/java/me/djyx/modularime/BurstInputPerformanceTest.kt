@@ -43,6 +43,17 @@ class BurstInputPerformanceTest {
         error("Missing diagnostic field")
     }
     private fun call(target:Any,name:String,vararg values:Any?):Any? = target.javaClass.declaredMethods.single {it.name==name}.apply {isAccessible=true}.invoke(target,*values)
+    private fun startRimeFixture(outer:MeetingInteractionTest,fixture:Any){
+        // Kotlin default parameters do not retain the old one-argument JVM method.
+        // The benchmark already installed verified grammar above; explicitly keep
+        // that fixture choice on newer tests while accepting the older test API.
+        val method=outer.javaClass.declaredMethods.filter {candidate->
+            candidate.name=="startRime"&&candidate.parameterTypes.firstOrNull()?.isInstance(fixture)==true&&
+                (candidate.parameterTypes.size==1||candidate.parameterTypes.size==2&&candidate.parameterTypes[1]==Boolean::class.javaPrimitiveType)
+        }.minByOrNull {it.parameterTypes.size}?:error("Unsupported startRime diagnostic fixture signature")
+        method.isAccessible=true
+        if(method.parameterTypes.size==1)method.invoke(outer,fixture)else method.invoke(outer,fixture,false)
+    }
     private fun waitFor(label:String,condition:()->Boolean){val until=SystemClock.uptimeMillis()+120000;while(SystemClock.uptimeMillis()<until){if(main(condition))return;SystemClock.sleep(5)};fail(label)}
     private fun stats(values:List<Double>):JSONObject {val data=values.sorted();return JSONObject().put("count",data.size).apply {if(data.isNotEmpty()){put("p50",data[(ceil(data.size*.5).toInt()-1).coerceAtLeast(0)]);put("p95",data[(ceil(data.size*.95).toInt()-1).coerceAtLeast(0)]);put("max",data.last());put("mean",data.average())}}}
     @Test fun fixedBurstAndMarkerAcknowledgement(){
@@ -55,6 +66,7 @@ class BurstInputPerformanceTest {
         val rounds=(args.getString("burstRounds")?.toIntOrNull()?:1).coerceIn(1,3)
         val cadence=(args.getString("burstCadence")?.toLongOrNull()?:0L);require(cadence in setOf(0L,16L,32L))
         val learnedWords=(args.getString("burstLearnedWords")?.toIntOrNull()?:0).coerceIn(0,512)
+        val spellingChoices=(args.getString("burstSpellingChoices")?.toIntOrNull()?:0).coerceIn(0,512)
         val memoryPattern=args.getString("burstMemoryPattern")=="true"
         val outer=MeetingInteractionTest()
         val reports=org.json.JSONArray()
@@ -66,7 +78,7 @@ class BurstInputPerformanceTest {
             val source=checkNotNull(live.installed(grammar)){"Install the verified grammar model on this isolated emulator first"}
             val destination=ResourceCatalog(context).destination(grammar);destination.parentFile!!.mkdirs()
             runCatching {Os.link(source.absolutePath,destination.absolutePath)}.getOrElse {source.copyTo(destination)}
-            call(outer,"startRime",fixture)
+            startRimeFixture(outer,fixture)
             assertTrue("Benchmark silently omitted grammar",RimeResources.grammarReady)
             val service=field(fixture,"service") as ModularImeService
             val root=field(fixture,"root") as KeyboardRoot
@@ -79,6 +91,24 @@ class BurstInputPerformanceTest {
                 context.getSharedPreferences("personal",0).edit().putString(me.djyx.modularime.data.AiWordMemory.PREF_KEY,JSONObject().put("version",1).put("words",serialized).put("spell",JSONObject().put("shown",0).put("accepted",0)).put("inline",JSONObject().put("shown",0).put("accepted",0)).toString()).commit()
                 val readings=context.assets.open("rime/han_readings.tsv").bufferedReader().useLines {lines->PinyinReadingValidator(lines.mapNotNull {line->val fields=line.split('\t');if(fields.size==2&&fields[0] in chars.map {it.toString()})fields[0] to fields[1].split(',')else null}.toMap())}
                 main {prefs.put("learning",true);ModularImeService::class.java.getDeclaredField("readings").apply {isAccessible=true}.set(service,readings)}
+            }
+            if(spellingChoices>0){
+                val memory=field(service,"aiWords") as me.djyx.modularime.data.AiWordMemory
+                val wordsBefore=memory.snapshot().getString("words")
+                // Only the explicitly requested diagnostic needs the new API. Default
+                // runs keep compatibility with baseline APKs lacking scoped learning.
+                val learn=memory.javaClass.getMethod("learnSpellingChoice",String::class.java,String::class.java,
+                    Boolean::class.javaPrimitiveType,Boolean::class.javaPrimitiveType)
+                repeat(spellingChoices){index->
+                    var value=index
+                    val suffix=CharArray(4){val letter=('a'.code+value%26).toChar();value/=26;letter}.concatToString()
+                    // Distinct fixed keys deliberately miss all benchmark spellings.
+                    // Full-cache queries therefore measure lookup, not preseeded winners.
+                    val raw="scopefixture"+suffix
+                    assertEquals(true,learn.invoke(memory,raw,"时事",true,true))
+                }
+                assertEquals("Scoped fixtures must not populate ordinary word usage",wordsBefore,memory.snapshot().getString("words"))
+                main {prefs.put("learning",true)}
             }
             val engine=field(fixture,"engine")!!
             val handle=field(engine,"handle") as Long
@@ -174,6 +204,7 @@ class BurstInputPerformanceTest {
             }
             val report=JSONObject().put("schema",1).put("route",route).put("touch_events",touch).put("length",length).put("cadence_ms",cadence).put("grammar_verified",true)
                 .put("learned_words",learnedWords).put("memory_pattern",memoryPattern)
+                .put("spelling_choices",spellingChoices)
                 .put("abi",android.os.Build.SUPPORTED_ABIS[0]).put("jni_initials_ms",stats(nativeDispatch)).put("runs",reports)
             inst.sendStatus(2,Bundle().apply {putString("stream","BURST_INPUT_PERF_JSON $report\n")})
         }

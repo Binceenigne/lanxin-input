@@ -4,6 +4,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SpellingCorrectionTest {
+    @Test fun nativeConsumptionIsIndependentOfCorrectionMarkersAndLegacyDataRemainsUnknown(){
+        val literal=CorrectionMetadata.decode("2|3|0|","e'e")
+        assertEquals(3,literal.consumedRaw);assertTrue(literal.edits.isEmpty());assertFalse(literal.fullSpelling)
+        val prefix=CorrectionMetadata.decode("2|2|0|","e'e")
+        assertEquals(2,prefix.consumedRaw);assertTrue(prefix.edits.isEmpty())
+        val corrected=CorrectionMetadata.decode("2|7|1|3,4,s,n","shebgqi")
+        assertEquals(7,corrected.consumedRaw);assertTrue(corrected.fullSpelling)
+        assertEquals(CorrectionKind.REPLACE,corrected.edits.single().kind)
+        assertEquals(corrected.edits,CorrectionMetadata.decode("1|3,4,s,n","shebgqi").edits)
+        assertEquals(-1,CorrectionMetadata.decode("1|3,4,s,n","shebgqi").consumedRaw)
+        for(value in listOf("","1|","2|4|0|","2|-1|0|","2|99999999999|0|","2|0|2|","2|3|0|bad","2||0|","2|3|0")){
+            val unknown=CorrectionMetadata.decode(value,"e'e")
+            assertEquals(value,-1,unknown.consumedRaw);assertTrue(value,unknown.edits.isEmpty())
+        }
+    }
     @Test fun learnedCorrectionDoesNotDisplaceAnExactLeadingWordButHomophonesStillLearn(){
         val repaired=Candidate("生气","sheng'qi",1,corrections=CorrectionMetadata.decode("1|4,4,i,g","shenqi").edits,fullSpelling=true)
         val exact=Candidate("神奇","shen'qi",0)

@@ -63,16 +63,19 @@ class AiWordHistory(
     }
     /** A query owns immutable ranked words; phonetic matching must not hold the learning lock. */
     fun lookupSnapshot()=Lookup(usage.ranked(emptyList(),capacity))
+    data class PinyinMatch(val word:String,val exact:Boolean)
     class Lookup internal constructor(private val words:List<String>) {
         private val lexemes by lazy(LazyThreadSafetyMode.PUBLICATION){words.map(::lexeme).distinct()}
-        fun pinyin(raw:String,readings:PinyinReadingValidator?,limit:Int=3,cancelled:()->Boolean={false}):List<String> {
+        fun pinyin(raw:String,readings:PinyinReadingValidator?,limit:Int=3,cancelled:()->Boolean={false}):List<String> =
+            pinyinMatches(raw,readings,limit,cancelled).map {it.word}
+        fun pinyinMatches(raw:String,readings:PinyinReadingValidator?,limit:Int=3,cancelled:()->Boolean={false}):List<PinyinMatch> {
             if(readings==null||raw.isEmpty())return emptyList()
             val count=limit.coerceIn(0,12);if(count==0)return emptyList()
             val exact=lexemes.asSequence().takeWhile {!cancelled()}.filter {readings.matches(raw,it)}.take(count).toList()
             if(cancelled())return emptyList()
             val repaired=if(exact.size>=count)emptyList()else lexemes.asSequence().take(32)
                 .takeWhile {!cancelled()}.filter {it !in exact&&readings.matchesWithSingleKeyRepair(raw,it,cancelled)}.take(count-exact.size).toList()
-            return if(cancelled())emptyList()else exact+repaired
+            return if(cancelled())emptyList()else exact.map {PinyinMatch(it,true)}+repaired.map {PinyinMatch(it,false)}
         }
         fun english(raw:String,limit:Int=3):List<String> = lexemes.asSequence()
             .filter {englishPhrase.matches(it)&&it.startsWith(raw,true)}.take(limit.coerceIn(0,12)).toList()

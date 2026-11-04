@@ -102,7 +102,12 @@ PrefixCarry prefix_carry(RimeSessionId id, int index=-1) {
   if(!candidate)return {};
   const auto comment=candidate->comment();auto marker=comment.find(char(30));
   if(marker==std::string::npos)return {};
-  auto value=comment.substr(marker+1);auto bar=value.find('|');if(bar==std::string::npos)return {};
+  auto value=comment.substr(marker+1);
+  if(value.compare(0,2,"2|")==0){
+    const auto consumed_end=value.find('|',2);if(consumed_end==std::string::npos)return {};
+    value=value.substr(consumed_end+1);
+  }
+  auto bar=value.find('|');if(bar==std::string::npos)return {};
   value=value.substr(bar+1);
   auto a=value.find(','),b=a==value.npos?a:value.find(',',a+1),c=b==value.npos?b:value.find(',',b+1);
   if(c==value.npos||value.substr(b+1,c-b-1)!="t"||value.size()!=c+3)return {};

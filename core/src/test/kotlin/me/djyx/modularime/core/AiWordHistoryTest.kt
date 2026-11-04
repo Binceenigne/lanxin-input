@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiWordHistoryTest {
+    @Test fun immutablePinyinMatchesRetainExactVersusRepairedEvidence(){
+        val readings=PinyinReadingValidator.fromChars(mapOf('写' to listOf("xie3"),'一' to listOf("yi1"),'点' to listOf("dian3"),'段' to listOf("duan4")))
+        val history=AiWordHistory(now={0});repeat(12){history.learn("写一点",true,true)};history.learn("写一段",true,true)
+        val snapshot=history.lookupSnapshot()
+        assertEquals(listOf(AiWordHistory.PinyinMatch("写一段",true),AiWordHistory.PinyinMatch("写一点",false)),snapshot.pinyinMatches("xieyiduan",readings))
+        assertEquals(listOf(AiWordHistory.PinyinMatch("写一点",true),AiWordHistory.PinyinMatch("写一段",true)),snapshot.pinyinMatches("xyd",readings))
+        assertTrue(snapshot.pinyinMatches("xieyiduan",readings,cancelled={true}).isEmpty())
+    }
     @Test fun querySnapshotKeepsItsWordsAndOrderWhileLaterLearningBuildsANewView(){
         val history=AiWordHistory(now={0});adopt(history,"hello there");adopt(history,"金渐层")
         val first=history.lookupSnapshot();adopt(history,"hello world");adopt(history,"近邻层")

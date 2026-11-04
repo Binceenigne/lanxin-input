@@ -74,8 +74,35 @@ function(modular_patch_rime_syllabifier target source_root)
     message(FATAL_ERROR "Pinned Rime script translator SHA256 mismatch; refusing local patch")
   endif()
   file(READ "${translator_upstream}" translator_original)
+  set(poet_header_upstream "${source_root}/src/rime/gear/poet.h")
+  file(SHA256 "${poet_header_upstream}" poet_header_sha)
+  if(NOT poet_header_sha STREQUAL "e1d3453c21777b7b56ec7f6ecb918b90115e903d5991dffc249ae969c9d5bee5")
+    message(FATAL_ERROR "Pinned Rime poet header SHA256 mismatch; refusing local patch")
+  endif()
+  file(READ "${poet_header_upstream}" poet_header)
+  string(REPLACE "#include <rime/gear/contextual_translation.h>"
+    "#include <rime/gear/contextual_translation.h>\n#include <rime/gear/grammar.h>" poet_header "${poet_header}")
+  string(REPLACE "  template <class TranslatorT>"
+    "  double EvaluateWholePhrase(const string& context, const DictEntry& entry) const {\n    return Grammar::Evaluate(context, entry.text, entry.weight, true, grammar_.get());\n  }\n\n  template <class TranslatorT>" poet_header "${poet_header}")
+  set(poet_include "${CMAKE_CURRENT_BINARY_DIR}/patched-rime/include")
+  file(MAKE_DIRECTORY "${poet_include}/rime/gear")
+  file(CONFIGURE OUTPUT "${poet_include}/rime/gear/poet.h" CONTENT "${poet_header}" @ONLY)
   string(REPLACE "#include <rime/algo/syllabifier.h>"
     "#include <rime/algo/syllabifier.h>\n#include \"rime_bounded_correction.h\"" translator_patched "${translator_original}")
+  string(REPLACE "  const SyllableGraph& syllable_graph() const { return syllable_graph_; }"
+    "  const string& input() const { return input_; }\n  const SyllableGraph& syllable_graph() const { return syllable_graph_; }" translator_patched "${translator_patched}")
+  # RimeResources emits grammar/language only for a verified installed model.
+  # Without it, fixed edge penalties are not evidence for changing spelling.
+  string(REPLACE "double sentence_cutoff_threshold)"
+    "double sentence_cutoff_threshold, bool model_configured)" translator_patched "${translator_patched}")
+  string(REPLACE "    set_exhausted(true);"
+    "    model_configured_ = model_configured;\n    set_exhausted(true);" translator_patched "${translator_patched}")
+  string(REPLACE "  bool enable_correction_;"
+    "  bool enable_correction_;\n  bool model_configured_ = false;" translator_patched "${translator_patched}")
+  string(REPLACE "  auto result = New<ScriptTranslation>("
+    "  string grammar_language;\n  const bool model_configured = engine_->schema()->config()->GetString(\"grammar/language\", &grammar_language) && !grammar_language.empty();\n  auto result = New<ScriptTranslation>(" translator_patched "${translator_patched}")
+  string(REPLACE "      this, corrector_.get(), poet_.get(), input, segment.start, end_of_input,\n      max_sentences_, sentence_cutoff_threshold_);"
+    "      this, corrector_.get(), poet_.get(), input, segment.start, end_of_input,\n      max_sentences_, sentence_cutoff_threshold_, model_configured);" translator_patched "${translator_patched}")
   # Use the same edit-state constraints for dictionary candidates, preedit, spans
   # and correction metadata. A cross-joint swap is a paired, single edit.
   string(FIND "${translator_patched}" "  if (depth == task->code.size()) {" dfs_start)
@@ -86,12 +113,76 @@ function(modular_patch_rime_syllabifier target source_root)
   string(SUBSTRING "${translator_patched}" 0 ${dfs_start} dfs_prefix)
   string(SUBSTRING "${translator_patched}" ${dfs_end} -1 dfs_suffix)
   set(translator_patched "${dfs_prefix}  return modular_ime::WalkCorrectionPath(task->graph, task->code, task->target_pos, depth, current_pos,\n    [task](size_t d, size_t a, size_t b) { task->push(task, d, a, b); },\n    [task](size_t d) { task->pop(task, d); });\n}\n${dfs_suffix}")
+  set(continuation_guard [=[  auto continues_literal = [&](const DictEntry& entry) {
+    // An adjacent repeated tail remains eligible for the existing repeat repair.
+    // A deliberately separated initial (xihuan'n) is a different source span.
+    if (modular_ime::HasRepeatedFinalLetter(syllabifier_->input())) return false;
+    if (!modular_ime::HasLiteralInitialContinuation(syllable_graph, entry.code, &continuation_start_)) return false;
+    continuation_prefix_ = entry.text; continuation_code_ = entry.code; return true;
+  };
+  const bool literal_continuation =
+      (user_phrase_ && user_phrase_iter_ != user_phrase_->rend() && !user_phrase_iter_->second.exhausted() &&
+       user_phrase_iter_->second.Peek()->IsExactMatch() &&
+       continues_literal(*user_phrase_iter_->second.Peek()));
+  SyllableGraph continuation_graph;
+  if (literal_continuation) {
+    modular_ime::CopyUneditedGraph(syllable_graph, &continuation_graph);
+    sentence_graph_override_ = &continuation_graph;
+  }
+
+]=])
+  string(REPLACE "  bool has_reliable_phrase =" "${continuation_guard}  bool has_reliable_phrase =" translator_patched "${translator_patched}")
   string(REPLACE "      !is_correction_match(*phrase_iter_, consumed);"
-    "      modular_ime::AdmissibleEntry(syllable_graph, *phrase_iter_->second.Peek(), consumed) &&\n      (!is_correction_match(*phrase_iter_, consumed) ||\n       modular_ime::IsBoundedCorrection(syllable_graph, phrase_iter_->second.Peek()->code, consumed));" translator_patched "${translator_patched}")
+    "      modular_ime::AdmissibleEntry(syllable_graph, *phrase_iter_->second.Peek(), consumed) &&\n      (!is_correction_match(*phrase_iter_, consumed) ||\n       (modular_ime::IsBoundedCorrection(syllable_graph, phrase_iter_->second.Peek()->code, consumed) &&\n        !literal_continuation &&\n        !modular_ime::HasLiteralSpellingWithAtMost(syllable_graph, phrase_iter_->second.Peek()->code.size())));" translator_patched "${translator_patched}")
   string(REPLACE "      !is_correction_match(*user_phrase_iter_, consumed);"
-    "      modular_ime::AdmissibleEntry(syllable_graph, *user_phrase_iter_->second.Peek(), consumed) &&\n      (!is_correction_match(*user_phrase_iter_, consumed) ||\n       modular_ime::IsBoundedCorrection(syllable_graph, user_phrase_iter_->second.Peek()->code, consumed));" translator_patched "${translator_patched}")
+    "      modular_ime::AdmissibleEntry(syllable_graph, *user_phrase_iter_->second.Peek(), consumed) &&\n      (!is_correction_match(*user_phrase_iter_, consumed) ||\n       (modular_ime::IsBoundedCorrection(syllable_graph, user_phrase_iter_->second.Peek()->code, consumed) &&\n        !literal_continuation &&\n        !modular_ime::HasLiteralSpellingWithAtMost(syllable_graph, user_phrase_iter_->second.Peek()->code.size())));" translator_patched "${translator_patched}")
+  set(sentence_quality_guard [=[  if (!sentences_.empty() && !literal_continuation && modular_ime::HasTaggedCorrections(syllable_graph)) {
+    double repaired_score = -std::numeric_limits<double>::infinity();
+    const auto preceding = translator_->GetPrecedingText(start_);
+    auto compare_repair = [&](const auto& phrases, const auto& iter) {
+      if (has_exact_match_phrase(phrases, iter, consumed) &&
+          syllabifier_->IsCorrection(iter->second.Peek()->code, consumed) &&
+          modular_ime::IsBoundedCorrection(syllable_graph, iter->second.Peek()->code, consumed))
+        repaired_score = std::max(repaired_score, model_configured_ ?
+          poet_->EvaluateWholePhrase(preceding, *iter->second.Peek()) : iter->second.Peek()->weight);
+    };
+    // Confirmed word heat is not evidence of a new spelling error. Use the
+    // system correction prior for this literal-vs-repair comparison only.
+    compare_repair(phrase_, phrase_iter_);
+    if (std::isfinite(repaired_score)) {
+      const auto compact = modular_ime::MinimumLiteralSyllables(syllable_graph);
+      sentences_.erase(std::remove_if(sentences_.begin(), sentences_.end(), [&](const auto& sentence) {
+        return sentence->matching_code().size() != compact ||
+          !modular_ime::HasNormalLiteralPath(syllable_graph, sentence->matching_code(), sentence->end() - start_) ||
+          (model_configured_ && sentence->weight() < repaired_score);
+      }), sentences_.end());
+    }
+  }
+  if (literal_continuation && !sentences_.empty() && !system_sentence_graph_.empty()) {
+    auto shares_prefix = [&](const auto& sentence) {
+      const auto code = sentence->matching_code();
+      return sentence->text().compare(0, continuation_prefix_.size(), continuation_prefix_) == 0 &&
+        code.size() >= continuation_code_.size() && std::equal(continuation_code_.begin(), continuation_code_.end(), code.begin());
+    };
+    auto system_sentence = poet_->MakeSentence(system_sentence_graph_, consumed, translator_->GetPrecedingText(start_));
+    if (system_sentence && shares_prefix(sentences_.front()) && shares_prefix(system_sentence) &&
+        modular_ime::ValidCorrectionPath(continuation_graph, system_sentence->matching_code(), consumed)) {
+      // The same confirmed prefix benefits either segmentation. Its frequency
+      // cannot select a different suffix merely by becoming one lexical edge.
+      system_sentence->Offset(start_); system_sentence->set_syllabifier(syllabifier_);
+      sentences_.erase(std::remove_if(sentences_.begin(), sentences_.end(), [&](const auto& sentence) {
+        return sentence->text() == system_sentence->text();
+      }), sentences_.end());
+      sentences_.push_front(system_sentence);
+    }
+  }
+  sentence_graph_override_ = nullptr;
+  continuation_start_ = std::numeric_limits<size_t>::max();
+  continuation_prefix_.clear(); continuation_code_.clear(); system_sentence_graph_.clear();
+  return !CheckEmpty();]=])
+  string(REPLACE "  return !CheckEmpty();" "${sentence_quality_guard}" translator_patched "${translator_patched}")
   string(REPLACE "  candidate_->set_syllabifier(syllabifier_);"
-    "  auto visible = candidate_->comment();\n  auto marker = visible.find(char(30)); if (marker != string::npos) visible.resize(marker);\n  auto edits = modular_ime::CorrectionEnvelope(syllabifier_->syllable_graph(), candidate_->matching_code(), candidate_->end() - start_, start_);\n  candidate_->set_comment(visible + (edits.empty() ? string() : string(1, char(30)) + edits));\n  candidate_->set_syllabifier(syllabifier_);" translator_patched "${translator_patched}")
+    "  auto visible = candidate_->comment();\n  auto marker = visible.find(char(30)); if (marker != string::npos) visible.resize(marker);\n  auto edits = modular_ime::CandidateEnvelope(syllabifier_->syllable_graph(), candidate_->matching_code(), candidate_->end() - start_, start_);\n  candidate_->set_comment(visible + string(1, char(30)) + edits);\n  candidate_->set_syllabifier(syllabifier_);" translator_patched "${translator_patched}")
   string(REPLACE "    candidate_ = sentences_[0];\n    return true;"
     "    candidate_ = sentences_[0];\n    if (!modular_ime::ValidCorrectionPath(syllabifier_->syllable_graph(), candidate_->matching_code(), candidate_->end() - start_)) { sentences_.pop_front(); goto iter_incremented; }\n    return true;" translator_patched "${translator_patched}")
   string(REPLACE "    const auto& entry = uter.Peek();"
@@ -100,29 +191,36 @@ function(modular_patch_rime_syllabifier target source_root)
     "    const auto& entry = iter.Peek();\n    if (!modular_ime::AdmissibleEntry(syllabifier_->syllable_graph(), *entry, phrase_code_length)) { if (!iter.Next()) ++phrase_iter_; goto iter_incremented; }" translator_patched "${translator_patched}")
   string(REPLACE "            if (user_is_correction) {"
     "            if (user_is_correction) {\n              if (iter.Peek()->IsExactMatch() && !syllabifier_->IsCorrection(iter.Peek()->code, phrase_code_length)) return false;" translator_patched "${translator_patched}")
-  set(literal_word_guard [=[  // Protect an actual whole literal word, including a genuine initial
-  // abbreviation, from a one-character repair that just discards its final
-  // initial (shengq -> sheng). A mere possible abbreviation segmentation is
-  // insufficient: shneg/shng/shengg must still recover the real single syllable.
+  set(literal_word_guard [=[  // Preserve real full normal-spelling words, not arbitrary literal
+  // sentences. The older one-character guard also protects genuine shorthand.
   if (phrase_ && !phrase_->empty()) {
     auto& longest = *phrase_->rbegin();
     if (longest.first == consumed && !longest.second.exhausted() &&
-        longest.second.Peek()->code.size() == 1 &&
         syllabifier_->IsCorrection(longest.second.Peek()->code, consumed)) {
-      SyllableGraph literal; modular_ime::CopyUneditedGraph(syllable_graph, &literal);
-      auto unedited = dict->Lookup(literal, 0, &translator_->blacklist(), predict_word);
-      if (unedited && !unedited->empty() && unedited->rbegin()->first == consumed &&
-          !unedited->rbegin()->second.exhausted() && unedited->rbegin()->second.Peek()->IsExactMatch()) {
-        auto entry = unedited->rbegin()->second.Peek();
+      const auto compact = modular_ime::MinimumLiteralSyllables(syllable_graph);
+      const bool normal = compact != std::numeric_limits<size_t>::max();
+      if (longest.second.Peek()->code.size() == 1 || normal) {
+        SyllableGraph literal; modular_ime::CopyUneditedGraph(syllable_graph, &literal, normal);
+        auto exact_entry = [&](const auto& entries) -> an<DictEntry> {
+          if (!entries || entries->empty() || entries->rbegin()->first != consumed) return nullptr;
+          auto& iter = entries->rbegin()->second;
+          for (size_t tried = 0; tried < 64 && !iter.exhausted(); ++tried) {
+            auto entry = iter.Peek();
+            if (entry->IsExactMatch() && (!normal || entry->code.size() == compact)) return entry;
+            if (!iter.Next()) break;
+          }
+          return nullptr;
+        };
+        auto entry = exact_entry(dict->Lookup(literal, 0, &translator_->blacklist(), predict_word));
         if (user_dict) {
-          auto personal = user_dict->Lookup(literal, 0, 0, predict_word ? 4 : 0);
-          if (personal && !personal->empty() && personal->rbegin()->first == consumed &&
-              !personal->rbegin()->second.exhausted() && personal->rbegin()->second.Peek()->IsExactMatch())
-            entry = personal->rbegin()->second.Peek();
+          auto personal = exact_entry(user_dict->Lookup(literal, 0, 0, predict_word ? 4 : 0));
+          if (personal) entry = personal;
         }
-        literal_preference_ = New<Phrase>(translator_->language(), "phrase", start_, start_ + consumed, entry);
-        literal_preference_->set_quality(std::exp(entry->weight) + translator_->initial_quality() +
-                                        entry->quality_len / (end_of_input_ - start_));
+        if (entry) {
+          literal_preference_ = New<Phrase>(translator_->language(), "phrase", start_, start_ + consumed, entry);
+          literal_preference_->set_quality(std::exp(entry->weight) + translator_->initial_quality() +
+                                          entry->quality_len / (end_of_input_ - start_));
+        }
       }
     }
   }
@@ -132,7 +230,39 @@ function(modular_patch_rime_syllabifier target source_root)
   string(REPLACE "  const int kMaxSyllablesForUserPhraseQuery = 5;\n  const auto& syllable_graph = syllabifier_->syllable_graph();"
     "  const int kMaxSyllablesForUserPhraseQuery = 5;\n  SyllableGraph literal_graph;\n  const auto& syllable_graph = sentence_graph_override_ ? *sentence_graph_override_ : modular_ime::SentenceSpellingGraph(syllabifier_->syllable_graph(), &literal_graph);" translator_patched "${translator_patched}")
   string(REPLACE "  an<Phrase> candidate_ = nullptr;"
-    "  const SyllableGraph* sentence_graph_override_ = nullptr;\n  an<Phrase> literal_preference_;\n  an<Phrase> candidate_ = nullptr;" translator_patched "${translator_patched}")
+    "  const SyllableGraph* sentence_graph_override_ = nullptr;\n  size_t continuation_start_ = std::numeric_limits<size_t>::max();\n  string continuation_prefix_;\n  Code continuation_code_;\n  WordGraph system_sentence_graph_;\n  an<Phrase> literal_preference_;\n  an<Phrase> candidate_ = nullptr;" translator_patched "${translator_patched}")
+  set(old_system_enroll [=[    EnrollEntries(same_start_pos, dict->Lookup(syllable_graph, x.first,
+                                               &translator_->blacklist()));]=])
+  set(new_system_enroll [=[    auto entries = dict->Lookup(syllable_graph, x.first, &translator_->blacklist());
+    if (continuation_start_ != std::numeric_limits<size_t>::max()) {
+      auto& neutral = system_sentence_graph_[x.first];
+      neutral = same_start_pos;
+      if (x.first == 0) {
+        auto prefix = neutral.find(int(continuation_start_));
+        if (prefix != neutral.end()) prefix->second.erase(std::remove_if(prefix->second.begin(), prefix->second.end(), [&](const auto& entry) {
+          return entry->text == continuation_prefix_ && entry->code == continuation_code_;
+        }), prefix->second.end());
+      }
+      // Retain all other real user entries, including learned suffixes. Only
+      // the proven shared-prefix lexical edge differs between the two graphs.
+      map<int, DictEntryList> system;
+      EnrollEntries(system, entries);
+      auto merge_system = [&](auto& target) {
+        for (const auto& end : system) {
+          auto& combined = target[end.first];
+          for (const auto& entry : end.second) {
+            if (combined.size() >= translator_->max_homophones()) break;
+            combined.push_back(entry);
+          }
+        }
+      };
+      merge_system(same_start_pos); merge_system(neutral);
+    } else EnrollEntries(same_start_pos, entries);]=])
+  string(FIND "${translator_patched}" "${old_system_enroll}" system_enroll_anchor)
+  if(system_enroll_anchor LESS 0)
+    message(FATAL_ERROR "Pinned Rime system word graph anchor unavailable")
+  endif()
+  string(REPLACE "${old_system_enroll}" "${new_system_enroll}" translator_patched "${translator_patched}")
   string(REPLACE "    kSentence," "    kLiteral,\n    kSentence," translator_patched "${translator_patched}")
   string(REPLACE "      case kSentence:" "      case kLiteral: literal_preference_.reset(); break;\n      case kSentence:" translator_patched "${translator_patched}")
   string(REPLACE "  if (!sentences_.empty()) {\n    candidate_source_"
@@ -190,6 +320,6 @@ function(modular_patch_rime_syllabifier target source_root)
     message(FATAL_ERROR "Expected exactly one Rime syllabifier and script translator source")
   endif()
   set_property(TARGET ${target} PROPERTY SOURCES "${patched_sources}")
-  target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/..")
-  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${upstream}" "${translator_upstream}")
+  target_include_directories(${target} BEFORE PRIVATE "${poet_include}" "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/..")
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${upstream}" "${translator_upstream}" "${poet_header_upstream}")
 endfunction()

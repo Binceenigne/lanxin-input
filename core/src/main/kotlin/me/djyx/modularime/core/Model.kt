@@ -2,9 +2,12 @@ package me.djyx.modularime.core
 
 enum class InputMode(val label: String) { ZH26("中文 26 键"), ZH9("中文九键"), EN26("English"), NUMBERS("数字"), SYMBOLS("符号") }
 enum class CandidateSource { NATIVE, RAW, ENGLISH, EMOJI, MEMORY }
-/** Iterator indices address the complete native list; ordinary menu indices address its current page. */
+/** Iterator indices address the complete native list; ordinary menu indices address its current page.
+ * consumedRaw is the real native span end (-1 for legacy/unknown). exactMatch is
+ * the immutable memory lookup's full-input result; null preserves unknown evidence. */
 data class Candidate(val text: String, val comment: String = "", val index: Int = 0,val source:CandidateSource=CandidateSource.NATIVE,
-                     val nativeAbsolute:Boolean=false,val corrections:List<SpellingCorrection> = emptyList(),val fullSpelling:Boolean=false)
+                     val nativeAbsolute:Boolean=false,val corrections:List<SpellingCorrection> = emptyList(),val fullSpelling:Boolean=false,
+                     val consumedRaw:Int=-1,val exactMatch:Boolean?=null)
 data class EngineFrame(
     val raw: String = "", val preedit: String = "", val preview: String = "",
     val candidates: List<Candidate> = emptyList(), val commit: String = "",

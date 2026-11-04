@@ -5,6 +5,19 @@ import org.junit.Test
 import kotlin.random.Random
 
 class LocalLexiconIndexTest {
+    @Test fun wholeCodeEvidenceDistinguishesCustomMappingsFromPrefixCompletions() {
+        val custom=LocalLexiconIndex.Record("custom","会议专词","ni hao","zh",5)
+        val index=LocalLexiconIndex(listOf(custom))
+        for(raw in listOf("ni'hao","nihao","nh")){
+            assertEquals(listOf(custom),index.suggest(raw,"zh",prefix=true))
+            assertTrue(LocalLexiconIndex.matchesWholeCode(raw,custom.code))
+        }
+        for(raw in listOf("n","ni","niha")){
+            assertEquals(listOf(custom),index.suggest(raw,"zh",prefix=true))
+            assertFalse(LocalLexiconIndex.matchesWholeCode(raw,custom.code))
+        }
+        assertFalse(LocalLexiconIndex.matchesWholeCode("",custom.code))
+    }
     @Test fun fullAndInitialQueriesKeepRealEntriesAndRanking() {
         val index = LocalLexiconIndex(listOf(
             LocalLexiconIndex.Record("a", "蓝心", "lan xin", "zh", 8),

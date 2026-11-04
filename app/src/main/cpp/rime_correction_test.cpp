@@ -19,6 +19,58 @@ int main(int argc, char** argv) {
     if ((value == "shia" || value == "jinjianceng" || value.size() > 25) && !full) ++failures;
   }
   auto expect = [&](bool ok, const char* label) { if (!ok) { ++failures; std::cerr << "FAIL " << label << '\n'; } };
+  auto edge = [](rime::SyllableGraph* graph, size_t start, size_t end, int id,
+                 rime::SpellingType type = rime::kNormalSpelling, bool repaired = false) {
+    auto& properties = graph->edges[start][end][id];
+    properties.type = type; properties.is_correction = repaired;
+  };
+  rime::SyllableGraph compact;
+  compact.input_length = compact.interpreted_length = 12;
+  edge(&compact, 0, 4, 1); edge(&compact, 4, 6, 2); edge(&compact, 6, 12, 3);
+  edge(&compact, 4, 6, 4, rime::kNormalSpelling, true);
+  expect(modular_ime::HasLiteralSpellingWithAtMost(compact, 3), "equally compact literal sentence competes");
+  expect(!modular_ime::HasLiteralSpellingWithAtMost(compact, 2), "literal syllable count is respected");
+  expect(!modular_ime::HasLiteralSpellingWithAtMost(compact, 0), "empty word cannot establish literal preference");
+  rime::Code literal_code; literal_code.push_back(1); literal_code.push_back(2); literal_code.push_back(3);
+  expect(modular_ime::MinimumLiteralSyllables(compact) == 3 &&
+         modular_ime::HasNormalLiteralPath(compact, literal_code, 12), "selected literal sentence proves its actual compact normal path");
+  literal_code[1] = 4;
+  expect(!modular_ime::HasNormalLiteralPath(compact, literal_code, 12), "a different corrected path cannot borrow literal evidence");
+  rime::SyllableGraph fragmented;
+  fragmented.input_length = fragmented.interpreted_length = 7;
+  edge(&fragmented, 0, 2, 1); edge(&fragmented, 2, 3, 2); edge(&fragmented, 3, 7, 3);
+  expect(!modular_ime::HasLiteralSpellingWithAtMost(fragmented, 2), "fragmented legal syllables do not ban real transposition");
+  edge(&fragmented, 0, 3, 4, rime::kNormalSpelling, true);
+  expect(!modular_ime::HasLiteralSpellingWithAtMost(fragmented, 2), "edited shortcut is not literal evidence");
+  edge(&fragmented, 0, 3, 5, rime::kAbbreviation);
+  expect(!modular_ime::HasLiteralSpellingWithAtMost(fragmented, 2), "abbreviated shortcut is not full spelling");
+  edge(&fragmented, 0, 3, 6);
+  expect(modular_ime::HasLiteralSpellingWithAtMost(fragmented, 2), "actual compact literal alternative is retained");
+  fragmented.interpreted_length = 3;
+  expect(!modular_ime::HasLiteralSpellingWithAtMost(fragmented, 2), "partial spelling cannot protect a whole sentence");
+  rime::SyllableGraph continuation;
+  continuation.input_length = continuation.interpreted_length = 13;
+  edge(&continuation, 0, 4, 1); edge(&continuation, 4, 6, 2); edge(&continuation, 6, 12, 3);
+  edge(&continuation, 12, 13, 4, rime::kAbbreviation);
+  rime::Code prefix; prefix.push_back(1); prefix.push_back(2); prefix.push_back(3);
+  size_t tail = 0;
+  expect(modular_ime::HasLiteralInitialContinuation(continuation, prefix, &tail) && tail == 12,
+         "confirmed word identifies only its actual final initial span");
+  prefix.back() = 5;
+  expect(!modular_ime::HasLiteralInitialContinuation(continuation, prefix), "unrelated dictionary entry cannot protect a continuation");
+  prefix.back() = 3;
+  continuation.edges[4][6][2].type = rime::kAbbreviation;
+  expect(!modular_ime::HasLiteralInitialContinuation(continuation, prefix), "abbreviated prefix cannot turn an extra key into protected continuation");
+  continuation.edges[4][6][2].type = rime::kNormalSpelling;
+  continuation.edges[12][13][4].is_correction = true;
+  expect(!modular_ime::HasLiteralInitialContinuation(continuation, prefix), "edited final edge is not an intentional initial");
+  continuation.edges[12][13][4].is_correction = false;
+  continuation.edges[12][13][4].type = rime::kNormalSpelling;
+  expect(!modular_ime::HasLiteralInitialContinuation(continuation, prefix), "complete final syllable does not expand initial recall");
+  expect(modular_ime::HasRepeatedFinalLetter("xihuann"), "adjacent repeated tail does not force continuation");
+  expect(modular_ime::HasRepeatedFinalLetter("xi'huann"), "an earlier delimiter does not separate the repeated tail");
+  expect(!modular_ime::HasRepeatedFinalLetter("xihuan'n"), "explicit final initial remains intentional");
+  expect(!modular_ime::HasRepeatedFinalLetter("xieyiduanh"), "different final initial can continue an actual learned prefix");
   expect(modular_ime::CorrectionNeighbors('g', false).find('c') != std::string::npos, "mobile G/C geometry");
   expect(modular_ime::CorrectionNeighbors('g', true).find('c') == std::string::npos, "PC geometry independence");
   auto edit = [&](const std::string& raw, const std::string& canonical, size_t consumed, char kind) {

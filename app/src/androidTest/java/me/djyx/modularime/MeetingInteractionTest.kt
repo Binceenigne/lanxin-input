@@ -56,10 +56,10 @@ class MeetingInteractionTest {
     private fun put(service:ModularImeService,name:String,value:Any?){ModularImeService::class.java.getDeclaredField(name).apply {isAccessible=true}.set(service,value)}
     private fun invoke(service:ModularImeService,name:String,types:Array<Class<*>> = emptyArray(),vararg args:Any?)=
         ModularImeService::class.java.getDeclaredMethod(name,*types).apply {isAccessible=true}.invoke(service,*args)
-    private fun waitFor(message:String,condition:()->Boolean){
+    private fun waitFor(message:String,details:(()->String)?=null,condition:()->Boolean){
         val deadline=SystemClock.uptimeMillis()+25000
         while(SystemClock.uptimeMillis()<deadline){if(main(condition))return;SystemClock.sleep(10)}
-        fail(message)
+        fail(message+(details?.let {"; "+main(it)}?:""))
     }
     private fun layout(root:KeyboardRoot){repeat(2){root.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(2400,View.MeasureSpec.AT_MOST));root.layout(0,0,root.measuredWidth,root.measuredHeight)}}
     private fun views(view:View):Sequence<View> = sequence {yield(view);if(view is ViewGroup)for(i in 0 until view.childCount)yieldAll(views(view.getChildAt(i)))}
@@ -163,8 +163,20 @@ class MeetingInteractionTest {
         RimeEngine.withIsolatedRuntimeForTest(context,{Unit}){outcome.set(it);done.countDown()}
         assertTrue("Isolated native cleanup timed out",done.await(180,TimeUnit.SECONDS));outcome.get().getOrThrow()
     }
-    private fun startRime(f:Fixture){
+    private fun startRime(f:Fixture,includeGrammar:Boolean=false){
         ResourceTestFixtures.seedDictionaries(f.context)
+        if(includeGrammar){
+            val source=me.djyx.modularime.resources.ResourceCatalog(instrumentation.targetContext)
+            val target=me.djyx.modularime.resources.ResourceCatalog(f.context)
+            source.specs.filter {it.group=="grammar"}.forEach {spec->
+                val from=checkNotNull(source.installed(spec)){"Verified real grammar fixture missing"}
+                if(target.installed(spec)==null){
+                    val to=target.destination(spec);to.parentFile!!.mkdirs()
+                    runCatching {android.system.Os.link(from.absolutePath,to.absolutePath)}.getOrElse {from.copyTo(to)}
+                }
+                check(target.installed(spec)!=null){"Isolated grammar fixture must pass its pinned checksum"}
+            }
+        }
         f.rimeUsed=true;resetRime(f.context)
         val done=CountDownLatch(1);val result=AtomicReference<Result<EngineFrame>>();val stamp=main {f.gate.stamp()}
         f.engine.start(stamp,InputMode.ZH26,false){result.set(it);done.countDown()}
@@ -646,6 +658,277 @@ class MeetingInteractionTest {
         }
         println("RENDER_STABILITY "+JSONObject().put("case","association-to-spelling").put("surfaceRetained",true).put("staleTapRejected",true).put("freshChoicesEnabled",true))
     }
+    private fun fixturePinyinReadings(f:Fixture)=f.context.assets.open("rime/han_readings.tsv").bufferedReader().useLines {lines->
+            PinyinReadingValidator(lines.mapNotNull {line->val parts=line.split('\t');if(parts.size==2)parts[0] to parts[1].split(',')else null}.toMap())
+    }
+    private fun genuineNonLeadingNativeChoice(f:Fixture,raw:String):Candidate {
+        val readings=fixturePinyinReadings(f)
+        val native=main {f.frame.candidates.filter {it.source==CandidateSource.NATIVE}}
+        // Decoder updates may insert spelling repairs before a genuine homophone. A fixed
+        // ordinal would then test promotion of a different spelling (nihao -> 你还).
+        val selected=native.firstOrNull {it.index>0&&it.corrections.isEmpty()&&readings.matches(raw,it.text)}
+        assertNotNull("Real native menu lacks a non-leading complete homophone for the learning fixture",selected)
+        return selected!!
+    }
+    private fun mixedWithMemory(f:Fixture,native:EngineFrame,readings:PinyinReadingValidator,learn:Boolean=true):List<Candidate> {
+        @Suppress("UNCHECKED_CAST")
+        return ModularImeService::class.java.declaredMethods.single {it.name=="mixedCandidates"}.apply {isAccessible=true}
+            .invoke(f.service,native,InputMode.ZH26,learn,EnglishEngine(emptyList()),EmojiLexicon(emptyList()),readings,
+                field<AiWordMemory>(f.service,"aiWords").weights(learn),{false}) as List<Candidate>
+    }
+    private fun typeScopedSpellingFixture(f:Fixture,raw:String){
+        main {if(f.root.panel.isNotEmpty())f.action("back_panel");f.action("clear")}
+        waitFor("The prior fixed spelling did not clear"){f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
+        main {f.clearHost();raw.forEach {f.action(if(it=='\'')"apostrophe"else it.toString())}}
+        waitFor("The fixed spelling did not settle: $raw",details={"frame=${f.frame}"}){
+            f.frame.raw==raw&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.isNotEmpty()
+        }
+    }
+    private fun chooseWholeScopedNativeFixture(f:Fixture,raw:String,word:String,hostAccepted:Boolean=true):Candidate {
+        main {assertEquals(raw,f.frame.raw);f.action("candidates")}
+        waitFor("The real whole native choice is missing: $raw -> $word",details={"frame=${field<EngineFrame?>(f.service,"expandedFrame")}"}){
+            !field<Boolean>(f.service,"candidateLoading")&&field<EngineFrame?>(f.service,"expandedFrame")?.let {page->
+                page.raw==raw&&page.candidates.any {it.source==CandidateSource.NATIVE&&it.text==word&&it.consumedRaw==raw.length}
+            }==true
+        }
+        val chosen=main {
+            val page=field<EngineFrame>(f.service,"expandedFrame")
+            val candidate=page.candidates.first {it.source==CandidateSource.NATIVE&&it.text==word&&it.consumedRaw==raw.length}
+            assertTrue(candidate.nativeAbsolute)
+            f.action("candidate:${page.candidateVersion}:${candidate.index}")
+            candidate
+        }
+        waitFor("The real whole native choice did not drain: $raw -> $word"){
+            f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0&&f.editor.text.toString()==(if(hostAccepted)word else "")
+        }
+        return chosen
+    }
+    @Test fun explicitAmbiguousSpellingChoicesLearnOnlyTheirRawAndCanLearnTheLiteralBack()=fixture(InputMode.ZH26){f->
+        val memory=field<AiWordMemory>(f.service,"aiWords")
+        val readings=fixturePinyinReadings(f)
+        main {f.prefs.put("learning",true);put(f.service,"readings",readings)}
+        startRime(f,includeGrammar=true)
+        repeat(2){
+            typeScopedSpellingFixture(f,"niha")
+            assertTrue("The actual niha -> 你好 choice must retain its native repair evidence",chooseWholeScopedNativeFixture(f,"niha","你好").corrections.isNotEmpty())
+        }
+        waitFor("Verified explicit choices did not teach their exact spelling scope"){(memory.spellingChoiceWeights("niha",true)["你好"]?:0.0)>=2.0}
+        typeScopedSpellingFixture(f,"niha")
+        waitFor("Repeatedly chosen 你好 did not lead its ambiguous niha spelling"){
+            f.frame.candidates.firstOrNull()?.let {it.source==CandidateSource.NATIVE&&it.text=="你好"&&it.consumedRaw==4&&it.corrections.isNotEmpty()}==true
+        }
+        assertTrue("A preference for niha must not create a nihao scope",memory.spellingChoiceWeights("nihao",true).isEmpty())
+        typeScopedSpellingFixture(f,"nihao")
+        main {assertEquals("你好",f.frame.candidates.first().text);assertTrue(f.frame.candidates.first().corrections.isEmpty())}
+        repeat(3){
+            typeScopedSpellingFixture(f,"niha")
+            assertTrue(chooseWholeScopedNativeFixture(f,"niha","你哈").corrections.isEmpty())
+        }
+        val weights=memory.spellingChoiceWeights("niha",true)
+        assertTrue("Both explicit interpretations must retain their own evidence",(weights["你好"]?:0.0)>0.0&&(weights["你哈"]?:0.0)>(weights["你好"]?:0.0))
+        typeScopedSpellingFixture(f,"niha")
+        waitFor("The more often confirmed literal interpretation could not compete in the same spelling"){
+            f.frame.candidates.firstOrNull()?.let {it.source==CandidateSource.NATIVE&&it.text=="你哈"&&it.consumedRaw==4&&it.corrections.isEmpty()}==true
+        }
+    }
+    @Test fun scopedChoicesForTheRealPlaceNameDoNotChangeTheDifferentClothingSpelling()=fixture(InputMode.ZH26){f->
+        val memory=field<AiWordMemory>(f.service,"aiWords")
+        val readings=fixturePinyinReadings(f)
+        main {f.prefs.put("learning",true);put(f.service,"readings",readings)}
+        startRime(f,includeGrammar=true)
+        repeat(3){
+            typeScopedSpellingFixture(f,"xiaoxinzhuang")
+            assertTrue(chooseWholeScopedNativeFixture(f,"xiaoxinzhuang","小辛庄").corrections.isEmpty())
+        }
+        assertTrue((memory.spellingChoiceWeights("xiaoxinzhuang",true)["小辛庄"]?:0.0)>=2.0)
+        assertTrue("The spelling preference must not alias a different raw string",memory.spellingChoiceWeights("xiaoxizhuang",true).isEmpty())
+        typeScopedSpellingFixture(f,"xiaoxizhuang")
+        main {
+            val first=f.frame.candidates.first()
+            assertEquals("小西装",first.text);assertTrue(first.corrections.isEmpty());assertEquals("xiaoxizhuang".length,first.consumedRaw)
+        }
+    }
+    @Test fun aVerifiedPrefixSelectionDoesNotTeachTheWholeRepeatedSpellingAsOneCharacter()=fixture(InputMode.ZH26){f->
+        val memory=field<AiWordMemory>(f.service,"aiWords")
+        main {f.prefs.put("learning",true)};startRime(f,includeGrammar=true)
+        for(raw in listOf("ee","e'e")){
+            typeScopedSpellingFixture(f,raw)
+            chooseNativePart(f,"额","e","额")
+            assertTrue("A verified prefix must not teach the full source as 额",memory.spellingChoiceWeights(raw,true).isEmpty())
+            chooseNativePart(f,"额","","额额")
+            assertTrue("Completing a selected prefix must not teach the remaining tail as an independent choice",memory.spellingChoiceWeights("e",true).isEmpty())
+            assertTrue(memory.spellingChoiceWeights(raw,true).isEmpty())
+            assertTrue("Ordinary complete constructed-word learning must remain available",memory.contains("额额"))
+            waitFor("The completed real constructed word was not saved to the managed vocabulary"){PersonalLexicon(f.prefs).contains("额额","zh")}
+        }
+    }
+    @Test fun verifiedWholeMemoryChoicesTeachTheirSpellingAndRejectedMemoryChoicesDoNot()=fixture(InputMode.ZH26){f->
+        val raw="wo'ai'ni";val chosen="我矮泥";val ordinaryFavorite="我爱泥"
+        val readings=fixturePinyinReadings(f)
+        val memory=field<AiWordMemory>(f.service,"aiWords")
+        main {
+            f.prefs.put("learning",true);put(f.service,"readings",readings)
+            repeat(12){assertTrue(memory.learn(ordinaryFavorite,true,true))}
+            assertTrue(memory.learn(chosen,true,true))
+        }
+        val recalled=memory.pinyinMatches(raw,readings,true)
+        assertTrue(recalled.any {it.word==chosen&&it.exact})
+        assertTrue(recalled.any {it.word==ordinaryFavorite&&it.exact})
+        startRime(f,includeGrammar=true)
+        fun chooseMemory(word:String,accepted:Boolean){
+            main {
+                val value=f.frame
+                val candidate=value.candidates.single {it.source==CandidateSource.MEMORY&&it.text==word&&it.exactMatch==true}
+                f.action("candidate:${value.candidateVersion}:${candidate.index}")
+            }
+            waitFor("The real whole memory choice did not finish its host commit"){
+                f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0&&f.editor.text.toString()==(if(accepted)word else "")
+            }
+        }
+        typeScopedSpellingFixture(f,raw)
+        waitFor("The real pinyin memory recall did not offer both fixed words"){
+            f.frame.candidates.firstOrNull()?.text==ordinaryFavorite&&f.frame.candidates.any {it.source==CandidateSource.MEMORY&&it.text==chosen&&it.exactMatch==true}
+        }
+        chooseMemory(chosen,true)
+        assertTrue((memory.spellingChoiceWeights(raw,true)[chosen]?:0.0)>=2.0)
+        assertTrue("The scope test must not rely on general word heat changing its winner",memory.weights(true).getValue(ordinaryFavorite)>memory.weights(true).getValue(chosen))
+        typeScopedSpellingFixture(f,raw)
+        waitFor("The verified memory choice did not lead its exact spelling scope"){
+            f.frame.candidates.firstOrNull()?.let {it.source==CandidateSource.MEMORY&&it.text==chosen&&it.exactMatch==true}==true&&
+                f.frame.candidates.any {it.source==CandidateSource.MEMORY&&it.text==ordinaryFavorite&&it.exactMatch==true}
+        }
+        val before=memory.spellingChoiceWeights(raw,true)
+        main {f.connection=object:InputConnectionWrapper(f.ordinary,false){override fun commitText(text:CharSequence?,newCursorPosition:Int)=false}}
+        chooseMemory(ordinaryFavorite,false)
+        assertEquals("A rejected memory commit wrote a spelling preference",before,memory.spellingChoiceWeights(raw,true))
+    }
+    @Test fun privateNoLearningPasswordAndDisabledLearningCannotTeachScopedSpellingChoices(){
+        for(guard in listOf("private","no-learning","password","learning-off"))fixture(InputMode.ZH26){f->
+            val memory=field<AiWordMemory>(f.service,"aiWords")
+            main {
+                f.prefs.put("learning",guard!="learning-off")
+                when(guard){
+                    "private"->f.prefs.put("private",true)
+                    "no-learning"->f.editorOptions=EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                    "password"->f.editorType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    else->Unit
+                }
+            }
+            startRime(f,includeGrammar=true)
+            val before=memory.spellingChoiceWeights("niha",true)
+            typeScopedSpellingFixture(f,"niha");chooseWholeScopedNativeFixture(f,"niha","你好")
+            assertEquals("Protected selection wrote a spelling preference: $guard",before,memory.spellingChoiceWeights("niha",true))
+        }
+    }
+    @Test fun aRejectedHostCommitCannotTeachAScopedSpellingChoice()=fixture(InputMode.ZH26){f->
+        val memory=field<AiWordMemory>(f.service,"aiWords")
+        main {
+            f.prefs.put("learning",true)
+            f.connection=object:InputConnectionWrapper(f.ordinary,false){override fun commitText(text:CharSequence?,newCursorPosition:Int)=false}
+        }
+        startRime(f,includeGrammar=true)
+        typeScopedSpellingFixture(f,"niha")
+        val before=memory.spellingChoiceWeights("niha",true)
+        chooseWholeScopedNativeFixture(f,"niha","你好",hostAccepted=false)
+        assertEquals(before,memory.spellingChoiceWeights("niha",true))
+    }
+    @Test fun learnedSingleSyllablePrefixCannotOvertakeACompleteRepeatedSyllableChoice()=fixture(InputMode.ZH26){f->
+        val readings=fixturePinyinReadings(f)
+        val memory=field<AiWordMemory>(f.service,"aiWords")
+        main {
+            f.prefs.put("learning",true);put(f.service,"readings",readings)
+            repeat(12){assertTrue(memory.learn("额",true,true))}
+            assertTrue(memory.learn("嗯嗯",true,true))
+        }
+        startRime(f,includeGrammar=true)
+        for(raw in listOf("ee","e'e")){
+            main {raw.forEach {f.action(if(it=='\'')"apostrophe"else it.toString())}}
+            waitFor("The fixed repeated-syllable spelling and real memory recall did not settle"){
+                f.frame.raw==raw&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.any {it.source==CandidateSource.MEMORY&&it.text=="嗯嗯"}
+            }
+            main {
+                val first=f.frame.candidates.first()
+                assertTrue("Frequency alone promoted an incomplete prefix above a complete literal spelling",readings.matches(raw,first.text))
+                assertTrue(first.corrections.isEmpty())
+                val prefix=f.frame.candidates.single {it.source==CandidateSource.NATIVE&&it.text=="额"&&it.corrections.isEmpty()}
+                assertTrue("The real one-syllable candidate must remain selectable after the complete choices",f.frame.candidates.indexOf(prefix)>0)
+                f.action("candidate:${f.frame.candidateVersion}:${prefix.index}")
+            }
+            waitFor("Selecting the retained prefix must commit only 额 and preserve the second e"){
+                f.editor.text.toString()=="额"&&f.frame.raw.trimStart('\'')=="e"&&field<Int>(f.service,"nativePending")==0
+            }
+            main {f.action("clear")}
+            waitFor("The fixed prefix remainder did not clear"){f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
+            main {f.clearHost()}
+        }
+    }
+    @Test fun learnedSpellingChangesStayBehindExactWordsWhileRealTyposStillRepair()=fixture(InputMode.ZH26){f->
+        val readings=fixturePinyinReadings(f)
+        val memory=field<AiWordMemory>(f.service,"aiWords")
+        main {
+            f.prefs.put("learning",true);put(f.service,"readings",readings)
+            for(word in listOf("你还","写一点","协议族","小辛庄","生气"))repeat(12){assertTrue(memory.learn(word,true,true))}
+        }
+        startRime(f,includeGrammar=true)
+        for((raw,expected) in listOf("nihao" to "你好","shenqi" to "神奇","xieyiduan" to "写一段",
+            "xie'yi'duan" to "写一段","xieyiduanh" to "写一段话","xie'yi'duan'h" to "写一段话",
+            "xiaoxizhuang" to "小西装","xiao'xi'zhuang" to "小西装")){
+            main {raw.forEach {f.action(if(it=='\'')"apostrophe"else it.toString())}}
+            waitFor("The real exact candidate was suppressed before local memory ranking: fixed=$raw expected=$expected",details={
+                "actualRaw=${f.frame.raw} preedit=${f.frame.preedit} pending=${field<Int>(f.service,"nativePending")} candidates=${f.frame.candidates.take(8)}"
+            }){
+                f.frame.raw==raw&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.any {it.source==CandidateSource.NATIVE&&it.text==expected&&it.corrections.isEmpty()}
+            }
+            val native=main {f.frame.copy(candidates=f.frame.candidates.filter {it.source==CandidateSource.NATIVE})}
+            // Exercise the actual worker-side merge deterministically, including recalled
+            // words, rather than relying on a sleep after the asynchronous native ACK.
+            val mixed=mixedWithMemory(f,native,readings)
+            main {
+                invoke(f.service,"publishAuxiliaryResult",arrayOf(EngineFrame::class.java,SessionStamp::class.java),native.copy(candidates=mixed),f.gate.stamp())
+                val first=f.frame.candidates.first()
+                assertTrue("Learned spelling changes outranked a complete literal choice",readings.matches(raw,first.text))
+                assertTrue(first.corrections.isEmpty())
+                assertEquals(expected,first.text)
+                f.action("clear")
+            }
+            waitFor("The fixed literal spelling did not clear"){f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
+            main {f.clearHost()}
+        }
+        main {"shebgqi".forEach {f.action(it.toString())}}
+        waitFor("Protecting exact spellings disabled a genuine neighboring-key repair"){
+            f.frame.raw=="shebgqi"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.firstOrNull()?.let {it.text=="生气"&&it.corrections.any {edit->edit.kind==CorrectionKind.REPLACE}}==true
+        }
+    }
+    @Test fun repairedMemoryRecallStaysSecondaryWhileAnExactRememberedPhraseCanLead()=fixture(InputMode.ZH26){f->
+        val raw="xieyiduan";val readings=fixturePinyinReadings(f)
+        val memory=field<AiWordMemory>(f.service,"aiWords")
+        main {
+            f.prefs.put("learning",true);put(f.service,"readings",readings)
+            repeat(12){assertTrue(memory.learn("写一点",true,true))}
+        }
+        startRime(f,includeGrammar=true);main {raw.forEach {f.action(it.toString())}}
+        waitFor("The complete literal native fixture did not arrive"){
+            f.frame.raw==raw&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.any {it.source==CandidateSource.NATIVE&&it.text=="写一段"&&it.corrections.isEmpty()}
+        }
+        // Keep a real one-item native page so recall supplies the repaired word instead
+        // of native de-duplication hiding this worker-side classification boundary.
+        val native=main {f.frame.copy(candidates=listOf(f.frame.candidates.first {it.source==CandidateSource.NATIVE&&it.text=="写一段"}))}
+        val repaired=mixedWithMemory(f,native,readings)
+        val recalled=repaired.single {it.source==CandidateSource.MEMORY&&it.text=="写一点"}
+        assertEquals("A recalled repair may not masquerade as an exact remembered spelling",false,recalled.exactMatch)
+        assertTrue("Memory lookup must not fabricate native edit positions",recalled.corrections.isEmpty())
+        assertEquals("写一段",repaired.first().text)
+        assertTrue(readings.matches(raw,"协议端"))
+        main {assertTrue(memory.learn("协议端",true,true))}
+        val exact=mixedWithMemory(f,native,readings)
+        val remembered=exact.single {it.source==CandidateSource.MEMORY&&it.text=="协议端"}
+        assertEquals(true,remembered.exactMatch)
+        assertEquals("An exact confirmed phrase must still be able to lead the native default","协议端",exact.first().text)
+        val before=memory.snapshot().toString()
+        val noLearning=mixedWithMemory(f,native,readings,learn=false)
+        assertTrue(noLearning.none {it.source==CandidateSource.MEMORY})
+        assertEquals(before,memory.snapshot().toString())
+    }
     @Test fun verifiedAiChoicesTeachWordsNativeDuplicatesAndAggregateCorrectionRules()=fixture(InputMode.ZH26){f->
         main {f.prefs.put("learning",true)};startRime(f)
         val memory=field<AiWordMemory>(f.service,"aiWords")
@@ -656,8 +939,7 @@ class MeetingInteractionTest {
         }}
         main {"nihao".forEach {f.action(it.toString())}}
         waitFor("Real native candidates for memory reuse"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.size>=4}
-        val original=main {f.frame.candidates.filter {it.source==CandidateSource.NATIVE}}
-        val wanted=original[3];adopt(wanted.text,AiWordHistory.Kind.SPELL)
+        val wanted=genuineNonLeadingNativeChoice(f,"nihao");adopt(wanted.text,AiWordHistory.Kind.SPELL)
         main {f.action("clear")};waitFor("Native composition did not clear"){f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
         main {f.clearHost();"nihao".forEach {f.action(it.toString())}}
         waitFor("Native duplicate did not receive its learned weight"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.firstOrNull()?.text==wanted.text}
@@ -697,7 +979,7 @@ class MeetingInteractionTest {
         main {f.prefs.put("learning",true)};startRime(f)
         main {"nihao".forEach {f.action(it.toString())}}
         waitFor("Initial local choices"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.count {it.source==CandidateSource.NATIVE}>=4}
-        val wanted=main {f.frame.candidates.filter {it.source==CandidateSource.NATIVE}[3]}
+        val wanted=genuineNonLeadingNativeChoice(f,"nihao")
         main {
             assertTrue(f.writer.commitObserved(wanted.text).verified)
             invoke(f.service,"rememberChoice",arrayOf(String::class.java,String::class.java),wanted.text,null)
@@ -721,7 +1003,7 @@ class MeetingInteractionTest {
         main {f.prefs.put("learning",true)};startRime(f)
         main {"nihao".forEach {f.action(it.toString())}}
         waitFor("Real native choices for repeated confirmation"){f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.count {it.source==CandidateSource.NATIVE}>=4}
-        val wanted=main {f.frame.candidates.filter {it.source==CandidateSource.NATIVE}[3]}
+        val wanted=genuineNonLeadingNativeChoice(f,"nihao")
         main {
             repeat(3){assertTrue(f.writer.commitObserved(wanted.text).verified);invoke(f.service,"rememberChoice",arrayOf(String::class.java,String::class.java),wanted.text,null)}
             f.action("clear")

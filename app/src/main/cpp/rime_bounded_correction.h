@@ -240,12 +240,32 @@ inline bool HasCompleteLiteralSpelling(const rime::SyllableGraph& graph) {
         if (!c.second.is_correction && c.second.type == rime::kNormalSpelling) { reached[b.first] = true; break; }
   return reached.back();
 }
-inline void CopyUneditedGraph(const rime::SyllableGraph& original, rime::SyllableGraph* literal) {
+// A repair is not evidence that a complete, equally compact literal spelling
+// should disappear. Count only normal unedited edges in the existing lattice:
+// xiao+xi+zhuang competes before xiao+xin+zhuang, while zi+a+jian is more
+// fragmented than the genuine zai+jian transposition. No extra trie lookup.
+inline size_t MinimumLiteralSyllables(const rime::SyllableGraph& graph) {
+  const auto unreachable = std::numeric_limits<size_t>::max();
+  if (!graph.input_length || graph.interpreted_length != graph.input_length) return unreachable;
+  std::vector<size_t> count(graph.input_length + 1, unreachable); count[0] = 0;
+  for (const auto& a : graph.edges) if (a.first < count.size() && count[a.first] != unreachable)
+    for (const auto& b : a.second) if (b.first < count.size() && b.first > a.first)
+      for (const auto& c : b.second)
+        if (!c.second.is_correction && c.second.type == rime::kNormalSpelling) {
+          count[b.first] = std::min(count[b.first], count[a.first] + 1); break;
+        }
+  return count.back();
+}
+inline bool HasLiteralSpellingWithAtMost(const rime::SyllableGraph& graph, size_t syllables) {
+  return syllables && MinimumLiteralSyllables(graph) <= syllables;
+}
+inline void CopyUneditedGraph(const rime::SyllableGraph& original, rime::SyllableGraph* literal,
+                              bool normal_only = false) {
   literal->input_length = original.input_length;
   literal->interpreted_length = original.interpreted_length;
   literal->vertices = original.vertices;
   for (const auto& a : original.edges) for (const auto& b : a.second) for (const auto& c : b.second)
-    if (!c.second.is_correction) literal->edges[a.first][b.first].emplace(c);
+    if (!c.second.is_correction && (!normal_only || c.second.type == rime::kNormalSpelling)) literal->edges[a.first][b.first].emplace(c);
   for (const auto& a : literal->edges) for (auto b = a.second.rbegin(); b != a.second.rend(); ++b)
     for (const auto& c : b->second) literal->indices[a.first][c.first].push_back(&c.second);
 }
@@ -368,6 +388,42 @@ inline bool WalkCorrectionPath(const rime::SyllableGraph& graph, const rime::Cod
 inline bool ValidCorrectionPath(const rime::SyllableGraph& graph, const rime::Code& code, size_t end) {
   return WalkCorrectionPath(graph, code, end, 0, 0, [](auto, auto, auto) {}, [](auto) {});
 }
+inline bool HasNormalLiteralPath(const rime::SyllableGraph& graph, const rime::Code& code, size_t end) {
+  std::set<size_t> positions{0};
+  for (auto id : code) {
+    std::set<size_t> next;
+    for (auto position : positions) {
+      auto a = graph.edges.find(position); if (a == graph.edges.end()) continue;
+      for (const auto& b : a->second) if (b.first <= end) {
+        auto c = b.second.find(id);
+        if (c != b.second.end() && !c->second.is_correction && c->second.type == rime::kNormalSpelling) next.insert(b.first);
+      }
+    }
+    positions = std::move(next); if (positions.empty()) return false;
+  }
+  return positions.count(end);
+}
+inline bool HasRepeatedFinalLetter(std::string_view raw) {
+  return raw.size() >= 2 && raw.back() >= 'a' && raw.back() <= 'z' && raw.back() == raw[raw.size() - 2];
+}
+inline bool HasLiteralInitialContinuation(const rime::SyllableGraph& graph, const rime::Code& code,
+                                         size_t* initial_start = nullptr) {
+  if (code.empty() || !graph.input_length || graph.input_length != graph.interpreted_length) return false;
+  for (const auto& a : graph.edges) {
+    if (!a.first || a.first >= graph.input_length) continue;
+    auto final = a.second.find(graph.input_length);
+    if (final == a.second.end() || std::none_of(final->second.begin(), final->second.end(), [](const auto& spelling) {
+          return !spelling.second.is_correction && spelling.second.type == rime::kAbbreviation;
+        })) continue;
+    // The same real entry must exactly cover the prefix. An arbitrary legal
+    // initial inside a typo (sheng+k+qi) cannot establish a continuation.
+    if (HasNormalLiteralPath(graph, code, a.first)) {
+      if (initial_start) *initial_start = a.first;
+      return true;
+    }
+  }
+  return false;
+}
 inline bool IsBoundedCorrection(const rime::SyllableGraph& graph, const rime::Code& code, size_t end) {
   // A one-character repair must not replace a genuine multi-syllable phrase
   // merely by deleting a valid final syllable (shi+a -> shi).
@@ -400,6 +456,13 @@ inline std::string CorrectionEnvelope(const rime::SyllableGraph& graph, const ri
     result += std::to_string(start + edit.start) + ',' + std::to_string(start + edit.end) + ',' + edit.kind + ',' + edit.replacement;
   }
   return result.empty() ? "" : std::string(full ? "1|" : "0|") + result;
+}
+inline std::string CandidateEnvelope(const rime::SyllableGraph& graph, const rime::Code& code,
+                                     size_t end, size_t start) {
+  // Consumption comes from the real candidate span, including delimiters. An
+  // unchanged prefix is not a whole-input match merely because it has no edit.
+  auto correction = CorrectionEnvelope(graph, code, end, start);
+  return "2|" + std::to_string(start + end) + "|" + (correction.empty() ? "0|" : correction);
 }
 } // namespace modular_ime
 #endif
