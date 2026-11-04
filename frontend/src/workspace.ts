@@ -28,7 +28,7 @@ export const state = reactive({
   get cloudEnabled() { return !!prefs.aiConsent },
   get toast() { return '' },
 })
-const pages = new Set(['root','input-method','models','speech','speech-api','ai','completion','prediction','spelling','assistant','reply','write','proofread','translate','keywords','authorization','service','privacy','about','hardware','stylus','enhancement','vocabulary','vocabulary-report','backup','licenses','demos'])
+const pages = new Set(['appearance','root','input-method','models','speech','speech-api','ai','completion','prediction','spelling','assistant','reply','write','proofread','translate','keywords','authorization','service','privacy','about','hardware','stylus','enhancement','vocabulary','vocabulary-report','backup','licenses','demos'])
 export function openNativeToolbar(){if(send('appearanceAction',{tool:'toolbar'}))state.nativeToolbarOpen=true}
 export function closeNativeToolbar(){if(state.nativeToolbarOpen){state.nativeToolbarOpen=false;send('appearancePreview',{enabled:false})}}
 export const routeScroll = new Map<string, number>()
@@ -46,12 +46,13 @@ export function navigate(page: string, section = 'root') {
   // First-run setup stays mounted until Android verifies the complete model bundle.
   if(nativeState.value?.onboarded)state.onboardingOpen=false
   if(page==='settings'&&section==='toolbar'){navigate('settings');openNativeToolbar();return}
+  if(page==='settings'&&section==='appearance'){page='appearance';section='root'}
   if (page === 'ai') { page = 'settings'; section = section === 'root' ? 'ai' : section }
   if (section === 'keyboard') { page = 'appearance'; section = 'root'; state.appearanceTab = 3 }
-  if (!['home','appearance','settings'].includes(page)) page = 'home'
+  if (!['home','agent','appearance','settings'].includes(page)) page = 'home'
   const target=pages.has(section)?section:'root'
   if(page!==state.nav||target!==state.settingPage)closeNativeToolbar()
-  state.navigationDirection=page===state.nav?(routeDepth(target)<routeDepth(state.settingPage)?'back':'forward'):['home','appearance','settings'].indexOf(page)<['home','appearance','settings'].indexOf(state.nav)?'back':'forward'
+  state.navigationDirection=page===state.nav?(routeDepth(target)<routeDepth(state.settingPage)?'back':'forward'):['home','agent','appearance','settings'].indexOf(page)<['home','agent','appearance','settings'].indexOf(state.nav)?'back':'forward'
   state.nav = page; state.settingPage = target
   const reportQuery=page==='settings'&&target==='vocabulary-report'&&state.vocabularyReportId?`?run=${encodeURIComponent(state.vocabularyReportId)}`:''
   const hash = `#/${page}${state.settingPage === 'root' ? '' : `/${state.settingPage}`}${reportQuery}`

@@ -1,0 +1,59 @@
+{
+  "skillUrl": "https://tycoding.github.io/beautiful-ui-vue/agent/SKILL.md",
+  "catalogUrl": "https://tycoding.github.io/beautiful-ui-vue/agent/component-registry.json",
+  "retrieved": "2026-11-04",
+  "components": [
+    {
+      "id": "thinking-state",
+      "name": "Thinking",
+      "component": "ThinkingState",
+      "file": "src/components/ThinkingState.vue",
+      "description": "Expandable agent trace for steps, reasoning, search, and coding.",
+      "usage": "<ThinkingState variant=\"Steps\" />",
+      "props": [
+        "variant?: 'Steps' | 'Reasoning' | 'Search' | 'Coding'"
+      ],
+      "dependencies": [],
+      "suggestedFileName": "ThinkingState.vue",
+      "sourceUrl": "https://tycoding.github.io/beautiful-ui-vue/agent/components/thinking-state.vue.txt",
+      "downloadUrl": "https://tycoding.github.io/beautiful-ui-vue/agent/components/thinking-state.vue",
+      "sha256": "67e5b688dada434128754ae53ad0d91c414cf4afe94be12991c26bdaf437eecb"
+    },
+    {
+      "id": "approval-card",
+      "name": "Approval Card",
+      "component": "ApprovalCard",
+      "file": "src/components/ApprovalCard.vue",
+      "description": "Human-in-the-loop question card shown before an agent acts.",
+      "usage": "<ApprovalCard />",
+      "props": [],
+      "dependencies": [],
+      "suggestedFileName": "ApprovalCard.vue",
+      "sourceUrl": "https://tycoding.github.io/beautiful-ui-vue/agent/components/approval-card.vue.txt",
+      "downloadUrl": "https://tycoding.github.io/beautiful-ui-vue/agent/components/approval-card.vue",
+      "sha256": "b7852947877810abb734216752559245a8d83fd6e868ee0eb0e4035f332eb112"
+    },
+    {
+      "id": "prompt-bar",
+      "name": "Prompt Bar",
+      "component": "PromptBar",
+      "file": "src/components/PromptBar.vue",
+      "description": "Prompt input with attachments, mentions, commands, and model selection.",
+      "usage": "<PromptBar variant=\"Rounded\" />",
+      "props": [
+        "variant?: 'Rounded' | 'Pill'",
+        "compact?: boolean",
+        "multiline?: boolean"
+      ],
+      "events": [
+        "send"
+      ],
+      "dependencies": [],
+      "suggestedFileName": "PromptBar.vue",
+      "sourceUrl": "https://tycoding.github.io/beautiful-ui-vue/agent/components/prompt-bar.vue.txt",
+      "downloadUrl": "https://tycoding.github.io/beautiful-ui-vue/agent/components/prompt-bar.vue",
+      "sha256": "33f9c9bec6934dc7a3f9dfdaffe3a54235f028ee4e975798b7d0b5a5d22b0a13"
+    }
+  ],
+  "adaptations": "Real data props/events replace hosted illustrative fixtures and timers. Dynamic Lanxin palette, five-line composer and touch layouts. Vue 3 only; no packages installed."
+}

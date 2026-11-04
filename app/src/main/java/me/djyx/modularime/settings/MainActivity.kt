@@ -30,6 +30,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import me.djyx.modularime.BuildConfig
+import me.djyx.modularime.agent.AppAgentWorkspace
 import me.djyx.modularime.R
 import me.djyx.modularime.ai.CompletionClient
 import me.djyx.modularime.ai.ReasoningPolicy
@@ -43,6 +44,7 @@ import me.djyx.modularime.speech.CloudSpeechDiscovery
 import me.djyx.modularime.ui.Feedback
 import org.json.JSONArray
 import org.json.JSONObject
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.File
 import java.io.ByteArrayOutputStream
 import java.util.UUID
@@ -137,6 +139,10 @@ class MainActivity:ComponentActivity() {
     private var lastOperation=JSONObject()
     private val personalLexicon by lazy {PersonalLexicon(prefs)}
     private var vocabulary:VocabularyWorkspace?=null
+    private var appAgent:AppAgentWorkspace?=null
+    private fun agent()=appAgent?:AppAgentWorkspace(this,prefs,secrets,{publicationResumed&&!destroyed},::publish,{key,value->
+        command(JSONObject().put("action","set").put("key",key).put("value",value))
+    }).also {appAgent=it}
     private fun vocabulary():VocabularyWorkspace=vocabulary?:VocabularyWorkspace(this,prefs,secrets,::keywordReviewAllowed,
         {if(!destroyed){if(vocabulary?.busy==true)window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);publish()}},
         ::notifyUser,{value->lastOperation=value;publish()}).also {vocabulary=it}
@@ -219,6 +225,7 @@ class MainActivity:ComponentActivity() {
         })
         ResourcePreparation.listen(resourceListener)
         prefs.raw.registerOnSharedPreferenceChangeListener(preferenceListener)
+        agent()
         ContextCompat.registerReceiver(this,inputMethodReceiver,IntentFilter(Intent.ACTION_INPUT_METHOD_CHANGED),ContextCompat.RECEIVER_EXPORTED)
         inputMethodReceiverRegistered=true
         ContextCompat.registerReceiver(this,tourReceiver,IntentFilter("me.djyx.modularime.SETTINGS_TOUR_STATE"),ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -239,8 +246,8 @@ class MainActivity:ComponentActivity() {
     override fun onSaveInstanceState(outState:Bundle){outState.putStringArrayList("bundleSelection",ArrayList(bundleSelection));outState.putBoolean("bundlePickerPending",bundlePickerPending);super.onSaveInstanceState(outState)}
     override fun onResume(){super.onResume();AccessibilityCaptureService.initialize(this);publicationResumed=true;vocabulary?.onResume();if(::container.isInitialized){container.resume();publish();ResourcePreparation.refresh(this);ResourcePreparation.checkInk();if(previewRequested&&(previewPinned||hardwarePreview))activateAppearancePreview(true)}}
     override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus&&::prefs.isInitialized&&::container.isInitialized){publish();if(previewRequested&&(previewPinned||hardwarePreview)&&!previewSuspended&&(previewShowPending||container.imeVisible))showPreviewKeyboard(force=previewShowPending,resetPreview=previewShowPending)}}
-    override fun onPause(){vocabulary?.onPause();window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);stopNativeTour();publicationResumed=false;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;cancelApiTest();cancelCloudSpeechTest();cancelKeywordReview();cancelThemeGeneration();activateAppearancePreview(false,false);if(::container.isInitialized)container.pause();super.onPause()}
-    override fun onDestroy(){vocabulary?.close();runCatching {unregisterReceiver(captureReceiver)};stopNativeTour();runCatching {unregisterReceiver(tourReceiver)};destroyed=true;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;ResourcePreparation.remove(resourceListener);if(inputMethodReceiverRegistered)unregisterReceiver(inputMethodReceiver);if(::prefs.isInitialized){prefs.put("settingsAppearancePreview",false);prefs.put("settingsAppearancePinned",false);prefs.put("settingsHardwarePreview",false);prefs.put("settingsThemePreview","");prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener)};if(::container.isInitialized)container.destroy();testClient.close();cloudSpeechProbe.close();cloudSpeechDiscovery.close();keywordClient.close();themeClient.close();feedback?.close();io.shutdown();super.onDestroy()}
+    override fun onPause(){appAgent?.pause();vocabulary?.onPause();window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);stopNativeTour();publicationResumed=false;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;cancelApiTest();cancelCloudSpeechTest();cancelKeywordReview();cancelThemeGeneration();activateAppearancePreview(false,false);if(::container.isInitialized)container.pause();super.onPause()}
+    override fun onDestroy(){appAgent?.close();vocabulary?.close();runCatching {unregisterReceiver(captureReceiver)};stopNativeTour();runCatching {unregisterReceiver(tourReceiver)};destroyed=true;publicationTask?.let(publicationHandler::removeCallbacks);publicationTask=null;ResourcePreparation.remove(resourceListener);if(inputMethodReceiverRegistered)unregisterReceiver(inputMethodReceiver);if(::prefs.isInitialized){prefs.put("settingsAppearancePreview",false);prefs.put("settingsAppearancePinned",false);prefs.put("settingsHardwarePreview",false);prefs.put("settingsThemePreview","");prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener)};if(::container.isInitialized)container.destroy();testClient.close();cloudSpeechProbe.close();cloudSpeechDiscovery.close();keywordClient.close();themeClient.close();feedback?.close();io.shutdown();super.onDestroy()}
     private fun requiredInk()=prefs.text("settingsRequiredInk").split(',').filter {it in ResourcePreparation.languages}.distinct()
     private var appAppearanceKey=""
     private fun updateAppearance(){
@@ -317,6 +324,7 @@ class MainActivity:ComponentActivity() {
             .put("appearancePreview",JSONObject().put("active",prefs.flag("settingsAppearancePreview")).put("editorVisible",previewEditor?.visibility==View.VISIBLE)
                 .put("requested",previewRequested).put("pinned",previewPinned).put("showPending",previewShowPending).put("navigationPending",appearanceNavigationPending?:0).put("focusGeneration",previewFocusGeneration))
             .put("themeGeneration",JSONObject().put("busy",themeBusy).put("status",themeStatus).put("result",themeResult).put("revision",themeRevision))
+            .apply {agent().snapshot().let {s->s.keys().forEach {key->put(key,s.get(key))}}}
             .put("personalWords",JSONArray()).put("dictionaryBusy",dictionaryBusy||vocabulary?.busy==true)
             .apply {vocabulary?.ui()?.let {v->v.keys().forEach {key->put(key,v.get(key))}}}
             .put("vocabularyTab",intent.getStringExtra("vocabularyTab").orEmpty())
@@ -326,7 +334,7 @@ class MainActivity:ComponentActivity() {
             .put("installedApps",installedApps).put("appsLoading",appsLoading).put("appsError",appsError)
             .put("bundleBusy",bundleBusy)
             .put("keywordReview",JSONObject().put("busy",keywordReviewBusy).put("status",keywordReviewStatus).put("suggestion",keywordSuggestion).put("lastAt",prefs.raw.getLong("aiKeywordReviewAt",0L)))
-            .put("navigation",JSONObject().put("id",navigationVersion).put("page",intent.getStringExtra("page").orEmpty().let {if(it in setOf("ai","backup","tools","appearance","resources","privacy","feedback","speech","vocabulary"))it else ""}).put("feature",intent.getStringExtra("aiFeature").orEmpty().let {if(it in setOf("ghost","inline","spell","write","reply","wake","keywords","panel","proofread","translate"))it else ""}))
+            .put("navigation",JSONObject().put("id",navigationVersion).put("page",intent.getStringExtra("page").orEmpty().let {if(it in setOf("ai","backup","tools","appearance","agent","settings","resources","privacy","feedback","speech","vocabulary"))it else ""}).put("section",intent.getStringExtra("settingPage").orEmpty().takeIf {it in me.djyx.modularime.agent.AgentSettingCatalog.pages}.orEmpty()).put("feature",intent.getStringExtra("aiFeature").orEmpty().let {if(it in setOf("ghost","inline","spell","write","reply","wake","keywords","panel","proofread","translate"))it else ""}))
     }
     private fun publish(){
         if(Looper.myLooper()!=publicationHandler.looper){publicationHandler.post(::publish);return}
@@ -347,10 +355,16 @@ class MainActivity:ComponentActivity() {
         if(result.isFailure){notifyUser(failure);publish()}
     }
     private fun command(data:JSONObject){
+        if(data.optString("action") in AppAgentWorkspace.actions&&agent().handle(data))return
         if(data.optString("action") in VocabularyWorkspace.actions&&vocabulary().handle(data))return
         when(data.getString("action")) {
             "importExternalDictionary"->externalWordsImport.launch(arrayOf("text/*","application/octet-stream","application/x-yaml","application/yaml"))
             "ready"->publish()
+            "openAgentUrl"->{
+                val url=data.getString("url").toHttpUrlOrNull()?:error("无效来源地址")
+                require(url.isHttps&&url.username.isEmpty()&&url.password.isEmpty())
+                startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url.toString())).addCategory(Intent.CATEGORY_BROWSABLE))
+            }
             "betaEnrollment"->{
                 val config=BetaEnrollment.load(this)?.takeIf {it.accepts(data.optString("code"))}
                 pendingBeta=config
@@ -413,6 +427,13 @@ class MainActivity:ComponentActivity() {
             "previewTheme"->{val item=validatedTheme(data);prefs.put("settingsThemePreview",JSONObject(item.toString()).apply {remove("id")}.toString());publish()}
             "cancelThemePreview"->{prefs.put("settingsThemePreview","");publish()}
             "saveTheme"->saveTheme(data)
+            "saveAgentTheme"->{
+                if(data.optBoolean("apply"))saveTheme(data)else {
+                    val themes=JSONArray(prefs.text("customThemes","[]"));require(themes.length()<AppearancePreferences.MAX_CUSTOM_THEMES)
+                    val item=validatedTheme(data,"custom_${UUID.randomUUID().toString().replace("-", "")}")
+                    themes.put(item);prefs.put("customThemes",AppearancePreferences.validateCustomThemes(themes.toString()));notifyUser("已存入配色库");publish()
+                }
+            }
             "removeTheme"->removeTheme(data.getString("id"))
             "generateTheme"->generateTheme(data.getString("intention"),data.optBoolean("fromBackground"))
             "cancelThemeGeneration"->{cancelThemeGeneration();publish()}
@@ -765,6 +786,7 @@ class MainActivity:ComponentActivity() {
     }
     /** Configured self-use never enables the global network switch. */
     private fun saveAndTestApi(data:JSONObject){
+        appAgent?.configurationChanged()
         if(prefs.flag("private")||prefs.excluded(packageName)){notifyUser("当前处于隐私保护，请退出后再测试连接");return}
         val supplied=data.getString("key").trim();val base=AiPreferences.validateBaseUrl(data.getString("base"))
         val model=AiPreferences.validateModel(data.optString("model",prefs.text("model",texts.getValue("model"))))

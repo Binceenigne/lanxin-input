@@ -1,0 +1,44 @@
+<!-- Adapted from Beautiful UI Vue PromptBar; MIT, see licenses/beautiful-ui-vue.txt. -->
+<script setup lang="ts">
+import {ref,nextTick,watch} from 'vue'
+withDefaults(defineProps<{busy?:boolean;disabled?:boolean;placeholder?:string}>(),{busy:false,disabled:false,placeholder:'说说你的想法，或需要我做什么…'})
+const emit=defineEmits<{send:[message:string];stop:[]}>()
+const draft=ref(''),textareaRef=ref<HTMLTextAreaElement|null>(null)
+function send(){if(!draft.value.trim())return;emit('send',draft.value.trim());draft.value=''}
+function setDraft(value:string){draft.value=value;void nextTick(()=>textareaRef.value?.focus())}
+watch(draft,()=>void nextTick(()=>{const el=textareaRef.value;if(el){el.style.height='auto';el.style.height=Math.min(el.scrollHeight,120)+'px'}}))
+defineExpose({setDraft})
+</script>
+<template><div class="prompt-bar prompt-bar--compact"><div class="prompt-bar__anchor"><div class="prompt-bar__composer"><div class="prompt-bar__controls">
+<textarea ref="textareaRef" v-model="draft" rows="1" :disabled="disabled" :placeholder="placeholder" aria-label="发给小蓝的问题" @keydown.ctrl.enter.prevent="!busy&&send()"/>
+<button v-if="busy" type="button" class="prompt-bar__send" aria-label="停止回答" @click="emit('stop')">■</button>
+<button v-else type="button" class="prompt-bar__send" :disabled="disabled||!draft.trim()" aria-label="发送问题" @click="send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+</div></div></div></div></template>
+<style scoped>
+.prompt-bar { display: flex; min-height: 384px; width: 100%; max-width: 420px; flex-direction: column; justify-content: flex-end; padding-bottom: 32px; }
+.prompt-bar--compact { min-height:0; max-width:none; padding-bottom:0; }
+.prompt-bar--multiline .prompt-bar__controls { grid-template-areas:'input input input input input' 'add spacer model dictation send'; grid-template-rows:auto 28px; align-items:center; row-gap:4px; }
+.prompt-bar--multiline .prompt-bar__controls textarea { grid-area:input; min-height:64px; }
+.prompt-bar--multiline .prompt-bar__icon--add { grid-area:add; }
+.prompt-bar--multiline .prompt-bar__model { grid-area:model; }
+.prompt-bar--multiline .prompt-bar__icon--dictation { grid-area:dictation; }
+.prompt-bar--multiline .prompt-bar__send { grid-area:send; }
+.prompt-bar__anchor { position: relative; }
+.prompt-bar__composer { position: relative; overflow: hidden; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-hairline); transition: border-color .15s, border-radius .2s; }.prompt-bar__composer--pill { border-radius: 999px; }.prompt-bar__composer:focus-within { border-color: var(--line-strong); }.prompt-bar__composer--rainbow::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg,transparent,rgba(255,70,70,.16),rgba(255,170,40,.16),rgba(45,190,130,.16),rgba(70,130,255,.16),transparent); animation: prompt-sweep 1.1s ease-out both; }
+.prompt-bar__controls { position: relative; display: grid; grid-template-columns: 28px minmax(0,1fr) auto 28px 28px; align-items: end; gap: 4px; }.prompt-bar__controls textarea { min-width: 0; width: 100%; min-height: 28px; max-height: 100px; resize: none; padding: 5px 4px; border: 0; outline: 0; background: transparent; color: var(--ink); font: 13px/18px inherit; }.prompt-bar__controls textarea::placeholder { color: var(--ink-3); }
+.prompt-bar__icon,.prompt-bar__send,.prompt-bar__model { display: flex; height: 28px; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--ink-3); font-family: inherit; cursor: pointer; transition: background .15s,color .15s,transform .15s; }.prompt-bar__composer--pill :is(.prompt-bar__icon,.prompt-bar__send,.prompt-bar__model) { border-radius: 999px; }.prompt-bar__icon { width: 28px; font-size: 18px; }.prompt-bar__icon svg,.prompt-bar__send svg { width: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }.prompt-bar__icon:hover,.prompt-bar__icon.active,.prompt-bar__model:hover { background: var(--hover); color: var(--ink); }.prompt-bar__icon:active,.prompt-bar__send:enabled:active { transform: scale(.94); }.prompt-bar__model { gap: 4px; padding: 0 6px; color: var(--ink-2); font-size: 12px; font-weight: 500; white-space: nowrap; }.prompt-bar__model span { color: var(--ink-3); }.prompt-bar__send { width: 28px; background: var(--ink); color: var(--surface); }.prompt-bar__send:disabled { background: var(--line-strong); color: var(--ink-2); cursor: default; }
+.prompt-bar__model { line-height: 1; }
+.prompt-bar__model span { display: block; color: inherit; line-height: 1; }
+.prompt-bar__model svg { display: block; width: 11px; height: 11px; flex: 0 0 auto; fill: none; stroke: var(--ink-3); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.prompt-bar__menu,.prompt-bar__models { position: absolute; bottom: calc(100% + 8px); z-index: 10; padding: 4px; border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-raised, 0 12px 30px rgba(20,26,40,.14)); animation: prompt-pop .18s cubic-bezier(.23,1,.32,1) both; transform-origin: bottom center; }.prompt-bar__menu { inset-inline: 0; }.prompt-bar__models { right: 0; width: 176px; transform-origin: bottom right; }
+.prompt-bar__menu > button { display: flex; width: 100%; height: 36px; align-items: center; gap: 10px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }.prompt-bar__menu > button.active { background: var(--hover); }.prompt-bar__menu strong,.prompt-bar__models strong { flex: 0 0 auto; font-size: 12.5px; font-weight: 500; }.prompt-bar__menu small { min-width: 0; flex: 1; overflow: hidden; color: var(--ink-3); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }.prompt-bar__menu em { color: var(--accent); font-size: 12px; font-style: normal; font-weight: 500; }.prompt-bar__menu em:first-letter { color: inherit; }.prompt-bar__mark { display: flex; width: 22px; height: 22px; align-items: center; justify-content: center; color: var(--ink-2); font-size: 12px; }.prompt-bar__menu footer { margin-top: 4px; padding: 6px 8px 4px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 11px; }.prompt-bar__no-results { height: 36px; padding: 10px 8px; color: var(--ink-3); font-size: 12px; }
+.prompt-bar__models button { display: flex; width: 100%; align-items: center; gap: 8px; padding: 7px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }.prompt-bar__models button:hover,.prompt-bar__models button.active { background: var(--hover); }.prompt-bar__models small { flex: 1; color: var(--ink-3); font-size: 11px; }.prompt-bar__models span { font-size: 12px; }
+.prompt-bar__files { position: relative; display: flex; flex-wrap: wrap; gap: 5px; padding: 2px 2px 7px; }.prompt-bar__files > span { display: inline-flex; height: 24px; align-items: center; gap: 5px; padding: 0 7px; border-radius: 6px; background: var(--field); color: var(--ink-2); font-size: 11.5px; box-shadow: var(--shadow-hairline); }.prompt-bar__files button { display: flex; width: 16px; height: 16px; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--ink-3); cursor: pointer; }
+.prompt-bar__eq { display: flex; height: 14px; align-items: center; gap: 2.5px; }.prompt-bar__eq i { width: 2.5px; height: 100%; border-radius: 999px; background: currentColor; animation: prompt-eq .9s ease-in-out infinite; }
+@keyframes prompt-pop { from { opacity: 0; transform: scale(.94) translateY(4px) } to { opacity: 1; transform: none } }@keyframes prompt-eq { 0%,100% { height: 45% } 50% { height: 100% } }@keyframes prompt-sweep { from { transform: translateX(-100%); opacity: 0 } 35% { opacity: 1 } to { transform: translateX(100%); opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .prompt-bar__menu,.prompt-bar__models,.prompt-bar__eq i,.prompt-bar__composer--rainbow::before { animation-duration: .01ms; } }
+</style>
+
+<style scoped>
+.prompt-bar__controls{grid-template-columns:minmax(0,1fr) 36px;align-items:end;gap:8px;padding:4px}.prompt-bar__composer{border-radius:8px;border-color:var(--line);box-shadow:none}.prompt-bar__composer:focus-within{border-color:var(--accent)}.prompt-bar__controls textarea{font:inherit;font-size:15px;line-height:24px;min-height:36px;max-height:120px;color:var(--text);padding:6px}.prompt-bar__controls textarea::placeholder{color:var(--muted)}.prompt-bar__send{width:36px;height:36px;background:var(--accent);color:var(--on-accent);border-radius:6px}.prompt-bar__send:disabled{background:var(--soft);color:var(--muted)}
+</style>

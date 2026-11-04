@@ -5,7 +5,7 @@ import { native, prefs, setPref, state } from '../state'
 import { maxToolbarMiddle, normalizeToolbar } from '../toolbar'
 import BaseModal from './BaseModal.vue'
 const props = defineProps<{ name: string; label: string }>()
-const fallback = { menu: '更多', clipboard: '剪贴板', emoji: '表情', edit: '文字编辑', voice: '语音', hide: '收起', layout: '输入方式', ink: '手写', ai: 'AI 助手', ai_mode: 'AI 输入', settings: '设置', theme: '主题', private: '私密', ime: '系统输入法', left: '光标左', right: '光标右', phrases: '常用语', resize: '键盘调节', haptics: '音效与振动', toolbar: '定制工具栏', bottom_adjust: '底栏调节', night: '夜间模式', undo: '撤回', redo: '重做' }
+const fallback = { agent:'小蓝', menu: '更多', clipboard: '剪贴板', emoji: '表情', edit: '文字编辑', voice: '语音', hide: '收起', layout: '输入方式', ink: '手写', ai: 'AI 助手', ai_mode: 'AI 输入', settings: '设置', theme: '主题', private: '私密', ime: '系统输入法', left: '光标左', right: '光标右', phrases: '常用语', resize: '键盘调节', haptics: '音效与振动', toolbar: '定制工具栏', bottom_adjust: '底栏调节', night: '夜间模式', undo: '撤回', redo: '重做' }
 const actions = computed<Record<string, string>>(() => state.value?.actions ?? fallback)
 const fixedEnds = computed(() => props.name === 'toolbar')
 const limit = computed(() => fixedEnds.value ? maxToolbarMiddle : 6)

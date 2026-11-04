@@ -99,6 +99,7 @@ class AiWakeFlowTest {
         val root=KeyboardRoot(context,prefs,feedback){invoke(service,"act",arrayOf(String::class.java),it)}
         val request=AtomicReference<JSONObject>();val requests=AtomicInteger();val deliveries=AtomicInteger();val release=CountDownLatch(1);val pipe=Pipe(16384)
         @Volatile var immediateCompletion:String?=null
+        @Volatile var agentWrite:String?=null
         @Volatile var thinkingFirst=false
         @Volatile var firstChunk="周三下午"
         @Volatile var lastChunk="一起吃炸鸡吧！"
@@ -106,6 +107,13 @@ class AiWakeFlowTest {
         val recordedRequests=java.util.concurrent.CopyOnWriteArrayList<JSONObject>()
         private val http=OkHttpClient.Builder().addInterceptor {chain->
             requests.incrementAndGet();val buffer=Buffer();chain.request().body!!.writeTo(buffer);val body=JSONObject(buffer.readUtf8());request.set(body);recordedRequests.add(body)
+            agentWrite?.takeIf {recordedRequests.size==1}?.let {text->
+                val call=JSONObject().put("index",0).put("id","write_one").put("function",JSONObject().put("name","write_input").put("arguments",JSONObject().put("text",text).toString()))
+                val delta=JSONObject().put("tool_calls",org.json.JSONArray().put(call))
+                val stream="data: "+JSONObject().put("choices",org.json.JSONArray().put(JSONObject().put("delta",delta))).toString()+"\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n"
+                return@addInterceptor Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                    .body(object:ResponseBody(){val source=Buffer().writeUtf8(stream);override fun contentType()="text/event-stream".toMediaType();override fun contentLength()=source.size;override fun source()=source}).build()
+            }
             immediateCompletion?.let { text->
                 val body="data: "+JSONObject().put("choices",org.json.JSONArray().put(JSONObject().put("delta",JSONObject().put("content",text)))).toString()+
                     "\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
@@ -129,6 +137,7 @@ class AiWakeFlowTest {
         val voice=VoicePanel(root,{"auto"},{},{},{},stopAssistant={invoke(service,"stopVoiceAssistant")})
         var pending:WakeTriggers.Rule?=null
         fun enableReplyClients(){put(service,"workClients",listOf(client,CompletionClient(http,{task->Handler(Looper.getMainLooper()).post(task)},{SystemClock.uptimeMillis()}),CompletionClient(http,{task->Handler(Looper.getMainLooper()).post(task)},{SystemClock.uptimeMillis()})))}
+        fun agentClient()=me.djyx.modularime.agent.AgentClient(http,false)
         fun enableInlineClient(){
             field<CompletionClient>(service,"inlineCompletion").close()
             put(service,"inlineCompletion",CompletionClient(http,{task->Handler(Looper.getMainLooper()).post(task)},{SystemClock.uptimeMillis()}))
@@ -142,6 +151,7 @@ class AiWakeFlowTest {
             put(service,"aiWords",AiWordMemory(context));put(service,"secrets",secret);put(service,"speech",OfflineSpeech(context));put(service,"writer",writer);put(service,"root",root)
             put(service,"mode",InputMode.EN26);put(service,"active",true);put(service,"viewVisible",true)
             put(service,"workClients",listOf(client,CompletionClient(),CompletionClient()))
+            put(service,"voiceAgentFactory",{me.djyx.modularime.agent.AgentSession(AgentPolicy.Surface.VOICE,me.djyx.modularime.agent.AgentClient(http,false))})
             field<SessionGate>(service,"gate").newSession()
         }
         fun route(value:WakeTriggers.Route,done:Boolean){
@@ -167,6 +177,32 @@ class AiWakeFlowTest {
         finally{try{main {f.close()}}catch(error:Throwable){if(failure!=null)failure.addSuppressed(error)else throw error}}
     }
     private fun router()=WakeTriggers.VoiceSession(WakeTriggers.voiceRules(listOf(WakeTriggers.Rule("小蓝","reply"),WakeTriggers.Rule("小兰","translate"))))
+
+    @Test fun keyboardAgentKeepsItsPromptLocalAndWritesOnlyTheExplicitToolText()=fixture {f->
+        val session=me.djyx.modularime.agent.AgentSessions.keyboard
+        val clientField=me.djyx.modularime.agent.AgentSession::class.java.getDeclaredField("client").apply {isAccessible=true}
+        val previous=main {session.newConversation();clientField.get(session).also {clientField.set(session,f.agentClient())}}
+        try {
+            main {
+                f.agentWrite="工具正文";f.immediateCompletion="已写入。"
+                invoke(f.service,"act",arrayOf(String::class.java),"menu")
+                views(f.root).single {it.tag=="agent"}.performClick()
+                assertEquals("agent",f.root.panel)
+                invoke(f.service,"beginDraft",arrayOf(String::class.java),"agent")
+                field<me.djyx.modularime.ime.AssistantDraft>(f.service,"assistantDraft").text.append("请把工具正文写进原输入框")
+                assertEquals("原文：",f.editor.text.toString());invoke(f.service,"submitDraft")
+            }
+            waitFor("Agent did not complete its write tool"){!session.busy&&session.snapshot().getJSONArray("turns").length()==1}
+            main {
+                assertEquals(session.snapshot().toString(),"",session.snapshot().getString("error"))
+                assertEquals("原文：工具正文",f.editor.text.toString());assertEquals(1,f.commitWrites);assertEquals(2,f.requests.get())
+                assertEquals("agent",f.root.panel);assertFalse(field<Boolean>(f.service,"assistantDraftFocused"))
+                invoke(f.service,"backPanel");assertEquals(1,session.snapshot().getJSONArray("turns").length())
+                invoke(f.service,"showAgentConversation");assertEquals("agent",f.root.panel)
+                assertTrue(views(f.root).filterIsInstance<TextView>().any {it.text.toString()=="已写入。"})
+            }
+        }finally{main {session.newConversation();clientField.set(session,previous)}}
+    }
 
     /** A real keyboard-space commit grants eligibility, followed by separate parsed
      * PHRASE and COMPLETE fixture responses through the own-editor async path. */
@@ -357,6 +393,7 @@ class AiWakeFlowTest {
                 f.writer.onEditHistoryChanged={f.root.refreshAvailability()};f.root.keyboard(InputMode.EN26)
             }
             instrumentation.waitForIdleSync()
+            waitFor("The native editor window did not receive focus"){f.editor.hasWindowFocus()&&f.editor.hasFocus()}
             fun shortcut(redo:Boolean){main {
                 val time=SystemClock.uptimeMillis();val meta=KeyEvent.META_CTRL_ON or if(redo)KeyEvent.META_SHIFT_ON else 0
                 val down=KeyEvent(time,time,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_Z,0,meta,android.view.KeyCharacterMap.VIRTUAL_KEYBOARD,0,0,android.view.InputDevice.SOURCE_KEYBOARD)
@@ -669,12 +706,15 @@ class AiWakeFlowTest {
         }
         waitFor("First SSE chunk was not streamed to the host"){f.editor.text.toString()=="原文：周三下午"}
         val request=f.request.get();assertEquals("gpt-5.1",request.getString("model"));assertEquals("high",request.getString("reasoning_effort"));assertEquals(65536,request.getInt("max_completion_tokens"));assertFalse(request.has("max_tokens"))
-        val payload=JSONObject(request.getJSONArray("messages").getJSONObject(1).getString("content"))
-        assertEquals("我要约朋友周三下午吃炸鸡，帮我写一段邀请。",payload.getString("input"))
+        val payload=request.getJSONArray("messages").getJSONObject(1).getString("content")
+        assertEquals("我要约朋友周三下午吃炸鸡，帮我写一段邀请。",payload)
+        val system=request.getJSONArray("messages").getJSONObject(0).getString("content")
+        assertTrue(system.contains("通用助手"));assertFalse(system.contains("问句也当主题"))
+        assertEquals("web_search",request.getJSONArray("tools").getJSONObject(0).getJSONObject("function").getString("name"))
         main {
             assertTrue(f.writer.hasHostGhost);assertEquals("voice",f.root.panel);assertEquals(InputMode.EN26,field<InputMode>(f.service,"mode"));assertTrue(f.voice.working)
             f.root.action("literal:误触");f.root.action("back_panel");assertEquals("原文：周三下午",f.editor.text.toString());assertEquals("voice",f.root.panel)
-            assertNull(field<Any?>(f.service,"assistantDraft"));assertNull(field<Any?>(f.service,"aiPanel"));assertEquals(1,field<List<String>>(f.service,"workResults").size)
+            assertNull(field<Any?>(f.service,"assistantDraft"));assertNull(field<Any?>(f.service,"aiPanel"));assertTrue(field<me.djyx.modularime.agent.AgentSession>(f.service,"voiceAgent").busy)
             val generation=field<Long>(f.service,"workGeneration")
             f.service.onUpdateSelection(3,3,7,7,3,7)
             assertEquals(generation,field<Long>(f.service,"workGeneration"));assertTrue(field<Boolean>(f.service,"workLive"))

@@ -2,6 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { defaultToolbar, normalizeToolbar, validToolbar, normalizeToolbarForImport } from '../src/toolbar.ts'
 
+test('agent entry survives toolbar snapshots and backup normalization',()=>{
+  assert.deepEqual(normalizeToolbar('menu,agent,ai,hide'),['menu','agent','ai','hide'])
+  assert.equal(validToolbar('menu,agent,hide'),true)
+  assert.equal(normalizeToolbarForImport('menu,agent,hide'),'menu,agent,hide')
+})
+
 test('toolbar migration matches fixed ends, empty middle, and customized AI contract', () => {
   assert.deepEqual(defaultToolbar, ['menu','clipboard','emoji','edit','voice','hide'])
   assert.deepEqual(normalizeToolbar(undefined), defaultToolbar)

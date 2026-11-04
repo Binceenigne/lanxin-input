@@ -1,4 +1,5 @@
 import { computed, reactive, ref } from 'vue'
+import type {AgentState} from './agent'
 import { defaultToolbar, normalizeToolbar } from './toolbar.ts'
 import { hardwareDefaults } from './hardware.ts'
 import type { ReasoningCapability } from './assistant.ts'
@@ -16,6 +17,8 @@ export interface PaletteFace {face:string;glyph:string;hint:string}
 export interface ThemeDefinition { id: string; title: string; dark?: boolean; colors: Record<string, string>;previewFaces?:{letter:PaletteFace;function:PaletteFace;enter:PaletteFace;shadow:string} }
 export interface PaletteKeyboard {signature:string;mode:string;toolbar:string[];rows:{label:string;action:string;hint:string;weight:number;icon:string}[][]}
 export interface NativeState {
+  agent?:AgentState
+  quickExpansion?:AgentState
   stylus?:{state:'unchecked'|'checking'|'checked'|'error';devices:{name:string;pressure:boolean;haptic:boolean}[]}
   paletteKeyboard?:PaletteKeyboard
   personalWords?: PersonalWord[]
@@ -66,7 +69,7 @@ export interface NativeState {
   appsLoading?: boolean
   appsError?: string
   bundleBusy?: boolean
-  navigation?: { id: number; page: string; feature?: string }
+  navigation?: { id: number; page: string; feature?: string; section?:string }
   keywordReview?: { busy: boolean; status: string; suggestion: string; lastAt: number }
   backgroundConfigured: boolean
   soundConfigured: boolean

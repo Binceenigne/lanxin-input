@@ -10,8 +10,8 @@ android {
         applicationId = "me.djyx.modularime"
         minSdk = 28
         targetSdk = 35
-        versionCode = 10104
-        versionName = "1.1.0-beta4"
+        versionCode = 10105
+        versionName = "1.1.0-beta5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         externalNativeBuild { cmake { cppFlags += listOf("-std=c++17") } }

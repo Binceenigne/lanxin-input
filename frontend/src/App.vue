@@ -8,6 +8,7 @@ import UiIcon from './components/UiIcon.vue'
 import BaseModal from './components/BaseModal.vue'
 import ResourceOverview from './components/ResourceOverview.vue'
 import HomeView from './views/HomeView.vue'
+import AgentWorkspace from './components/AgentWorkspace.vue'
 import AppearanceView from './views/AppearanceView.vue'
 import OnboardingView from './views/OnboardingView.vue'
 import SettingsView from './views/SettingsView.vue'
@@ -21,8 +22,8 @@ const disposeRouter=initRouter()
 onBeforeUnmount(disposeRouter)
 const downloadOpen=ref(false),systemDark=ref(window.matchMedia('(prefers-color-scheme: dark)').matches)
 const theme=computed(()=>resolveAppTheme(prefs,state.value?.themes??[],state.value?.darkSystem??systemDark.value))
-const navItems=[{id:'home',name:'首页',en:'HOME',icon:'home'},{id:'appearance',name:'外观',en:'APPEARANCE',icon:'palette'},{id:'settings',name:'设置',en:'SETTINGS',icon:'sliders'}]
-const currentNav=computed(()=>navItems.find(n=>n.id===ui.nav)??navItems[0])
+const navItems=[{id:'home',name:'首页',en:'HOME',icon:'home'},{id:'agent',name:'小蓝',en:'ASSISTANT',icon:'sparkles'},{id:'settings',name:'设置',en:'SETTINGS',icon:'sliders'}]
+const currentNav=computed(()=>navItems.find(n=>n.id===(ui.nav==='appearance'?'settings':ui.nav))??navItems[0])
 const resourceStatus=computed(()=>resourcePresentation(state.value?.resources,allResourcesReady.value))
 const resourceActive=computed(()=>resourceBannerVisible(state.value?.resources,allResourcesReady.value,ui.onboardingOpen))
 const resourceProgress=computed(()=>resourceStatus.value.percent)
@@ -43,7 +44,9 @@ watch(()=>state.value?.onboarded,value=>{
 watch(()=>state.value?.navigation?.id,async()=>{
  const n=state.value?.navigation;if(!n?.page)return
  const map:Record<string,string>={resources:'models',speech:'speech',tools:'toolbar',backup:'backup',ai:'ai',privacy:'privacy',feedback:'keyboard',vocabulary:'vocabulary'}
- if(n.page==='appearance'){
+ if(n.page==='settings'&&n.section){navigate('settings',n.section)}
+ else if(n.page==='agent'){navigate('agent')}
+ else if(n.page==='appearance'){
   navigate('appearance')
   await nextTick()
   // The native IME entry is explicit. Acknowledge only after the requested
@@ -59,6 +62,7 @@ function back(){
  if(ui.nativeToolbarOpen){closeNativeToolbar();return}
  if(ui.onboardingOpen){if(ui.onboardingStep>0)ui.onboardingStep--;else if(state.value?.onboarded)ui.onboardingOpen=false;else send('close');return}
  if(ui.nav==='settings'&&ui.settingPage!=='root'){navigate('settings',settingsParent(ui.settingPage));return}
+ if(ui.nav==='appearance'){navigate('settings');return}
  if(ui.nav!=='home'){navigate('home');return}
  send('close')
 }
@@ -85,7 +89,7 @@ watch(reduced,value=>{if(value){clearTimeout(introStart);clearTimeout(introEnd);
     <div v-if="connecting" class="native-connect" role="status"><img :src="orchid" alt=""><p>正在连接本机设置…</p></div>
     <OnboardingView v-else-if="ui.onboardingOpen"/>
     <div v-else class="app-shell"><aside class="app-sidebar"><button class="brand" aria-label="蓝心输入法，返回首页" @click="navigate('home')"><img :src="orchid" alt=""><span>蓝心<span class="brand-sub">LANXIN INPUT</span></span></button><div class="sidebar-caption">一字一句，皆是心意。</div><nav class="sidebar-nav" aria-label="主要导航"><button v-for="item in navItems" :key="item.id" :class="{active:ui.nav===item.id}" :aria-current="ui.nav===item.id?'page':undefined" @click="navigate(item.id)"><UiIcon :name="item.icon" :size="21"/><span>{{ item.name }}<small>{{ item.en }}</small></span><UiIcon v-if="ui.nav===item.id" name="arrow-right" :size="15"/></button></nav><div class="sidebar-bottom"><span class="sidebar-flower"><UiIcon name="flower" :size="34" weight="thin"/></span><p>让表达，<br>自然发生。</p><span>蓝心输入法 / {{ state?.version || '本机设置' }}</span></div></aside>
-    <div class="app-workspace"><header class="app-topbar"><div class="topbar-leading"><button v-if="state?.imeVisible||ui.nav!=='home'" class="topbar-back" type="button" aria-label="返回上一页" @click="topBack"><UiIcon name="arrow-left" :size="18"/><span>返回</span></button><div class="topbar-location"><span>蓝心</span><span class="topbar-slash">/</span><strong>{{ currentNav.name }}</strong></div></div><div class="topbar-actions"><span v-if="!native" class="prototype-label">浏览器预览 · 未连接本机</span><button class="icon-button" :disabled="!native" :aria-label="theme.mode==='light'?'切换深色模式':'切换浅色模式'" @click="toggleTheme"><UiIcon :name="theme.mode==='light'?'moon':'sun'" :size="19"/></button></div></header><main id="main-content" class="main-content" :class="{'settings-content':ui.nav==='settings'}"><Transition :name="ui.navigationDirection==='back'?'page-back':'page-forward'" @before-leave="rememberScroll" @enter="restoreScroll"><HomeView v-if="ui.nav==='home'" key="home"/><AppearanceView v-else-if="ui.nav==='appearance'" key="appearance"/><div v-else :key="`settings-${ui.settingPage}`" class="settings-scroll" :data-route="`settings-${ui.settingPage}`" tabindex="-1"><SettingsView :page="ui.settingPage"/></div></Transition></main></div>
+    <div class="app-workspace"><header class="app-topbar"><div class="topbar-leading"><button v-if="state?.imeVisible||ui.nav!=='home'" class="topbar-back" type="button" aria-label="返回上一页" @click="topBack"><UiIcon name="arrow-left" :size="18"/><span>返回</span></button><div class="topbar-location"><span>蓝心</span><span class="topbar-slash">/</span><strong>{{ currentNav.name }}</strong></div></div><div class="topbar-actions"><span v-if="!native" class="prototype-label">浏览器预览 · 未连接本机</span><button class="icon-button" :disabled="!native" :aria-label="theme.mode==='light'?'切换深色模式':'切换浅色模式'" @click="toggleTheme"><UiIcon :name="theme.mode==='light'?'moon':'sun'" :size="19"/></button></div></header><main id="main-content" class="main-content" :class="{'settings-content':ui.nav==='settings'}"><Transition :name="ui.navigationDirection==='back'?'page-back':'page-forward'" @before-leave="rememberScroll" @enter="restoreScroll"><HomeView v-if="ui.nav==='home'" key="home"/><AgentWorkspace v-else-if="ui.nav==='agent'" key="agent"/><AppearanceView v-else-if="ui.nav==='appearance'" key="appearance"/><div v-else :key="`settings-${ui.settingPage}`" class="settings-scroll" :data-route="`settings-${ui.settingPage}`" tabindex="-1"><SettingsView :page="ui.settingPage"/></div></Transition></main></div>
     <nav v-if="!state?.imeVisible" class="bottom-nav" aria-label="主要导航"><button v-for="item in navItems" :key="item.id" :class="{active:ui.nav===item.id}" :aria-current="ui.nav===item.id?'page':undefined" @click="navigate(item.id)"><UiIcon :name="item.icon" :size="22" :weight="ui.nav===item.id?'duotone':'regular'"/><span>{{ item.name }}</span><i aria-hidden="true"></i></button></nav></div>
     <Transition name="toast"><div v-if="notice" class="toast-message" role="status"><UiIcon name="info" :size="19"/>{{ notice }}</div></Transition>
     <BaseModal :open="downloadOpen" title="本机资源准备" @close="downloadOpen=false"><ResourceOverview/><template #footer><button class="button primary" @click="downloadOpen=false">继续设置<UiIcon name="arrow-right" :size="17"/></button></template></BaseModal>

@@ -257,14 +257,14 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     }
     /** Resize the actual IME window, so adjustResize hosts reveal their conversation. */
     fun collapseForCapture(done:()->Unit){
-        captureCompact=true;panel="capture";ghosts.collapseForCapture(true);clearAi();ghosts.frame(EngineFrame());slot.removeAllViews()
+        captureCompact=true;panel="capture";assistantEditor?.visibility=GONE;ghosts.collapseForCapture(true);clearAi();ghosts.frame(EngineFrame());slot.removeAllViews()
         val bar=LinearLayout(context)
         bar.addView(label("正在准备截图…",14f),LayoutParams(0,-1,1f))
         bar.addView(actionKey("取消截图","capture_cancel","return"),LayoutParams(dp(48),-1))
         slot.addView(bar,FrameLayout.LayoutParams(-1,-1))
         animateHeights(listOf(body to 0,ghosts to 0,accessory to 0)){val settled=heightRevision;postDelayed({if(captureCompact&&!disposed&&settled==heightRevision)done()},120)}
     }
-    private fun leaveCapture(){if(captureCompact){captureCompact=false;ghosts.collapseForCapture(false);resetGhosts();renderAccessory()}}
+    private fun leaveCapture(){if(captureCompact){captureCompact=false;assistantEditor?.visibility=VISIBLE;ghosts.collapseForCapture(false);resetGhosts();renderAccessory()}}
     fun captureCropHeight():Int {
         val xy=IntArray(2);slot.getLocationOnScreen(xy)
         val bottom=if(android.os.Build.VERSION.SDK_INT>=30)context.getSystemService(android.view.WindowManager::class.java).currentWindowMetrics.bounds.bottom else resources.displayMetrics.heightPixels

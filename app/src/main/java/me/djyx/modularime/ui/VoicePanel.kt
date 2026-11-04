@@ -50,7 +50,7 @@ class VoicePanel(private val ui:KeyboardRoot,private val language:()->String,pri
         assistant=true;status.setTextColor(ui.theme.accent2.toInt());status.text="助手已唤醒 · 继续说你的要求"
         val icon=androidx.appcompat.content.res.AppCompatResources.getDrawable(ui.context,me.djyx.modularime.R.drawable.lucide_sparkles)!!.mutate().apply {setTint(ui.theme.accent2.toInt());setBounds(0,0,ui.dp(16),ui.dp(16))}
         status.setCompoundDrawables(icon,null,null,null);status.compoundDrawablePadding=ui.dp(5)
-        prompt.visibility=View.VISIBLE;prompt.text=text.ifBlank {"说完后自动开始写作，指令不会写入聊天框"}
+        prompt.visibility=View.VISIBLE;prompt.text=text.ifBlank {"说完后小蓝直接回答，问题不会写入聊天框"}
     }
     fun transcription(){
         if(!assistant)return

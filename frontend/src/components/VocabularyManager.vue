@@ -4,11 +4,13 @@ import { native,send,state } from '../state'
 import { checkedPersonalWord,personalWordDraft,type PersonalWord } from '../lexicon'
 import UiIcon from './UiIcon.vue'
 import BaseModal from './BaseModal.vue'
+import AgentWorkspace from './AgentWorkspace.vue'
 import InlineSelect from './InlineSelect.vue'
 import Control from './SettingControl.vue'
 import VocabularyReviewPanel from './VocabularyReviewPanel.vue'
 import {state as workspace,navigate} from '../workspace'
 const tab=ref(state.value?.vocabularyTab==='review'?'review':workspace.vocabularyTab),query=ref(''),source=ref('all')
+const quickOpen=ref(false)
 const adding=ref(false),editing=ref(false),clearOpen=ref(false),previewOpen=ref(false),removeTarget=ref<PersonalWord|null>(null),removeExternal=ref('')
 const draft=ref(personalWordDraft()),error=ref(''),draftText=ref(''),wordInput=ref<HTMLInputElement|null>(null),pending=ref(''),request=ref(''),activeAdd=ref('')
 const queue=ref<{id:string;text:string;status:'queued'|'saving'|'saved'|'error';message?:string}[]>([])
@@ -50,8 +52,9 @@ watch(tab,value=>{workspace.vocabularyTab=value;if(value==='review')send('refres
 watch(()=>state.value?.navigation?.id,()=>{if(state.value?.vocabularyTab==='review')tab.value='review'})
 </script>
 <template>
- <section class="vocabulary-studio">
+ <section class="vocabulary-studio"><BaseModal :open="quickOpen" title="快速关键词扩词" @close="quickOpen=false"><AgentWorkspace v-if="quickOpen" quick/></BaseModal>
   <div class="vocab-heading"><div><h2>越用，越懂你的词。</h2><p>自己的词与片段、外部词库，各有归处。</p></div><button class="button primary small" :disabled="!native" @click="beginAdding"><UiIcon name="plus" :size="17"/>连续加词</button></div>
+  <div class="inline-actions"><button class="text-button" :disabled="!native" @click="quickOpen=true"><UiIcon name="sparkles" :size="16"/>快速关键词扩词</button></div>
   <div class="vocab-tabs settings-segments" role="tablist" aria-label="词库分类"><button v-for="[id,title] in [['mine','个人词库'],['external','外部词库'],['review','整理拓词']]" :key="id" role="tab" :aria-selected="tab===id" :class="{selected:tab===id}" @click="tab=id">{{ title }}</button></div>
   <div v-show="tab==='mine'">
    <div class="vocab-filters"><label class="dictionary-search"><UiIcon name="search" :size="17"/><input v-model="query" type="search" aria-label="搜索个人词库" placeholder="搜索词条、拼音…" autocomplete="off"></label><InlineSelect v-model="source" label="词条来源" :options="[['all','全部来源'],['learned','输入学到'],['manual','手动添加'],['ai','AI 拓展'],['phrase','常用片段']]"/></div>
