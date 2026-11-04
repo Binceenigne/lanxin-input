@@ -1,0 +1,24 @@
+{
+  "staticAssertions": 315,
+  "coreTests": 234,
+  "appJvmTests": 232,
+  "lint": {
+    "errors": 0,
+    "warnings": 177
+  },
+  "baselinePixelTests": {
+    "tests": 2,
+    "failed": 2
+  },
+  "nativeTests": {
+    "tests": 10,
+    "failed": 0,
+    "skipped": 0
+  },
+  "visualCaptureTests": 1,
+  "solidColorCases": 36,
+  "photoTextures": 3,
+  "physicalDeviceTested": false,
+  "fullAndroidSettingsTested": false,
+  "typingBenchmarkRerun": false
+}

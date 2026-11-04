@@ -1,0 +1,176 @@
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.SpacingBackdropTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.SpacingBackdropTest:
+INSTRUMENTATION_STATUS: test=compactPhotoSidesContinueTheImageAndTurnOffWithKeyboardCoverage
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.SpacingBackdropTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: expected:<40.0> but was:<255.0>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:555)
+	at org.junit.Assert.assertEquals(Assert.java:685)
+	at me.djyx.modularime.SpacingBackdropTest.compactPhotoSidesContinueTheImageAndTurnOffWithKeyboardCoverage$lambda$12$lambda$11(SpacingBackdropTest.kt:70)
+	at me.djyx.modularime.SpacingBackdropTest.$r8$lambda$jAGXJjQs_Mvu4fJevGNo0WZS6Kc(Unknown Source:0)
+	at me.djyx.modularime.SpacingBackdropTest$$ExternalSyntheticLambda5.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.SpacingBackdropTest.main$lambda$0(SpacingBackdropTest.kt:26)
+	at me.djyx.modularime.SpacingBackdropTest.$r8$lambda$0rRw7iNd-zZoGYGcTDdj2OxXHEw(Unknown Source:0)
+	at me.djyx.modularime.SpacingBackdropTest$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: stream=
+Error in compactPhotoSidesContinueTheImageAndTurnOffWithKeyboardCoverage(me.djyx.modularime.SpacingBackdropTest):
+java.lang.AssertionError: expected:<40.0> but was:<255.0>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:555)
+	at org.junit.Assert.assertEquals(Assert.java:685)
+	at me.djyx.modularime.SpacingBackdropTest.compactPhotoSidesContinueTheImageAndTurnOffWithKeyboardCoverage$lambda$12$lambda$11(SpacingBackdropTest.kt:70)
+	at me.djyx.modularime.SpacingBackdropTest.$r8$lambda$jAGXJjQs_Mvu4fJevGNo0WZS6Kc(Unknown Source:0)
+	at me.djyx.modularime.SpacingBackdropTest$$ExternalSyntheticLambda5.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.SpacingBackdropTest.main$lambda$0(SpacingBackdropTest.kt:26)
+	at me.djyx.modularime.SpacingBackdropTest.$r8$lambda$0rRw7iNd-zZoGYGcTDdj2OxXHEw(Unknown Source:0)
+	at me.djyx.modularime.SpacingBackdropTest$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: test=compactPhotoSidesContinueTheImageAndTurnOffWithKeyboardCoverage
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.SpacingBackdropTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=compactSidesMatchTheKeyboardCanvasAndLeaveOutsideProfilesTransparent
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.SpacingBackdropTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: full/JELLY/porcelain left expected:<-1052171> but was:<-1>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at me.djyx.modularime.SpacingBackdropTest.compactSidesMatchTheKeyboardCanvasAndLeaveOutsideProfilesTransparent$lambda$7$lambda$6(SpacingBackdropTest.kt:44)
+	at me.djyx.modularime.SpacingBackdropTest.$r8$lambda$SU1cxTcfqEtbcaM8G8TAyPj9mAM(Unknown Source:0)
+	at me.djyx.modularime.SpacingBackdropTest$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.SpacingBackdropTest.main$lambda$0(SpacingBackdropTest.kt:26)
+	at me.djyx.modularime.SpacingBackdropTest.$r8$lambda$0rRw7iNd-zZoGYGcTDdj2OxXHEw(Unknown Source:0)
+	at me.djyx.modularime.SpacingBackdropTest$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: stream=
+Error in compactSidesMatchTheKeyboardCanvasAndLeaveOutsideProfilesTransparent(me.djyx.modularime.SpacingBackdropTest):
+java.lang.AssertionError: full/JELLY/porcelain left expected:<-1052171> but was:<-1>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at me.djyx.modularime.SpacingBackdropTest.compactSidesMatchTheKeyboardCanvasAndLeaveOutsideProfilesTransparent$lambda$7$lambda$6(SpacingBackdropTest.kt:44)
+	at me.djyx.modularime.SpacingBackdropTest.$r8$lambda$SU1cxTcfqEtbcaM8G8TAyPj9mAM(Unknown Source:0)
+	at me.djyx.modularime.SpacingBackdropTest$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.SpacingBackdropTest.main$lambda$0(SpacingBackdropTest.kt:26)
+	at me.djyx.modularime.SpacingBackdropTest.$r8$lambda$0rRw7iNd-zZoGYGcTDdj2OxXHEw(Unknown Source:0)
+	at me.djyx.modularime.SpacingBackdropTest$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: test=compactSidesMatchTheKeyboardCanvasAndLeaveOutsideProfilesTransparent
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 0.847
+There were 2 failures:
+1) compactPhotoSidesContinueTheImageAndTurnOffWithKeyboardCoverage(me.djyx.modularime.SpacingBackdropTest)
+java.lang.AssertionError: expected:<40.0> but was:<255.0>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:555)
+	at org.junit.Assert.assertEquals(Assert.java:685)
+	at me.djyx.modularime.SpacingBackdropTest.compactPhotoSidesContinueTheImageAndTurnOffWithKeyboardCoverage$lambda$12$lambda$11(SpacingBackdropTest.kt:70)
+	at me.djyx.modularime.SpacingBackdropTest.$r8$lambda$jAGXJjQs_Mvu4fJevGNo0WZS6Kc(Unknown Source:0)
+	at me.djyx.modularime.SpacingBackdropTest$$ExternalSyntheticLambda5.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.SpacingBackdropTest.main$lambda$0(SpacingBackdropTest.kt:26)
+	at me.djyx.modularime.SpacingBackdropTest.$r8$lambda$0rRw7iNd-zZoGYGcTDdj2OxXHEw(Unknown Source:0)
+	at me.djyx.modularime.SpacingBackdropTest$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+2) compactSidesMatchTheKeyboardCanvasAndLeaveOutsideProfilesTransparent(me.djyx.modularime.SpacingBackdropTest)
+java.lang.AssertionError: full/JELLY/porcelain left expected:<-1052171> but was:<-1>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at me.djyx.modularime.SpacingBackdropTest.compactSidesMatchTheKeyboardCanvasAndLeaveOutsideProfilesTransparent$lambda$7$lambda$6(SpacingBackdropTest.kt:44)
+	at me.djyx.modularime.SpacingBackdropTest.$r8$lambda$SU1cxTcfqEtbcaM8G8TAyPj9mAM(Unknown Source:0)
+	at me.djyx.modularime.SpacingBackdropTest$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.SpacingBackdropTest.main$lambda$0(SpacingBackdropTest.kt:26)
+	at me.djyx.modularime.SpacingBackdropTest.$r8$lambda$0rRw7iNd-zZoGYGcTDdj2OxXHEw(Unknown Source:0)
+	at me.djyx.modularime.SpacingBackdropTest$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+FAILURES!!!
+Tests run: 2,  Failures: 2
+
+
+INSTRUMENTATION_CODE: -1

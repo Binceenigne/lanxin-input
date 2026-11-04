@@ -3,7 +3,7 @@
   <h1>蓝心输入法 · Lanxin Input</h1>
   <p>本地输入，随心表达。把拼音、手写、语音和 AI 放进同一块键盘。</p>
   <p>
-    <img alt="Version" src="https://img.shields.io/badge/version-1.1.0--beta3-31558C">
+    <img alt="Version" src="https://img.shields.io/badge/version-1.1.0--beta4-31558C">
     <img alt="Android 9 and later" src="https://img.shields.io/badge/Android-9%2B-3DDC84?logo=android&amp;logoColor=white">
     <a href="LICENSE"><img alt="GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-697586"></a>
   </p>
@@ -12,7 +12,7 @@
 
 蓝心是一款 **Kotlin 原生 Android 输入法**。中文输入使用 Rime 与本地词库，离线语音使用 SenseVoice；AI 是可选能力，由你配置服务、选择接口、授权应用。设置工作区使用 Vue，实际键盘、候选词、手写画板和编辑工具均为原生 Android View。
 
-当前开发版本 **1.1.0-beta3**（versionCode `10103`），以已发布的 `v1.1.0-beta1` 为基线，支持 Android 9+，提供 `arm64-v8a`、`x86_64`。延续Beta2首键与手写笔修复，本轮将gap改为移动键位、保持键帽大小；[更新记录](CHANGELOG.md#110-beta3--2026-11-04)、[本地验证与默认布局对照](docs/verification/key-spacing.md)。公开仓库提供项目源码及构建流程，不包含 API Key、内测账号、签名私钥或大型模型权重。
+当前开发版本 **1.1.0-beta4**（versionCode `10104`），以已发布的 `v1.1.0-beta1` 为基线，支持 Android 9+，提供 `arm64-v8a`、`x86_64`。延续首键、手写笔和固定键帽键距修复，本轮补齐收紧gap后的侧边背景与照片续接；[更新记录](CHANGELOG.md#110-beta4--2026-11-04)、[本地像素与原生验证](docs/verification/gap-backdrop.md)。公开仓库提供项目源码及构建流程，不包含 API Key、内测账号、签名私钥或大型模型权重。
 
 品牌落地页使用真实原生截图与响应式交互，源码见 [website](website/README.md)，可独立本地运行和部署；[页面预览](docs/verification/landing-page/desktop.jpg)。
 
@@ -206,22 +206,22 @@ python tools/package_demo.py
 
 ## 验证与当前边界
 
-本轮键位间距本地验收（2026-11-04）：
+本轮侧边背景本地验收（2026-11-04）；键距性能数据保留上一轮记录：
 
 | 检查 | 实际结果 |
 | --- | --- |
 | 工程静态检查 | 315项通过 |
-| Core / App JVM / 前端测试 | 234 / 232 / 93项通过 |
+| Core / App JVM / 前端测试 | Core234（缓存）／App232通过；前端源码未变，未重跑 |
 | Android主包、测试包、双ABI任务 | 通过；该轮未改C++，复用已编译原生产物 |
-| Lint | 0错误，176警告 |
-| 相关模拟器用例 | 22项几何／质感／控件、14项首键／笔输入、35项候选／纠错／外设回归，另3个独立冷进程窗口通过 |
-| 真实模型专项 | ML Kit中文笔迹在增大间距下：半屏改选、全屏完成、快捷自动收起通过 |
-| 快速输入对照 | 本轮30轮对照Beta2既有30轮，未限频，未发现明显控件回显退化；仍保留请求长尾 |
+| Lint | 0错误，177警告 |
+| 相关模拟器用例 | 本轮10项像素／背景／键距／质感通过，另1项原生图像记录通过；上一轮其他专项见各自记录 |
+| 真实模型专项 | 本轮未重跑；上一轮ML Kit增距下半屏／全屏／快捷流程通过 |
+| 快速输入对照 | 本轮未重跑；[上一轮30轮键距对照](docs/verification/key-spacing.md)保留，未新增限频 |
 | 安装包检查 | v2签名、16KB对齐、原生字节链与安装摘要一致 |
 
 这是固定环境与明确范围的结果，不等于所有ROM、远控软件、供应商或长期语义质量都已验收。长串声母的原生候选解码仍有延迟；控件回显不能等同于解码或屏幕帧率。模型缺失时显示真实不可用状态，下载仍受网络和上游服务影响。
 
-[当前交付状态](docs/STATUS.md) · [本轮验收与重点实测](docs/verification/key-spacing.md) · [测试指南](docs/TESTING.md)。本轮依用户要求只做本地测试，未实测认证联想或其他品牌的物理笔尖触感；完整Android设置页也未重验。GitHub Actions 的结果以仓库页面为准，本地检查不代替云端执行。
+[当前交付状态](docs/STATUS.md) · [本轮验收与重点实测](docs/verification/gap-backdrop.md) · [测试指南](docs/TESTING.md)。本轮依用户要求只做本地测试，未实测认证联想或其他品牌的物理笔尖触感；完整Android设置页也未重验。GitHub Actions 的结果以仓库页面为准，本地检查不代替云端执行。
 
 ## 工程导航
 
