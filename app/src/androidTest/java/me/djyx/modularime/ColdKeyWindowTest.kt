@@ -58,7 +58,7 @@ class ColdKeyWindowTest {
     @Suppress("UNCHECKED_CAST") private fun <T> field(service:ModularImeService,name:String)=ModularImeService::class.java.getDeclaredField(name).apply {isAccessible=true}.get(service) as T
     private fun waitFor(label:String,check:()->Boolean){val end=SystemClock.uptimeMillis()+30000;while(SystemClock.uptimeMillis()<end){if(main(check))return;SystemClock.sleep(5)};fail(label)}
     private fun nodes(node:AccessibilityNodeInfo?):Sequence<AccessibilityNodeInfo> = sequence {if(node!=null){yield(node);for(i in 0 until node.childCount)yieldAll(nodes(node.getChild(i)))}}
-    private fun readyWindow(){
+    private fun readyWindow(expectedField:Int=android.R.id.edit){
         val end=SystemClock.uptimeMillis()+30000;var last=SystemClock.uptimeMillis()
         while(SystemClock.uptimeMillis()<end){
             if(main {root()?.let {r->
@@ -66,7 +66,7 @@ class ColdKeyWindowTest {
                 // The initial attached layout is still at (0,0) before WindowManager
                 // places the IME. A coordinate injected there is not a visible key tap.
                 position[1]+r.height>=r.resources.displayMetrics.heightPixels*.9f&&
-                    (r.context as ModularImeService).currentInputEditorInfo?.packageName==inst.context.packageName&&
+                    (r.context as ModularImeService).currentInputEditorInfo?.let {it.packageName==inst.context.packageName&&it.fieldId==expectedField}==true&&
                     views(r).filterIsInstance<KeyView>().any {it.spec.action=="w"&&it.width>0&&it.height>0}
             }==true})return
             if(SystemClock.uptimeMillis()-last>=800){
@@ -74,7 +74,7 @@ class ColdKeyWindowTest {
                 // may arrive after the first selection, before a window exists.
                 if(selectedIme()!="me.djyx.modularime/.ime.ModularImeService")selectIme()
                 val host=inst.uiAutomation.windows.firstOrNull {it.isFocused&&it.root?.packageName==inst.context.packageName}
-                val editor=nodes(host?.root).firstOrNull {it.viewIdResourceName=="android:id/edit"&&it.isEditable}
+                val editor=nodes(host?.root).firstOrNull {it.isEditable&&(expectedField!=android.R.id.edit||it.viewIdResourceName=="android:id/edit")}
                 if(editor!=null){val rect=Rect();editor.getBoundsInScreen(rect);tapPoint(rect.exactCenterX(),rect.exactCenterY())}
                 last=SystemClock.uptimeMillis()
             }
@@ -164,6 +164,68 @@ class ColdKeyWindowTest {
         }finally{
             if(tracing)inst.sendStatus(2,Bundle().apply {putString("stream","SYNTHETIC_COLD_WINDOW "+main {JSONArray(trace.toList()).toString()}+"\n")})
             prefs.raw.edit().apply {settings.keys.forEach(::remove);saved.forEach {(key,value)->when(value){is Boolean->putBoolean(key,value);is String->putString(key,value)}}}.commit()
+        }
+    }
+    @Test fun actualChromiumEditorsKeepSuffixAcrossFrameworkRestart(){
+        assumeTrue("Explicit local Chromium protocol replay",InstrumentationRegistry.getArguments().getString("browserWindow")=="true")
+        selectIme()
+        val prefs=AppPrefs(inst.targetContext)
+        val settings=mapOf<String,Any>("mode" to "ZH26","private" to false,"learning" to false,"aiConsent" to false,
+            "settingsAppearancePinned" to false,"settingsPreviewTour" to false,"screenPreeditLocation" to "menu")
+        val saved=prefs.raw.all.filterKeys {it in settings}
+        val serviceInfo=inst.uiAutomation.serviceInfo
+        val savedFlags=serviceInfo.flags
+        serviceInfo.flags=serviceInfo.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+        inst.uiAutomation.serviceInfo=serviceInfo
+        try {
+            prefs.raw.edit().apply {settings.forEach {(key,value)->when(value){is Boolean->putBoolean(key,value);is String->putString(key,value)}}}.commit()
+            val fieldBase=0x00aa0000+(SystemClock.uptimeMillis().toInt() and 0xffff)
+            for((index,item) in listOf("textarea" to false,"editable" to false,"url" to false,"textarea" to true).withIndex()){
+                val (kind,host)=item;val fieldId=fieldBase+index
+                prefs.put("screenPreeditLocation",if(host)"host"else"menu")
+                inst.context.startActivity(Intent().setClassName(inst.context.packageName,"me.djyx.modularime.BrowserHostActivity")
+                    .putExtra("editorKind",kind).putExtra("fixtureFieldId",fieldId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                readyWindow(fieldId);visibleFrame()
+                "woaini".forEach {id->main {root()!!.action(id.toString())}}
+                waitFor("Chromium $kind did not retain the real spelling") {root()?.let {val s=it.context as ModularImeService;field<Int>(s,"nativePending")==0&&field<EngineFrame>(s,"frame").raw=="woaini"}==true}
+                val epoch=main {field<SessionGate>(root()!!.context as ModularImeService,"gate").epoch}
+                val identity=main {field<Any?>(root()!!.context as ModularImeService,"nativeEditorIdentity").toString()}
+                main {root()!!.action("candidates")}
+                var picked=false
+                repeat(16){
+                    if(!picked){
+                        waitFor("Chromium candidate iterator did not finish"){root()?.let {!field<Boolean>(it.context as ModularImeService,"candidateLoading")}==true}
+                        picked=main {val r=root()!!;val s=r.context as ModularImeService;val f=field<EngineFrame>(s,"expandedFrame");val c=f.candidates.firstOrNull {it.text=="我"}
+                            if(c==null){r.action("candidate_load");false}else {r.action("candidate:${f.candidateVersion}:${c.index}");true}}
+                    }
+                }
+                assertTrue("The real Chromium candidate menu had no prefix",picked)
+                val requestedUntil=SystemClock.uptimeMillis()+10000
+                var requested=false
+                while(!requested&&SystemClock.uptimeMillis()<requestedUntil){
+                    requested=inst.uiAutomation.windows.filter {it.root?.packageName==inst.context.packageName}.any {window->nodes(window.root).any {it.text?.toString()=="已请求浏览器输入重连"}}
+                    if(!requested)SystemClock.sleep(20)
+                }
+                assertTrue("The real Chromium editor never requested restartInput",requested)
+                SystemClock.sleep(400) // Let the real asynchronous framework restart arrive.
+                main {
+                    val s=root()!!.context as ModularImeService
+                    val c=s.currentInputConnection
+                    val e=c?.getExtractedText(android.view.inputmethod.ExtractedTextRequest(),0)
+                    val meta=JSONObject().put("offset",e?.startOffset).put("length",e?.text?.length).put("selStart",e?.selectionStart).put("selEnd",e?.selectionEnd)
+                        .put("partialStart",e?.partialStartOffset).put("partialEnd",e?.partialEndOffset)
+                        .put("beforeLength",c?.getTextBeforeCursor(64,0)?.length).put("afterLength",c?.getTextAfterCursor(64,0)?.length)
+                        .put("beforeCodepoints",c?.getTextBeforeCursor(8,0)?.toString()?.codePoints()?.toArray()?.joinToString(","))
+                    assertEquals("Framework restart erased $kind (host=$host); before=$identity after="+field<Any?>(s,"nativeEditorIdentity")+
+                        " start="+field<String>(s,"nativeStartDisposition")+" selection="+field<String>(s,"nativeSelectionDisposition")+" metadata="+meta,"aini",field<EngineFrame>(s,"frame").raw)
+                    assertEquals(epoch,field<SessionGate>(s,"gate").epoch)
+                    root()!!.action("enter")
+                }
+                waitFor("Chromium $kind lost or duplicated its committed prefix/tail") {root()?.let {val s=it.context as ModularImeService;field<Int>(s,"nativePending")==0&&field<CommitController>(s,"writer").context(40)=="我aini"}==true}
+            }
+        }finally {
+            prefs.raw.edit().apply {settings.keys.forEach(::remove);saved.forEach {(key,value)->when(value){is Boolean->putBoolean(key,value);is String->putString(key,value)}}}.commit()
+            serviceInfo.flags=savedFlags;inst.uiAutomation.serviceInfo=serviceInfo
         }
     }
 }

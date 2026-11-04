@@ -71,11 +71,7 @@ internal object OwnEditorReadbacks {
             val read={
                 val request=ExtractedTextRequest().apply {if(maxChars>0){hintMaxChars=maxChars;hintMaxLines=64}}
                 val value=runCatching {source.getExtractedText(request,0)?.let {original->
-                    ExtractedText().apply {
-                        text=original.text?.toString();startOffset=original.startOffset
-                        partialStartOffset=original.partialStartOffset;partialEndOffset=original.partialEndOffset
-                        selectionStart=original.selectionStart;selectionEnd=original.selectionEnd;flags=original.flags
-                    }
+                    EditorTextProtocol.freeze(original)
                 }}.getOrNull()
                 main.post {deliver(value)}
             }
@@ -90,14 +86,10 @@ internal object OwnEditorReadbacks {
             if(source.handler?.looper?.let {it!=Looper.getMainLooper()}!=true)return source.getExtractedText(request,flags)
             // Chromium getExtractedText asserts the background IME thread even though
             // its surrounding-text getter explicitly supports the UI-thread workaround.
-            // Preserve Chromium's conservative partial-end marker, so this read cannot
-            // silently become proof of a complete editor for destructive/AI writes.
+            // Keep origin metadata explicit: a cursor window is not whole-editor proof.
             if(Build.VERSION.SDK_INT<31)return null
             val value=source.getSurroundingText(Int.MAX_VALUE,Int.MAX_VALUE,0)?:return null
-            return ExtractedText().apply {
-                text=value.text;startOffset=value.offset;selectionStart=value.selectionStart;selectionEnd=value.selectionEnd
-                partialStartOffset=-1;partialEndOffset=value.text.length
-            }
+            return EditorTextProtocol.surrounding(value)
         }
         override fun getCursorCapsMode(reqModes:Int)=reader(token)?.getCursorCapsMode(reqModes)?:0
         @RequiresApi(Build.VERSION_CODES.S)

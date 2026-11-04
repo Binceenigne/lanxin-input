@@ -56,9 +56,12 @@ class ObservedCommitTest {
     }
     private class Editor(initial:String):BaseInputConnection(View(InstrumentationRegistry.getInstrumentation().targetContext),true){
         val content=SpannableStringBuilder(initial).apply {Selection.setSelection(this,length)}
-        var reject=false;var ignore=false;var missing=false;var partial=false;var offset=0;var writes=0;var ignoreCompose=false;var rejectCompose=false;var snapshots=0
+        var reject=false;var ignore=false;var missing=false;var partial=false;var fallbackUnavailable=false;var offset=0;var writes=0;var ignoreCompose=false;var rejectCompose=false;var snapshots=0
         var afterCommit:(()->Unit)?=null
         override fun getEditable():Editable=content
+        override fun getSurroundingText(beforeLength:Int,afterLength:Int,flags:Int)=if(fallbackUnavailable)null else super.getSurroundingText(beforeLength,afterLength,flags)
+        override fun getTextBeforeCursor(length:Int,flags:Int)=if(fallbackUnavailable)null else super.getTextBeforeCursor(length,flags)
+        override fun getTextAfterCursor(length:Int,flags:Int)=if(fallbackUnavailable)null else super.getTextAfterCursor(length,flags)
         override fun getExtractedText(request:ExtractedTextRequest?,flags:Int):ExtractedText=ExtractedText().apply {
             snapshots++
             text=if(missing)null else content.toString();startOffset=offset;partialStartOffset=if(partial)0 else -1;partialEndOffset=if(partial)0 else -1
@@ -109,8 +112,90 @@ class ObservedCommitTest {
         assertTrue(writer.commitChecked("你好"))
         assertFalse("A same-length host transformation matched the claimed insertion",writer.consumeCommitAck(2,2))
     }
+    @Test fun repeatedBrowserNotificationsNeedAnAlreadyObservedInsertionAndUnchangedContent()=onMain {
+        val editor=Editor("");var current:InputConnection=editor;val writer=CommitController {current}
+        writer.selectionChanged(0,0);assertTrue(writer.commitChecked("我"))
+        assertFalse("An unobserved dispatch acquired duplicate notification ownership",writer.acknowledgesRepeatedNativeSelection(1,1))
+        assertTrue(writer.consumeCommitAck(1,1));writer.selectionChanged(1,1)
+        assertFalse("The receipt itself became reusable",writer.consumeCommitAck(1,1))
+        assertTrue("A verified duplicate notification erased native spelling",writer.acknowledgesRepeatedNativeSelection(1,1))
+        writer.selectionChanged(0,0) // A stale initialization notification can arrive out of order.
+        assertFalse(writer.acknowledgesRepeatedNativeSelection(0,0))
+        assertTrue("Old selection metadata overruled current native insertion evidence",writer.acknowledgesRepeatedNativeSelection(1,1))
+        editor.content.replace(0,1,"他");editor.selection(1)
+        assertFalse("A same-length foreign edit borrowed duplicate notification proof",writer.acknowledgesRepeatedNativeSelection(1,1))
+        writer.forget();editor.content.clear();editor.selection(0);writer.selectionChanged(0,0)
+        assertTrue(writer.commitChecked("我"));assertTrue(writer.consumeCommitAck(1,1));writer.selectionChanged(1,1)
+        current=Editor("我")
+        assertFalse("A new editor borrowed duplicate notification proof",writer.acknowledgesRepeatedNativeSelection(1,1))
+        current=editor;writer.forgetCommitAcknowledgements()
+        assertFalse("Privacy reset retained duplicate notification proof",writer.acknowledgesRepeatedNativeSelection(1,1))
+    }
+    @Test fun asynchronousBrowserReadbackCannotReanchorTheNextPreeditBeforeItsPendingCommit()=onMain {
+        val editor=Editor("");val pending=java.util.ArrayDeque<()->Unit>()
+        val async=object:android.view.inputmethod.InputConnectionWrapper(editor,false){
+            override fun commitText(text:CharSequence?,newCursorPosition:Int):Boolean {val frozen=text?.toString();pending.addLast {editor.commitText(frozen,newCursorPosition)};return true}
+            override fun setComposingText(text:CharSequence?,newCursorPosition:Int):Boolean {val frozen=text?.toString();pending.addLast {editor.setComposingText(frozen,newCursorPosition)};return true}
+            override fun finishComposingText():Boolean {pending.addLast {editor.finishComposingText()};return true}
+        }
+        val writer=CommitController {async};writer.selectionChanged(0,0)
+        writer.compose("wo'ai'ni");while(pending.isNotEmpty())pending.removeFirst().invoke()
+        assertTrue(writer.commitChecked("我"));writer.compose("ai'ni");writer.compose("ai'nin")
+        assertEquals("wo'ai'ni",editor.value())
+        pending.removeFirst().invoke();assertEquals("我",editor.value())
+        assertTrue("A stale readback erased the preceding commit receipt",writer.consumeCommitAck(1,1));writer.selectionChanged(1,1)
+        while(pending.isNotEmpty())pending.removeFirst().invoke()
+        assertEquals("我ai'nin",editor.value())
+        assertTrue("The next preedit was anchored in the stale old spelling",writer.consumeCompositionAck(6,6,1,6))
+        assertTrue(writer.acknowledgesRepeatedNativeSelection(1,1))
+        assertNotNull(writer.prepareNativeRestart(7,7))
+    }
+    @Test fun nativeCommitReceiptWaitsForLateReadbackWithoutClaimingVerification()=onMain {
+        val editor=Editor("");var unavailable=false;var delayed:(()->Unit)?=null
+        val async=object:android.view.inputmethod.InputConnectionWrapper(editor,false){
+            override fun commitText(text:CharSequence?,newCursorPosition:Int):Boolean {val frozen=text?.toString();delayed={editor.commitText(frozen,newCursorPosition)};return true}
+            override fun getExtractedText(request:ExtractedTextRequest?,flags:Int)=if(unavailable)null else super.getExtractedText(request,flags)
+            override fun getSurroundingText(beforeLength:Int,afterLength:Int,flags:Int)=if(unavailable)null else super.getSurroundingText(beforeLength,afterLength,flags)
+            override fun getTextBeforeCursor(length:Int,flags:Int)=if(unavailable)null else super.getTextBeforeCursor(length,flags)
+            override fun getTextAfterCursor(length:Int,flags:Int)=if(unavailable)null else super.getTextAfterCursor(length,flags)
+        }
+        val writer=CommitController {async};writer.selectionChanged(0,0);assertTrue(writer.commitChecked("我"))
+        assertFalse(writer.consumeCommitAck(1,1));assertTrue("Old pre-dispatch readback destroyed a pending native receipt",writer.nativeAcknowledgementPending)
+        unavailable=true;assertFalse(writer.consumeCommitAck(1,1));assertTrue(writer.nativeAcknowledgementPending)
+        unavailable=false;delayed!!.invoke();assertTrue(writer.consumeCommitAck(1,1));assertFalse(writer.nativeAcknowledgementPending)
+    }
+    @Test fun browserRestartCanRestoreOnlyTheOwnedTailDroppedAfterAProvenCommit()=onMain {
+        val editor=Editor("");val pending=java.util.ArrayDeque<()->Unit>()
+        val old=object:android.view.inputmethod.InputConnectionWrapper(editor,false){
+            override fun setComposingText(text:CharSequence?,newCursorPosition:Int):Boolean {val frozen=text?.toString();pending.addLast {editor.setComposingText(frozen,newCursorPosition)};return true}
+        }
+        var current:InputConnection=old;val writer=CommitController {current};writer.selectionChanged(0,0)
+        writer.compose("wo'ai'ni");pending.removeFirst().invoke();assertTrue(writer.commitChecked("我"));writer.compose("ai'ni")
+        assertEquals("我",editor.value());pending.clear() // The old Chromium connection discarded that dispatch.
+        current=android.view.inputmethod.InputConnectionWrapper(editor,false)
+        val restart=writer.prepareNativeRestart(8,8)
+        assertNotNull("The surviving committed prefix lost its pending native tail",restart)
+        assertTrue(writer.resumeNativeRestart(restart!!));assertEquals("我ai'ni",editor.value())
+        assertTrue(writer.consumeCommitAck(1,1))
+        writer.finish();writer.forget();editor.content.clear();editor.selection(0);current=old;writer.selectionChanged(0,0)
+        writer.compose("wo'ai'ni");pending.removeFirst().invoke();assertTrue(writer.commitChecked("我"));writer.compose("ai'ni");pending.clear()
+        editor.content.replace(0,1,"他");editor.selection(1);current=android.view.inputmethod.InputConnectionWrapper(editor,false)
+        assertNull("Foreign text licensed restoration of a dropped native tail",writer.prepareNativeRestart(1,1));assertEquals("他",editor.value())
+    }
+    @Test fun browserRestartCanRestoreAnUncommittedFirstPreeditOnlyAtItsUnchangedBase()=onMain {
+        val editor=Editor("前文");var discard=true
+        val delayed=object:android.view.inputmethod.InputConnectionWrapper(editor,false){
+            override fun setComposingText(text:CharSequence?,newCursorPosition:Int)=if(discard)true else super.setComposingText(text,newCursorPosition)
+        }
+        val writer=CommitController {delayed};writer.selectionChanged(2,2);writer.compose("w")
+        val restart=writer.prepareNativeRestart(2,2);assertNotNull(restart);discard=false
+        assertTrue(writer.resumeNativeRestart(restart!!));assertEquals("前文w",editor.value())
+        writer.finish();writer.forget();editor.content.replace(0,editor.content.length,"前文");editor.selection(2);discard=true
+        writer.selectionChanged(2,2);writer.compose("w");editor.content.replace(0,1,"外")
+        assertNull(writer.prepareNativeRestart(2,2));assertEquals("外文",editor.value())
+    }
     @Test fun unreadableEditorsAndNonChineseFieldsKeepNormalWritesWithoutPerKeyProbes()=onMain {
-        val editor=Editor("").apply {missing=true};val writer=CommitController {editor};writer.selectionChanged(0,0)
+        val editor=Editor("").apply {missing=true;fallbackUnavailable=true};val writer=CommitController {editor};writer.selectionChanged(0,0)
         repeat(12){assertTrue(writer.commitChecked("a"));assertFalse(writer.consumeCommitAck(it+1,it+1));writer.selectionChanged(it+1,it+1)}
         assertEquals("An unreadable editor was probed on every letter",1,editor.snapshots)
         assertEquals(12,editor.value().length)
@@ -180,6 +265,7 @@ class ObservedCommitTest {
     @Test fun incompleteReadbackAndChangedConnectionCannotProveAComposingRange()=onMain {
         for(unavailable in listOf("missing","partial","offset")){
             val editor=Editor("");val writer=CommitController {editor};writer.compose("n");writer.compose("ni")
+            editor.fallbackUnavailable=true
             when(unavailable){"missing"->editor.missing=true;"partial"->editor.partial=true;else->editor.offset=10}
             assertFalse("Incomplete host content proved a composing span",writer.consumeCompositionAck(1,1,0,1))
             assertEquals("ni",editor.value())

@@ -171,6 +171,27 @@ class MeetingInteractionTest {
         assertTrue("Real isolated Rime did not start",done.await(180,TimeUnit.SECONDS))
         main {put(f.service,"engineAvailable",true);invoke(f.service,"applyFrame",arrayOf(EngineFrame::class.java,SessionStamp::class.java),result.get().getOrThrow(),stamp)}
     }
+    @Test fun firstScreenKeySurvivesRedundantKeyboardBindingDuringPress()=fixture(InputMode.EN26){f->main {
+        val key=views(f.root).filterIsInstance<me.djyx.modularime.ui.KeyView>().first {it.spec.action=="w"}
+        val bounds=android.graphics.Rect(0,0,key.width,key.height);f.root.offsetDescendantRectToMyCoords(key,bounds)
+        val now=SystemClock.uptimeMillis()
+        fun event(action:Int)=android.view.MotionEvent.obtain(now,now+if(action==android.view.MotionEvent.ACTION_UP)20 else 0,action,bounds.exactCenterX(),bounds.exactCenterY(),0)
+        val down=event(android.view.MotionEvent.ACTION_DOWN);try {assertTrue(f.root.dispatchTouchEvent(down))}finally{down.recycle()}
+        f.root.keyboard(InputMode.EN26);layout(f.root)
+        val up=event(android.view.MotionEvent.ACTION_UP);try {f.root.dispatchTouchEvent(up)}finally{up.recycle()}
+        assertEquals("An identical lifecycle rebind cancelled the first touch","w",f.editor.text.toString())
+    }}
+    @Test fun replacingTheEditorStillCancelsAnOldPressedKey()=fixture(InputMode.EN26){f->main {
+        val key=views(f.root).filterIsInstance<me.djyx.modularime.ui.KeyView>().first {it.spec.action=="w"}
+        val bounds=android.graphics.Rect(0,0,key.width,key.height);f.root.offsetDescendantRectToMyCoords(key,bounds)
+        val now=SystemClock.uptimeMillis()
+        for(action in listOf(android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP)){
+            if(action==android.view.MotionEvent.ACTION_UP){f.root.keyboardForNewEditor(InputMode.EN26);layout(f.root)}
+            val event=android.view.MotionEvent.obtain(now,now+20,action,bounds.exactCenterX(),bounds.exactCenterY(),0)
+            try {f.root.dispatchTouchEvent(event)}finally{event.recycle()}
+        }
+        assertEquals("A retired key wrote into the replacement editor","",f.editor.text.toString())
+    }}
     @Test fun firstScreenKeySurvivesNativeStartBeforeMainReadyCallback()=fixture(InputMode.ZH26){f->
         startRime(f)
         main {

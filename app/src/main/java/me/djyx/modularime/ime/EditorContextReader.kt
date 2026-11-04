@@ -75,22 +75,13 @@ internal class EditorContextReader {
         // before/after getters. An unavailable snapshot honestly skips AI.
         if (Build.VERSION.SDK_INT < 31) return null
         val value = owner.getSurroundingText(EditorContext.BEFORE_POINTS * 2, EditorContext.AFTER_POINTS * 2, 0) ?: return null
-        return ExtractedText().apply {
-            text = value.text.toString(); startOffset = value.offset
-            selectionStart = value.selectionStart; selectionEnd = value.selectionEnd
-            // A surrounding-text window never proves that the field is complete.
-            partialStartOffset = -1; partialEndOffset = text.length
-        }
+        return EditorTextProtocol.surrounding(value)
     }
 
     private fun capture(value: ExtractedText, composing: String) = value.takeIf { it.partialStartOffset < 0 }?.text?.toString()?.let {
         EditorContext.capture(it, value.startOffset, value.selectionStart, value.selectionEnd,
-            value.startOffset == 0 && value.partialStartOffset < 0 && value.partialEndOffset < 0, composing)
+            EditorTextProtocol.wholeDocument(value), composing)
     }
 
-    private fun freeze(value: ExtractedText) = ExtractedText().apply {
-        text = value.text.toString(); startOffset = value.startOffset
-        selectionStart = value.selectionStart; selectionEnd = value.selectionEnd
-        partialStartOffset = value.partialStartOffset; partialEndOffset = value.partialEndOffset; flags = value.flags
-    }
+    private fun freeze(value: ExtractedText) = EditorTextProtocol.freeze(value)
 }

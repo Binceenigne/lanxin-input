@@ -273,6 +273,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     var panel="";private set
     var lastFrame=EngineFrame();private set
     private var mode=InputMode.ZH26;private var shift=false;private var enter="完成"
+    private var keyboardBinding:List<Any>?=null
     private var navigationInset=0
     private val tabOffsets=mutableMapOf<String,Int>()
     private var symbolScroll=0
@@ -444,21 +445,32 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         }
         if(touchpad&&actions.size==1)accessory.addView(CursorTouchpad(this,true,action),LayoutParams(0,-1,1f))
     }
-    fun keyboard(mode:InputMode,shift:Boolean=false,enter:String="完成") {
+    fun keyboard(mode:InputMode,shift:Boolean=false,enter:String="完成")=bindKeyboard(mode,shift,enter,false)
+    fun keyboardForNewEditor(mode:InputMode,shift:Boolean=false,enter:String="完成")=bindKeyboard(mode,shift,enter,true)
+    private fun bindKeyboard(mode:InputMode,shift:Boolean,enter:String,forceRebuild:Boolean) {
         hardwareLanguage=mode
+        val reuseKeyboard=panel.isEmpty()&&!captureCompact
         val animate=panel in setOf("clipboard","clipboard_actions","emoji","symbols","assistant","capture","toolbar","bottom_adjust","menu")
         leaveCapture()
         panel="";this.mode=mode;this.shift=shift;this.enter=enter
         floatingHandle.visibility=if(floatingMode)VISIBLE else GONE
         renderAccessory()
         resetGhosts()
-        globalInk?.endInk();globalInk=null
-        body.removeAllViews()
         val keyRows=Layouts.rows(mode,shift,enter,Layouts.hints(prefs.text(if(mode==InputMode.EN26)"flickMapEnglish"else"flickMap"),mode)).mapIndexed {index,original->
             val split=if(prefs.text("layout","full")=="split")SplitKeyboard.row(mode,index,original)else null
             (split?.keys?:original) to (split?.left?.size?:0)
         }
         val spacingX=spacingPx("keyGapHorizontalDp");val spacingY=spacingPx("keyGapVerticalDp")
+        val binding=listOf(mode,shift,enter,keyRows,spacingX,spacingY,prefs.number("splitGap",18),
+            prefs.number("keyWidthPercent",100),prefs.number("keyHeightPercent",100),typingHeightPx())
+        // Repeated lifecycle/appearance binding must not remove a finger's DOWN target.
+        // A different editor explicitly forces a rebuild; real layout changes do too.
+        if(reuseKeyboard&&!forceRebuild&&canvas!=null&&keyboardBinding==binding){
+            applySurfaceVisibility();applyWidth();loadBackground();frame(lastFrame);return
+        }
+        keyboardBinding=binding
+        globalInk?.endInk();globalInk=null
+        body.removeAllViews()
         val steps=keyRows.map {KeySpacingGeometry.steps(it.first)}
         typingExtraWidthPx=(if(spacingX<0)steps.min()else steps.max())*spacingX
         val rows=object:LinearLayout(context){

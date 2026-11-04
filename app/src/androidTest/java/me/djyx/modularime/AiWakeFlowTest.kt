@@ -81,7 +81,11 @@ class AiWakeFlowTest {
             }
             override fun getExtractedText(request:android.view.inputmethod.ExtractedTextRequest?,flags:Int):android.view.inputmethod.ExtractedText? {
                 hostReads.incrementAndGet()
-                return super.getExtractedText(request,flags)?.apply {if(partialReadback)partialEndOffset=text.length}
+                return super.getExtractedText(request,flags)?.apply {
+                    // A real coherent cursor window, not a meaning invented for the
+                    // unused partialEndOffset when partialStartOffset is negative.
+                    if(partialReadback){startOffset=1;text=text.drop(1);selectionStart--;selectionEnd--}
+                }
             }
             override fun setComposingText(text:CharSequence?,newCursorPosition:Int):Boolean {composingWrites++;return super.setComposingText(text,newCursorPosition)}
             override fun finishComposingText():Boolean {finishWrites++;return super.finishComposingText()}
@@ -458,7 +462,7 @@ class AiWakeFlowTest {
         assertEquals("原文：甲鱼",f.editor.text.toString());assertEquals("鱼",f.writer.composing)
     }}
 
-    @Test fun partialHostHandwritingAckKeepsCandidateReplacementClickableWithoutProvingAiOwnership()=fixture {f->main {
+    @Test fun boundedHostHandwritingAckKeepsCandidateReplacementClickableWithoutProvingAiOwnership()=fixture {f->main {
         f.partialReadback=true;f.prefs.put("aiConsent",false);put(f.service,"mode",InputMode.ZH26)
         f.root.panel("手写","ink");f.root.inkToolbar()
         val canvas=InkCanvas(f.context,0xff224488.toInt(),{},false){}
@@ -467,7 +471,8 @@ class AiWakeFlowTest {
         val start=f.editor.length();val request=field<Long>(f.service,"inkRequest")
         session.preview("甲")
         f.root.candidateOnly(listOf("甲","申")){word->if(request==field<Long>(f.service,"inkRequest"))session.choose(word)}
-        assertFalse("Partial range metadata must not prove strict composition ownership",f.writer.consumeCompositionAck(start+1,start+1,start,start+1))
+        assertTrue("The bounded window lost its verified native composition",f.writer.consumeCompositionAck(start+1,start+1,start,start+1))
+        assertNull("A native composition ACK granted whole-editor AI replacement",f.writer.textTarget())
         f.service.onUpdateSelection(start,start,start+1,start+1,start,start+1)
         assertEquals("The handwriting callback invalidated its own candidate",request,field<Long>(f.service,"inkRequest"))
         assertEquals("甲",f.writer.composing)

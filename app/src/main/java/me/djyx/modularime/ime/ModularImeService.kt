@@ -317,6 +317,14 @@ open class ModularImeService:InputMethodService() {
     private fun canOrderNativeInput()=engineAvailable || engineStarting?.let {gate.sameEditor(it)}==true
     private var nativePending=0
     private var nativeCommitAcknowledged=false
+    private data class NativeEditorIdentity(val pkg:String,val field:Int,val name:String?,val type:Int,val options:Int,val privateOptions:String?)
+    private var nativeEditorIdentity:NativeEditorIdentity?=null
+    // Last lifecycle decision only; no text, key events, audio or persistent log.
+    private var nativeStartDisposition="none"
+    private var nativeSelectionDisposition="none"
+    private fun nativeIdentity(info:EditorInfo?)=info?.takeIf {!it.packageName.isNullOrBlank()}?.let {
+        NativeEditorIdentity(it.packageName,it.fieldId,it.fieldName,it.inputType,it.imeOptions,it.privateImeOptions)
+    }
     private var selecting=false
     private var inkCanvas:InkCanvas?=null
     private var inkInput:HandwritingSession?=null
@@ -1079,7 +1087,28 @@ open class ModularImeService:InputMethodService() {
         view.hardwareMode=hardwareActive;view.setFloatingViewportHeight(resources.displayMetrics.heightPixels)
         view.keyboard(mode,shift,enterLabel());view.frame(frame);return view
     }
-    override fun onStartInput(attribute:EditorInfo?,restarting:Boolean){super.onStartInput(attribute,restarting)
+    override fun onStartInput(attribute:EditorInfo?,restarting:Boolean){
+        val identity=nativeIdentity(attribute)
+        val resume=if(restarting&&active&&identity!=null&&identity==nativeEditorIdentity&&chinese()&&
+            !privacy().sensitive&&(frame.raw.isNotEmpty()||nativePending>0)&&assistantDraft==null&&phraseDraft==null&&
+            !voiceOwnsEditor()&&!inkOwnsEditor()&&captureEditor==null)
+            writer.prepareNativeRestart(attribute!!.initialSelStart,attribute.initialSelEnd)else null
+        nativeStartDisposition="restart=$restarting active=$active same=${identity!=null&&identity==nativeEditorIdentity} proof=${resume!=null}"
+        super.onStartInput(attribute,restarting)
+        nativeEditorIdentity=identity
+        if(resume!=null){
+            // Android restarts the SAME browser editor without onFinishInput. Keep only
+            // its proven native continuation; every AI/capture revision still retires.
+            val tail=writer.rebindNativeWordTail(selectedTail,resume)
+            cancelAsyncWork(false,true);gate.edit()
+            if(writer.resumeNativeRestart(resume)){
+                nativeStartDisposition+=" resumed"
+                selectedTail=tail;clipboardEditorEnded=false;refreshClipboardPolicy()
+                nativeCommitAcknowledged=nativePending>0
+                val stamp=gate.stamp();publishFrame(frame.copy(commit=""),stamp)
+                showPendingPreedit();recordVoiceReadiness("editor-restart");root?.refreshAvailability();return
+            }
+        }
         nativeDemo?.stop()
         clipboardEditorEnded=false;refreshClipboardPolicy()
         hardwareActive=false;directKeysHidden=false;hardwarePreviewSeeded=false;nativePreeditClearPending=false;hardwareConsumed.clear();hardwareShift=null;resetHardwareCandidates();root?.hardwareMode=false;root?.hardwareAnchor(null)
@@ -1092,8 +1121,9 @@ open class ModularImeService:InputMethodService() {
             else->prefs.mode
         }
         if(mode in listOf(InputMode.ZH26,InputMode.ZH9,InputMode.EN26))previous=mode
+        if(chinese()&&!privacy().sensitive&&attribute!=null)writer.rememberNativeStart(attribute)
         if(attribute?.privateImeOptions!=NativeDemoScope.EDITOR_OPTIONS)beginEngine()
-        root?.keyboard(mode,shift,enterLabel());root?.frame(frame)
+        root?.keyboardForNewEditor(mode,shift,enterLabel());root?.frame(frame)
         recordVoiceReadiness("editor");root?.refreshAvailability()
     }
     override fun onStartInputView(info:EditorInfo?,restarting:Boolean){super.onStartInputView(info,restarting)
@@ -1140,28 +1170,40 @@ open class ModularImeService:InputMethodService() {
     override fun onFinishInputView(finishingInput:Boolean){vocabularyReminder.dismiss();
         nativeDemo?.stop()
         hardwareActive=false;nativePreeditClearPending=false;root?.hardwareMode=false;resetHardwareCandidates()
-        viewVisible=false;writer.clearAiUndo();cancelAsync();if(chinese()&&writer.composing.isNotEmpty()&&!aiGhostShown)writer.compose("");writer.finish()
+        viewVisible=false;writer.clearAiUndo();cancelAsync();if(chinese()&&writer.composing.isNotEmpty()&&!aiGhostShown){nativePreeditClearPending=true;writer.compose("")};writer.finish()
         // English preedit is already in the host and finish() finalizes it. Retaining en
         // would append a formerly displayed suggestion to those now committed letters.
         if(mode==InputMode.EN26 && en.isNotEmpty()){en="";frame=EngineFrame();frameStamp=gate.stamp()}
         super.onFinishInputView(finishingInput)
     }
-    override fun onFinishInput(){nativeDemo?.stop();clipboardEditorEnded=true;refreshClipboardPolicy();active=false;viewVisible=false;cancelAsync();gate.newSession();engine.finish();writer.forget();ownFrameworkConnection=null;ownReadbackConnection=null;ownReaderToken=null;en="";frame=EngineFrame();super.onFinishInput()}
+    override fun onFinishInput(){nativeDemo?.stop();nativeEditorIdentity=null;clipboardEditorEnded=true;refreshClipboardPolicy();active=false;viewVisible=false;cancelAsync();gate.newSession();engine.finish();writer.forget();ownFrameworkConnection=null;ownReadbackConnection=null;ownReaderToken=null;en="";frame=EngineFrame();super.onFinishInput()}
     override fun onDestroy(){agentRemove?.invoke();agentRemove=null;vocabularyReminder.dismiss();nativeDemo?.dispose();serviceDestroyed=true;active=false;viewVisible=false;writer.forget();prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener);runCatching {unregisterReceiver(settingsActionReceiver)};ResourcePreparation.remove(resourceListener);SpeechModel.remove(speechReadyListener);redrawTask?.let(main::removeCallbacks);previewGeometryTask?.let(main::removeCallbacks);getSystemService(ClipboardManager::class.java).removePrimaryClipChangedListener(clipboardChanged);cancelAsync();aiContextReader.close();inlineContextReader.close();auxiliary.close();local.close();localWorker.shutdown();clipboardRetry?.let(main::removeCallbacks);clipboardWorker.shutdown();associationEngine.close();disposeSpeech();completion.close();inlineCompletion.close();workClients.forEach {it.close()};cancelCapture();engine.close();ink.close();feedback.close();root?.dispose();super.onDestroy()}
     override fun onUpdateSelection(oldStart:Int,oldEnd:Int,newStart:Int,newEnd:Int,candidatesStart:Int,candidatesEnd:Int){
         super.onUpdateSelection(oldStart,oldEnd,newStart,newEnd,candidatesStart,candidatesEnd)
         if(nativeDemo!=null||phraseDraft!=null)return
         if(!active || (oldStart==newStart && oldEnd==newEnd))return
         val verifyNativeCommit=chinese()&&!privacy().sensitive
+        if(verifyNativeCommit&&nativeEditorIdentity!=null&&nativeIdentity(currentInputEditorInfo)==nativeEditorIdentity&&
+            !voiceOwnsEditor()&&!inkOwnsEditor()&&assistantDraft==null&&phraseDraft==null)
+            writer.reconcileNativeConnection()?.let {selectedTail=writer.rebindNativeWordTail(selectedTail,it)}
         writer.trackCommitAcknowledgements(verifyNativeCommit)
         val ownCommit=writer.consumeCommitAck(newStart,newEnd,verify=verifyNativeCommit)
-        val ownPreedit=writer.consumeCompositionAck(newStart,newEnd,candidatesStart,candidatesEnd)
+        val pendingCommit=verifyNativeCommit&&writer.nativeAcknowledgementPending
+        val ownPreedit=!ownCommit&&!pendingCommit&&writer.consumeCompositionAck(newStart,newEnd,candidatesStart,candidatesEnd)
         // Only the explicit host→menu clearing operation can use its predicted clear
         // range. Ordinary live composition still requires content verification: an
         // equal-length foreign replacement must invalidate the native session.
-        val ownNativePreedit=nativePreeditClearPending&&writer.composing.isEmpty()&&
-            chinese()&&!voiceOwnsEditor()&&!inkOwnsEditor()&&writer.consumeNativeCompositionAck(newStart,newEnd,candidatesStart,candidatesEnd)
+        val ownNativePreedit=!ownCommit&&!pendingCommit&&!ownPreedit&&nativePreeditClearPending&&chinese()&&!voiceOwnsEditor()&&!inkOwnsEditor()&&
+            (writer.consumeVerifiedNativeClearAck(newStart,newEnd,candidatesStart,candidatesEnd)||
+                writer.composing.isEmpty()&&writer.consumeNativeCompositionAck(newStart,newEnd,candidatesStart,candidatesEnd))
+        val ownInitialSelection=!ownCommit&&!pendingCommit&&!ownPreedit&&!ownNativePreedit&&verifyNativeCommit&&oldStart<0&&oldEnd<0&&newStart>=0&&newEnd>=0&&
+            !voiceOwnsEditor()&&!inkOwnsEditor()&&writer.bindInitialNativeSelection(newStart,newEnd)
+        val ownRestartSelection=!ownCommit&&!pendingCommit&&!ownPreedit&&!ownNativePreedit&&!ownInitialSelection&&verifyNativeCommit&&!voiceOwnsEditor()&&!inkOwnsEditor()&&writer.consumeNativeRestartAck(newStart,newEnd)
+        val repeatedNativeSelection=!ownCommit&&!pendingCommit&&!ownPreedit&&!ownNativePreedit&&!ownInitialSelection&&!ownRestartSelection&&
+            verifyNativeCommit&&!voiceOwnsEditor()&&!inkOwnsEditor()&&writer.acknowledgesRepeatedNativeSelection(newStart,newEnd)
+        val pendingNativeSelection=verifyNativeCommit&&writer.nativeAcknowledgementPending&&!voiceOwnsEditor()&&!inkOwnsEditor()
         if(ownNativePreedit)nativePreeditClearPending=false
+        nativeSelectionDisposition="commit=$ownCommit pending=$pendingNativeSelection composition=$ownPreedit clear=$ownNativePreedit initial=$ownInitialSelection restart=$ownRestartSelection repeat=$repeatedNativeSelection"
         writer.selectionChanged(newStart,newEnd)
         writer.validateEditHistory()
         speechExpressionCancellation?.let {generation->if(writer.consumeCompletionCancellationAck(generation,newStart,newEnd))return}
@@ -1178,7 +1220,7 @@ open class ModularImeService:InputMethodService() {
             if(assistantDraftFocused){pauseDraft();root?.keyboard(mode,shift,enterLabel());root?.frame(frame)}
         }
         cancelWork();if(captureResumed||(viewVisible&&captureEditor?.let {!captureMatches(it)}==true))cancelCapture()
-        nativeCommitAcknowledged=(ownCommit||ownPreedit||ownNativePreedit)&&chinese()&&!voiceOwnsEditor()&&!inkOwnsEditor()
+        nativeCommitAcknowledged=(ownCommit||pendingNativeSelection||ownPreedit||ownNativePreedit||ownInitialSelection||ownRestartSelection||repeatedNativeSelection)&&chinese()&&!voiceOwnsEditor()&&!inkOwnsEditor()
         if(root?.panel=="edit"){nativeCommitAcknowledged=false;cancelAi();gate.edit();return}
         cancelAi();gate.edit()
         if(inkOwnsEditor()){
@@ -1191,8 +1233,9 @@ open class ModularImeService:InputMethodService() {
             }
             return
         }
-        if(!ownCommit&&!ownPreedit&&!ownNativePreedit&&((writer.composing.isNotEmpty() && (candidatesEnd<0 || newStart!=candidatesEnd || newEnd!=candidatesEnd)) || (chinese() && frame.raw.isNotEmpty() && oldStart==oldEnd && newStart!=oldStart))) {
+        if(!ownCommit&&!pendingNativeSelection&&!ownPreedit&&!ownNativePreedit&&!ownInitialSelection&&!ownRestartSelection&&!repeatedNativeSelection&&((writer.composing.isNotEmpty() && (candidatesEnd<0 || newStart!=candidatesEnd || newEnd!=candidatesEnd)) || (chinese() && frame.raw.isNotEmpty() && oldStart>=0&&oldStart==oldEnd && newStart!=oldStart))) {
             // A real cursor relocation ends the previous composition, invalidating queued host writes.
+            nativeSelectionDisposition+=" reset"
             restartInputState()
         }else {
             // Host acknowledgement still invalidates every AI revision above. The native
@@ -1973,7 +2016,18 @@ open class ModularImeService:InputMethodService() {
             }
         }
     }
-    private fun cancelAsync(keepDraft:Boolean=false){stopAgentRuns();optionPending=false;optionRequest++;vocabularyReminder.dismiss();cancelSpeechExpression();pendingPreedit.clear();horizontalRequest++;horizontalLoading=false;resetHardwareCandidates();nativeCommitAcknowledged=false;cancelGestureState();auxiliary.cancel();correctionIntents.clear();correctionSession.clear();selectionRequests.clear();selectedPhrase.clear();selectedTail=null;candidateSnapshot=null;expandedSnapshot=null;expandedFrame=null;clipboardRequest++;clipboardSelecting=false;clipboardSelected.clear();clearAssociations();predictionEligibility.clear();inlineAnchor=null;root?.clearAiCandidate();inkSpelling=emptyList();cancelAi();cancelWork();if(captureResumed||(captureEditor!=null&&captureToken==null))cancelCapture();if(assistantDraft!=null&&!keepDraft)closeDraft(false);if(phraseDraft!=null&&!keepDraft)closePhraseDraft(false);speechRevision++;closeSpeech();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null}
+    private fun cancelAsync(keepDraft:Boolean=false)=cancelAsyncWork(keepDraft,false)
+    private fun cancelAsyncWork(keepDraft:Boolean,keepNative:Boolean){
+        stopAgentRuns();optionPending=false;optionRequest++;vocabularyReminder.dismiss();cancelSpeechExpression()
+        if(!keepNative){pendingPreedit.clear();correctionIntents.clear();correctionSession.clear();selectionRequests.clear();selectedPhrase.clear();selectedTail=null}
+        horizontalRequest++;horizontalLoading=false;resetHardwareCandidates();nativeCommitAcknowledged=false;cancelGestureState();auxiliary.cancel()
+        candidateSnapshot=null;expandedSnapshot=null;expandedFrame=null;clipboardRequest++;clipboardSelecting=false;clipboardSelected.clear()
+        clearAssociations();predictionEligibility.clear();inlineAnchor=null;root?.clearAiCandidate();inkSpelling=emptyList();cancelAi();cancelWork()
+        if(captureResumed||(captureEditor!=null&&captureToken==null))cancelCapture()
+        if(assistantDraft!=null&&!keepDraft)closeDraft(false)
+        if(phraseDraft!=null&&!keepDraft)closePhraseDraft(false)
+        speechRevision++;closeSpeech();cancelInkRequest();inkRevision++;inkCanvas?.clearSilently();inkCanvas=null;inkInput=null
+    }
     private fun aiContext()=TextSafety.tailCodePoints(writer.context(160),80)
     private fun markCommitted(origin:CommitOrigin=CommitOrigin.KEYBOARD){
         val context=aiContext()

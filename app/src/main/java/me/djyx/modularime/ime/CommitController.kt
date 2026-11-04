@@ -10,6 +10,7 @@ import java.util.ArrayDeque
 import java.util.Locale
 import me.djyx.modularime.core.EditorContext
 import me.djyx.modularime.core.AiContracts
+import me.djyx.modularime.core.ExtractedTextRules
 
 /** The only component that writes to the host editor. */
 class CommitController(private val connection:()->InputConnection?) {
@@ -177,20 +178,26 @@ class CommitController(private val connection:()->InputConnection?) {
     private var trackCommitAcks=true
     private var commitOwner:InputConnection?=null
     private var commitCursor:Pair<Int,Int>?=null
-    private data class CommitAnchor(val length:Int,val start:Int,val end:Int,val before:String,val after:String)
+    private var reportedSelection:Triple<InputConnection,Int,Int>?=null
+    private data class CommitAnchor(val length:Int,val start:Int,val end:Int,val before:String,val after:String,val full:Boolean)
     private data class CommitAck(val position:Pair<Int,Int>,val anchor:CommitAnchor,val first:Int,val count:Int,
-                                 val before:String,val after:String,val digest:ByteArray)
+                                 val before:String,val after:String,val digest:ByteArray,val prior:CommitAnchor?=null)
     private val commitAcks=ArrayDeque<CommitAck>()
+    private var lastNativeCommit:CommitAck?=null
+    private var observedNativeCommit:Pair<InputConnection,CommitAck>?=null
+    private var nativeStart:CommitAnchor?=null
+    private var nativeResumeAck:Pair<InputConnection,CommitAnchor>?=null
     private var commitAnchor:CommitAnchor?=null
     private var commitSnapshotUnavailable=false
-    private fun clearCommitAcks(){commitOwner=null;commitCursor=null;commitAnchor=null;commitSnapshotUnavailable=false;commitAcks.clear()}
-    fun forgetCommitAcknowledgements(){clearCommitAcks()}
+    var nativeAcknowledgementPending=false;private set
+    private fun clearCommitAcks(){nativeAcknowledgementPending=false;commitOwner=null;commitCursor=null;commitAnchor=null;commitSnapshotUnavailable=false;commitAcks.clear();lastNativeCommit=null}
+    fun forgetCommitAcknowledgements(){clearCommitAcks();observedNativeCommit=null;nativeStart=null;nativeResumeAck=null}
     fun trackCommitAcknowledgements(enabled:Boolean){if(trackCommitAcks!=enabled){clearCommitAcks();trackCommitAcks=enabled}}
     private fun cursor(start:Int,end:Int)=if(start>=0&&end>=0)start to end else null
     private fun anchor(value:Snapshot):CommitAnchor {
         val first=minOf(value.start,value.end);val last=maxOf(value.start,value.end)
         return CommitAnchor(value.text.length,value.absoluteStart,value.absoluteEnd,
-            value.text.substring(maxOf(0,first-128),first),value.text.substring(last,minOf(value.text.length,last+128)))
+            value.text.substring(maxOf(0,first-128),first),value.text.substring(last,minOf(value.text.length,last+128)),value.full)
     }
     private fun commitDigest(text:String):ByteArray {
         val bytes=ByteArray(text.length*2)
@@ -202,7 +209,7 @@ class CommitController(private val connection:()->InputConnection?) {
         if(commitOwner!==c){clearCommitAcks();commitOwner=c}
         if(observed!=null){commitAnchor=anchor(observed);commitCursor=observed.absoluteStart to observed.absoluteEnd;commitSnapshotUnavailable=false;return}
         if(commitAnchor!=null||commitSnapshotUnavailable)return
-        val value=snapshot(c,true)
+        val value=nativeSnapshot(c)
         if(value==null){commitSnapshotUnavailable=true;return}
         commitAnchor=anchor(value);commitCursor=value.absoluteStart to value.absoluteEnd
     }
@@ -217,36 +224,228 @@ class CommitController(private val connection:()->InputConnection?) {
         if(next>Int.MAX_VALUE||commitAcks.size>=64){clearCommitAcks();return}
         if(length !in 0..Int.MAX_VALUE.toLong()){clearCommitAcks();return}
         val position=next.toInt() to next.toInt()
-        val following=CommitAnchor(length.toInt(),position.first,position.second,(before.before+text).takeLast(128),before.after)
-        commitAcks.addLast(CommitAck(position,following,first,text.length,before.before,before.after,commitDigest(text)))
+        val following=CommitAnchor(length.toInt(),position.first,position.second,(before.before+text).takeLast(128),before.after,before.full)
+        val proof=CommitAck(position,following,first,text.length,before.before,before.after,commitDigest(text),before)
+        commitAcks.addLast(proof);lastNativeCommit=proof
         commitAnchor=following;commitCursor=position
     }
     private fun matchesCommit(value:Snapshot,expected:CommitAck):Boolean {
         val first=expected.first;val last=first+expected.count
-        return value.absoluteStart==expected.position.first&&value.absoluteEnd==expected.position.second&&
-            value.text.length==expected.anchor.length&&first>=expected.before.length&&last<=value.text.length&&
-            value.text.regionMatches(first-expected.before.length,expected.before,0,expected.before.length)&&
-            last+expected.after.length<=value.text.length&&value.text.regionMatches(last,expected.after,0,expected.after.length)&&
-            commitDigest(value.text.substring(first,last)).contentEquals(expected.digest)
+        if(value.absoluteStart!=expected.position.first||value.absoluteEnd!=expected.position.second||
+            first<value.offset||last.toLong()>value.offset.toLong()+value.text.length)return false
+        if(expected.anchor.full&&value.full&&value.text.length!=expected.anchor.length)return false
+        val before=minOf(expected.before.length,first-value.offset)
+        val after=minOf(expected.after.length,value.offset+value.text.length-last)
+        if(before<minOf(16,expected.before.length)||after<minOf(16,expected.after.length)||
+            !expected.anchor.full&&before+after==0&&!(first==0&&expected.anchor.length==expected.count&&value.offset==0&&value.text.length==expected.count))return false
+        return value.rangeMatches(first-before,first,expected.before.takeLast(before))&&
+            value.rangeMatches(last,last+after,expected.after.take(after))&&
+            commitDigest(value.text.substring(first-value.offset,last-value.offset)).contentEquals(expected.digest)
     }
-    /** A dispatched write alone is not ownership. Native ACKs require a complete current
-     * readback matching an actual prior anchor, exact inserted bytes, length and caret.
+    /** A range delta is not a coherent document window. This compatibility proof is
+     * native-only; AI replacements/undo still use their exact original snapshots. */
+    private fun nativeSnapshot(c:InputConnection,position:Pair<Int,Int>?=null):Snapshot? {
+        val value=c.getExtractedText(ExtractedTextRequest(),0)
+        if(value!=null&&value.partialStartOffset<0)snapshot(value)?.let {return it}
+        if(value!=null&&EditorTextProtocol.wholeDocument(value)&&value.text?.isEmpty()==true)
+            return Snapshot("",0,0,0) // An empty complete field has only one possible caret.
+        if(android.os.Build.VERSION.SDK_INT>=31){
+            val surrounding=runCatching {c.getSurroundingText(128,128,0)}.getOrNull()
+            if(surrounding!=null&&surrounding.offset>=0&&surrounding.selectionStart in 0..surrounding.text.length&&surrounding.selectionEnd in 0..surrounding.text.length)
+                return Snapshot(surrounding.text.toString(),surrounding.offset,surrounding.selectionStart,surrounding.selectionEnd,false)
+        }
+        val known=nativeSpan?.takeIf {it.owner===c&&composing.isNotEmpty()}?.let {it.last to it.last}
+            ?:position?:commitCursor?:reportedSelection?.takeIf {it.first===c}?.let {it.second to it.third}
+        val before=c.getTextBeforeCursor(128,0)?.toString()?:return null
+        val after=c.getTextAfterCursor(128,0)?.toString()?:return null
+        val caret=known?.takeIf {it.first>=0&&it.first==it.second}?.first
+            ?:if(before.isEmpty()&&after.isEmpty()&&c.getSelectedText(0).isNullOrEmpty())0 else return null
+        if(before.length>caret||before.length>128||after.length>128)return null
+        return Snapshot(before+after,caret-before.length,before.length,before.length,false)
+    }
+    /** One bounded startup anchor, not a per-key read. Initial surrounding text avoids
+     * an IPC when supplied by the editor. Never persist or expose this native proof. */
+    fun rememberNativeStart(info:EditorInfo){
+        nativeStart=null
+        if(info.initialSelStart<0||info.initialSelStart!=info.initialSelEnd)return
+        val c=connection()?:return
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            val before=info.getInitialTextBeforeCursor(128,0)?.toString()
+            val after=info.getInitialTextAfterCursor(128,0)?.toString()
+            if(before!=null&&after!=null){
+                nativeStart=CommitAnchor(before.length+after.length,info.initialSelStart,info.initialSelEnd,before,after,false);return
+            }
+        }
+        if(c !is AsyncEditorSnapshot)nativeSnapshot(c,info.initialSelStart to info.initialSelEnd)?.let {nativeStart=anchor(it)}
+    }
+    /** A -1 -> known initial selection is initialization, not a cursor relocation. */
+    fun bindInitialNativeSelection(start:Int,end:Int):Boolean {
+        if(reportedSelection!=null||lastNativeCommit!=null||commitAcks.isNotEmpty()||composing.isNotEmpty()||hasGhost)return false
+        val c=connection()?:return false
+        val value=nativeSnapshot(c,start to end)?:return false
+        if(value.absoluteStart!=start||value.absoluteEnd!=end)return false
+        nativeStart=anchor(value);return true
+    }
+    private fun matchesNativeStart(value:Snapshot,expected:CommitAnchor):Boolean {
+        if(value.absoluteStart!=expected.start||value.absoluteEnd!=expected.end||
+            expected.full&&value.full&&value.text.length!=expected.length)return false
+        if(expected.before.length<128&&expected.start!=expected.before.length||
+            expected.after.length<128&&value.text.length-value.end!=expected.after.length)return false
+        val before=minOf(value.start,expected.before.length);val after=minOf(value.text.length-value.end,expected.after.length)
+        return before>=minOf(16,expected.before.length)&&after>=minOf(16,expected.after.length)&&
+            value.rangeMatches(value.absoluteStart-before,value.absoluteStart,expected.before.takeLast(before))&&
+            value.rangeMatches(value.absoluteEnd,value.absoluteEnd+after,expected.after.take(after))
+    }
+    class NativeRestart internal constructor(internal val owner:InputConnection,internal val snapshot:Snapshot,
+        internal val preeditFirst:Int=-1,internal val preeditText:String="",internal val preeditPresent:Boolean=true)
+    /** An unchanged startup anchor or proven native insertion may survive a reconnect. */
+    fun prepareNativeRestart(start:Int,end:Int):NativeRestart? {
+        if(hasGhost)return null
+        val c=connection()?:return null
+        // EditorInfo.initialSel* may describe the pre-commit renderer snapshot. A
+        // current coherent readback plus an owned insertion is stronger than that hint.
+        val hint=lastNativeCommit?.position?:nativeStart?.let {it.start to it.end}
+            ?:if(start>=0&&end>=0)start to end else null
+        val value=nativeSnapshot(c,hint)?:return null
+        if(composing.isNotEmpty()){
+            val proof=nativeComposition?.owner?.let(::nativeCompositionProof)?:return null
+            if(matchesCommit(value,proof))return NativeRestart(c,value,proof.first,composing)
+            // restartInput can discard a not-yet-applied setComposingText while keeping
+            // the preceding commit. Reissue only that owned native tail at its exact,
+            // currently verified base. Foreign/filtered content cannot authorize this.
+            val base=nativeComposition?.base
+            if(base!=null&&matchesNativeStart(value,base))
+                return NativeRestart(c,value,proof.first,composing,false)
+            return null
+        }
+        val baseline=nativeStart?.takeIf {base->lastNativeCommit?.let {it.position==base.start to base.end}!=false}
+        if(lastNativeCommit?.let {matchesCommit(value,it)}!=true&&baseline?.let {matchesNativeStart(value,it)}!=true)return null
+        return NativeRestart(c,value)
+    }
+    /** A browser may expose the new wrapper before delivering onStartInput. Transfer
+     * native receipts only after current text proves continuity; AI never uses this. */
+    fun reconcileNativeConnection():NativeRestart? {
+        val c=connection()?:return null
+        val previous=commitOwner?:nativeComposition?.owner?:return null
+        if(previous===c)return null
+        val token=prepareNativeRestart(-1,-1)?:return null
+        commitOwner=c;commitCursor=token.snapshot.absoluteStart to token.snapshot.absoluteEnd
+        reportedSelection=Triple(c,token.snapshot.absoluteStart,token.snapshot.absoluteEnd)
+        nativeComposition=nativeComposition?.copy(owner=c);nativeSpan=nativeSpan?.copy(owner=c)
+        ownedComposition=ownedComposition?.copy(owner=c)
+        val compositions=compositionAcks.map {Triple(c,it.second,it.third)};compositionAcks.clear();compositionAcks.addAll(compositions)
+        val spans=nativeAcks.map {it.copy(owner=c)};nativeAcks.clear();nativeAcks.addAll(spans)
+        val current=beforeNativeComposition(c,token.snapshot)?:token.snapshot
+        observedNativeCommit=observedNativeCommit?.second?.takeIf {matchesCommit(current,it)}?.let {c to it}
+        return token
+    }
+    fun resumeNativeRestart(value:NativeRestart):Boolean {
+        if(connection()!==value.owner)return false
+        val text=value.preeditText;val first=value.preeditFirst
+        if(text.isNotEmpty()){
+            val current=nativeSnapshot(value.owner,value.snapshot.absoluteStart to value.snapshot.absoluteEnd)
+            if(current!=value.snapshot)return false
+            if(value.preeditPresent){if(!value.owner.setComposingRegion(first,first+text.length))return false}
+            else if(!value.owner.setComposingText(text,1))return false
+        }
+        val base=if(text.isNotEmpty()&&value.preeditPresent)value.snapshot.copy(
+            text=value.snapshot.text.removeRange(first-value.snapshot.offset,first-value.snapshot.offset+text.length),
+            start=first-value.snapshot.offset,end=first-value.snapshot.offset)else value.snapshot
+        val receipts=commitAcks.toMutableList();val last=lastNativeCommit;val observed=observedNativeCommit?.second
+        if(last!=null&&receipts.none {it.position==last.position})receipts.add(last)
+        val compositions=compositionAcks.map {Triple(value.owner,it.second,it.third)}
+        val spans=nativeAcks.map {it.copy(owner=value.owner)}
+        // Retire every AI/undo/stream token, but not the same ordered native session's
+        // pending receipts: Chromium can acknowledge its commit AFTER reconnecting.
+        forget();commitOwner=value.owner;commitAnchor=anchor(base);nativeStart=commitAnchor
+        commitAcks.addAll(receipts);lastNativeCommit=last
+        compositionAcks.addAll(compositions);nativeAcks.addAll(spans)
+        nativeResumeAck=value.owner to anchor(base)
+        commitCursor=value.snapshot.absoluteStart to value.snapshot.absoluteEnd
+        reportedSelection=Triple(value.owner,value.snapshot.absoluteStart,value.snapshot.absoluteEnd)
+        if(text.isNotEmpty()){
+            composing=text;nativeSpan=NativeSpan(value.owner,first,first+text.length)
+            nativeComposition=NativeComposition(value.owner,anchor(base))
+            if(base.full)ownedComposition=OwnedComposition(value.owner,base,first,first,text)
+            if(!value.preeditPresent){nativeAck(value.owner,first+text.length,first,first+text.length);compositionAcks.addLast(Triple(value.owner,first,first+text.length))}
+        }
+        observedNativeCommit=(last?.takeIf {matchesCommit(base,it)}?:observed?.takeIf {matchesCommit(base,it)})?.let {value.owner to it}
+        return true
+    }
+    fun consumeNativeRestartAck(start:Int,end:Int):Boolean {
+        val expected=nativeResumeAck?:return false
+        val c=connection()?:return false
+        if(c!==expected.first){nativeResumeAck=null;return false}
+        val observed=nativeSnapshot(c,start to end)
+        val value=observed?.let {beforeNativeComposition(c,it)?:it}
+        val matches=value!=null&&start==expected.second.start&&end==expected.second.end&&matchesNativeStart(value,expected.second)
+        // Any different host state retires this one initialization receipt.
+        if(matches||value!=null)nativeResumeAck=null
+        if(matches)nativeStart=anchor(value!!)
+        return matches
+    }
+    fun consumeVerifiedNativeClearAck(start:Int,end:Int,from:Int,to:Int):Boolean {
+        if(start!=end||from>=0||to>=0)return false
+        val c=connection()?:return false
+        val match=nativeAcks.indexOfFirst {it.owner===c&&it.position==end&&it.from==from&&it.to==to}
+        if(match<0)return false
+        val expected=nativeStart?:return false
+        val observed=nativeSnapshot(c,start to end)?:return false
+        val value=beforeNativeComposition(c,observed)?:observed
+        if(value.absoluteStart!=start||value.absoluteEnd!=end||!matchesNativeStart(value,expected))return false
+        repeat(match+1){nativeAcks.removeFirst()};return true
+    }
+    /** Consuming a receipt remains single-use. Repeated browser notifications are a
+     * different fact: current content must still prove an already observed native edit. */
+    fun acknowledgesRepeatedNativeSelection(start:Int,end:Int):Boolean {
+        val expected=observedNativeCommit?:return false
+        val c=connection()?:return false
+        if(c!==expected.first||expected.second.position!=(start to end))return false
+        val actual=nativeSnapshot(c,start to end)?:run {nativeAcknowledgementPending=true;return false}
+        val before=beforeNativeComposition(c,actual)
+        val current=before?:actual
+        if(!matchesCommit(current,expected.second)){observedNativeCommit=null;return false}
+        nativeStart=anchor(current);return true
+    }
+    fun rebindNativeWordTail(tail:WordTail?,value:NativeRestart):WordTail? =
+        tail?.takeIf {it.end==if(value.preeditText.isEmpty())value.snapshot.absoluteEnd else value.preeditFirst}?.let {WordTail(value.owner,it.end)}
+    private fun beforeNativeComposition(c:InputConnection,value:Snapshot):Snapshot? {
+        val base=nativeComposition?.takeIf {it.owner===c&&it.base.start==it.base.end}?.base?:return null
+        val proof=nativeCompositionProof(c)?:return null
+        if(!matchesCommit(value,proof))return null
+        val first=proof.first-value.offset
+        return value.copy(text=value.text.removeRange(first,first+proof.count),start=base.start-value.offset,end=base.end-value.offset)
+    }
+    /** A dispatched write alone is not ownership. Native ACKs require a coherent current
+     * window matching the prior context, exact inserted bytes and caret; a complete
+     * document also checks its length. This never licenses an AI replacement.
      * English-only notifications can advance metadata without an unnecessary host read. */
     fun consumeCommitAck(start:Int,end:Int,verify:Boolean=true):Boolean {
+        nativeAcknowledgementPending=false
         val c=connection();val position=cursor(start,end)
         val matching=if(c!=null&&c===commitOwner&&position!=null)commitAcks.indexOfFirst {it.position==position}else -1
         if(matching>=0){
             // Later dispatched commits may already be visible while this older ACK is delivered.
-            val actual=if(verify)snapshot(c!!,true)else null
+            val actual=if(verify)nativeSnapshot(c!!,position)else null
             val owned=ownedComposition
-            val priorToPreedit=if(actual!=null&&owned!=null&&owned.owner===c&&owned.text==composing&&replacementObserved(owned.anchor,actual,owned.first,owned.last,owned.text))owned.anchor else actual
-            val proven=!verify||(priorToPreedit!=null&&connection()===c&&commitAcks.drop(matching).any {matchesCommit(priorToPreedit,it)})
+            val priorToPreedit=if(actual!=null&&owned!=null&&owned.owner===c&&owned.text==composing&&replacementObserved(owned.anchor,actual,owned.first,owned.last,owned.text))owned.anchor
+                else actual?.let {beforeNativeComposition(c!!,it)?:it}
+            val observed=if(verify&&priorToPreedit!=null&&connection()===c)commitAcks.drop(matching).lastOrNull {matchesCommit(priorToPreedit,it)}else null
+            val proven=!verify||observed!=null
             if(proven){
+                if(observed!=null){observedNativeCommit=c!! to observed;nativeStart=anchor(priorToPreedit!!)}
                 var consumed:CommitAck
                 do{consumed=commitAcks.removeFirst()}while(consumed.position!=position)
                 commitAnchor=commitAcks.peekLast()?.anchor?:priorToPreedit?.let(::anchor)?:consumed.anchor
                 commitCursor=commitAcks.peekLast()?.position?:position
                 return verify
+            }
+            // A selection notification can precede Chromium's readback, or its old
+            // connection can already be inactive while restartInput is in flight.
+            // Keep the ordered receipt pending; this is NOT verified ownership and
+            // never permits learning, AI replacement or transfer to another editor.
+            if(verify&&(actual==null||commitAcks.drop(matching).any {it.prior?.let {base->matchesNativeStart(actual,base)}==true})){
+                nativeAcknowledgementPending=true;return false
             }
         }
         val unavailable=commitSnapshotUnavailable&&c===commitOwner
@@ -281,6 +480,7 @@ class CommitController(private val connection:()->InputConnection?) {
     }
     fun selectionChanged(start:Int,end:Int){
         val c=connection()
+        reportedSelection=if(c!=null&&start>=0&&end>=0)Triple(c,start,end)else null
         if(c!==commitOwner){clearCommitAcks();commitOwner=c}
         if(commitAcks.isEmpty()){
             if(commitAnchor?.let {it.start!=start||it.end!=end}==true)commitAnchor=null
@@ -362,6 +562,14 @@ class CommitController(private val connection:()->InputConnection?) {
     private data class OwnedComposition(val owner:InputConnection,val anchor:Snapshot,val first:Int,val last:Int,val text:String)
     private var ownedComposition:OwnedComposition?=null
     private data class NativeSpan(val owner:InputConnection,val first:Int,val last:Int)
+    private data class NativeComposition(val owner:InputConnection,val base:CommitAnchor)
+    private var nativeComposition:NativeComposition?=null
+    private fun nativeCompositionProof(c:InputConnection):CommitAck? {
+        val base=nativeComposition?.takeIf {it.owner===c&&composing.isNotEmpty()}?.base?:return null
+        val first=minOf(base.start,base.end);val end=first+composing.length
+        val length=base.length-kotlin.math.abs(base.start-base.end)+composing.length
+        return CommitAck(end to end,base.copy(length=length,start=end,end=end),first,composing.length,base.before,base.after,commitDigest(composing))
+    }
     private data class NativeAck(val owner:InputConnection,val position:Int,val from:Int,val to:Int)
     private var nativeSpan:NativeSpan?=null
     private val nativeAcks=ArrayDeque<NativeAck>()
@@ -387,9 +595,10 @@ class CommitController(private val connection:()->InputConnection?) {
         val match=compositionAcks.indexOfFirst {it.first===c&&it.second==from&&it.third==to}
         if(match<0)return false
         val owned=ownedComposition?.takeIf {it.owner===c&&it.text==composing}
-        val current=if(owned!=null)snapshot(c,true)else null
-        if(owned==null||connection()!==c||ownedComposition!==owned||
-            !replacementObserved(owned.anchor,current,owned.first,owned.last,owned.text)){
+        val current=nativeSnapshot(c,start to end)
+        val verified=owned!=null&&ownedComposition===owned&&replacementObserved(owned.anchor,current,owned.first,owned.last,owned.text)
+        val native=current!=null&&nativeCompositionProof(c)?.let {matchesCommit(current,it)}==true
+        if(connection()!==c||!verified&&!native){
             compositionAcks.clear();ownedComposition=null;return false
         }
         repeat(match+1){compositionAcks.removeFirst()};return true
@@ -401,17 +610,29 @@ class CommitController(private val connection:()->InputConnection?) {
         invalidateEditHistory()
         tapSpace=null
         // One anchor per composition, never two whole-editor readbacks on every typed letter.
-        val observed=if(text.isNotEmpty() && composing.isEmpty())snapshot(c)else null
+        // Chromium applies commitText asynchronously. Its immediate readback may still
+        // show the previous preedit. The next ordered native composition starts at our
+        // projected commit endpoint; that old read must not erase pending receipts.
+        val projected=if(text.isNotEmpty()&&composing.isEmpty()&&commitOwner===c&&commitAcks.isNotEmpty())commitAcks.peekLast().anchor else null
+        val observed=if(text.isNotEmpty()&&composing.isEmpty()&&projected==null)nativeSnapshot(c)else null
         val before=observed?.takeIf {it.full}
         val previous=ownedComposition
         val prior=composing
+        val nativeBase=if(prior.isEmpty())projected?:observed?.let(::anchor)else nativeComposition?.takeIf {it.owner===c}?.base
         val nativeBefore=nativeSpan?.takeIf {it.owner===c&&prior.isNotEmpty()}
-        val first=nativeBefore?.first?:observed?.let {minOf(it.absoluteStart,it.absoluteEnd)}?:commitCursor?.let {minOf(it.first,it.second)}
-        val commitBase=if(prior.isEmpty())before else previous?.takeIf {it.owner===c&&it.text==prior}?.anchor
-        val keepsCommits=commitOwner===c&&commitBase!=null&&commitAcks.any {matchesCommit(commitBase,it)}
+        val first=nativeBefore?.first?:projected?.let {minOf(it.start,it.end)}?:observed?.let {minOf(it.absoluteStart,it.absoluteEnd)}?:commitCursor?.let {minOf(it.first,it.second)}
+        val commitBase=if(prior.isEmpty())observed else previous?.takeIf {it.owner===c&&it.text==prior}?.anchor
+            ?:if(text.isEmpty())nativeSnapshot(c)?.let {beforeNativeComposition(c,it)}else null
+        val keepsCommits=commitOwner===c&&(nativeBase!=null&&nativeBase==commitAcks.peekLast()?.anchor||
+            commitBase!=null&&(commitAcks.any {matchesCommit(commitBase,it)}||lastNativeCommit?.let {matchesCommit(commitBase,it)}==true))
         if(!keepsCommits)clearCommitAcks()
         val accepted=if(text.isEmpty()){if(composing.isNotEmpty())c.setComposingText("",1);c.finishComposingText()}else c.setComposingText(text,1)
         composing=text;ownedComposition=null
+        nativeComposition=if(text.isNotEmpty()&&accepted&&connection()===c&&nativeBase!=null)NativeComposition(c,nativeBase)else null
+        if(text.isEmpty()&&accepted&&connection()===c&&nativeBase!=null){
+            val at=minOf(nativeBase.start,nativeBase.end)
+            nativeStart=nativeBase.copy(length=nativeBase.length-kotlin.math.abs(nativeBase.start-nativeBase.end),start=at,end=at)
+        }
         if(accepted&&connection()===c&&first!=null){
             if(text.isNotEmpty()){
                 nativeSpan=NativeSpan(c,first,first+text.length);nativeAck(c,first+text.length,first,first+text.length)
@@ -420,17 +641,18 @@ class CommitController(private val connection:()->InputConnection?) {
         if(text.isNotEmpty() && accepted && connection()===c){
             ownedComposition=if(prior.isNotEmpty())previous?.takeIf {it.owner===c && it.text==prior}?.copy(text=text)
                 else before?.let {OwnedComposition(c,it,minOf(it.absoluteStart,it.absoluteEnd),maxOf(it.absoluteStart,it.absoluteEnd),text)}
-            ownedComposition?.let {if(compositionAcks.size>=64)compositionAcks.removeFirst();compositionAcks.addLast(Triple(c,it.first,it.first+text.length))}
+            nativeSpan?.takeIf {it.owner===c}?.let {if(compositionAcks.size>=64)compositionAcks.removeFirst();compositionAcks.addLast(Triple(c,it.first,it.first+text.length))}
         }
     }
     fun commit(text:String){commitChecked(text)}
     private fun prepareComposingCommit(c:InputConnection,observed:Snapshot?=null):Boolean {
-        val owned=ownedComposition?:return false
-        if(!trackCommitAcks||owned.owner!==c||owned.text!=composing)return false
-        val current=observed?:snapshot(c,true)?:return false
-        if(!replacementObserved(owned.anchor,current,owned.first,owned.last,owned.text))return false
-        if(commitOwner!==c||commitAcks.none {matchesCommit(owned.anchor,it)})clearCommitAcks()
-        commitOwner=c;commitAnchor=anchor(owned.anchor);commitCursor=owned.anchor.absoluteStart to owned.anchor.absoluteEnd
+        if(!trackCommitAcks)return false
+        val owned=ownedComposition?.takeIf {it.owner===c&&it.text==composing}
+        val current=observed?:nativeSnapshot(c)?:return false
+        val base=if(owned!=null&&replacementObserved(owned.anchor,current,owned.first,owned.last,owned.text))anchor(owned.anchor)
+            else nativeComposition?.takeIf {it.owner===c&&nativeCompositionProof(c)?.let {proof->matchesCommit(current,proof)}==true}?.base?:return false
+        if(commitOwner!==c)clearCommitAcks()
+        commitOwner=c;commitAnchor=base;commitCursor=base.start to base.end
         return true
     }
     /** Keep large clipboard entries intact without a single oversized Binder transaction. */
@@ -455,7 +677,7 @@ class CommitController(private val connection:()->InputConnection?) {
                 if(nativeBefore!=null){nativeAck(c,nativeBefore.first+end);nativeSpan=null}
                 if(from==0&&composingCommit)composing=""
                 committed(c,chunk)
-                composing="";ownedComposition=null;from=end
+                composing="";ownedComposition=null;nativeComposition=null;from=end
             }
             return true
         }finally {c.endBatchEdit()}
@@ -509,6 +731,7 @@ class CommitController(private val connection:()->InputConnection?) {
             minOf(before.absoluteStart,before.absoluteEnd) to maxOf(before.absoluteStart,before.absoluteEnd)
         else owned?.takeIf {it.owner===c && it.text==composing && replacementObserved(it.anchor,before,it.first,it.last,it.text)}
             ?.let {it.first to it.first+it.text.length}
+            ?:if(!aiEdit)nativeCompositionProof(c)?.takeIf {matchesCommit(before,it)}?.let {it.first to it.first+it.count}else null
         if(connection()!==c)return ObservedCommit(false,false)
         val undoRange=range?:if(aiEdit)nativeSpan?.takeIf {it.owner===c&&before?.rangeMatches(it.first,it.last,composing)==true}?.let {it.first to it.last}else null
         val submitted=commitChecked(text,before)
@@ -576,8 +799,8 @@ class CommitController(private val connection:()->InputConnection?) {
             }
         }
     }
-    fun finish(){if(hasGhost){discardGhost();return};val c=connection();if(c?.finishComposingText()==true)nativeSpan?.takeIf {it.owner===c}?.let {nativeAck(c,it.last)};nativeSpan=null;composing="";ownedComposition=null}
-    fun forget(preserveAiUndo:Boolean=false){forgetEditHistory();if(!preserveAiUndo)clearAiUndo();clearCompletionCancellationAcknowledgements();streamTarget=null;pendingCompletion?.let {completePending(it,false)};clearCommitAcks();compositionAcks.clear();nativeAcks.clear();nativeSpan=null;composing="";ownedComposition=null;tapSpace=null;ghostState=null;hostGhostState=null;streamAcks.clear();selectionMode(false)}
+    fun finish(){if(hasGhost){discardGhost();return};val c=connection();if(c?.finishComposingText()==true)nativeSpan?.takeIf {it.owner===c}?.let {nativeAck(c,it.last)};nativeSpan=null;nativeComposition=null;composing="";ownedComposition=null}
+    fun forget(preserveAiUndo:Boolean=false){observedNativeCommit=null;nativeStart=null;nativeResumeAck=null;reportedSelection=null;nativeComposition=null;forgetEditHistory();if(!preserveAiUndo)clearAiUndo();clearCompletionCancellationAcknowledgements();streamTarget=null;pendingCompletion?.let {completePending(it,false)};clearCommitAcks();compositionAcks.clear();nativeAcks.clear();nativeSpan=null;composing="";ownedComposition=null;tapSpace=null;ghostState=null;hostGhostState=null;streamAcks.clear();selectionMode(false)}
     fun delete(){val c=connection()?:return
         clearCommitAcks()
         tapSpace=null
@@ -717,11 +940,10 @@ class CommitController(private val connection:()->InputConnection?) {
         return snapshot(value,complete)
     }
     private fun snapshot(value:ExtractedText,complete:Boolean=false):Snapshot? {
-        val full=value.startOffset==0&&value.partialStartOffset<0&&value.partialEndOffset<0
+        val full=EditorTextProtocol.wholeDocument(value)
         if(complete&&!full)return null
         val text=value.text?.toString()?:return null
-        if(value.startOffset<0 || value.startOffset.toLong()+text.length>Int.MAX_VALUE ||
-            value.selectionStart !in 0..text.length || value.selectionEnd !in 0..text.length)return null
+        if(!ExtractedTextRules.coherent(value.startOffset,value.partialStartOffset,text.length,value.selectionStart,value.selectionEnd))return null
         return Snapshot(text,value.startOffset,value.selectionStart,value.selectionEnd,full)
     }
     private fun completionCurrent(state:PendingCompletion)=pendingCompletion===state&&connection()===state.owner

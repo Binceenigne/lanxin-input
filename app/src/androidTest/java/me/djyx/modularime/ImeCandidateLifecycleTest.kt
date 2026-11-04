@@ -80,7 +80,8 @@ class ImeCandidateLifecycleTest {
         val associations=AssociationEngine(base)
         val local=LocalStore(context)
         val editor=EditText(context)
-        val connection=editor.onCreateInputConnection(EditorInfo())!!
+        val ordinary=editor.onCreateInputConnection(EditorInfo())!!
+        var connection:InputConnection=ordinary
         val writer=CommitController {connection}
         val root=KeyboardRoot(context,prefs,feedback){invoke(service,"act",arrayOf(String::class.java),it)}
         val gate:SessionGate get()=field(service,"gate")
@@ -129,6 +130,30 @@ class ImeCandidateLifecycleTest {
             raw.forEach {fixture.action(it.toString())}
         }
         waitFor("Real Rime did not retain the synthetic spelling"){fixture.frame.raw==raw&&fixture.pending()==0}
+    }
+    private fun choosePrefix(f:Fixture,word:String){
+        main {f.action("candidates")}
+        repeat(16){
+            waitFor("The real candidate iterator did not finish"){!field<Boolean>(f.service,"candidateLoading")}
+            val chosen=main {field<EngineFrame?>(f.service,"expandedFrame")?.let {value->value.candidates.firstOrNull {it.text==word}?.let {value.candidateVersion to it}}}
+            if(chosen!=null){main {f.action("candidate:${chosen.first}:${chosen.second.index}")};return}
+            main {assertTrue("The real dictionary has no requested prefix",field<EngineFrame>(f.service,"expandedFrame").hasNext);f.action("candidate_load")}
+        }
+        fail("The requested prefix was not present within the real iterator bound")
+    }
+    private fun nativeProofState(f:Fixture):String {
+        val writer=f.writer
+        fun get(name:String)=CommitController::class.java.getDeclaredField(name).apply {isAccessible=true}.get(writer)
+        fun call(name:String,vararg args:Any?):Any? = CommitController::class.java.declaredMethods.single {it.name==name}.apply {isAccessible=true}.invoke(writer,*args)
+        val proof=call("nativeCompositionProof",f.connection)
+        val current=call("nativeSnapshot",f.connection,f.editor.selectionStart to f.editor.selectionEnd)
+        val stripped=if(current!=null)call("beforeNativeComposition",f.connection,current)else null
+        val last=get("lastNativeCommit")
+        return JSONObject().put("compositionLength",writer.composing.length).put("commitOwner",get("commitOwner")===f.connection)
+            .put("acks",(get("commitAcks") as java.util.ArrayDeque<*>).size).put("nativeComposition",get("nativeComposition")!=null)
+            .put("currentProof",current!=null&&proof!=null&&call("matchesCommit",current,proof)==true)
+            .put("priorCommitProof",stripped!=null&&last!=null&&call("matchesCommit",stripped,last)==true)
+            .put("restartProof",writer.prepareNativeRestart(f.editor.selectionStart,f.editor.selectionEnd)!=null).toString()
     }
     private fun personal(f:Fixture,block:(PersonalLexicon)->Unit){
         val folder=File(f.base.cacheDir,"candidate-personal-${UUID.randomUUID()}")
@@ -343,6 +368,127 @@ class ImeCandidateLifecycleTest {
         waitFor("The following spelling could not be committed as its original letters"){
             fixture.editor.text.toString()=="你好n"&&fixture.frame.raw.isEmpty()&&fixture.pending()==0
         }
+    }
+    @Test fun windowedBrowserAcknowledgementKeepsUnselectedSyllables()=browserPrefix(0)
+    @Test fun surroundingOnlyBrowserAcknowledgementKeepsUnselectedSyllables()=browserPrefix(1)
+    @Test fun legacyCursorWindowAcknowledgementKeepsUnselectedSyllables()=browserPrefix(2)
+    @Test fun windowedBrowserForeignReplacementStillInvalidatesUnselectedSyllables()=browserPrefix(0,true)
+    @Test fun windowedHostPreeditKeepsPartialChoiceAndItsDelayedCommitAck()=browserPrefix(0,host=true)
+    @Test fun surroundingOnlyHostPreeditKeepsPartialChoiceAndItsDelayedCommitAck()=browserPrefix(1,host=true)
+    @Test fun legacyCursorHostPreeditKeepsPartialChoiceAndItsDelayedCommitAck()=browserPrefix(2,host=true)
+    private fun browserPrefix(readMode:Int,foreign:Boolean=false,host:Boolean=false)=fixture(InputMode.ZH26,true){f->
+        val prefix="原有网页内容".repeat(32)
+        main {
+            f.prefs.put("private",true)
+            f.editor.setText(prefix+"末尾");f.editor.setSelection(prefix.length)
+            f.connection=object:InputConnectionWrapper(f.ordinary,false){
+                override fun getExtractedText(request:ExtractedTextRequest?,flags:Int):android.view.inputmethod.ExtractedText? {
+                    if(readMode!=0)return null
+                    val value=super.getExtractedText(request,flags)?:return null
+                    val offset=(minOf(value.selectionStart,value.selectionEnd)-128).coerceAtLeast(0)
+                    return android.view.inputmethod.ExtractedText().apply {
+                        text=value.text.subSequence(offset,value.text.length);startOffset=offset
+                        selectionStart=value.selectionStart-offset;selectionEnd=value.selectionEnd-offset
+                        partialStartOffset=-1;partialEndOffset=-1
+                    }
+                }
+                override fun getSurroundingText(beforeLength:Int,afterLength:Int,flags:Int):android.view.inputmethod.SurroundingText? =
+                    if(readMode==2)null else super.getSurroundingText(beforeLength,afterLength,flags)
+            }
+            f.writer.forget();f.writer.selectionChanged(prefix.length,prefix.length)
+        }
+        startRime(f,"woaini")
+        main {f.prefs.put("private",false);if(host){f.prefs.put("screenPreeditLocation","host");f.publish(f.frame)}}
+        choosePrefix(f,"我")
+        waitFor("The real partial choice did not leave its suffix"){f.pending()==0&&f.frame.raw=="aini"}
+        main {
+            assertEquals(prefix+"我"+(if(host)f.frame.preedit.ifEmpty {f.frame.raw}else"")+"末尾",f.editor.text.toString())
+            val compositionEnd=prefix.length+1+f.writer.composing.length
+            val stamp=f.gate.stamp()
+            if(foreign){f.editor.setText(prefix+"你末尾");f.editor.setSelection(prefix.length+1)}
+            val proofBefore=nativeProofState(f)
+            f.service.onUpdateSelection(prefix.length,prefix.length,prefix.length+1,prefix.length+1,-1,-1)
+            if(foreign){
+                assertTrue("A foreign same-length replacement retained the native epoch",f.gate.epoch>stamp.epoch)
+                assertEquals("",f.frame.raw);assertEquals(prefix+"你末尾",f.editor.text.toString());return@main
+            }
+            assertEquals("Windowed browser extraction erased unselected syllables; before="+proofBefore+" after="+nativeProofState(f),"aini",f.frame.raw)
+            assertEquals(stamp.epoch,f.gate.epoch)
+            assertFalse("Native acknowledgement retained an AI revision",f.gate.accepts(stamp))
+            if(host){f.service.onUpdateSelection(prefix.length+1,prefix.length+1,compositionEnd,compositionEnd,prefix.length+1,compositionEnd);assertEquals("aini",f.frame.raw)}
+            f.action("enter")
+        }
+        if(foreign){waitFor("The foreign browser edit did not retire its old queue"){f.pending()==0};return@fixture}
+        waitFor("The remaining original spelling was lost or duplicated"){f.pending()==0&&f.frame.raw.isEmpty()&&f.editor.text.toString()==prefix+"我aini末尾"}
+    }
+    @Test fun sameEditorRestartAfterFirstLetterKeepsTheColdSpelling()=fixture(InputMode.ZH26,true){f->
+        fun info()=EditorInfo().apply {packageName=f.base.packageName;inputType=android.text.InputType.TYPE_CLASS_TEXT;initialSelStart=0;initialSelEnd=0}
+        main {f.service.onStartInput(info(),false)}
+        startRime(f,"w")
+        main {
+            val epoch=f.gate.epoch;f.connection=InputConnectionWrapper(f.ordinary,false)
+            f.service.onStartInput(info(),true);f.service.onStartInputView(info(),true)
+            assertEquals(epoch,f.gate.epoch);assertEquals("w",f.frame.raw);f.action("o")
+        }
+        waitFor("The first spelling did not survive the same-field reconnect"){f.pending()==0&&f.frame.raw=="wo"}
+    }
+    @Test fun lateInitialSelectionAcknowledgementDoesNotEraseTheFirstSpelling()=fixture(InputMode.ZH26,true){f->
+        main {f.writer.forget();f.writer.selectionChanged(-1,-1)}
+        startRime(f,"w")
+        main {
+            val stamp=f.gate.stamp();f.service.onUpdateSelection(-1,-1,0,0,-1,-1)
+            assertEquals("An initializing caret erased the first key","w",f.frame.raw)
+            assertEquals(stamp.epoch,f.gate.epoch);assertFalse(f.gate.accepts(stamp))
+            assertEquals(f.gate.stamp(),field<CandidateSnapshot>(f.service,"candidateSnapshot").stamp)
+            f.action("o")
+        }
+        waitFor("The initialized caret did not retain ordered spelling"){f.pending()==0&&f.frame.raw=="wo"}
+    }
+    @Test fun changedFieldOrForeignTextCannotReuseAFirstLetterSession() {
+        for(kind in 0..2)fixture(InputMode.ZH26,true){f->
+            fun info()=EditorInfo().apply {packageName=f.base.packageName;inputType=android.text.InputType.TYPE_CLASS_TEXT;initialSelStart=0;initialSelEnd=0}
+            main {f.service.onStartInput(info(),false)};startRime(f,"w")
+            main {
+                val epoch=f.gate.epoch
+                val next=info();if(kind==0)next.fieldId=1 else if(kind==1)f.editor.setText("外部变化")
+                f.service.onStartInput(next,kind!=2)
+                assertTrue("A changed input target retained an obsolete native session",f.gate.epoch>epoch)
+                assertEquals("",f.frame.raw)
+            }
+            waitFor("The replacement native session did not start"){f.pending()==0}
+        }
+    }
+    @Test fun sameEditorBrowserRestartKeepsPartialChoiceAndNextKey()=restartPrefix(false)
+    @Test fun sameEditorBrowserRestartKeepsHostPreeditAndNextKey()=restartPrefix(true)
+    @Test fun reconnectRetainsAConsumedCommitForTheNewConnectionInitialization()=restartPrefix(true,true)
+    @Test fun hiddenHostPreeditSurvivesReconnectAndSeparateCommitAndClearReceipts()=restartPrefix(true,hideBefore=true)
+    private fun restartPrefix(host:Boolean,ackBefore:Boolean=false,hideBefore:Boolean=false)=fixture(InputMode.ZH26,true){f->
+        fun info()=EditorInfo().apply {packageName=f.base.packageName;inputType=android.text.InputType.TYPE_CLASS_TEXT;initialSelStart=f.editor.selectionStart;initialSelEnd=f.editor.selectionEnd}
+        main {f.service.onStartInput(info(),false)}
+        startRime(f,"woaini")
+        if(host)main {f.prefs.put("screenPreeditLocation","host");f.publish(f.frame)}
+        choosePrefix(f,"我")
+        waitFor("The selected prefix did not reach the synthetic browser"){f.pending()==0&&f.frame.raw=="aini"}
+        main {
+            assertEquals("我"+(if(host)f.frame.preedit.ifEmpty {f.frame.raw}else""),f.editor.text.toString())
+            if(ackBefore){f.service.onUpdateSelection(0,0,1,1,-1,-1);assertEquals("aini",f.frame.raw)}
+            val stamp=f.gate.stamp()
+            val proof=nativeProofState(f)
+            val oldPreeditEnd=f.editor.selectionEnd
+            if(hideBefore)f.service.onFinishInputView(false)
+            f.connection=InputConnectionWrapper(f.ordinary,false)
+            f.service.onStartInput(info(),true)
+            f.service.onStartInputView(info(),true)
+            assertEquals("Restarting the same browser editor erased its tail; before="+proof+" after="+nativeProofState(f),"aini",f.frame.raw)
+            assertEquals(stamp.epoch,f.gate.epoch)
+            assertFalse("Restart retained a strict AI revision",f.gate.accepts(stamp))
+            f.service.onUpdateSelection(0,0,1,1,-1,-1)
+            assertEquals("A native receipt arriving after reconnect erased its tail","aini",f.frame.raw)
+            if(hideBefore){f.service.onUpdateSelection(oldPreeditEnd,oldPreeditEnd,1,1,-1,-1);assertEquals("A distinct composing-clear receipt reused the commit receipt","aini",f.frame.raw)}
+            f.action("n")
+        }
+        waitFor("The rebound browser did not accept the next real key"){f.pending()==0&&f.frame.raw=="ainin"}
+        if(host)main {assertEquals("我"+f.frame.preedit.ifEmpty {f.frame.raw},f.editor.text.toString())}
     }
     @Test fun provenLateHostPreeditAckPreservesRealPinyinButStillInvalidatesAiRevision()=fixture(InputMode.ZH26,true){fixture->
         main {fixture.prefs.put("private",true);fixture.prefs.put("screenPreeditLocation","host")}
