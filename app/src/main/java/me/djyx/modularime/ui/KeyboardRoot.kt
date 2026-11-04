@@ -90,6 +90,30 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     private var accessorySignature=""
     private var canvas:LinearLayout?=null
     private var typingExtraWidthPx=0
+    private val spacingBackdrop=android.graphics.Rect()
+    private val spacingBackdropPaint=android.graphics.Paint()
+    private var spacingBackdropPhoto:KeyboardImageDrawable?=null
+    /** Compact key spacing leaves gutters inside the original keyboard footprint. */
+    private fun spacingBackdropBounds(out:android.graphics.Rect):Boolean {
+        out.setEmpty()
+        if(canvas==null||typingExtraWidthPx>=0||hardwareMode||captureCompact||body.visibility!=VISIBLE||body.width<=0||body.height<=0)return false
+        out.set(body.left+typingExtraWidthPx/2,body.top,
+            body.right-(typingExtraWidthPx-typingExtraWidthPx/2),body.bottom)
+        return !out.isEmpty
+    }
+    override fun dispatchDraw(target:android.graphics.Canvas){
+        if(spacingBackdropBounds(spacingBackdrop)){
+            spacingBackdropPaint.color=theme.canvas.toInt()
+            target.drawRect(spacingBackdrop.left.toFloat(),body.top.toFloat(),body.left.toFloat(),body.bottom.toFloat(),spacingBackdropPaint)
+            target.drawRect(body.right.toFloat(),body.top.toFloat(),spacingBackdrop.right.toFloat(),body.bottom.toFloat(),spacingBackdropPaint)
+            spacingBackdropPhoto?.let {photo->
+                val saved=target.save()
+                target.clipOutRect(body.left.toFloat(),body.top.toFloat(),body.right.toFloat(),body.bottom.toFloat())
+                photo.bounds=spacingBackdrop;photo.draw(target);target.restoreToCount(saved)
+            }
+        }
+        super.dispatchDraw(target)
+    }
     var hardwareMode=false
         set(value){if(field!=value){field=value;if(value)panel="";applySurfaceVisibility();applyWidth();renderAccessory();if(value)frame(lastFrame);requestLayout();onFloatingGeometryChanged()}}
     var featureAvailability:(String)->Boolean={true}
@@ -337,6 +361,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         if(hardwareMode)return if(slot.visibility==VISIBLE)android.graphics.Region(slot.left,slot.top,slot.right,slot.bottom)else android.graphics.Region()
         val region=android.graphics.Region()
         for(view in listOfNotNull(slot,body,accessory,floatingHandle,phraseEditor,assistantEditor))if(view.visibility==VISIBLE&&view.width>0&&view.height>0)region.op(view.left,view.top,view.right,view.bottom,android.graphics.Region.Op.UNION)
+        if(spacingBackdropBounds(spacingBackdrop))region.op(spacingBackdrop,android.graphics.Region.Op.UNION)
         if(fullInk)region.op(0,0,width,solidTop,android.graphics.Region.Op.UNION)
         else ghosts.touchRects().forEach {rect->rect.offset(ghosts.left,ghosts.top+ghosts.translationY.toInt());region.op(rect,android.graphics.Region.Op.UNION)}
         return region
@@ -390,6 +415,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         loadBackground()
         if(panel.isEmpty())renderCandidateSlot()
         else if(panel=="symbols")symbols?.let {symbolBoard(it.category,it.locked,it.categories,it.items)}
+        invalidate()
     }
     fun renderAccessory(){
         if(captureCompact||hardwareMode){if(hardwareMode)accessory.visibility=GONE;return}
@@ -467,12 +493,14 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     }
     private fun backgroundRect(view:View,trimBottom:Int=0):BackgroundCoverage.Box {
         val rect=android.graphics.Rect(0,0,view.width,(view.height-trimBottom).coerceAtLeast(0))
-        if(view.parent!=null)runCatching {offsetDescendantRectToMyCoords(view,rect)}
+        if(view!==this&&view.parent!=null)runCatching {offsetDescendantRectToMyCoords(view,rect)}
         return BackgroundCoverage.Box(rect.left.toFloat(),rect.top.toFloat(),rect.right.toFloat(),rect.bottom.toFloat())
     }
-    private fun backgroundViewport()=BackgroundCoverage.viewport(backgroundRect(body),backgroundRect(slot),backgroundRect(accessory,if(floatingMode)0 else navigationInset),prefs::flag)
+    private fun keyboardBackdropBox()=if(spacingBackdropBounds(spacingBackdrop))BackgroundCoverage.Box(spacingBackdrop.left.toFloat(),spacingBackdrop.top.toFloat(),spacingBackdrop.right.toFloat(),spacingBackdrop.bottom.toFloat())else backgroundRect(body)
+    private fun backgroundViewport()=BackgroundCoverage.viewport(keyboardBackdropBox(),backgroundRect(slot),backgroundRect(accessory,if(floatingMode)0 else navigationInset),prefs::flag)
     /** Independent area sizes let the next crop use a newly selected coverage immediately. */
     fun backgroundMeasurements():Map<String,Int> = mapOf(
+        "settingsPreviewWidthPx" to keyboardBackdropBox().width.toInt(),"settingsPreviewHeightPx" to body.height,
         "settingsPreviewToolbarWidthPx" to slot.width,"settingsPreviewToolbarHeightPx" to slot.height,
         "settingsPreviewBottomWidthPx" to accessory.width,"settingsPreviewBottomHeightPx" to (accessory.height-if(floatingMode)0 else navigationInset).coerceAtLeast(0))
     private fun imageDrawable(image:KeyboardBackground,view:View,clip:(()->android.graphics.RectF)?=null,caps:()->List<android.graphics.RectF> = {emptyList()}):KeyboardImageDrawable =
@@ -481,12 +509,15 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
             android.graphics.RectF(area.left-origin.left,area.top-origin.top,area.right-origin.left,area.bottom-origin.top)
         },clip=clip,caps=caps).apply {resourcesDensity=d}
     private fun clearImageSurfaces(){
+        spacingBackdropPhoto=null;invalidate()
         canvas?.background=null
         slot.setBackgroundColor(if(hardwareMode)Color.TRANSPARENT else theme.candidate.toInt())
         accessory.setBackgroundColor(prefs.bottomBarColor())
     }
     private fun applyBackground(image:KeyboardBackground){
         if(hardwareMode){clearImageSurfaces();return}
+        spacingBackdropPhoto=if(canvas!=null&&prefs.flag("backgroundKeyboard",true))imageDrawable(image,this)else null
+        invalidate()
         val rows=canvas
         if(rows!=null)rows.background=if(!prefs.flag("backgroundKeyboard",true))null else imageDrawable(image,rows,caps={
             val caps=mutableListOf<android.graphics.RectF>()

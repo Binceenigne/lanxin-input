@@ -177,7 +177,7 @@ class BackgroundCropFlowTest {
             waitFor("Shared image surfaces did not bind"){root.candidateContentView.background is android.graphics.drawable.LayerDrawable}
             main {
                 layout(root)
-                val body=root.getChildAt(2) as ViewGroup;val row=body.getChildAt(0);val top=root.candidateContentView;val bottom=root.getChildAt(3)
+                val body=root.getChildAt(2) as ViewGroup;val row=views(body).first {it.background is me.djyx.modularime.ui.KeyboardImageDrawable};val top=root.candidateContentView;val bottom=root.getChildAt(3)
                 val total=bottom.bottom-top.top;val scale=maxOf(root.width/600f,total/600f);val offset=(total-600*scale)/2
                 val samples=mutableListOf<Int>()
                 for(view in listOf(top,row,bottom)){

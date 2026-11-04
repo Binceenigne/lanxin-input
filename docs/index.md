@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+收紧键距背景：`KeyboardRoot.spacingBackdropBounds/dispatchDraw`补齐原键盘范围的两侧，`keyboardBackdropBox/backgroundMeasurements`统一照片视口与下次裁切比例；`SpacingBackdropTest`覆盖白底上的纯色／照片像素和范围外透明，见[本轮记录](verification/gap-backdrop.md)。
+
 键位间距：`core/KeySpacingGeometry`从基准单元计算可伸缩键距；`TypingRow`保留键帽尺寸并移动／扩展触控格，`KeyboardRoot`调整键盘body范围和行间位置，候选与工具栏不扩张。默认2dp旧包像素对照、独立轴、缩放／分体与真实点按见[本轮验证](verification/key-spacing.md)。
 
 冷启动与手写笔：`ModularImeService`用主线程拥有的启动令牌放行已有有序队列；`InkCanvas`按指针工具类型和ID收集笔迹、拒绝掌触与取消笔画，`GlobalInkArea`支持中／英26键笔尖直接进入快捷手写。`StylusFriction`与`StylusHaptics`对系统开放的当前笔设备执行器提供有界短脉冲，设备检测仅在手写笔设置页主动执行。`KeyView`按屏幕位移判定按键手势；确定性旧包失败、冷进程窗口与真实模型、120轮快输数据见[本轮记录](verification/cold-start-stylus.md)及[机器摘要](verification/cold-start-stylus/checks.json)。

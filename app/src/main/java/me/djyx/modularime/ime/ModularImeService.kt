@@ -439,7 +439,7 @@ open class ModularImeService:InputMethodService() {
             if(root===view&&prefs.flag("settingsAppearancePreview")&&view.panel.isEmpty()){
                 val area=view.keyboardContentView
                 if(area.width>0&&area.height>0){
-                    val measurements=view.backgroundMeasurements()+mapOf("settingsPreviewWidthPx" to area.width,"settingsPreviewHeightPx" to area.height)
+                    val measurements=view.backgroundMeasurements()
                     if(measurements.any {(key,value)->prefs.number(key,-1)!=value})prefs.raw.edit().also {edit->measurements.forEach {(key,value)->edit.putInt(key,value)}}.apply()
                 }
             }
