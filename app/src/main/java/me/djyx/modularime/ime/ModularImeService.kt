@@ -2064,7 +2064,7 @@ open class ModularImeService:InputMethodService() {
     private fun lookupSupplementalCandidates(raw:String,lookupMode:InputMode,learn:Boolean,wordsEngine:EnglishEngine,icons:EmojiLexicon,pinyin:PinyinReadingValidator?,weights:Map<String,Double>,cancelled:()->Boolean):List<Candidate>{
         if(cancelled())return emptyList()
         val query=raw.replace("'","")
-        val words=if(lookupMode==InputMode.ZH26)wordsEngine.suggest(query).take(3).map {Candidate(it,"English",source=CandidateSource.ENGLISH)}else emptyList()
+        val words=if(lookupMode==InputMode.ZH26)wordsEngine.suggest(query,includeUnknownRaw=false).take(3).map {Candidate(it,"English",source=CandidateSource.ENGLISH)}else emptyList()
         val emoji=icons.search(query,3,weights).map {Candidate(it,"Emoji",source=CandidateSource.EMOJI)}
         val remembered=if(lookupMode==InputMode.ZH26)aiWords.pinyinMatches(raw,pinyin,learn,cancelled)
             .map {Candidate(it.word,"记忆",source=CandidateSource.MEMORY,exactMatch=it.exact)}else emptyList()

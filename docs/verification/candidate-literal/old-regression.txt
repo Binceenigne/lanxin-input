@@ -1,0 +1,53 @@
+
+me.djyx.modularime.MeetingInteractionTest:
+Error in chineseMenusDoNotFillASlotWithUnmatchedPinyinRaw(me.djyx.modularime.MeetingInteractionTest):
+java.lang.AssertionError: Unmatched raw pinyin occupied a candidate: nihao
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at org.junit.Assert.assertFalse(Assert.java:65)
+	at me.djyx.modularime.MeetingInteractionTest.chineseMenusDoNotFillASlotWithUnmatchedPinyinRaw$lambda$395$lambda$394(MeetingInteractionTest.kt:882)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$W8wdG66mfoTzQENjz-8RY9oyDHo(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda221.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.main$lambda$0(MeetingInteractionTest.kt:51)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$B4KaizcEbQgb7f937jF9ZlPKe3E(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda204.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+
+Time: 5.715
+There was 1 failure:
+1) chineseMenusDoNotFillASlotWithUnmatchedPinyinRaw(me.djyx.modularime.MeetingInteractionTest)
+java.lang.AssertionError: Unmatched raw pinyin occupied a candidate: nihao
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at org.junit.Assert.assertFalse(Assert.java:65)
+	at me.djyx.modularime.MeetingInteractionTest.chineseMenusDoNotFillASlotWithUnmatchedPinyinRaw$lambda$395$lambda$394(MeetingInteractionTest.kt:882)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$W8wdG66mfoTzQENjz-8RY9oyDHo(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda221.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.main$lambda$0(MeetingInteractionTest.kt:51)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$B4KaizcEbQgb7f937jF9ZlPKe3E(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda204.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1

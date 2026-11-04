@@ -50,7 +50,7 @@ class EnglishEngine(words:List<String>) {
         fun texts()=values.map {it.text}
         fun canonical()=values.mapTo(HashSet()) {it.canonical}
     }
-    fun suggest(raw:String, learned:Map<String,Int> = emptyMap()):List<String> {
+    fun suggest(raw:String, learned:Map<String,Int> = emptyMap(), includeUnknownRaw:Boolean=true):List<String> {
         if(raw.isBlank()) return emptyList()
         val q=raw.lowercase(java.util.Locale.ROOT)
         val exact=Best(11,true,setOf(q))
@@ -68,7 +68,11 @@ class EnglishEngine(words:List<String>) {
             exact.offer(word,0,order.getValue(word))
             if(++neutral==11)break
         }
-        val result=ArrayList<String>(12);result.add(raw);result.addAll(exact.texts())
+        val result=ArrayList<String>(12)
+        // English word mode needs an escape for an unknown spelling. Chinese
+        // supplemental recall must not mistake that escape for an English match.
+        if(includeUnknownRaw||order.containsKey(q)||learned.containsKey(q))result.add(raw)
+        result.addAll(exact.texts())
         if(result.size<12&&q.length>=3){
             val excluded=exact.canonical().apply {add(q)}
             val corrected=Best(12-result.size,false,excluded)

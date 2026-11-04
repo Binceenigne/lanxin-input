@@ -1,0 +1,40 @@
+{
+  "apkSha256": "852d19d87d493fea5aeccf5394569c3c32fe0837c8795d25b1b4a09b32467fdd",
+  "bytes": 109455702,
+  "nativeLibraryCount": 6,
+  "allNativeLibrariesUnchanged": true,
+  "resourceChecksumsAndLicenses": "pass",
+  "version": "1.1.0-beta7",
+  "versionCode": 10107,
+  "coreUnitTests": {
+    "tests": 263,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "appUnitTests": {
+    "tests": 242,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Error": 0,
+    "Warning": 191
+  },
+  "burstSmoke": {
+    "rounds": 6,
+    "touchEvents": true,
+    "cadenceMillis": 0,
+    "bundledLookups": true,
+    "result": "pass",
+    "initials": {
+      "widgetP95MedianMs": 7.09,
+      "lastCandidateMedianMs": 76.94
+    },
+    "natural": {
+      "widgetP95MedianMs": 6.94,
+      "lastCandidateMedianMs": 13.94
+    }
+  }
+}

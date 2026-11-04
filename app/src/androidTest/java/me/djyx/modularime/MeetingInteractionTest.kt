@@ -776,7 +776,7 @@ class MeetingInteractionTest {
         pauseSupplementalQueue(f){release->
             val before=main {
                 // A refreshed lookup returning the same real menu must not revoke
-                // its current binding. Even an empty English lexicon includes raw.
+                // its current binding, including when no supplemental words match.
                 invoke(f.service,"cancelSupplementalMenu")
                 put(f.service,"lastSpellingInputAt",SystemClock.uptimeMillis()+5000)
                 invoke(f.service,"requestAuxiliary",arrayOf(EngineFrame::class.java,SessionStamp::class.java),f.frame,f.gate.stamp())
@@ -866,7 +866,34 @@ class MeetingInteractionTest {
         assertTrue("Fixture has no delayed English results",mixed.any {it.source==CandidateSource.ENGLISH})
         assertEquals(native.candidates.take(2),mixed.take(2))
         assertEquals(CandidateSource.ENGLISH,mixed[2].source)
+        assertEquals("ship",mixed[2].text)
+        assertFalse("Raw spelling was mistaken for an English match",mixed.any {it.source==CandidateSource.ENGLISH&&it.text=="shi"})
         assertTrue(mixed.any {it.source==CandidateSource.EMOJI})
+    }
+    @Test fun chineseMenusDoNotFillASlotWithUnmatchedPinyinRaw()=fixture(InputMode.ZH26){f->
+        val words=EnglishEngine(f.context.assets.open("english.txt").bufferedReader().use {it.readLines()})
+        main {put(f.service,"english",words)};startRime(f)
+        for(raw in listOf("nihao","ni'hao","woaini","xiaoxizhuang","wsmdx","sjsjksj")){
+            typeScopedSpellingFixture(f,raw)
+            waitFor("Supplement lookup did not finish"){supplement(f)?.let {supplementField(it,"delivered")==true}==true}
+            main {
+                val original=raw.replace("'","")
+                assertTrue("The real Chinese menu disappeared",f.frame.candidates.any {it.source==CandidateSource.NATIVE})
+                assertFalse("Unmatched raw pinyin occupied a candidate: $raw",f.frame.candidates.any {it.source==CandidateSource.ENGLISH&&it.text==original})
+                assertEquals(f.frame,f.root.lastFrame)
+            }
+        }
+    }
+    @Test fun aRealExactEnglishWordRemainsSelectableInsideChineseInput()=fixture(InputMode.ZH26){f->
+        val words=EnglishEngine(f.context.assets.open("english.txt").bufferedReader().use {it.readLines()})
+        main {put(f.service,"english",words)};startRime(f)
+        typeScopedSpellingFixture(f,"hello")
+        waitFor("Actual English exact match missing"){f.frame.candidates.any {it.source==CandidateSource.ENGLISH&&it.text=="hello"}}
+        main {
+            val candidate=f.frame.candidates.first {it.source==CandidateSource.ENGLISH&&it.text=="hello"}
+            f.action("candidate:${f.frame.candidateVersion}:${candidate.index}")
+        }
+        waitFor("Actual English match did not reach the host"){f.editor.text.toString()=="hello"&&f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
     }
     private fun typeScopedSpellingFixture(f:Fixture,raw:String){
         main {if(f.root.panel.isNotEmpty())f.action("back_panel");f.action("clear")}

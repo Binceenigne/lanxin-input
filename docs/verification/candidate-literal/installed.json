@@ -1,0 +1,8 @@
+{
+  "zipAlignment16k": "pass",
+  "device": "emulator-5556",
+  "signature": "same debug certificate as baseline",
+  "sha256": "852d19d87d493fea5aeccf5394569c3c32fe0837c8795d25b1b4a09b32467fdd",
+  "apk": "dist/lanxin-ime-beta-1.1.0-beta7-english-match-fix-debug.apk",
+  "installedSha256": "852d19d87d493fea5aeccf5394569c3c32fe0837c8795d25b1b4a09b32467fdd"
+}

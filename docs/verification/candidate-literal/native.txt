@@ -1,0 +1,7 @@
+
+me.djyx.modularime.MeetingInteractionTest:.................
+me.djyx.modularime.AiInteractionTest:.................
+
+Time: 54.344
+
+OK (34 tests)

@@ -5,6 +5,31 @@ import org.junit.Test
 import java.util.Locale
 
 class LookupIndexTest {
+    @Test fun chineseSupplementalLookupDoesNotOfferUnknownRawAsAnEnglishWord(){
+        val engine=EnglishEngine(listOf("hello","help","ship","shirt","world"))
+        for(raw in listOf("nihao","woaini","xiaoxizhuang","wsmdx","sjsjksj","a".repeat(96))){
+            assertTrue(engine.suggest(raw,includeUnknownRaw=false).isEmpty())
+            assertEquals(raw,engine.suggest(raw).first())
+            assertTrue(engine.suggest(raw,includeUnknownRaw=false).isEmpty())
+        }
+        assertEquals(emptyList<String>(),EnglishEngine(emptyList()).suggest("nihao",includeUnknownRaw=false))
+    }
+    @Test fun chineseSupplementalLookupRetainsRealEnglishExactPrefixAndTypoMatches(){
+        val engine=EnglishEngine(listOf("hello","help","ship","shirt","the"))
+        assertEquals("hello",engine.suggest("hello",includeUnknownRaw=false).first())
+        assertEquals("Hello",engine.suggest("Hello",includeUnknownRaw=false).first())
+        assertEquals(listOf("ship","shirt"),engine.suggest("shi",includeUnknownRaw=false))
+        assertTrue("hello" in engine.suggest("helo",includeUnknownRaw=false))
+        assertFalse("helo" in engine.suggest("helo",includeUnknownRaw=false))
+        assertTrue("the" in engine.suggest("teh",includeUnknownRaw=false))
+    }
+    @Test fun supplementalLookupHonorsExplicitEnglishWordsWithoutChangingEnglishModeFallback(){
+        val engine=EnglishEngine(listOf("hello"))
+        assertEquals("myterm",engine.suggest("myterm",mapOf("myterm" to 3),includeUnknownRaw=false).first())
+        assertEquals("myterm",engine.suggest("myterm").first())
+        assertEquals(listOf("helo","hello"),engine.suggest("helo"))
+        assertEquals(emptyList<String>(),engine.suggest("",includeUnknownRaw=false))
+    }
     private fun englishReference(words:List<String>,raw:String,learned:Map<String,Int>):List<String> {
         if(raw.isBlank())return emptyList()
         val normalized=words.map {it.trim().lowercase(Locale.ROOT)}.filter {it.length in 1..32&&it.all {c->c in 'a'..'z'||c=='\''}}.distinct()
