@@ -868,6 +868,56 @@ class CommitController(private val connection:()->InputConnection?) {
     private var hostGhostState:HostGhost?=null
     class TextTarget internal constructor(internal val owner:InputConnection,internal val anchor:Snapshot,internal val first:Int,internal val last:Int,val text:String)
     private var streamTarget:TextTarget?=null
+    /** Agent edits use a full, exact snapshot on the editor's own thread, never native ACK windows. */
+    fun agentTarget(valid:()->Boolean,done:(TextTarget?)->Unit){
+        val c=connection()
+        if(c==null||hasGhost||composing.isNotEmpty()||!valid()){done(null);return}
+        readAiSnapshot(c,{valid()&&connection()===c}){value->
+            done(value?.takeIf {it.full&&valid()&&connection()===c&&it.text.length<=128000}?.let {TextTarget(c,it,it.offset,it.offset+it.text.length,it.text)})
+        }
+    }
+    fun agentSelection(target:TextTarget,start:Int,end:Int=start,valid:()->Boolean,done:(Boolean)->Unit){
+        val c=target.owner
+        if(!valid()||connection()!==c||!me.djyx.modularime.core.AgentEditRules.boundary(target.text,start)||!me.djyx.modularime.core.AgentEditRules.boundary(target.text,end)){done(false);return}
+        readAiSnapshot(c,{valid()&&connection()===c}){current->
+            if(current!=target.anchor||!valid()){done(false);return@readAiSnapshot}
+            if(current.absoluteStart==target.first+start&&current.absoluteEnd==target.first+end){done(true);return@readAiSnapshot}
+            clearCommitAcks();tapSpace=null
+            if(!c.setSelection(target.first+start,target.first+end)){done(false);return@readAiSnapshot}
+            readAiSnapshot(c,{valid()&&connection()===c},current){selected->done(selected!=null&&selected.text==current.text&&selected.offset==current.offset&&
+                selected.absoluteStart==target.first+start&&selected.absoluteEnd==target.first+end&&valid())}
+        }
+    }
+    fun agentReplace(target:TextTarget,first:Int,last:Int,text:String,valid:()->Boolean,done:(Boolean)->Unit){
+        if(first>last||text.length>me.djyx.modularime.core.AiContracts.MAX_WRITE_CHARS){done(false);return}
+        fun rejected(){
+            val c=target.owner
+            // Undo only our temporary selection, and only while the original document is intact.
+            readAiSnapshot(c,{valid()&&connection()===c}){current->
+                if(current!=null&&valid()&&current.text==target.anchor.text&&current.offset==target.anchor.offset&&
+                    current.absoluteStart==target.first+first&&current.absoluteEnd==target.first+last&&
+                    (current.absoluteStart!=target.anchor.absoluteStart||current.absoluteEnd!=target.anchor.absoluteEnd)&&
+                    c.setSelection(target.anchor.absoluteStart,target.anchor.absoluteEnd)){
+                    readAiSnapshot(c,{valid()&&connection()===c},current){done(false)}
+                }else done(false)
+            }
+        }
+        agentSelection(target,first,last,valid){selected->
+            if(!selected){done(false);return@agentSelection}
+            val c=target.owner
+            readAiSnapshot(c,{valid()&&connection()===c}){before->
+                if(before==null||before.text!=target.anchor.text||before.absoluteStart!=target.first+first||before.absoluteEnd!=target.first+last||!valid()){done(false);return@readAiSnapshot}
+                invalidateEditHistory()
+                val accepted=if(text.isEmpty())c.commitText("",1)else commitChecked(text)
+                if(!accepted){rejected();return@readAiSnapshot}
+                readAiSnapshot(c,{valid()&&connection()===c},before){after->
+                    val verified=valid()&&replacementObserved(before,after,target.first+first,target.first+last,text)
+                    if(verified)rememberAiEdit(c,target.anchor,after,target.first+first,target.first+last,text)
+                    if(verified)done(true)else rejected()
+                }
+            }
+        }
+    }
     /** Complete selected range, otherwise the entire editor; never a truncated cursor tail. */
     fun textTarget():TextTarget? {
         if(hasGhost||composing.isNotEmpty())return null

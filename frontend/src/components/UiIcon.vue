@@ -61,6 +61,8 @@ import {
   PhPaperPlaneTilt,
   PhFlower,
   PhFingerprint,
+  PhImage,
+  PhRobot,
 } from "@phosphor-icons/vue";
 const props = defineProps({
   name: String,
@@ -81,6 +83,10 @@ const icons = {
   download: PhDownloadSimple,
   shield: PhShieldCheck,
   palette: PhPalette,
+  image: PhImage,
+  agent: PhRobot,
+  quick_write: PhPenNib,
+  quick_translate: PhTranslate,
   sliders: PhSlidersHorizontal,
   cpu: PhCpu,
   mic: PhMicrophone,

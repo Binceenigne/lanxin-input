@@ -25,6 +25,17 @@ class ScreenCaptureLayoutTest {
 
     @After fun cancelPendingRequest()=onMain {ScreenCaptureBroker.cancel()}
 
+    @Test fun fullLayoutCaptureUsesZeroCropAfterPermissionAndLayoutValidation(){
+        val started=CountDownLatch(1);val crop=AtomicInteger(-1)
+        onMain {
+            val token=ScreenCaptureBroker.begin(context,0,allowAccessibility=false){}
+            ScreenCaptureBroker.attachService(token,{crop.set(it);started.countDown()},{})
+            ScreenCaptureBroker.permissionGranted(token);ScreenCaptureBroker.activityFinished(token)
+            val revision=ScreenCaptureBroker.beginLayout(token)!!;assertTrue(ScreenCaptureBroker.layoutReady(token,revision,0));assertTrue(ScreenCaptureBroker.consumeWhenReady(token))
+        }
+        assertTrue(started.await(2,TimeUnit.SECONDS));assertEquals(0,crop.get())
+    }
+
     @Test fun consentAndEditorCannotStartBeforeCollapsedLayoutIsConfirmed() {
         val started=CountDownLatch(1);val crop=AtomicInteger(-1);var token=-1L
         onMain {

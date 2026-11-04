@@ -5,7 +5,7 @@ withDefaults(defineProps<{busy?:boolean;thinking?:string;rows?:{id:string;name:s
 const open=ref(false)
 const names:Record<string,string>={web_search:'搜索网络',add_words:'写入词库',search_settings:'查找设置',set_setting:'调整设置',show_demo:'打开演示',design_theme:'设计配色',configure_model:'模型配置',write_input:'写入输入框',open_settings:'设置入口',read_screen:'读取屏幕'}
 </script>
-<template><div v-if="busy||thinking||rows.length" class="thinking-state"><button type="button" class="thinking-header" :aria-expanded="open" @click="open=!open"><span :class="{'agent-pulse':busy}">✦</span><span>{{ busy?'正在思考与处理':'思考与工具记录' }}</span><span aria-hidden="true">{{ open?'−':'+' }}</span></button><div v-show="open" class="agent-thought-detail"><p v-if="thinking">{{ thinking }}</p><div v-for="row in rows" :key="row.id" class="agent-trace"><span>{{ row.status==='running'?'·':row.status==='error'?'!':'✓' }}</span><div><strong>{{ names[row.name]??row.name }}</strong><p v-if="row.summary">{{ row.summary }}</p></div></div></div></div></template>
+<template><div v-if="busy||thinking||rows.length" class="thinking-state"><button type="button" class="thinking-header" :aria-expanded="open" @click="open=!open"><span :class="{'agent-pulse':busy}">✦</span><span>{{ busy?'正在思考与处理':'思考过程' }}</span><span aria-hidden="true">{{ open?'−':'+' }}</span></button><div v-show="open" class="agent-thought-detail"><p v-if="thinking">{{ thinking }}</p><div v-for="row in rows" :key="row.id" class="agent-trace"><span>{{ row.status==='running'?'·':row.status==='error'?'!':'✓' }}</span><div><strong>{{ names[row.name]??row.name }}</strong><p v-if="row.summary">{{ row.summary }}</p></div></div></div></div></template>
 <style scoped>
 .thinking-state {
   display: flex;

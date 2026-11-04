@@ -744,6 +744,20 @@ class ImeCandidateLifecycleTest {
         val handle=RimeEngine::class.java.getDeclaredField("handle").apply {isAccessible=true}.getLong(f.engine)
         assertTrue(RimeNative.correctionBoost(handle,"sbn")>first)
     }
+    @Test fun nativeToolShortcutsOpenTheirPromptDirectlyWithoutChangingTheKeyboard()=fixture(InputMode.EN26,true){f->
+        main {
+            f.prefs.put("aiConsent",true);f.prefs.put("aiApps",f.base.packageName);f.prefs.put("apiBase","https://fixture.invalid/v1");f.prefs.put("model","fixture-model");f.prefs.put("aiReasoningFormat","effort")
+            SecretStore(f.context).put("apiKey","synthetic-test-key");f.service.onStartInputView(null,false)
+            for((tool,kind) in listOf("agent" to "agent","quick_translate" to "translate","quick_write" to "write")){
+                f.action(tool);layout(f.root);assertNotNull(field<Any?>(f.service,"assistantDraft"));assertEquals(kind,field<String>(f.service,"draftKind"));assertTrue(field<Boolean>(f.service,"assistantDraftFocused"))
+                assertEquals(InputMode.EN26,field<InputMode>(f.service,"mode"));assertEquals("",f.root.panel);assertEquals("",f.editor.text.toString())
+                if(tool=="agent"){
+                    assertNotNull(f.root.findViewWithTag<View>("agent_transcript_scroll"));f.action("ai_prompt_option");layout(f.root)
+                    f.root.findViewWithTag<View>("assistant_choice_low").performClick();assertEquals("low",field<String>(f.service,"agentThinking"));assertEquals("",f.root.panel)
+                }
+            }
+        }
+    }
     @Test fun realPinyinWakeShowsAFirstEntryWithoutAutomaticallyOpeningTheAssistant()=fixture(InputMode.ZH26,true){f->
         main {
             f.prefs.put("private",true);f.prefs.put("aiConsent",true);f.prefs.put("aiApps",f.base.packageName);f.prefs.put("aiWake",true)

@@ -29,6 +29,20 @@ class VocabularyReviewStoreTest {
         }
     }
 
+    @Test fun weakDomainRemainsPendingAndQualifiesOnlyAfterMoreRelatedUsage() {
+        val f=Fixture();val words=listOf("接口契约","联调观测","边界断言")
+        f.store.recordAdded(words,"custom",true);words.forEach {f.store.recordConfirmed(it,"rime",true)}
+        val cp=f.store.beginReview(f.snapshot().current.id)
+        val scene=Scene("domain_one","接口联调","研发专业词",words,f.now)
+        val observed=cp.copy(stage="expansion",scenes=listOf(scene),completedSceneIds=listOf(scene.id))
+        f.store.saveCheckpoint(observed);f.store.finishReview(observed,emptyList())
+        val saved=VocabularyReviewStore(f.memory){f.now}
+        val pending=saved.snapshot(f.now).current.pendingWords
+        assertEquals(3,pending.size);assertTrue(pending.all {!it.reviewedNew});assertFalse(VocabularyReviewStore.domainSupport(pending).eligible)
+        repeat(5){saved.recordConfirmed(words[it%3],"rime",true)}
+        assertTrue(VocabularyReviewStore.domainSupport(saved.beginReview(saved.snapshot(f.now).current.id).words,words).eligible)
+        assertTrue(saved.report().getJSONObject("domainSupport").length()==0)
+    }
     @Test fun confirmedAggregatesRespectGatesAndBurstWritesDoNotCreateAnEventLog() {
         val f = Fixture()
         repeat(40) { f.store.recordConfirmed("蓝心", "rime", allowed = true) }

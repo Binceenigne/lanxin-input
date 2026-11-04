@@ -3,6 +3,7 @@ package me.djyx.modularime.data
 import android.content.Context
 import me.djyx.modularime.core.TextSafety
 import me.djyx.modularime.core.VocabularyTerms
+import me.djyx.modularime.core.VocabularyDomainSupport
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -189,8 +190,10 @@ class VocabularyReviewStore private constructor(private val shared: Shared) {
         expanded = expanded.filterNot { !it.accepted && VocabularyTerms.key(it.word) in discarded }.toMutableList()
         remember(completed)
         val counts = value.words.associateBy { wordKey(it.word, it.language) }
+        val observing=if(value.scenes.isEmpty()&&!domainSupport(value.words).eligible)value.words.filter {it.isNew}.map {wordKey(it.word,it.language)}.toSet()
+            else value.scenes.filter {!domainSupport(value.words,it.seedWords).eligible}.flatMap {it.seedWords}.map {VocabularyTerms.key(it)}.toSet()
         fun reviewed(period: Period): Period = if (period.id != value.periodId) period else period.copy(reviewedAt = clock(), words = period.words.map { word ->
-            counts[wordKey(word.word, word.language)]?.let { old -> word.copy(reviewedCount = maxOf(word.reviewedCount, old.count), reviewedNew = word.reviewedNew || old.isNew) } ?: word
+            counts[wordKey(word.word, word.language)]?.let { old -> word.copy(reviewedCount = maxOf(word.reviewedCount, old.count), reviewedNew = word.reviewedNew || old.isNew&&wordKey(word.word,word.language) !in observing&&VocabularyTerms.key(word.word) !in observing) } ?: word
         })
         replaceCurrent(reviewed(materializedCurrent())); archives = archives.map(::reviewed).toMutableList(); checkpoint = completed
         reports = (listOf(completed) + reports.filterNot { it.runId == completed.runId }).take(MAX_REPORTS).toMutableList()
@@ -211,6 +214,7 @@ class VocabularyReviewStore private constructor(private val shared: Shared) {
         val selected=cp.candidates.filter {sceneId.isBlank() || it.sceneId==sceneId}
         val start=offset.coerceAtMost(selected.size)
         cp.copy(candidates=selected.drop(start).take(limit)).toJson().put("offset",start).put("limit",limit)
+            .put("domainSupport",JSONObject().apply {cp.scenes.forEach {scene->val support=domainSupport(cp.words,scene.seedWords);put(scene.id,JSONObject().put("words",support.words).put("uses",support.uses).put("eligible",support.eligible))}})
             .put("sceneId",sceneId).put("filteredCount",selected.size).put("hasMore",start+limit<selected.size)
             .put("totalCandidateCount",cp.candidates.size).put("acceptedCandidateCount",cp.candidates.count {it.accepted})
             .put("sceneCounts",JSONObject().apply {cp.scenes.forEach {put(it.id,cp.candidates.count {word->word.sceneId==it.id})}})
@@ -386,6 +390,10 @@ class VocabularyReviewStore private constructor(private val shared: Shared) {
     }
 
     companion object {
+        fun domainSupport(words:List<WordCount>,seeds:List<String>?=null):VocabularyDomainSupport.Support {
+            val keys=seeds?.map(VocabularyTerms::key)?.toSet()
+            return VocabularyDomainSupport.assess(words.filter {it.isNew&&(keys==null||VocabularyTerms.key(it.word) in keys)}.map {it.word to it.count})
+        }
         const val DAY = 86_400_000L
         const val MAX_ARCHIVES = 16
         const val MAX_REPORTS = 16

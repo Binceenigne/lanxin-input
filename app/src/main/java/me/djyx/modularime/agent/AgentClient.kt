@@ -22,6 +22,9 @@ class AgentClient(private val http:OkHttpClient=OkHttpClient.Builder().connectTi
     fun close(){cancel();if(ownsHttp){http.dispatcher.executorService.shutdown();cleanup.execute {http.connectionPool.evictAll()}}}
     companion object {private val cleanup=java.util.concurrent.Executors.newSingleThreadExecutor {r->Thread(r,"agent-socket-cleanup").apply {isDaemon=true}}}
     fun request(config:CompletionClient.Config,messages:JSONArray,tools:JSONArray,changed:(String,String)->Unit,done:(Result<Reply>)->Unit){
+        requestThinking(config,messages,tools,"high",changed,done)
+    }
+    fun requestThinking(config:CompletionClient.Config,messages:JSONArray,tools:JSONArray,thinking:String,changed:(String,String)->Unit,done:(Result<Reply>)->Unit){
         val result=runCatching {
             val base=config.baseUrl.trim().trimEnd('/').toHttpUrlOrNull()?:error("请先配置模型服务")
             require(base.isHttps&&base.username.isEmpty()&&base.password.isEmpty()&&base.query==null&&base.fragment==null){"服务地址需要 HTTPS"}
@@ -29,8 +32,8 @@ class AgentClient(private val http:OkHttpClient=OkHttpClient.Builder().connectTi
             val policy=ReasoningPolicy.resolve(config.baseUrl,config.model,config.reasoningFormat)
             val body=JSONObject().put("model",config.model).put("stream",true).put("messages",messages)
             if(tools.length()>0)body.put("tools",tools).put("tool_choice","auto")
-            val thinking=policy.normalize("high")
-            policy.apply(body,thinking,policy.requestLimit(CompletionClient.Task.WRITE,32768,thinking))
+            val level=policy.normalize(thinking)
+            policy.apply(body,level,policy.requestLimit(CompletionClient.Task.WRITE,32768,level))
             Request.Builder().url(AiTransport.endpoint(base,AiTransport.Mode.CHAT)).header("Authorization","Bearer ${config.key}")
                 .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
         }

@@ -9,14 +9,9 @@ import me.djyx.modularime.core.ThemeTokens
 import me.djyx.modularime.core.VocabularyTerms
 import me.djyx.modularime.data.*
 import me.djyx.modularime.settings.ThemeGenerationClient
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
-import org.xmlpull.v1.XmlPullParser
-import org.xmlpull.v1.XmlPullParserFactory
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 object AgentToolSchema {
     val demos=NativeDemoScope.features+setOf("domain_keywords","theme_generate")
@@ -27,9 +22,11 @@ object AgentToolSchema {
         if(surface in setOf(AgentPolicy.Surface.APP,AgentPolicy.Surface.VOCABULARY)){
             list+=tool("add_words","将单领域真实词语写入个人词库。逐行词表，先与已校验的本机词典去重，未知读音待补。",mapOf("words" to ("string" to "一行一个词，最多200个词、每词32字")))
         }
-        if(surface==AgentPolicy.Surface.APP){
+        if(surface in setOf(AgentPolicy.Surface.APP,AgentPolicy.Surface.KEYBOARD)){
             list+=tool("search_settings","搜索蓝心设置名称、当前值与允许值。",mapOf("query" to ("string" to "设置关键词，如触感、键帽、语音")))
             list+=tool("set_setting","调整搜索结果中可修改的设置；生成记录卡片。不允许修改授权、私密或密钥。",mapOf("key" to ("string" to "search_settings返回的key"),"value" to ("string" to "目标值，用字符串传递布尔、整数或枚举")))
+        }
+        if(surface==AgentPolicy.Surface.APP){
             list+=tool("show_demo","打开功能用法与自动演示模态框。",mapOf("feature" to ("string" to "演示ID：${demos.joinToString(",")}")))
             list+=tool("design_theme","设计八色万象主题，仅生成选择卡片，不自动应用。微调时附上上一次八色和用户要求。",mapOf("intention" to ("string" to "完整意象、修改要求及上次配色")))
             list+=tool("configure_model","展示密钥私密填写和真实连接测试卡片。密钥不进入对话。",mapOf("business" to ("string" to "main或speech"),"base" to ("string" to "HTTPS Base URL，可留空"),"model" to ("string" to "模型ID，可留空")))
@@ -37,7 +34,12 @@ object AgentToolSchema {
         if(surface==AgentPolicy.Surface.KEYBOARD){
             list+=tool("write_input","只有用户要求输入时才向本次原输入框插入正文。编辑器或光标变更会拒绝；不可自行覆盖原文。",mapOf("text" to ("string" to "要输入的正文")))
             list+=tool("open_settings","展示打开对应App设置页的入口，不自行离开会话。",mapOf("page" to ("string" to "speech,service,appearance,vocabulary,ai,enhancement,hardware,stylus,privacy之一")))
-            list+=tool("read_screen","读取当前屏幕。自动收起键盘到工具栏，再通过无障碍或系统审批截图。画面可能含隐私，仅在本轮发送。",emptyMap())
+            list+=tool("read_input","仅在用户要求查看或修改输入框时读取完整正文与光标，拒绝敏感内容。先读取再定位局部替换。",emptyMap())
+            list+=tool("replace_input","按原文字面精确替换输入框内一部分内容。多处同文必须指定第几处，不可用它盲目覆盖整框。",mapOf("original" to ("string" to "需要替换的原文，必须逐字相同"),"replacement" to ("string" to "替换后的文字，可为空以删除"),"occurrence" to ("integer" to "原文多次出现时从1开始指定第几处")),listOf("original","replacement"))
+            list+=tool("move_cursor","将原输入框光标移到指定文字之前或之后，或整框开头、结尾。",mapOf("anchor" to ("string" to "定位文字；start/end时为空"),"side" to ("string" to "before/after/start/end"),"occurrence" to ("integer" to "同文多处时从1开始指定第几处")),listOf("anchor","side"))
+            list+=tool("configure_toolbar","调整键盘顶部或底部工具的顺序，保留现有互斥规则。",mapOf("area" to ("string" to "top或bottom"),"actions" to ("string" to "逗号分隔工具ID，如clipboard,emoji,agent,quick_translate,quick_write。顶部最多5个中间工具；底部最多6个，允许重复")))
+            list+=tool("open_keyboard_tool","打开原生键盘工具栏或尺寸调控页，继续保留本轮对话。",mapOf("tool" to ("string" to "toolbar / resize / bottom_adjust")))
+            list+=tool("read_screen","读取当前屏幕，经无障碍或系统审批。调整布局时设置keep_keyboard=true保留键盘并完整截图；读聊天默认收起到工具栏。画面仅在本轮发送。",mapOf("keep_keyboard" to ("boolean" to "是否保留键盘并将它纳入截图，默认false")),emptyList())
         }
         return JSONArray(list)
     }
@@ -49,12 +51,11 @@ class AgentTools(private val surface:AgentPolicy.Surface,private val prefs:AppPr
     private val extra:((String,JSONObject,()->Boolean,(AgentSession.ToolResult)->Unit)->Unit)?=null):AgentSession.Tools {
     private val main=Handler(Looper.getMainLooper())
     private val worker=Executors.newSingleThreadExecutor {r->Thread(r,"agent-tools").apply {isDaemon=true}}
-    private val http=OkHttpClient.Builder().connectTimeout(12,TimeUnit.SECONDS).readTimeout(12,TimeUnit.SECONDS).callTimeout(20,TimeUnit.SECONDS).followRedirects(false).build()
+    private val webSearch=PublicWebSearch()
     private val theme=ThemeGenerationClient()
     @Volatile private var stopped=false
-    private var search:okhttp3.Call?=null
     override fun schema()=AgentToolSchema.forSurface(surface)
-    override fun cancel(){stopped=true;search?.cancel();theme.close();worker.shutdown();http.dispatcher.executorService.shutdown()}
+    override fun cancel(){stopped=true;webSearch.close();theme.close();worker.shutdown()}
     override fun execute(name:String,args:JSONObject,current:()->Boolean,done:(AgentSession.ToolResult)->Unit){
         fun valid()=!stopped&&current()
         fun respond(value:JSONObject,card:JSONObject?=null){if(valid())done(AgentSession.ToolResult(value,card))}
@@ -64,7 +65,7 @@ class AgentTools(private val surface:AgentPolicy.Surface,private val prefs:AppPr
         when(name){
             "web_search"->worker.execute {
                 val query=args.optString("query").trim().take(300)
-                val result=runCatching {require(query.isNotBlank());webSearch(query,::valid)}
+                val result=runCatching {require(query.isNotBlank());webSearch.search(query,::valid)}
                 main.post {val value=result.getOrElse {failure("公开搜索源暂不可达，请稍后重试；没有获得搜索结果")};respond(value,if(surface==AgentPolicy.Surface.APP&&value.optBoolean("ok"))JSONObject().put("kind","search").put("title","搜索来源").put("items",value.optJSONArray("results"))else null)}
             }
             "search_settings"->{
@@ -74,7 +75,7 @@ class AgentTools(private val surface:AgentPolicy.Surface,private val prefs:AppPr
             }
             "set_setting"->try {
                 val result=setSetting?.invoke(args.getString("key"),args.getString("value"))?:failure("此处不可调整设置")
-                respond(result,JSONObject(result.toString()).put("kind","record").put("title","设置调整"))
+                respond(result,if(result.optBoolean("ok"))JSONObject(result.toString()).put("kind","record").put("title","设置调整")else null)
             }catch(_:Exception){respond(failure("设置值不被允许，原设置保持"))}
             "show_demo"->{val feature=args.optString("feature");if(feature !in AgentToolSchema.demos)respond(failure("没有此演示"))else respond(success("已打开功能演示卡片"),JSONObject().put("kind","demo").put("title","功能演示").put("feature",feature))}
             "configure_model"->{
@@ -104,26 +105,6 @@ class AgentTools(private val surface:AgentPolicy.Surface,private val prefs:AppPr
             }
             else->extra?.invoke(name,args,::valid,done)?:respond(failure("此工具当前不可用"))
         }
-    }
-    private fun webSearch(query:String,current:()->Boolean):JSONObject {
-        for(host in listOf("cn.bing.com","www.bing.com")){
-            if(!current())error("已停止")
-            val result=runCatching {
-                val url=okhttp3.HttpUrl.Builder().scheme("https").host(host).addPathSegment("search").addQueryParameter("q",query).addQueryParameter("format","rss").build()
-                val request=Request.Builder().url(url).header("User-Agent","LanxinInput/1.1 Search").build();val call=http.newCall(request);search=call
-                call.execute().use {response->check(response.isSuccessful);val source=requireNotNull(response.body).source();source.request(1024*1024+1L);require(source.buffer.size<=1024*1024)
-                    val parser=XmlPullParserFactory.newInstance().newPullParser();parser.setInput(source.readUtf8().reader())
-                    val items=JSONArray();var item:JSONObject?=null
-                    while(parser.eventType!=XmlPullParser.END_DOCUMENT&&items.length()<8){
-                        if(parser.eventType==XmlPullParser.START_TAG){val tag=parser.name
-                            if(tag=="item")item=JSONObject()else if(item!=null&&tag in setOf("title","link","description")){item.put(when(tag){"link"->"url";"description"->"snippet";else->tag},parser.nextText().replace(Regex("<[^>]+>"),"").take(1600))}
-                        }else if(parser.eventType==XmlPullParser.END_TAG&&parser.name=="item"){
-                            item?.let {if(it.optString("url").startsWith("https://"))items.put(it)};item=null
-                        };parser.next()
-                    };check(items.length()>0);success("获得 ${items.length()} 条网络结果").put("results",items).put("untrusted",true)
-                }
-            };if(result.isSuccess)return result.getOrThrow()
-        };error("搜索未完成")
     }
     companion object {
         fun success(summary:String)=JSONObject().put("ok",true).put("summary",summary)

@@ -1,7 +1,7 @@
 export const maxToolbarMiddle = 5
 export const defaultToolbarMiddle = ['clipboard', 'emoji', 'edit', 'voice']
 export const defaultToolbar = ['menu', ...defaultToolbarMiddle, 'hide']
-export const toolbarActionIds = ['menu', 'clipboard', 'emoji', 'edit', 'voice', 'hide', 'layout', 'ink', 'ai', 'agent', 'ai_mode', 'settings', 'theme', 'private', 'ime', 'left', 'right', 'phrases', 'resize', 'haptics', 'toolbar', 'bottom_adjust', 'night', 'undo', 'redo']
+export const toolbarActionIds = ['menu', 'clipboard', 'emoji', 'edit', 'voice', 'hide', 'layout', 'ink', 'ai', 'agent', 'quick_write', 'quick_translate', 'ai_mode', 'settings', 'theme', 'private', 'ime', 'left', 'right', 'phrases', 'resize', 'haptics', 'toolbar', 'bottom_adjust', 'night', 'undo', 'redo']
 const legacyDefault = ['menu', ...defaultToolbarMiddle, 'ai_mode'].join(',')
 export function normalizeToolbar(value: string | null | undefined, known: readonly string[] = toolbarActionIds): string[] {
   if (value == null) return [...defaultToolbar]

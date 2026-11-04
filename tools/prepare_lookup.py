@@ -39,6 +39,7 @@ aliases={'menu':'grid-2x2','clipboard':'scissors','emoji':'smile','edit':'text-c
 aliases['menu']='layout-grid'
 aliases['clipboard']='clipboard-list'
 aliases['edit']='text-cursor-input'
+aliases.update({'agent':'bot-message-square','quick_write':'pencil','quick_translate':'languages'})
 aliases.update({'close_associations':'circle-x','collapse_preedit':'circle-minus','english_word':'book-a','ai_mode':'wand-sparkles','pencil':'pencil'})
 aliases.update({'bottom_adjust':'list-filter','reply':'messages-square','write':'pencil','proofread':'wand-sparkles','translate':'languages','stop':'circle-x','demo_touch':'pointer'})
 license_dir=ROOT/'app/src/main/assets/licenses';license_dir.mkdir(exist_ok=True)

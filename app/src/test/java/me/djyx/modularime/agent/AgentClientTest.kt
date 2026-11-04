@@ -56,9 +56,23 @@ class AgentClientTest {
         fun names(s:AgentPolicy.Surface)=AgentToolSchema.forSurface(s).let {a->(0 until a.length()).map {a.getJSONObject(it).getJSONObject("function").getString("name")}.toSet()}
         assertEquals(setOf("web_search"),names(AgentPolicy.Surface.VOICE))
         assertEquals(setOf("web_search","add_words"),names(AgentPolicy.Surface.VOCABULARY))
-        assertEquals(setOf("web_search","write_input","read_screen","open_settings"),names(AgentPolicy.Surface.KEYBOARD))
+        assertEquals(setOf("web_search","write_input","read_screen","open_settings","read_input","replace_input","move_cursor","search_settings","set_setting","configure_toolbar","open_keyboard_tool"),names(AgentPolicy.Surface.KEYBOARD))
         assertTrue(names(AgentPolicy.Surface.APP).containsAll(listOf("set_setting","configure_model","design_theme")))
         assertFalse(AgentSettingCatalog.items.any {it.key in setOf("private","aiConsent","aiApps","apiBase","model","apiKey","excludedApps")})
         assertThrows(Exception::class.java){AgentSettingCatalog.items.first {it.key=="keyWidthPercent"}.parse("1000")}
+    }
+    @Test fun selectedThinkingLevelIsEncodedForTheActualProvider(){
+        val server=MockWebServer();server.start()
+        val http=OkHttpClient.Builder().addInterceptor {chain->val r=chain.request();chain.proceed(r.newBuilder().url(server.url(r.url.encodedPath)).build())}.build()
+        val client=AgentClient(http,false)
+        try {
+            for(level in listOf("low","high")){
+                val done=CountDownLatch(1)
+                server.enqueue(MockResponse().setHeader("Content-Type","text/event-stream").setBody("data: "+chunk(JSONObject().put("content","回答"))+"\n\ndata: "+chunk(JSONObject(),"stop")+"\n\ndata: [DONE]\n\n"))
+                client.requestThinking(CompletionClient.Config("https://api.openai.com/v1","synthetic-test-key","gpt-6.1-sol"),JSONArray(),JSONArray(),level,{_,_->}){assertTrue(it.isSuccess);done.countDown()}
+                assertTrue(done.await(5,TimeUnit.SECONDS));val req=server.takeRequest(1,TimeUnit.SECONDS)!!
+                assertEquals(level,JSONObject(req.body.readUtf8()).getString("reasoning_effort"))
+            }
+        }finally {client.close();server.shutdown();http.dispatcher.executorService.shutdown();http.connectionPool.evictAll()}
     }
 }

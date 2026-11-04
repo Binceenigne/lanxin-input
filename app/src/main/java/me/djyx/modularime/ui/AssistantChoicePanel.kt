@@ -7,9 +7,12 @@ import android.widget.ScrollView
 object AssistantChoicePanel {
     fun show(ui:KeyboardRoot,title:String,options:Map<String,String>,selected:String,back:()->Unit,choose:(String)->Unit){
         val box=ui.panel("","assistant_choice",ui.keyboardHeight()+20)
-        val header=LinearLayout(ui.context)
+        val header=LinearLayout(ui.context).apply {orientation=LinearLayout.HORIZONTAL;gravity=android.view.Gravity.CENTER_VERTICAL}
         header.addView(ui.label(title,15f),LinearLayout.LayoutParams(0,-1,1f))
-        header.addView(ui.button("返回",back),LinearLayout.LayoutParams(ui.dp(56),-1));ui.customHeader(header)
+        header.addView(ui.button("返回",back).apply {
+            textSize=14f;isSingleLine=true;ellipsize=android.text.TextUtils.TruncateAt.END
+            setPadding(ui.dp(4),0,ui.dp(4),0);minWidth=0
+        },LinearLayout.LayoutParams(ui.dp(56),-1));ui.customHeader(header)
         val list=LinearLayout(ui.context).apply {orientation=LinearLayout.VERTICAL}
         box.addView(ScrollView(ui.context).apply {addView(list)},LinearLayout.LayoutParams(-1,0,1f))
         options.forEach {(id,label)->list.addView(ui.button(label){choose(id)}.apply {

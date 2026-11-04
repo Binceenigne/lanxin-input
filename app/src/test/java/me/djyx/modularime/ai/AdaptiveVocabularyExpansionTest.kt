@@ -21,9 +21,10 @@ class AdaptiveVocabularyExpansionTest {
             override fun close()=Unit
         }},System::currentTimeMillis,20)
         val seed=WordCount("联调线索",count=3,isNew=true)
-        val scenes=(1..6).map {Scene("scene_$it","场景$it","专用场景",listOf(seed.word))}
-        val cp=Checkpoint("run_adaptive","period", "expansion",listOf(seed),scenes=scenes,startedAt=System.currentTimeMillis(),updatedAt=System.currentTimeMillis())
-        val request=VocabularyExpansionClient.Request("period",listOf(seed))
+        val evidence=listOf(seed,WordCount("接口契约",count=3,isNew=true),WordCount("联调观测",count=3,isNew=true))
+        val scenes=(1..6).map {Scene("scene_$it","场景$it","专用场景",evidence.map {it.word})}
+        val cp=Checkpoint("run_adaptive","period", "expansion",evidence,scenes=scenes,startedAt=System.currentTimeMillis(),updatedAt=System.currentTimeMillis())
+        val request=VocabularyExpansionClient.Request("period",evidence)
         fun start(checkpoint:Checkpoint=cp,request:VocabularyExpansionClient.Request=this.request){client.start(CompletionClient.Config("https://fixture.invalid/v1","synthetic-fixture","unknown"),request,checkpoint){events.add(it)}}
         fun call():Call=calls.poll(4,TimeUnit.SECONDS)?:error("missing request")
         inline fun <reified T:VocabularyExpansionClient.Event> event(predicate:(T)->Boolean={true}):T {

@@ -1,0 +1,15 @@
+{
+  "id": "tool-chips",
+  "name": "Tool Chips",
+  "component": "ToolChips",
+  "file": "src/components/ToolChips.vue",
+  "description": "Compact chips for file edits and tool calls.",
+  "usage": "<ToolChips />",
+  "props": [],
+  "dependencies": [],
+  "suggestedFileName": "ToolChips.vue",
+  "sourceUrl": "https://tycoding.github.io/beautiful-ui-vue/agent/components/tool-chips.vue.txt",
+  "downloadUrl": "https://tycoding.github.io/beautiful-ui-vue/agent/components/tool-chips.vue",
+  "sha256": "aaae1c2319b98b17e4a0d7f06f845b523a03da5c146e5afc49170d710c0311f1",
+  "adaptation": "Actual live event props, no example data or scripted timers; compact theme tokens and reduced motion."
+}

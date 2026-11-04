@@ -19,6 +19,22 @@ import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class PanelMotionTest {
+    @Test fun agentFullScreenshotKeepsMeasuredKeyboardAndItsPrompt(){
+        val base=InstrumentationRegistry.getInstrumentation().targetContext;val name="agent-capture-layout-${java.util.UUID.randomUUID()}"
+        lateinit var root:KeyboardRoot;lateinit var feedback:Feedback;var before=0;val ready=CountDownLatch(1)
+        ActivityScenario.launch(me.djyx.modularime.settings.PhraseEditorActivity::class.java).use {scenario->
+            scenario.onActivity {activity->
+                activity.window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+                val ctx=object:ContextWrapper(activity){override fun getSharedPreferences(n:String,m:Int)=base.getSharedPreferences(name,m)}
+                val prefs=AppPrefs(ctx);prefs.put("animations",false);prefs.put("haptic",false);feedback=Feedback(ctx,prefs);root=KeyboardRoot(ctx,prefs,feedback){}
+                root.keyboard(InputMode.ZH26);root.assistantEditor(android.widget.TextView(ctx).apply {text="合成指令栏";layoutParams=android.widget.LinearLayout.LayoutParams(-1,root.dp(45))})
+                val frame=FrameLayout(activity);frame.addView(root,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));activity.setContentView(frame)
+                root.postDelayed({before=root.height;root.prepareAgentCapture(true){ready.countDown()}},150)
+            }
+            try {assertTrue(ready.await(4,TimeUnit.SECONDS));scenario.onActivity {assertFalse(root.captureCompact);assertEquals(before,root.height);assertTrue(root.height>root.dp(150));assertEquals("",root.panel)}}
+            finally {scenario.onActivity {root.dispose();feedback.close()};base.deleteSharedPreferences(name)}
+        }
+    }
     @Test fun attachedWindowCollapsesToToolbarAndRestoresToolHeight(){
         val base=InstrumentationRegistry.getInstrumentation().targetContext
         val name="panel-motion-test-${java.util.UUID.randomUUID()}"

@@ -42,7 +42,7 @@ class AppAgentWorkspace(private val context:Context,private val prefs:AppPrefs,p
                     val id=java.util.UUID.randomUUID().toString();undo[id]=Triple(key,old,next)
                     AgentTools.success("${item.label}：$old → $next").put("key",key).put("before",old).put("after",next).put("undoId",id).put("page",item.page)
                 })
-                session.send(data.getString("prompt"),cfg,::allowed,tools)
+                session.send(data.getString("prompt"),cfg,::allowed,tools,thinking=data.optString("thinking","high"))
             }
         };return true
     }

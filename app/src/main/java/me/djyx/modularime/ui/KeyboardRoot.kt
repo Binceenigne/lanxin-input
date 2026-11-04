@@ -264,6 +264,11 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         slot.addView(bar,FrameLayout.LayoutParams(-1,-1))
         animateHeights(listOf(body to 0,ghosts to 0,accessory to 0)){val settled=heightRevision;postDelayed({if(captureCompact&&!disposed&&settled==heightRevision)done()},120)}
     }
+    fun prepareAgentCapture(keepKeyboard:Boolean,done:()->Unit){
+        if(!keepKeyboard){collapseForCapture(done);return}
+        // Wait for two real layout frames without changing IME size or crop coverage.
+        postOnAnimation {postOnAnimation {if(!disposed)done()}}
+    }
     private fun leaveCapture(){if(captureCompact){captureCompact=false;assistantEditor?.visibility=VISIBLE;ghosts.collapseForCapture(false);resetGhosts();renderAccessory()}}
     fun captureCropHeight():Int {
         val xy=IntArray(2);slot.getLocationOnScreen(xy)

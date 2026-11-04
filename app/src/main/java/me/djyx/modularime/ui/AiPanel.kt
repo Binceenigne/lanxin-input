@@ -112,7 +112,7 @@ class AiPanel(private val ui:KeyboardRoot,selected:String,choose:(String)->Unit,
     }
     fun result(index:Int,text:String,ready:Boolean){
         if(index in failures)return
-        cards.getOrNull(index)?.let {it.text=text;it.isEnabled=ready;it.alpha=if(ready)1f else .8f;it.contentDescription=if(ready)"采用此结果：$text"else text}
+        cards.getOrNull(index)?.let {MarkdownText.bind(it,text,ui.theme.accent.toInt(),links=false);it.isEnabled=ready;it.alpha=if(ready)1f else .8f;it.contentDescription=if(ready)"采用此结果：$text"else text}
     }
     /** Errors are terminal request state, never candidate text or an adoptable partial result. */
     fun error(index:Int,message:String){

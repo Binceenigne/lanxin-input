@@ -10,7 +10,7 @@ import ConnectionTestStatus from './ConnectionTestStatus.vue'
 import FeatureTour from './FeatureTour.vue'
 import BaseModal from './BaseModal.vue'
 import UiIcon from './UiIcon.vue'
-const props=defineProps<{card:AgentCard}>()
+const props=defineProps<{card:AgentCard;embedded?:boolean}>()
 const base=ref(String(props.card.base??'')),model=ref(String(props.card.model??'')),key=ref(''),saved=ref(false),undone=ref(false),demo=ref(false)
 const tour=ref<InstanceType<typeof FeatureTour>|null>(null)
 const request=ref(''),pending=ref(''),operationError=ref('')
@@ -29,7 +29,7 @@ function bind(){
 function save(apply:boolean){request.value=`agent-theme-${Date.now()}`;pending.value='save';operationError.value='';if(!send('saveAgentTheme',{name:props.card.name,dark:props.card.dark,colors:props.card.colors,apply,requestId:request.value}))pending.value=''}
 function undo(){request.value=`agent-undo-${Date.now()}`;pending.value='undo';operationError.value='';if(!send('agentUndoSetting',{id:props.card.undoId,requestId:request.value}))pending.value=''}
 </script>
-<template><ApprovalCard :kind="card.kind" :title="card.title??'操作记录'" :summary="card.summary">
+<template><ApprovalCard :embedded="embedded" :kind="card.kind" :title="card.title??'操作记录'" :summary="card.summary">
  <template v-if="card.kind==='settings'"><button v-for="item in items" :key="item.key" class="agent-setting-item" @click="navigate('settings',item.page)"><span>{{ item.label }}<small>{{ item.value }}</small></span><UiIcon name="chevron-right" :size="14"/></button></template>
  <template v-if="card.kind==='record'"><dl class="agent-record"><dt>之前</dt><dd>{{ card.before }}</dd><dt>现在</dt><dd>{{ card.after }}</dd></dl></template>
  <template v-if="card.kind==='search'"><button v-for="source in sources" :key="source.url" class="agent-setting-item" @click="send('openAgentUrl',{url:source.url})"><span>{{ source.title }}<small>{{ source.snippet }}</small></span><UiIcon name="arrow-right" :size="14"/></button></template>
@@ -56,3 +56,5 @@ function undo(){request.value=`agent-undo-${Date.now()}`;pending.value='undo';op
 <style scoped>
 .agent-model-form{display:grid;gap:12px}.agent-model-form label{display:grid;gap:5px;font-size:12px;color:var(--muted)}.agent-model-form input{width:100%;min-width:0;padding:9px 10px;border:1px solid var(--line);color:var(--text);background:var(--bg);font-size:14px}.agent-model-form .button{justify-self:start}.agent-word-grid{display:flex;gap:6px;flex-wrap:wrap;max-height:180px;overflow:auto}.agent-word-grid span{padding:4px 8px;background:var(--soft);color:var(--text);font-size:12px}.agent-color-slots{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;font-size:10px;color:var(--muted)}.agent-color-slots span{display:flex;align-items:center;gap:4px}.agent-color-slots i{width:12px;height:12px;border:1px solid var(--line)}.agent-setting-item{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;border-bottom:1px solid var(--line);padding:10px 0;text-align:start;background:transparent;color:var(--text)}.agent-setting-item small{display:block;color:var(--muted);font-size:12px}.agent-record{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}.agent-record dt{color:var(--muted)}.agent-record dd{margin:0;overflow-wrap:anywhere}
 </style>
+
+<style scoped>.agent-setting-item{gap:10px;padding:7px 0;min-height:34px;font-size:12px}.agent-setting-item>span{min-width:0}.agent-setting-item small{font-size:10px;line-height:1.6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.agent-word-grid{max-height:128px}.agent-word-grid span{padding:3px 6px;font-size:11px}.agent-model-form{gap:8px}.agent-model-form label{font-size:11px}.agent-model-form input{font-size:13px;padding:7px 9px}.agent-record{margin:0;font-size:12px}.agent-color-slots{gap:6px;margin-top:6px;font-size:9px}</style>

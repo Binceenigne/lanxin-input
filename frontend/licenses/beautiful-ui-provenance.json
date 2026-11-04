@@ -53,6 +53,21 @@
       "sourceUrl": "https://tycoding.github.io/beautiful-ui-vue/agent/components/prompt-bar.vue.txt",
       "downloadUrl": "https://tycoding.github.io/beautiful-ui-vue/agent/components/prompt-bar.vue",
       "sha256": "33f9c9bec6934dc7a3f9dfdaffe3a54235f028ee4e975798b7d0b5a5d22b0a13"
+    },
+    {
+      "id": "tool-chips",
+      "name": "Tool Chips",
+      "component": "ToolChips",
+      "file": "src/components/ToolChips.vue",
+      "description": "Compact chips for file edits and tool calls.",
+      "usage": "<ToolChips />",
+      "props": [],
+      "dependencies": [],
+      "suggestedFileName": "ToolChips.vue",
+      "sourceUrl": "https://tycoding.github.io/beautiful-ui-vue/agent/components/tool-chips.vue.txt",
+      "downloadUrl": "https://tycoding.github.io/beautiful-ui-vue/agent/components/tool-chips.vue",
+      "sha256": "aaae1c2319b98b17e4a0d7f06f845b523a03da5c146e5afc49170d710c0311f1",
+      "adaptation": "Actual live event props, no example data or scripted timers; compact theme tokens and reduced motion."
     }
   ],
   "adaptations": "Real data props/events replace hosted illustrative fixtures and timers. Dynamic Lanxin palette, five-line composer and touch layouts. Vue 3 only; no packages installed."

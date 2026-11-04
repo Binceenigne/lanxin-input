@@ -28,17 +28,24 @@ class AgentSession(val surface:AgentPolicy.Surface,private val client:AgentClien
     var error="";private set
     fun listen(listener:()->Unit):()->Unit {listeners.add(listener);return {listeners.remove(listener)}}
     fun snapshot()=JSONObject().put("busy",busy).put("revision",revision).put("error",error).put("turns",JSONArray(turns))
-    fun cancel(){if(busy)rememberInterrupted?.invoke();rememberInterrupted=null;generation++;client.cancel();tools?.cancel();tools=null;busy=false;turns.lastOrNull()?.takeIf {it.optString("status") !in setOf("done","error")}?.put("status","stopped");changed()}
+    private fun finishRunningTools(turn:JSONObject?,status:String){
+        val traces=turn?.optJSONArray("traces")?:return
+        for(i in 0 until traces.length())traces.getJSONObject(i).takeIf {it.optString("status")=="running"}?.let {
+            it.put("status",status).put("summary",if(status=="stopped")"已停止"else"未完成")
+                .put("durationMs",(android.os.SystemClock.elapsedRealtime()-it.optLong("startedAt")).coerceAtLeast(0))
+        }
+    }
+    fun cancel(){if(busy)rememberInterrupted?.invoke();rememberInterrupted=null;generation++;client.cancel();tools?.cancel();tools=null;busy=false;finishRunningTools(turns.lastOrNull(),"stopped");turns.lastOrNull()?.takeIf {it.optString("status") !in setOf("done","error")}?.put("status","stopped");changed()}
     fun newConversation(){cancel();history.clear();turns.clear();error="";changed()}
     fun close(){cancel();client.close();listeners.clear()}
     private var scheduled=false
     private fun changed(){revision++;if(!scheduled){scheduled=true;main.postDelayed({scheduled=false;listeners.toList().forEach {it()}},40)}}
-    fun send(prompt:String,config:CompletionClient.Config,allowed:()->Boolean,tools:Tools){
+    fun send(prompt:String,config:CompletionClient.Config,allowed:()->Boolean,tools:Tools,thinking:String="high"){
         if(busy)return
         require(prompt.isNotBlank()&&prompt.length<=16000){"请输入不超过16000字的要求"}
         check(allowed()){"请先开启云端 AI 并授权当前应用"}
         val id=++generation;this.tools=tools;busy=true;error=""
-        val turn=JSONObject().put("id",UUID.randomUUID().toString()).put("prompt",prompt).put("text","").put("thinking","").put("status","thinking").put("traces",JSONArray()).put("cards",JSONArray())
+        val turn=JSONObject().put("id",UUID.randomUUID().toString()).put("prompt",prompt).put("text","").put("thinking","").put("status","thinking").put("traces",JSONArray()).put("cards",JSONArray()).put("parts",JSONArray())
         turns.add(turn);changed()
         val wire=JSONArray().put(JSONObject().put("role","system").put("content",AgentPolicy.system(surface)))
         // Bound the request context, retain the full UI session until explicit reset.
@@ -57,13 +64,16 @@ class AgentSession(val surface:AgentPolicy.Surface,private val client:AgentClien
         }
         val committed=mutableListOf(user);var rounds=0;var calls=0
         fun current()=generation==id&&busy&&allowed()
-        fun fail(message:String){if(generation!=id||!busy)return;rememberInterrupted?.invoke();rememberInterrupted=null;busy=false;this.tools?.cancel();this.tools=null;error=message;turn.put("status","error");changed()}
+        fun fail(message:String){if(generation!=id||!busy)return;rememberInterrupted?.invoke();rememberInterrupted=null;busy=false;this.tools?.cancel();this.tools=null;error=message;finishRunningTools(turn,"error");turn.put("status","error");changed()}
         lateinit var run:()->Unit
         run={
             if(!current()) {if(generation==id)fail("输入位置或授权已变化，已停止")}else if(++rounds>AgentPolicy.MAX_TURNS_PER_RUN)fail("本轮工具步骤较多，已停止；可以继续提问")else {
-                client.request(config,wire,tools.schema(),{text,thought->main.post {if(current()){turn.put("text",text).put("thinking",thought).put("status",if(text.isBlank())"thinking"else"streaming");changed()}}}){result->main.post {
+                val part=JSONObject().put("id",UUID.randomUUID().toString()).put("type","text").put("text","").put("thinking","")
+                turn.getJSONArray("parts").put(part)
+                client.requestThinking(config,wire,tools.schema(),thinking,{text,thought->main.post {if(current()){part.put("text",text).put("thinking",thought);turn.put("text",text).put("thinking",thought).put("status",if(text.isBlank())"thinking"else"streaming");changed()}}}){result->main.post {
                     if(!current()){if(generation==id)fail("输入位置或授权已变化，已停止");return@post}
                     result.onFailure {fail(it.message?:"请求未完成")}.onSuccess {reply->
+                        part.put("text",reply.text).put("thinking",reply.thinking)
                         wire.put(reply.wire);committed.add(reply.wire)
                         if(reply.calls.length()==0){
                             turn.put("text",reply.text).put("thinking",reply.thinking).put("status","done");history.addAll(committed.drop(1));rememberInterrupted=null;busy=false;this.tools?.cancel();this.tools=null;changed()
@@ -74,14 +84,17 @@ class AgentSession(val surface:AgentPolicy.Surface,private val client:AgentClien
                                 if(index>=reply.calls.length()){run();return}
                                 if(++calls>AgentPolicy.MAX_TOOL_CALLS){fail("已达到本轮工具上限，可以继续提问");return}
                                 val call=reply.calls.getJSONObject(index);val f=call.getJSONObject("function");val name=f.getString("name")
-                                val trace=JSONObject().put("id",call.getString("id")).put("name",name).put("status","running").put("summary","")
+                                val trace=JSONObject().put("id",call.getString("id")).put("name",name).put("status","running").put("summary","").put("startedAt",android.os.SystemClock.elapsedRealtime())
+                                val toolPart=JSONObject().put("id","tool:"+call.getString("id")).put("type","tool").put("trace",trace)
+                                turn.getJSONArray("parts").put(toolPart)
                                 turn.getJSONArray("traces").put(trace);changed()
                                 var completed=false
                                 try {tools.execute(name,JSONObject(f.getString("arguments")),::current){value->main.post {
                                     if(completed){value.image?.fill(0);return@post}
                                     if(!current()){value.image?.fill(0);if(generation==id)fail("输入位置或授权已变化，已停止");return@post};completed=true
-                                    trace.put("status",if(value.value.optBoolean("ok",true))"done"else"error").put("summary",value.value.optString("summary").take(1000))
+                                    trace.put("status",if(value.value.optBoolean("ok",true))"done"else"error").put("summary",value.value.optString("summary").take(1000)).put("durationMs",android.os.SystemClock.elapsedRealtime()-trace.getLong("startedAt"))
                                     value.card?.let {card->
+                                        toolPart.put("card",JSONObject(card.toString()).put("id",turn.getString("id")+":"+call.getString("id")))
                                         val cards=turn.getJSONArray("cards")
                                         val prior=if(card.optString("kind")=="search")(0 until cards.length()).map {cards.getJSONObject(it)}.firstOrNull {it.optString("kind")=="search"}else null
                                         if(prior==null)cards.put(card.put("id",turn.getString("id")+":"+call.getString("id")))

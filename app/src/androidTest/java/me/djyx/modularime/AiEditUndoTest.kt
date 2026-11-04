@@ -37,6 +37,32 @@ class AiEditUndoTest {
     }
     private fun undo(writer:CommitController,id:Long):Boolean {var value:Boolean?=null;writer.undoAiEdit(id){value=it};return value?:error("Expected synchronous fixture")}
 
+    @Test fun agentPartialReplacementRestoresWholeOriginalAndItsCaretOnUndo()=main {
+        val editor=Editor("前原文后原文尾");editor.select(2);val writer=CommitController {editor};var id=0L;writer.onAiEditCompleted={id=it.id}
+        writer.agentTarget({true}){target->assertNotNull(target);writer.agentReplace(target!!,4,6,"新😊",{true}){ok->assertTrue(ok)}}
+        assertEquals("前原文后新😊尾",editor.value());assertTrue(id>0);assertTrue(undo(writer,id));assertEquals("前原文后原文尾",editor.value());assertEquals(2,Selection.getSelectionEnd(editor.content))
+    }
+    @Test fun agentMovementDoesNotWriteTextAndForeignChangesRejectItsOldTarget()=main {
+        val editor=Editor("原文😊尾");val writer=CommitController {editor}
+        writer.agentTarget({true}){target->
+            assertNotNull(target);writer.agentSelection(target!!,2,valid={true}){assertTrue(it)}
+            assertEquals(2,Selection.getSelectionEnd(editor.content));assertEquals("原文😊尾",editor.value())
+            writer.agentReplace(target,0,2,"不应覆盖",{true}){assertFalse(it)}
+        }
+        assertEquals("原文😊尾",editor.value())
+    }
+    @Test fun asynchronousAgentEditVerifiesReadbackBeforePublishingUndo(){
+        val finished=CountDownLatch(1);lateinit var editor:Editor;var ok=false;var id=0L
+        main {editor=Editor("原文尾");editor.select(3);val connection=AsyncCompletionConnection(editor);val writer=CommitController {connection};writer.onAiEditCompleted={id=it.id}
+            writer.agentTarget({true}){target->assertNotNull(target);writer.agentReplace(target!!,0,2,"新文",{true}){ok=it;finished.countDown()}}
+        }
+        assertTrue(finished.await(5,TimeUnit.SECONDS));main {assertTrue(ok);assertTrue(id>0);assertEquals("新文尾",editor.value())}
+    }
+    @Test fun rejectedAgentReplacementRestoresOnlyItsTemporarySelection()=main {
+        val editor=Editor("原文与尾");editor.select(4);editor.reject=true;val writer=CommitController {editor}
+        writer.agentTarget({true}){target->writer.agentReplace(target!!,0,2,"拒绝",{true}){assertFalse(it)}}
+        assertEquals("原文与尾",editor.value());assertEquals(4,Selection.getSelectionStart(editor.content));assertEquals(4,Selection.getSelectionEnd(editor.content))
+    }
     @Test fun ordinaryTypingDoesNotNotifyButAiInsertionUndoesOnlyItsOwnText()=main {
         val editor=Editor("前：后");editor.select(2);val writer=CommitController {editor};val edits=mutableListOf<CommitController.AiEdit>()
         writer.onAiEditCompleted={edits+=it};writer.commit("普");assertTrue(edits.isEmpty())

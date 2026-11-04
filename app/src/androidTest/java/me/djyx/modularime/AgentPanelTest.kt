@@ -45,6 +45,7 @@ class AgentPanelTest {
                 turn.put("text","更新后的合成回答。");panel.bind(state);layout()
                 assertEquals(View.VISIBLE,views(ui).filterIsInstance<TextView>().single {it.text.toString()=="合成思考，仅验证显示"}.visibility)
                 for((title,id) in listOf("输入问题" to "agent_prompt","新对话" to "agent_new","停止" to "agent_stop")){
+                    if(id=="agent_stop"){val stop=views(ui).filterIsInstance<TextView>().single {it.text.toString()==title};assertFalse(stop.isEnabled);state.put("busy",true);panel.bind(state);layout()}
                     val button=views(ui).filterIsInstance<TextView>().single {it.text.toString()==title};assertTrue(button.width>0);button.performClick();assertEquals(id,actions.last())
                     val rect=android.graphics.Rect(0,0,button.width,button.height);ui.offsetDescendantRectToMyCoords(button,rect);assertTrue(rect.left>=0&&rect.right<=ui.width)
                 }
