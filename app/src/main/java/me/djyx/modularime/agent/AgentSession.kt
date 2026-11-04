@@ -22,12 +22,13 @@ class AgentSession(val surface:AgentPolicy.Surface,private val client:AgentClien
     private val listeners=linkedSetOf<()->Unit>()
     private var generation=0L
     private var tools:Tools?=null
+    private var rememberInterrupted:(()->Unit)?=null
     var busy=false;private set
     var revision=0L;private set
     var error="";private set
     fun listen(listener:()->Unit):()->Unit {listeners.add(listener);return {listeners.remove(listener)}}
     fun snapshot()=JSONObject().put("busy",busy).put("revision",revision).put("error",error).put("turns",JSONArray(turns))
-    fun cancel(){generation++;client.cancel();tools?.cancel();tools=null;busy=false;turns.lastOrNull()?.put("status","stopped");changed()}
+    fun cancel(){if(busy)rememberInterrupted?.invoke();rememberInterrupted=null;generation++;client.cancel();tools?.cancel();tools=null;busy=false;turns.lastOrNull()?.takeIf {it.optString("status") !in setOf("done","error")}?.put("status","stopped");changed()}
     fun newConversation(){cancel();history.clear();turns.clear();error="";changed()}
     fun close(){cancel();client.close();listeners.clear()}
     private var scheduled=false
@@ -47,9 +48,16 @@ class AgentSession(val surface:AgentPolicy.Surface,private val client:AgentClien
         val start=recent.asReversed().indexOfFirst {it.optString("role")=="user"}
         if(start>=0)recent.asReversed().drop(start).forEach {wire.put(it)}
         val user=JSONObject().put("role","user").put("content",prompt);wire.put(user)
+        history.add(user)
+        rememberInterrupted={
+            val traces=turn.getJSONArray("traces")
+            val completed=(0 until traces.length()).map {traces.getJSONObject(it)}.filter {it.optString("status")=="done"}.map {it.optString("summary")}
+            val text=turn.optString("text")+if(completed.isEmpty())""else"\n已完成的工具记录："+completed.joinToString("；")
+            if(text.isNotBlank())history.add(JSONObject().put("role","assistant").put("content",text))
+        }
         val committed=mutableListOf(user);var rounds=0;var calls=0
         fun current()=generation==id&&busy&&allowed()
-        fun fail(message:String){if(generation!=id)return;busy=false;this.tools?.cancel();this.tools=null;error=message;turn.put("status","error");changed()}
+        fun fail(message:String){if(generation!=id||!busy)return;rememberInterrupted?.invoke();rememberInterrupted=null;busy=false;this.tools?.cancel();this.tools=null;error=message;turn.put("status","error");changed()}
         lateinit var run:()->Unit
         run={
             if(!current()) {if(generation==id)fail("输入位置或授权已变化，已停止")}else if(++rounds>AgentPolicy.MAX_TURNS_PER_RUN)fail("本轮工具步骤较多，已停止；可以继续提问")else {
@@ -58,7 +66,7 @@ class AgentSession(val surface:AgentPolicy.Surface,private val client:AgentClien
                     result.onFailure {fail(it.message?:"请求未完成")}.onSuccess {reply->
                         wire.put(reply.wire);committed.add(reply.wire)
                         if(reply.calls.length()==0){
-                            turn.put("text",reply.text).put("thinking",reply.thinking).put("status","done");history.addAll(committed);busy=false;this.tools?.cancel();this.tools=null;changed()
+                            turn.put("text",reply.text).put("thinking",reply.thinking).put("status","done");history.addAll(committed.drop(1));rememberInterrupted=null;busy=false;this.tools?.cancel();this.tools=null;changed()
                         }else {
                             turn.put("text",reply.text).put("status","tool");changed()
                             fun perform(index:Int){
@@ -70,8 +78,8 @@ class AgentSession(val surface:AgentPolicy.Surface,private val client:AgentClien
                                 turn.getJSONArray("traces").put(trace);changed()
                                 var completed=false
                                 try {tools.execute(name,JSONObject(f.getString("arguments")),::current){value->main.post {
-                                    if(completed)return@post
-                                    if(!current()){if(generation==id)fail("输入位置或授权已变化，已停止");return@post};completed=true
+                                    if(completed){value.image?.fill(0);return@post}
+                                    if(!current()){value.image?.fill(0);if(generation==id)fail("输入位置或授权已变化，已停止");return@post};completed=true
                                     trace.put("status",if(value.value.optBoolean("ok",true))"done"else"error").put("summary",value.value.optString("summary").take(1000))
                                     value.card?.let {turn.getJSONArray("cards").put(it.put("id",turn.getString("id")+":"+call.getString("id")))}
                                     val tool=JSONObject().put("role","tool").put("tool_call_id",call.getString("id")).put("content",value.value.toString().take(30000));wire.put(tool);committed.add(tool)
@@ -93,6 +101,10 @@ class AgentSession(val surface:AgentPolicy.Surface,private val client:AgentClien
 }
 
 object AgentSessions {
-    val app=AgentSession(AgentPolicy.Surface.APP)
-    val keyboard=AgentSession(AgentPolicy.Surface.KEYBOARD)
+    private val appState=lazy {AgentSession(AgentPolicy.Surface.APP)}
+    private val keyboardState=lazy {AgentSession(AgentPolicy.Surface.KEYBOARD)}
+    val app get()=appState.value
+    val keyboard get()=keyboardState.value
+    /** Ordinary startup/typing must not construct an AI client merely to cancel one. */
+    fun cancelKeyboardIfRunning(){if(keyboardState.isInitialized()&&keyboardState.value.busy)keyboardState.value.cancel()}
 }

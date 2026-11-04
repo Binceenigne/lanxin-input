@@ -182,7 +182,7 @@ open class ModularImeService:InputMethodService() {
     private var voiceAgentRemove:(()->Unit)?=null
     private var agentCaptureDone:((AgentSession.ToolResult)->Unit)?=null
     private fun stopAgentRuns(){
-        if(agentCaptureDone==null&&AgentSessions.keyboard.busy)AgentSessions.keyboard.cancel()
+        if(agentCaptureDone==null)AgentSessions.cancelKeyboardIfRunning()
         voiceAgent?.close();voiceAgentRemove?.invoke();voiceAgentRemove=null;voiceAgent=null
     }
     private var draftThinking="low"
@@ -463,7 +463,7 @@ open class ModularImeService:InputMethodService() {
     private val preferenceListener=android.content.SharedPreferences.OnSharedPreferenceChangeListener {_,key->
         if(!serviceDestroyed&&(key==null||key in AiNoticePreferences.keys))aiEditNotice.dismiss()
         if(!serviceDestroyed&&(key==null||key in setOf("private","clipboardHistory","excludedApps")))refreshClipboardPolicy()
-        if(!serviceDestroyed&&key in setOf("apiBase","model","aiCompatibility","fimBaseUrl","aiPartialMode","aiCompletionMode")){AgentSessions.keyboard.cancel();cancelAi();cancelWork();if(captureEditor!=null)cancelCapture()}
+        if(!serviceDestroyed&&key in setOf("apiBase","model","aiCompatibility","fimBaseUrl","aiPartialMode","aiCompletionMode")){AgentSessions.cancelKeyboardIfRunning();cancelAi();cancelWork();if(captureEditor!=null)cancelCapture()}
         if(!serviceDestroyed&&key in AiPreferences.passiveThinkingDefaults)cancelAi()
         if(!serviceDestroyed&&SpeechApiPreferences.affects(prefs,key)){cloudSpeechConfigSignature="";cloudSpeechConfig=null;root?.refreshAvailability()}
         if(!serviceDestroyed&&key in setOf("speechLively","speechExpressionEngine","speechExpressionStyle","apiBase","model","aiConsent","aiApps","private","excludedApps")){
