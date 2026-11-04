@@ -460,7 +460,7 @@ class MeetingInteractionTest {
     }
     @Test fun horizontallyAppendedCandidateBeyondTheFirstBatchCommitsItsDisplayedWord()=fixture(InputMode.ZH26){f->
         startRime(f);main {"shi".forEach {f.action(it.toString())}}
-        waitFor("Screen spelling before iterator loading"){f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0&&field<Long?>(f.service,"pendingMergedVersion")==null}
+        waitFor("Screen spelling before iterator loading"){f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0&&field<Any?>(f.service,"candidateSnapshot")!=null}
         val existing=main {f.frame.candidates.toList().also {invoke(f.service,"loadHorizontalCandidates")}}
         waitFor("Real horizontal iterator did not append beyond index 64"){
             !field<Boolean>(f.service,"horizontalLoading")&&f.frame.candidates.any {it.source==CandidateSource.NATIVE&&it.index>=64}
@@ -677,56 +677,187 @@ class MeetingInteractionTest {
             .invoke(f.service,native,InputMode.ZH26,learn,EnglishEngine(emptyList()),EmojiLexicon(emptyList()),readings,
                 field<AiWordMemory>(f.service,"aiWords").weights(learn),{false}) as List<Candidate>
     }
-    @Test fun mergedMenuWaitsWithoutPublishingAnIntermediateNativeList()=fixture(InputMode.ZH26){f->
-        startRime(f);main {"shi".forEach {f.action(it.toString())}}
-        waitFor("Initial complete menu"){f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0&&field<Long?>(f.service,"pendingMergedVersion")==null}
-        val ready=main {f.frame}
-        val release=java.util.concurrent.CountDownLatch(1)
-        val entered=java.util.concurrent.CountDownLatch(1)
+    private fun pauseSupplementalQueue(f:Fixture,block:(()->Unit)->Unit){
+        val entered=CountDownLatch(1);val release=CountDownLatch(1)
         val auxiliary=field<Any>(f.service,"auxiliary")
         val worker=auxiliary.javaClass.getDeclaredField("worker").apply {isAccessible=true}.get(auxiliary) as java.util.concurrent.Executor
-        worker.execute {entered.countDown();release.await(3,java.util.concurrent.TimeUnit.SECONDS)}
-        assertTrue(entered.await(2,java.util.concurrent.TimeUnit.SECONDS))
-        try {
-            main {
-                val stamp=f.gate.edit()
-                val changed=ready.copy(candidates=ready.candidates.reversed())
-                invoke(f.service,"stageMergedFrame",arrayOf(EngineFrame::class.java,SessionStamp::class.java),changed,stamp)
-                invoke(f.service,"requestAuxiliary",arrayOf(EngineFrame::class.java,SessionStamp::class.java),f.frame,stamp)
-                assertEquals("An intermediate list reached the view",ready,f.root.lastFrame)
-                assertNull(field<Any?>(f.service,"candidateSnapshot"))
-                assertTrue(views(candidateSlot(f.root)).filterIsInstance<TextView>().filter {it.visibility==View.VISIBLE}.all {!it.isEnabled})
-            }
-        }finally{release.countDown()}
-        waitFor("Merged result did not become actionable"){field<Long?>(f.service,"pendingMergedVersion")==null&&field<Any?>(f.service,"candidateSnapshot")!=null}
-        main {assertEquals(f.frame,f.root.lastFrame)}
+        worker.execute {entered.countDown();release.await(20,TimeUnit.SECONDS)}
+        assertTrue("Supplemental queue did not reach the test barrier",entered.await(5,TimeUnit.SECONDS))
+        try {block {release.countDown()}}finally {release.countDown()}
     }
-    @Test fun mergedMenuTimeoutPublishesOnceAndRejectsTheLateResult()=fixture(InputMode.ZH26){f->
-        startRime(f);main {"shi".forEach {f.action(it.toString())}}
-        waitFor("Initial complete menu"){f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0&&field<Long?>(f.service,"pendingMergedVersion")==null}
-        val release=java.util.concurrent.CountDownLatch(1);val entered=java.util.concurrent.CountDownLatch(1)
-        val auxiliary=field<Any>(f.service,"auxiliary")
-        val worker=auxiliary.javaClass.getDeclaredField("worker").apply {isAccessible=true}.get(auxiliary) as java.util.concurrent.Executor
-        worker.execute {entered.countDown();release.await(5,java.util.concurrent.TimeUnit.SECONDS)}
-        assertTrue(entered.await(2,java.util.concurrent.TimeUnit.SECONDS))
-        try {
-            main {
-                val stamp=f.gate.edit();val ready=f.frame
-                invoke(f.service,"stageMergedFrame",arrayOf(EngineFrame::class.java,SessionStamp::class.java),ready,stamp)
-                invoke(f.service,"requestAuxiliary",arrayOf(EngineFrame::class.java,SessionStamp::class.java),f.frame,stamp)
+    private fun supplement(f:Fixture)=field<Any?>(f.service,"supplementalMenu")
+    private fun supplementField(menu:Any,name:String)=menu.javaClass.getDeclaredField(name).apply {isAccessible=true}.get(menu)
+    private fun seedSupplementFixture(f:Fixture){
+        put(f.service,"english",EnglishEngine(listOf("ship","shirt")))
+        put(f.service,"emojis",EmojiLexicon(listOf("🙂\tshi")))
+    }
+    @Test fun nativeMenuIsActionableWhileTheSupplementalWorkerIsBlocked()=fixture(InputMode.ZH26){f->
+        startRime(f)
+        pauseSupplementalQueue(f){_->
+            main {"shi".forEach {f.action(it.toString())}}
+            waitFor("Native acknowledgement"){f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0}
+            val chosen=main {
+                assertNotNull("Native candidates waited for a supplemental result",field<Any?>(f.service,"candidateSnapshot"))
+                assertEquals(f.frame,f.root.lastFrame)
+                val first=f.frame.candidates.first()
+                val cell=views(candidateSlot(f.root)).filterIsInstance<TextView>().first {it.visibility==View.VISIBLE&&it.text.toString()==first.text}
+                assertTrue(cell.isEnabled);assertTrue(cell.performClick());first.text
             }
-            waitFor("Stalled lookup kept the menu disabled"){field<Long?>(f.service,"pendingMergedVersion")==null&&field<Any?>(f.service,"candidateSnapshot")!=null}
-            val published=main {f.frame.candidateVersion}
-            release.countDown()
-            val drained=java.util.concurrent.CountDownLatch(1)
-            worker.execute {android.os.Handler(android.os.Looper.getMainLooper()).post {drained.countDown()}}
-            assertTrue(drained.await(5,java.util.concurrent.TimeUnit.SECONDS))
-            main {assertEquals("Late lookup published a second ordering",published,f.frame.candidateVersion)}
-        }finally{release.countDown()}
+            waitFor("Immediate native choice did not commit"){f.editor.text.toString()==chosen&&f.frame.raw.isEmpty()}
+        }
+    }
+    @Test fun prefetchedSupplementJoinsTheFirstNativeMenuWithoutASecondPublication()=fixture(InputMode.ZH26){f->
+        startRime(f);main {seedSupplementFixture(f)}
+        pauseNativeQueue {
+            main {"shi".forEach {f.action(it.toString())}}
+            waitFor("Prefetch did not run in parallel with native decoding"){supplement(f)?.let {supplementField(it,"items")!=null}==true}
+            main {assertTrue(f.frame.raw.isEmpty())}
+        }
+        waitFor("Native menu not published"){f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0}
+        main {
+            assertNotNull(field<Any?>(f.service,"candidateSnapshot"))
+            assertEquals(CandidateSource.ENGLISH,f.root.lastFrame.candidates[2].source)
+            assertTrue(f.root.lastFrame.candidates.any {it.source==CandidateSource.EMOJI})
+            val menu=supplement(f)!!;assertEquals(true,supplementField(menu,"delivered"))
+            val version=f.frame.candidateVersion
+            invoke(f.service,"deliverSupplementalMenuWhenIdle",arrayOf(menu.javaClass),menu)
+            assertEquals("Prefetched results republished the menu",version,f.frame.candidateVersion)
+        }
+    }
+    @Test fun lateSupplementWaitsForQuietAndNewSpellingDiscardsItsPendingReorder()=fixture(InputMode.ZH26){f->
+        startRime(f);main {seedSupplementFixture(f)}
+        pauseSupplementalQueue(f){release->
+            main {"shi".forEach {f.action(it.toString())}}
+            waitFor("Native menu not published"){f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0}
+            val before=main {put(f.service,"lastSpellingInputAt",SystemClock.uptimeMillis()+5000);f.frame}
+            release()
+            waitFor("Supplement not loaded"){supplement(f)?.let {supplementField(it,"items")!=null}==true}
+            val old=main {
+                assertEquals("Supplement reordered during active typing",before,f.frame)
+                assertNotNull(field<Any?>(f.service,"candidateSnapshot"))
+                supplement(f)!!.also {f.action("n")}
+            }
+            waitFor("Next native menu not published"){f.frame.raw=="shin"&&field<Int>(f.service,"nativePending")==0}
+            main {
+                val latest=f.frame
+                invoke(f.service,"deliverSupplementalMenuWhenIdle",arrayOf(old.javaClass),old)
+                assertEquals("Old completion changed the new spelling",latest,f.frame)
+                assertNotSame(old,supplement(f))
+            }
+        }
+    }
+    @Test fun aLateSupplementMergesOnceAfterQuietWithoutPinningWordsToTheTail()=fixture(InputMode.ZH26){f->
+        startRime(f);main {seedSupplementFixture(f)}
+        pauseSupplementalQueue(f){release->
+            main {"shi".forEach {f.action(it.toString())}}
+            waitFor("Native menu not published"){f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0}
+            val before=main {put(f.service,"lastSpellingInputAt",SystemClock.uptimeMillis()+5000);f.frame}
+            release()
+            waitFor("Supplement not loaded"){supplement(f)?.let {supplementField(it,"items")!=null}==true}
+            main {
+                assertEquals(before,f.frame)
+                val menu=supplement(f)!!
+                put(f.service,"lastSpellingInputAt",SystemClock.uptimeMillis()-500)
+                invoke(f.service,"deliverSupplementalMenuWhenIdle",arrayOf(menu.javaClass),menu)
+                assertEquals(before.candidateVersion+1,f.frame.candidateVersion)
+                assertEquals(CandidateSource.ENGLISH,f.frame.candidates[2].source)
+                val complete=f.frame
+                invoke(f.service,"deliverSupplementalMenuWhenIdle",arrayOf(menu.javaClass),menu)
+                assertEquals(complete,f.frame)
+            }
+        }
+    }
+    @Test fun anUnchangedLateSupplementKeepsTheActionableCandidateBinding()=fixture(InputMode.ZH26){f->
+        startRime(f)
+        main {"nihao".forEach {f.action(it.toString())}}
+        waitFor("Initial merged menu not published"){
+            f.frame.raw=="nihao"&&field<Int>(f.service,"nativePending")==0&&supplement(f)?.let {supplementField(it,"delivered")==true}==true
+        }
+        pauseSupplementalQueue(f){release->
+            val before=main {
+                // A refreshed lookup returning the same real menu must not revoke
+                // its current binding. Even an empty English lexicon includes raw.
+                invoke(f.service,"cancelSupplementalMenu")
+                put(f.service,"lastSpellingInputAt",SystemClock.uptimeMillis()+5000)
+                invoke(f.service,"requestAuxiliary",arrayOf(EngineFrame::class.java,SessionStamp::class.java),f.frame,f.gate.stamp())
+                f.frame
+            }
+            release()
+            waitFor("Repeated supplement did not finish"){supplement(f)?.let {supplementField(it,"items")!=null}==true}
+            main {
+                val menu=supplement(f)!!
+                put(f.service,"lastSpellingInputAt",SystemClock.uptimeMillis()-500)
+                invoke(f.service,"deliverSupplementalMenuWhenIdle",arrayOf(menu.javaClass),menu)
+                assertEquals(before,f.frame);assertEquals(before,f.root.lastFrame)
+                assertNotNull(field<Any?>(f.service,"candidateSnapshot"))
+            }
+        }
+    }
+    @Test fun touchingTheMenuPreventsALateSupplementFromMovingTheTarget()=fixture(InputMode.ZH26){f->
+        startRime(f);main {seedSupplementFixture(f)}
+        pauseSupplementalQueue(f){release->
+            main {"shi".forEach {f.action(it.toString())}}
+            waitFor("Native menu not published"){f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0}
+            val before=main {
+                layout(f.root)
+                val scroll=views(candidateSlot(f.root)).filterIsInstance<android.widget.HorizontalScrollView>().single()
+                val now=SystemClock.uptimeMillis()
+                for(action in listOf(android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_CANCEL)){
+                    val event=android.view.MotionEvent.obtain(now,now,action,40f,20f,0)
+                    try {scroll.dispatchTouchEvent(event)}finally {event.recycle()}
+                }
+                val menu=supplement(f)!!
+                assertEquals(true,supplementField(menu,"touched"))
+                seedSupplementFixture(f)
+                invoke(f.service,"requestAuxiliary",arrayOf(EngineFrame::class.java,SessionStamp::class.java),f.frame,f.gate.stamp())
+                assertSame("Late resource readiness reset the touched menu",menu,supplement(f));f.frame
+            }
+            release()
+            waitFor("Supplement not loaded"){supplement(f)?.let {supplementField(it,"items")!=null}==true}
+            main {
+                put(f.service,"lastSpellingInputAt",SystemClock.uptimeMillis()-500)
+                val menu=supplement(f)!!
+                invoke(f.service,"deliverSupplementalMenuWhenIdle",arrayOf(menu.javaClass),menu)
+                assertEquals(before,f.frame);assertEquals(before,f.root.lastFrame)
+                assertNotNull(field<Any?>(f.service,"candidateSnapshot"))
+            }
+        }
+    }
+    /** Opt-in comparison runnable against both the prior and current production APK.
+     * Fixed synthetic spelling only; measures native acknowledgement AND actionable
+     * candidate widgets, not physical display latency. */
+    @Test fun fixedCandidateAvailabilityLatency(){
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("benchmarkCandidate")=="true")
+        fixture(InputMode.ZH26){f->
+            startRime(f,includeGrammar=true)
+            val samples=org.json.JSONArray()
+            for(round in 0..3)for(stall in listOf(0L,300L))for(raw in listOf("shi","nihao","xiaoxizhuang")){
+                main {f.action("clear")}
+                waitFor("Prior sample did not clear"){f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
+                pauseSupplementalQueue(f){release->
+                    var lastKey=0L
+                    main {
+                        if(stall==0L)release()else field<Handler>(f.service,"main").postDelayed({release()},stall)
+                        raw.forEach {lastKey=SystemClock.elapsedRealtimeNanos();f.action(it.toString())}
+                    }
+                    waitFor("No native acknowledgement"){f.frame.raw==raw&&field<Int>(f.service,"nativePending")==0}
+                    val nativeAt=SystemClock.elapsedRealtimeNanos()
+                    waitFor("No actionable current candidate menu"){
+                        f.root.lastFrame.raw==raw&&field<Any?>(f.service,"candidateSnapshot")!=null&&
+                            views(candidateSlot(f.root)).filterIsInstance<TextView>().any {it.visibility==View.VISIBLE&&it.isEnabled}
+                    }
+                    val availableAt=SystemClock.elapsedRealtimeNanos()
+                    samples.put(JSONObject().put("round",round).put("length",raw.length).put("auxiliary_stall_ms",stall)
+                        .put("native_ack_ms",(nativeAt-lastKey)/1e6).put("candidate_available_ms",(availableAt-lastKey)/1e6)
+                        .put("post_native_wait_ms",(availableAt-nativeAt)/1e6))
+                }
+            }
+            instrumentation.sendStatus(2,android.os.Bundle().apply {putString("stream","CANDIDATE_AVAILABILITY_JSON $samples\n")})
+        }
     }
     @Test fun mergedEnglishAndEmojiKeepTheirNormalPlacement()=fixture(InputMode.ZH26){f->
         startRime(f);main {"shi".forEach {f.action(it.toString())}}
-        waitFor("Real spelling candidates"){f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0&&field<Long?>(f.service,"pendingMergedVersion")==null}
+        waitFor("Real spelling candidates"){f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0&&field<Any?>(f.service,"candidateSnapshot")!=null}
         val native=main {f.frame.copy(candidates=f.frame.candidates.filter {it.source==CandidateSource.NATIVE})}
         assertTrue(native.candidates.size>3)
         @Suppress("UNCHECKED_CAST")
@@ -742,7 +873,7 @@ class MeetingInteractionTest {
         waitFor("The prior fixed spelling did not clear"){f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
         main {f.clearHost();raw.forEach {f.action(if(it=='\'')"apostrophe"else it.toString())}}
         waitFor("The fixed spelling did not settle: $raw",details={"frame=${f.frame}"}){
-            f.frame.raw==raw&&field<Int>(f.service,"nativePending")==0&&field<Long?>(f.service,"pendingMergedVersion")==null&&f.frame.candidates.isNotEmpty()
+            f.frame.raw==raw&&field<Int>(f.service,"nativePending")==0&&field<Any?>(f.service,"candidateSnapshot")!=null&&f.frame.candidates.isNotEmpty()
         }
     }
     private fun chooseWholeScopedNativeFixture(f:Fixture,raw:String,word:String,hostAccepted:Boolean=true):Candidate {

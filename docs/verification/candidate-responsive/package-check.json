@@ -1,0 +1,31 @@
+{
+  "apkSha256": "95569d4513050be2c9feff95e9ee9529778f69e607f63a8a0fa052280b9ba64d",
+  "bytes": 109455702,
+  "allNativeLibrariesUnchanged": true,
+  "nativeLibraryCount": 6,
+  "resourceChecksumsAndLicenses": "pass",
+  "metadata": {
+    "type": "SINGLE",
+    "filters": [],
+    "attributes": [],
+    "versionCode": 10107,
+    "versionName": "1.1.0-beta7",
+    "outputFile": "app-debug.apk"
+  },
+  "coreUnitTests": {
+    "tests": 260,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "appUnitTests": {
+    "tests": 242,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Error": 0,
+    "Warning": 191
+  }
+}

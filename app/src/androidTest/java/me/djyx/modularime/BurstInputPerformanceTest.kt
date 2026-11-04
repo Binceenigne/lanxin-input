@@ -68,6 +68,7 @@ class BurstInputPerformanceTest {
         val learnedWords=(args.getString("burstLearnedWords")?.toIntOrNull()?:0).coerceIn(0,512)
         val spellingChoices=(args.getString("burstSpellingChoices")?.toIntOrNull()?:0).coerceIn(0,512)
         val memoryPattern=args.getString("burstMemoryPattern")=="true"
+        val bundledLookups=args.getString("burstBundledLookups")=="true"
         val outer=MeetingInteractionTest()
         val reports=org.json.JSONArray()
         val body:(Any)->Unit={fixture->
@@ -84,6 +85,14 @@ class BurstInputPerformanceTest {
             val root=field(fixture,"root") as KeyboardRoot
             val editor=field(fixture,"editor") as EditText
             val prefs=field(fixture,"prefs") as me.djyx.modularime.data.AppPrefs
+            if(bundledLookups){
+                val words=EnglishEngine(context.assets.open("english.txt").bufferedReader().use {it.readLines()})
+                val icons=EmojiLexicon(context.assets.open("emoji.tsv").bufferedReader().use {it.readLines()})
+                main {
+                    ModularImeService::class.java.getDeclaredField("english").apply {isAccessible=true}.set(service,words)
+                    ModularImeService::class.java.getDeclaredField("emojis").apply {isAccessible=true}.set(service,icons)
+                }
+            }
             if(learnedWords>0){
                 val chars="时是事世式师诗史石识市势"
                 val words=(0 until learnedWords).map {i->"时".repeat(13)+chars[i/chars.length/chars.length%chars.length]+chars[i/chars.length%chars.length]+chars[i%chars.length]}
@@ -146,7 +155,7 @@ class BurstInputPerformanceTest {
                 val marker=length/2
                 val raw=base.take(marker)+"k"+base.drop(marker)
                 val requested=LongArray(raw.length);val sent=LongArray(raw.length);val acknowledged=LongArray(raw.length);val nativeAcknowledged=LongArray(raw.length)
-                val dispatch=mutableListOf<Double>();val handler=Handler(Looper.getMainLooper());var stopped=false
+                val dispatch=mutableListOf<Double>();val handler=Handler(Looper.getMainLooper());var stopped=false;var lastCandidateAt=0L
                 val batchSizes=mutableListOf<Int>();val batchTimes=mutableListOf<Double>();val batchCpuTimes=mutableListOf<Double>();var nativePasses=0;var fastBatches=0
                 val observe=engine.javaClass.declaredMethods.firstOrNull {it.name.startsWith("observeTypingForTest")}
                 val observer:(Int,Boolean,Long,Long)->Unit={count,fast,nanos,cpu->batchSizes.add(count);batchTimes.add(nanos/1e6);batchCpuTimes.add(cpu/1e6);nativePasses+=if(fast)1 else count;if(fast)fastBatches++}
@@ -165,7 +174,8 @@ class BurstInputPerformanceTest {
                         if(acknowledged[i]==0L&&displayed.length>i&&raw.startsWith(displayed))acknowledged[i]=now
                         if(nativeAcknowledged[i]==0L&&frame.raw.length>i&&raw.startsWith(frame.raw))nativeAcknowledged[i]=now
                     }
-                    if(acknowledged.last()>0&&nativeAcknowledged.last()>0&&field(service,"nativePending")==0)sampled.countDown()
+                    if(lastCandidateAt==0L&&root.lastFrame.raw==raw&&field(service,"candidateSnapshot")!=null)lastCandidateAt=now
+                    if(acknowledged.last()>0&&nativeAcknowledged.last()>0&&lastCandidateAt>0&&field(service,"nativePending")==0)sampled.countDown()
                     else handler.postDelayed(this,4)
                 }}
                 main {handler.post(poll)}
@@ -198,12 +208,14 @@ class BurstInputPerformanceTest {
                         .put("marker_widget_ms",widget[marker]).put("marker_native_ms",native[marker])
                         .put("marker_widget_from_request_ms",widgetFromRequest[marker])
                         .put("last_widget_ms",widget.last()).put("last_native_ms",native.last())
+                        .put("last_candidate_ms",(lastCandidateAt-sent.last())/1e6)
+                        .put("last_candidate_from_request_ms",(lastCandidateAt-requested.last())/1e6)
                         .put("native_passes",nativePasses).put("fast_batches",fastBatches).put("batch_sizes",stats(batchSizes.map {it.toDouble()})).put("native_batch_ms",stats(batchTimes))
                         .put("native_work_total_ms",batchTimes.sum()).put("native_cpu_ms",stats(batchCpuTimes)).put("native_cpu_total_ms",batchCpuTimes.sum()))
                 }finally{main {stopped=true;handler.removeCallbacks(poll)}}
             }
             val report=JSONObject().put("schema",1).put("route",route).put("touch_events",touch).put("length",length).put("cadence_ms",cadence).put("grammar_verified",true)
-                .put("learned_words",learnedWords).put("memory_pattern",memoryPattern)
+                .put("learned_words",learnedWords).put("memory_pattern",memoryPattern).put("bundled_lookups",bundledLookups)
                 .put("spelling_choices",spellingChoices)
                 .put("abi",android.os.Build.SUPPORTED_ABIS[0]).put("jni_initials_ms",stats(nativeDispatch)).put("runs",reports)
             inst.sendStatus(2,Bundle().apply {putString("stream","BURST_INPUT_PERF_JSON $report\n")})

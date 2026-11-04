@@ -121,7 +121,7 @@ open class ModularImeService:InputMethodService() {
     private var horizontalRequest=0L
     private var horizontalLoading=false
     private fun loadHorizontalCandidates(){
-        if(horizontalLoading||pendingMergedVersion!=null||!active||!viewVisible||hardwareActive||root?.panel!=""||!chinese()||nativePending>0||frame.raw.isEmpty()||!frame.hasNext)return
+        if(horizontalLoading||!active||!viewVisible||hardwareActive||root?.panel!=""||!chinese()||nativePending>0||frame.raw.isEmpty()||!frame.hasNext)return
         val original=frame;val stamp=gate.stamp();val request=++horizontalRequest
         val native=original.candidates.filter {it.source==CandidateSource.NATIVE}
         val offset=(native.maxOfOrNull {it.index}?:-1)+1
@@ -281,16 +281,21 @@ open class ModularImeService:InputMethodService() {
     private var frame=EngineFrame()
     private var frameStamp=SessionStamp(0,0)
     private var candidateVersion=0L
-    private var pendingMergedVersion:Long?=null
-    private var mergedTimeout:Runnable?=null
-    private fun cancelMergedWait(){mergedTimeout?.let(main::removeCallbacks);mergedTimeout=null;pendingMergedVersion=null}
-    private fun stageMergedFrame(value:EngineFrame,stamp:SessionStamp){
-        cancelMergedWait()
-        frame=value.copy(commit="",candidateVersion=++candidateVersion);frameStamp=stamp
-        pendingMergedVersion=frame.candidateVersion;candidateSnapshot=null
-        syncPreeditLocation()
-        root?.pendingNativeInput(frame)
+    private class SupplementalMenu(val raw:String,val stamp:SessionStamp,val mode:InputMode,val learn:Boolean,val reset:Int,
+        val words:EnglishEngine,val icons:EmojiLexicon,val readings:PinyinReadingValidator?){
+        var items:List<Candidate>?=null
+        var weights:Map<String,Double> = emptyMap()
+        var nativeVersion:Long?=null
+        var delivered=false
+        var touched=false
     }
+    private var supplementalMenu:SupplementalMenu?=null
+    private var supplementalDelivery:Runnable?=null
+    private var lastSpellingInputAt=0L
+    // Only a late supplemental reorder waits for a pause. Native candidates and
+    // eager preedit are never held for this timer or the background lookup.
+    private val supplementalQuietMillis=200L
+    private fun cancelSupplementalMenu(){supplementalDelivery?.let(main::removeCallbacks);supplementalDelivery=null;supplementalMenu=null}
     private val pendingPreedit=PendingPreedit()
     private fun eagerPreedit()=mode==InputMode.ZH26&&!hardwareActive&&!hostPreedit()&&!privacy().sensitive&&
         !voiceOwnsEditor()&&!inkOwnsEditor()&&nativeDemo==null&&root?.panel in setOf("","candidates")
@@ -302,7 +307,6 @@ open class ModularImeService:InputMethodService() {
         publishRankedFrame(value.copy(candidates=if(chinese())rankLearnedChoices(value.candidates,value.raw)else value.candidates),stamp,holdCandidates)
     }
     private fun publishRankedFrame(value:EngineFrame,stamp:SessionStamp,holdCandidates:Boolean=false){
-        cancelMergedWait()
         frame=value.copy(commit="",candidateVersion=++candidateVersion);frameStamp=stamp
         candidateSnapshot=if(eagerPreedit()&&pendingPreedit.isPending)null else CandidateSnapshot(frame.candidateVersion,stamp,mode,frame.raw,frame.candidates)
         syncPreeditLocation()
@@ -1886,7 +1890,7 @@ open class ModularImeService:InputMethodService() {
         }
     }
     private fun restartInputState(){cancelAsync();writer.finish();writer.forgetCommitAcknowledgements();en="";frame=EngineFrame();gate.newSession();beginEngine();root?.keyboard(mode,shift,enterLabel());root?.frame(frame)}
-    private fun changed():SessionStamp {cancelMergedWait();vocabularyReminder.dismiss();cancelSpeechExpression();horizontalRequest++;horizontalLoading=false;auxiliary.cancel();aiDismissedAnchor=null;aiDismissedContext=null;inlineAnchor=null;predictionEligibility.clear();root?.clearAiCandidate();cancelAi();cancelWork();if(captureEditor!=null)cancelCapture();return gate.edit()}
+    private fun changed():SessionStamp {cancelSupplementalMenu();vocabularyReminder.dismiss();cancelSpeechExpression();horizontalRequest++;horizontalLoading=false;auxiliary.cancel();aiDismissedAnchor=null;aiDismissedContext=null;inlineAnchor=null;predictionEligibility.clear();root?.clearAiCandidate();cancelAi();cancelWork();if(captureEditor!=null)cancelCapture();return gate.edit()}
     private fun command(op:Int,value:Int=0,after:((EngineFrame)->Unit)?=null) {
         if(!canOrderNativeInput()){root?.notice(lastEngineError.ifEmpty {"中文引擎未就绪"});return}
         // Only an explicit whole candidate selection is spelling-specific evidence.
@@ -1921,7 +1925,11 @@ open class ModularImeService:InputMethodService() {
         val s=changed();nativePending++
         if(spellingChoice!=null){if(spellingChoiceIntents.size>=64)spellingChoiceIntents.remove(spellingChoiceIntents.keys.first());spellingChoiceIntents[s]=spellingChoice}
         if(selectingNative){if(selectionRequests.size>=64)selectionRequests.remove(selectionRequests.first());selectionRequests.add(s)}
+        lastSpellingInputAt=SystemClock.uptimeMillis()
         pendingPreedit.enqueue(s,op,value,frame);showPendingPreedit()
+        // Use the already projected raw input; do not wait for Rime to finish
+        // before starting the separate, latest-only supplemental worker.
+        if(eagerPreedit())pendingPreedit.preview()?.raw?.takeIf {it.isNotEmpty()}?.let {startSupplementalMenu(it,s)}
         if(correction!=null){if(correctionIntents.size>=32)correctionIntents.remove(correctionIntents.keys.first());correctionIntents[s]=correction}
         val receive:(Result<EngineFrame>)->Unit=receive@{result ->
             if(!active || !gate.sameEditor(s))return@receive
@@ -1986,11 +1994,11 @@ open class ModularImeService:InputMethodService() {
         val displayStamp=if(acknowledgedNativeDisplay){
             nativeCommitAcknowledged=false;gate.stamp()
         }else stamp
-        val display=value.copy(candidates=immediate,preedit=if(invalidUmlaut&&native.isEmpty())value.raw else value.preedit)
-        val mergeBeforeDisplay=active&&viewVisible&&chinese()&&!hardwareActive&&nativeDemo==null&&root?.panel==""&&
-            !voiceOwnsEditor()&&!inkOwnsEditor()&&gate.accepts(displayStamp)&&value.raw.isNotBlank()&&!decision.sensitive
-        if(mergeBeforeDisplay)stageMergedFrame(display,displayStamp)
-        else publishFrame(display,displayStamp,holdCandidates=value.commit.isNotEmpty()&&value.raw.isEmpty()&&!decision.sensitive)
+        val supplement=supplementalMenu?.takeIf {it.stamp==displayStamp&&it.raw==value.raw&&it.items!=null&&supplementalCurrent(it)}
+        val candidates=if(supplement==null)immediate else mergeSupplementalCandidates(immediate,supplement.items!!,supplement.weights,value.raw.length)
+        publishFrame(value.copy(candidates=candidates,preedit=if(invalidUmlaut&&native.isEmpty())value.raw else value.preedit),displayStamp,
+            holdCandidates=value.commit.isNotEmpty()&&value.raw.isEmpty()&&!decision.sensitive)
+        if(supplement!=null)supplement.delivered=true
         if(acknowledgedNativeDisplay)rebindAcknowledgedNativeBoard(displayStamp)
         if(gate.accepts(displayStamp)){
             if(value.raw.isNotBlank()&&!decision.sensitive)requestAuxiliary(frame,displayStamp)
@@ -2006,19 +2014,17 @@ open class ModularImeService:InputMethodService() {
     }
     private fun requestAuxiliary(value:EngineFrame,stamp:SessionStamp){
         if(!active||!viewVisible||voiceOwnsEditor()||inkOwnsEditor()||!gate.accepts(stamp)||value.raw.isBlank()||privacy().sensitive)return
+        if(screenSupplementalMenu()){
+            val menu=startSupplementalMenu(value.raw,stamp)?:return
+            menu.nativeVersion=frame.candidateVersion
+            deliverSupplementalMenuWhenIdle(menu)
+            return
+        }
         val lookupMode=mode;val learn=personalLearning();val version=frame.candidateVersion
         val words=english;val icons=emojis;val pinyin=readings
         val learningReset=prefs.number("resetLearning",0)
         val expressions=if(learn&&prefs.number("paletteLearningReset",0)==learningReset)prefs.text("expressionUsage")else ""
         val personal=if(learn&&lookupMode==InputMode.EN26)personalLexicon.suggest(value.raw,"en")else emptyList()
-        val staged=pendingMergedVersion==version
-        fun current()=active&&viewVisible&&!voiceOwnsEditor()&&!inkOwnsEditor()&&gate.accepts(stamp)&&mode==lookupMode&&
-            !privacy().sensitive&&personalLearning()==learn&&prefs.number("resetLearning",0)==learningReset&&frame.candidateVersion==version&&frame.raw==value.raw
-        if(staged){
-            // Bound queue delay and failed/slow local lookup. Publish only once;
-            // a late result fails the candidate-version check below.
-            mergedTimeout=Runnable {if(current()&&pendingMergedVersion==version)publishAuxiliaryResult(value,stamp)}.also {main.postDelayed(it,600)}
-        }
         // Capture all editor-dependent decisions and engine references before leaving main.
         auxiliary.submitCancellable({obsolete->
             val deadline=android.os.SystemClock.uptimeMillis()+500
@@ -2035,9 +2041,8 @@ open class ModularImeService:InputMethodService() {
                 CandidateWeights.rank(items.distinctBy {it.text},weights,1).mapIndexed {index,candidate->candidate.copy(index=index)}
             }else mixedCandidates(value,lookupMode,learn,words,icons,pinyin,weights,cancelled)
         }){result->
-            if(!current())return@submitCancellable
-            result.onSuccess {publishAuxiliaryResult(value.copy(candidates=if(staged&&it.isEmpty())value.candidates else it),stamp)}
-                .onFailure {if(staged)publishAuxiliaryResult(value,stamp)}
+            if(!active||!viewVisible||voiceOwnsEditor()||inkOwnsEditor()||!gate.accepts(stamp)||mode!=lookupMode||privacy().sensitive||personalLearning()!=learn||prefs.number("resetLearning",0)!=learningReset||frame.candidateVersion!=version||frame.raw!=value.raw)return@submitCancellable
+            result.onSuccess {publishAuxiliaryResult(value.copy(candidates=it),stamp)}
         }
     }
     private fun publishAuxiliaryResult(value:EngineFrame,stamp:SessionStamp){
@@ -2053,21 +2058,61 @@ open class ModularImeService:InputMethodService() {
     /** Runs only on the auxiliary worker; no editor or UI state is read here. */
     private fun mixedCandidates(value:EngineFrame,lookupMode:InputMode,learn:Boolean,wordsEngine:EnglishEngine,icons:EmojiLexicon,pinyin:PinyinReadingValidator?,weights:Map<String,Double> = emptyMap(),cancelled:()->Boolean={false}):List<Candidate>{
         val native=value.candidates.filter {it.source==CandidateSource.NATIVE}
-        if(cancelled())return native
-        val query=value.raw.replace("'","")
+        val extras=lookupSupplementalCandidates(value.raw,lookupMode,learn,wordsEngine,icons,pinyin,weights,cancelled)
+        return if(cancelled())native else mergeSupplementalCandidates(native,extras,weights,value.raw.length)
+    }
+    private fun lookupSupplementalCandidates(raw:String,lookupMode:InputMode,learn:Boolean,wordsEngine:EnglishEngine,icons:EmojiLexicon,pinyin:PinyinReadingValidator?,weights:Map<String,Double>,cancelled:()->Boolean):List<Candidate>{
+        if(cancelled())return emptyList()
+        val query=raw.replace("'","")
         val words=if(lookupMode==InputMode.ZH26)wordsEngine.suggest(query).take(3).map {Candidate(it,"English",source=CandidateSource.ENGLISH)}else emptyList()
         val emoji=icons.search(query,3,weights).map {Candidate(it,"Emoji",source=CandidateSource.EMOJI)}
-        val remembered=if(lookupMode==InputMode.ZH26)aiWords.pinyinMatches(value.raw,pinyin,learn,cancelled)
+        val remembered=if(lookupMode==InputMode.ZH26)aiWords.pinyinMatches(raw,pinyin,learn,cancelled)
             .map {Candidate(it.word,"记忆",source=CandidateSource.MEMORY,exactMatch=it.exact)}else emptyList()
-        if(cancelled())return native
-        val imported=if(lookupMode==InputMode.ZH26)externalLexicon.suggest(value.raw,"zh",learn,6)
-            .map {Candidate(it.word,"外部词库：${it.sourceName}",source=CandidateSource.MEMORY,exactMatch=LocalLexiconIndex.matchesWholeCode(value.raw,it.code))}else emptyList()
-        val extras=(remembered+imported+words.take(1)+emoji.take(2)+words.drop(1)+emoji.drop(2))
+        if(cancelled())return emptyList()
+        val imported=if(lookupMode==InputMode.ZH26)externalLexicon.suggest(raw,"zh",learn,6)
+            .map {Candidate(it.word,"外部词库：${it.sourceName}",source=CandidateSource.MEMORY,exactMatch=LocalLexiconIndex.matchesWholeCode(raw,it.code))}else emptyList()
+        return (remembered+imported+words.take(1)+emoji.take(2)+words.drop(1)+emoji.drop(2))
             .mapIndexed {index,candidate->candidate.copy(index=-1-index)}
-        // The complete mixed menu is presented atomically; supplemental matches
-        // keep their original placement and all confirmed learning weights.
-        val merged=CandidateWeights.mergeRecall(native.take(2)+extras+native.drop(2),value.raw.length)
-        return CandidateWeights.rankLocal(merged,weights,rawLength=value.raw.length)
+    }
+    private fun mergeSupplementalCandidates(native:List<Candidate>,extras:List<Candidate>,weights:Map<String,Double>,rawLength:Int):List<Candidate> =
+        CandidateWeights.rankLocal(CandidateWeights.mergeRecall(native.take(2)+extras+native.drop(2),rawLength),weights,rawLength=rawLength)
+    private fun screenSupplementalMenu()=chinese()&&!hardwareActive&&nativeDemo==null&&root?.panel==""
+    private fun supplementalCurrent(menu:SupplementalMenu)=supplementalMenu===menu&&active&&viewVisible&&screenSupplementalMenu()&&
+        !voiceOwnsEditor()&&!inkOwnsEditor()&&gate.accepts(menu.stamp)&&mode==menu.mode&&!privacy().sensitive&&
+        personalLearning()==menu.learn&&prefs.number("resetLearning",0)==menu.reset
+    private fun startSupplementalMenu(raw:String,stamp:SessionStamp):SupplementalMenu? {
+        if(raw.isBlank()||!active||!viewVisible||!screenSupplementalMenu()||voiceOwnsEditor()||inkOwnsEditor()||!gate.accepts(stamp)||privacy().sensitive)return null
+        val learn=personalLearning();val reset=prefs.number("resetLearning",0)
+        supplementalMenu?.takeIf {it.raw==raw&&it.stamp==stamp&&it.mode==mode&&it.learn==learn&&it.reset==reset&&
+            (it.delivered||it.touched||it.words===english&&it.icons===emojis&&it.readings===readings)}?.let {return it}
+        cancelSupplementalMenu()
+        val menu=SupplementalMenu(raw,stamp,mode,learn,reset,english,emojis,readings);supplementalMenu=menu
+        // Once the user touches or scrolls the menu, preserve that selection surface.
+        root?.onCandidateInteraction={supplementalMenu?.let {it.touched=true};supplementalDelivery?.let(main::removeCallbacks);supplementalDelivery=null}
+        val expressions=if(learn&&prefs.number("paletteLearningReset",0)==reset)prefs.text("expressionUsage")else ""
+        auxiliary.submitCancellable({obsolete->
+            val deadline=SystemClock.uptimeMillis()+500
+            val cancelled={obsolete()||SystemClock.uptimeMillis()>=deadline}
+            val weights=CandidateWeights.merge(aiWords.weights(learn),PaletteUsage(expressions).weights())
+            lookupSupplementalCandidates(raw,menu.mode,learn,menu.words,menu.icons,menu.readings,weights,cancelled) to weights
+        }){result->
+            if(!supplementalCurrent(menu))return@submitCancellable
+            result.onSuccess {(items,weights)->menu.items=items;menu.weights=weights;deliverSupplementalMenuWhenIdle(menu)}
+        }
+        return menu
+    }
+    private fun deliverSupplementalMenuWhenIdle(menu:SupplementalMenu){
+        if(!supplementalCurrent(menu)||menu.delivered||menu.touched||menu.items==null||menu.nativeVersion==null)return
+        if(frame.raw!=menu.raw||frame.candidateVersion!=menu.nativeVersion)return
+        supplementalDelivery?.let(main::removeCallbacks);supplementalDelivery=null
+        val remaining=(lastSpellingInputAt+supplementalQuietMillis-SystemClock.uptimeMillis()).coerceAtLeast(0)
+        if(remaining>0){supplementalDelivery=Runnable {supplementalDelivery=null;deliverSupplementalMenuWhenIdle(menu)}.also {main.postDelayed(it,remaining)};return}
+        menu.delivered=true
+        val merged=mergeSupplementalCandidates(frame.candidates.filter {it.source==CandidateSource.NATIVE},menu.items!!,menu.weights,menu.raw.length)
+        // Skip identical results without invalidating a held candidate binding.
+        val ranked=rankLearnedChoices(merged,menu.raw)
+        if(ranked==frame.candidates)return
+        publishRankedFrame(frame.copy(candidates=ranked),menu.stamp);refreshRightAi()
     }
     private fun updateEnglish(){
         writer.compose(en)
@@ -2142,7 +2187,7 @@ open class ModularImeService:InputMethodService() {
     }
     private fun cancelAsync(keepDraft:Boolean=false)=cancelAsyncWork(keepDraft,false)
     private fun cancelAsyncWork(keepDraft:Boolean,keepNative:Boolean){
-        cancelMergedWait()
+        cancelSupplementalMenu()
         stopAgentRuns();optionPending=false;optionRequest++;vocabularyReminder.dismiss();cancelSpeechExpression()
         if(!keepNative){pendingPreedit.clear();correctionIntents.clear();correctionSession.clear();selectionRequests.clear();spellingChoiceIntents.clear();selectedPhrase.clear();selectedTail=null}
         horizontalRequest++;horizontalLoading=false;resetHardwareCandidates();nativeCommitAcknowledged=false;cancelGestureState();auxiliary.cancel()

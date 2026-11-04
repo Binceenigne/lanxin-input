@@ -1,0 +1,58 @@
+
+me.djyx.modularime.MeetingInteractionTest:..................
+Error in anEmptyLateSupplementKeepsTheActionableCandidateBinding(me.djyx.modularime.MeetingInteractionTest):
+java.lang.AssertionError: expected:<[]> but was:<[Candidate(text=nihao, comment=English, index=-1, source=ENGLISH, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=-1, exactMatch=null)]>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.junit.Assert.assertEquals(Assert.java:146)
+	at me.djyx.modularime.MeetingInteractionTest.anEmptyLateSupplementKeepsTheActionableCandidateBinding$lambda$353$lambda$352$lambda$351(MeetingInteractionTest.kt:780)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$Q0Que3xJms6-Zp2-Ds6oqAuWXdk(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda200.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.main$lambda$0(MeetingInteractionTest.kt:51)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$B4KaizcEbQgb7f937jF9ZlPKe3E(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda204.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+......
+me.djyx.modularime.AiInteractionTest:.................
+me.djyx.modularime.ImeCandidateLifecycleTest:.....................................
+me.djyx.modularime.PersonalCandidateIdentityTest:.....
+
+Time: 160.766
+There was 1 failure:
+1) anEmptyLateSupplementKeepsTheActionableCandidateBinding(me.djyx.modularime.MeetingInteractionTest)
+java.lang.AssertionError: expected:<[]> but was:<[Candidate(text=nihao, comment=English, index=-1, source=ENGLISH, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=-1, exactMatch=null)]>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.junit.Assert.assertEquals(Assert.java:146)
+	at me.djyx.modularime.MeetingInteractionTest.anEmptyLateSupplementKeepsTheActionableCandidateBinding$lambda$353$lambda$352$lambda$351(MeetingInteractionTest.kt:780)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$Q0Que3xJms6-Zp2-Ds6oqAuWXdk(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda200.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.main$lambda$0(MeetingInteractionTest.kt:51)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$B4KaizcEbQgb7f937jF9ZlPKe3E(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda204.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+FAILURES!!!
+Tests run: 84,  Failures: 1

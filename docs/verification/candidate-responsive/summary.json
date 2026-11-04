@@ -1,0 +1,194 @@
+{
+  "availability": {
+    "old": {
+      "0": {
+        "native_ack_ms": {
+          "count": 12,
+          "median": 12.233,
+          "max": 34.422
+        },
+        "candidate_available_ms": {
+          "count": 12,
+          "median": 12.672,
+          "max": 37.008
+        },
+        "post_native_wait_ms": {
+          "count": 12,
+          "median": 0.114,
+          "max": 11.334
+        }
+      },
+      "300": {
+        "native_ack_ms": {
+          "count": 12,
+          "median": 12.781,
+          "max": 14.491
+        },
+        "candidate_available_ms": {
+          "count": 12,
+          "median": 309.468,
+          "max": 314.3
+        },
+        "post_native_wait_ms": {
+          "count": 12,
+          "median": 296.789,
+          "max": 311.066
+        }
+      }
+    },
+    "new": {
+      "0": {
+        "native_ack_ms": {
+          "count": 12,
+          "median": 13.921,
+          "max": 17.999
+        },
+        "candidate_available_ms": {
+          "count": 12,
+          "median": 14.384,
+          "max": 18.382
+        },
+        "post_native_wait_ms": {
+          "count": 12,
+          "median": 0.237,
+          "max": 1.823
+        }
+      },
+      "300": {
+        "native_ack_ms": {
+          "count": 12,
+          "median": 12.696,
+          "max": 14.101
+        },
+        "candidate_available_ms": {
+          "count": 12,
+          "median": 13.145,
+          "max": 14.702
+        },
+        "post_native_wait_ms": {
+          "count": 12,
+          "median": 0.176,
+          "max": 0.921
+        }
+      }
+    }
+  },
+  "burst": {
+    "old": {
+      "initials": {
+        "runs": 6,
+        "widget_p95_median_ms": {
+          "count": 6,
+          "median": 7.452,
+          "max": 20.599
+        },
+        "native_p95_median_ms": {
+          "count": 6,
+          "median": 105.266,
+          "max": 334.004
+        },
+        "last_candidate_ms": {
+          "count": 6,
+          "median": 142.933,
+          "max": 308.059
+        },
+        "last_native_ms": {
+          "count": 6,
+          "median": 115.114,
+          "max": 274.877
+        },
+        "native_cpu_total_ms": {
+          "count": 6,
+          "median": 1236.61,
+          "max": 1780.491
+        }
+      },
+      "natural": {
+        "runs": 6,
+        "widget_p95_median_ms": {
+          "count": 6,
+          "median": 6.543,
+          "max": 6.977
+        },
+        "native_p95_median_ms": {
+          "count": 6,
+          "median": 15.241,
+          "max": 15.847
+        },
+        "last_candidate_ms": {
+          "count": 6,
+          "median": 25.724,
+          "max": 33.342
+        },
+        "last_native_ms": {
+          "count": 6,
+          "median": 12.025,
+          "max": 18.047
+        },
+        "native_cpu_total_ms": {
+          "count": 6,
+          "median": 275.452,
+          "max": 300.812
+        }
+      }
+    },
+    "new": {
+      "initials": {
+        "runs": 6,
+        "widget_p95_median_ms": {
+          "count": 6,
+          "median": 7.291,
+          "max": 11.979
+        },
+        "native_p95_median_ms": {
+          "count": 6,
+          "median": 114.652,
+          "max": 135.677
+        },
+        "last_candidate_ms": {
+          "count": 6,
+          "median": 114.338,
+          "max": 150.677
+        },
+        "last_native_ms": {
+          "count": 6,
+          "median": 114.338,
+          "max": 150.677
+        },
+        "native_cpu_total_ms": {
+          "count": 6,
+          "median": 1255.681,
+          "max": 1394.705
+        }
+      },
+      "natural": {
+        "runs": 6,
+        "widget_p95_median_ms": {
+          "count": 6,
+          "median": 6.703,
+          "max": 7.59
+        },
+        "native_p95_median_ms": {
+          "count": 6,
+          "median": 15.408,
+          "max": 18.211
+        },
+        "last_candidate_ms": {
+          "count": 6,
+          "median": 11.262,
+          "max": 14.496
+        },
+        "last_native_ms": {
+          "count": 6,
+          "median": 11.262,
+          "max": 14.496
+        },
+        "native_cpu_total_ms": {
+          "count": 6,
+          "median": 284.916,
+          "max": 317.306
+        }
+      }
+    }
+  }
+}

@@ -295,7 +295,13 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     private val candidateLayer=FrameLayout(context)
     private val candidateRow=LinearLayout(context).apply {orientation=HORIZONTAL}
     var onCandidatesEnd:()->Unit={}
-    private val candidateScroll=HorizontalScrollView(context).apply {
+    var onCandidateInteraction:()->Unit={}
+    private val candidateScroll=object:HorizontalScrollView(context){
+        override fun dispatchTouchEvent(event:android.view.MotionEvent):Boolean {
+            if(event.actionMasked==android.view.MotionEvent.ACTION_DOWN)onCandidateInteraction()
+            return super.dispatchTouchEvent(event)
+        }
+    }.apply {
         isHorizontalScrollBarEnabled=false;addView(candidateRow)
         setOnScrollChangeListener {_,x,_,oldX,_->
             if(x>oldX&&x+width>=candidateRow.width-dp(80)&&panel.isEmpty())onCandidatesEnd()

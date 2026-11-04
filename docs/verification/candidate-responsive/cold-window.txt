@@ -1,0 +1,6 @@
+
+me.djyx.modularime.ColdKeyWindowTest:.
+
+Time: 14.982
+
+OK (1 test)
