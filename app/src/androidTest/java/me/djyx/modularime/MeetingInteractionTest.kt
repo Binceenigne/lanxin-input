@@ -181,6 +181,12 @@ class MeetingInteractionTest {
         val up=event(android.view.MotionEvent.ACTION_UP);try {f.root.dispatchTouchEvent(up)}finally{up.recycle()}
         assertEquals("An identical lifecycle rebind cancelled the first touch","w",f.editor.text.toString())
     }}
+    @Test fun reusedKeyboardStillReflectsAnEnglishWordModeChange()=fixture(InputMode.EN26){f->main {
+        f.prefs.put("englishWordMode",false);f.root.keyboard(InputMode.EN26)
+        assertFalse(views(f.root).filterIsInstance<me.djyx.modularime.ui.KeyView>().single {it.spec.action=="english_word"}.isSelected)
+        f.prefs.put("englishWordMode",true);f.root.keyboard(InputMode.EN26)
+        assertTrue(views(f.root).filterIsInstance<me.djyx.modularime.ui.KeyView>().single {it.spec.action=="english_word"}.isSelected)
+    }}
     @Test fun replacingTheEditorStillCancelsAnOldPressedKey()=fixture(InputMode.EN26){f->main {
         val key=views(f.root).filterIsInstance<me.djyx.modularime.ui.KeyView>().first {it.spec.action=="w"}
         val bounds=android.graphics.Rect(0,0,key.width,key.height);f.root.offsetDescendantRectToMyCoords(key,bounds)

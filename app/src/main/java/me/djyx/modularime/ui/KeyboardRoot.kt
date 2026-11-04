@@ -461,7 +461,7 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
             (split?.keys?:original) to (split?.left?.size?:0)
         }
         val spacingX=spacingPx("keyGapHorizontalDp");val spacingY=spacingPx("keyGapVerticalDp")
-        val binding=listOf(mode,shift,enter,keyRows,spacingX,spacingY,prefs.number("splitGap",18),
+        val binding=listOf(mode,shift,enter,keyRows,prefs.flag("englishWordMode"),spacingX,spacingY,prefs.number("splitGap",18),
             prefs.number("keyWidthPercent",100),prefs.number("keyHeightPercent",100),typingHeightPx())
         // Repeated lifecycle/appearance binding must not remove a finger's DOWN target.
         // A different editor explicitly forces a rebuild; real layout changes do too.
