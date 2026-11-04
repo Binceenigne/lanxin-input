@@ -1,0 +1,323 @@
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.PinyinLiteralRankingRegressionTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.PinyinLiteralRankingRegressionTest:
+INSTRUMENTATION_STATUS: test=exactSentencePreferenceRetainsSelectablePrefixesAndTheirUnconsumedSyllables
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.PinyinLiteralRankingRegressionTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=exactSentencePreferenceRetainsSelectablePrefixesAndTheirUnconsumedSyllables
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.PinyinLiteralRankingRegressionTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=completeLiteralSentencesPrecedeSpellingRepairsWithEitherBoundaryStyle
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.PinyinLiteralRankingRegressionTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stack=org.junit.ComparisonFailure: A complete literal phrase was suppressed by a spelling-changing phrase: xieyiduanh / modular_zh / append=false expected:<写一段[话]> but was:<写一段[]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.completeLiteralSentencesPrecedeSpellingRepairsWithEitherBoundaryStyle$lambda$12$lambda$10(PinyinLiteralRankingRegressionTest.kt:90)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.$r8$lambda$zkz9Exjxx1gogRO-wxH03npmVBk(Unknown Source:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.session(PinyinLiteralRankingRegressionTest.kt:76)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.completeLiteralSentencesPrecedeSpellingRepairsWithEitherBoundaryStyle$lambda$12(PinyinLiteralRankingRegressionTest.kt:87)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.$r8$lambda$-1DEdgUh-YZWL8sUoda5HtaP0fQ(Unknown Source:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest$$ExternalSyntheticLambda7.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.withNative$lambda$8(PinyinLiteralRankingRegressionTest.kt:67)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.$r8$lambda$hg6kVIQTn66sl9xxpblkOMYSIX8(Unknown Source:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion.withIsolatedRuntimeForTest$lambda$35$lambda$33$lambda$32(RimeEngine.kt:143)
+	at me.djyx.modularime.engine.RimeEngine$Companion.$r8$lambda$ICdPm9zL4RMjr7wCMOdGTbWQA64(Unknown Source:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion$$ExternalSyntheticLambda8.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.resources.RimeResources.withInstalled(RimeResources.kt:18)
+	at me.djyx.modularime.engine.RimeEngine$Companion.withIsolatedRuntimeForTest$lambda$35(RimeEngine.kt:140)
+	at me.djyx.modularime.engine.RimeEngine$Companion.$r8$lambda$3qyOmBW12OqEAVlGc-8T1rffQ5Q(Unknown Source:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion$$ExternalSyntheticLambda5.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.core.OrderedBatchQueue.barrier$lambda$5$lambda$4(OrderedBatchQueue.kt:24)
+	at me.djyx.modularime.core.OrderedBatchQueue.$r8$lambda$1FAcUcAtTq_tC1-IkDwGhdYREO4(Unknown Source:0)
+	at me.djyx.modularime.core.OrderedBatchQueue$$ExternalSyntheticLambda2.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+	at java.lang.Thread.run(Thread.java:1012)
+
+INSTRUMENTATION_STATUS: stream=
+Error in completeLiteralSentencesPrecedeSpellingRepairsWithEitherBoundaryStyle(me.djyx.modularime.PinyinLiteralRankingRegressionTest):
+org.junit.ComparisonFailure: A complete literal phrase was suppressed by a spelling-changing phrase: xieyiduanh / modular_zh / append=false expected:<写一段[话]> but was:<写一段[]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.completeLiteralSentencesPrecedeSpellingRepairsWithEitherBoundaryStyle$lambda$12$lambda$10(PinyinLiteralRankingRegressionTest.kt:90)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.$r8$lambda$zkz9Exjxx1gogRO-wxH03npmVBk(Unknown Source:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.session(PinyinLiteralRankingRegressionTest.kt:76)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.completeLiteralSentencesPrecedeSpellingRepairsWithEitherBoundaryStyle$lambda$12(PinyinLiteralRankingRegressionTest.kt:87)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.$r8$lambda$-1DEdgUh-YZWL8sUoda5HtaP0fQ(Unknown Source:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest$$ExternalSyntheticLambda7.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.withNative$lambda$8(PinyinLiteralRankingRegressionTest.kt:67)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.$r8$lambda$hg6kVIQTn66sl9xxpblkOMYSIX8(Unknown Source:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion.withIsolatedRuntimeForTest$lambda$35$lambda$33$lambda$32(RimeEngine.kt:143)
+	at me.djyx.modularime.engine.RimeEngine$Companion.$r8$lambda$ICdPm9zL4RMjr7wCMOdGTbWQA64(Unknown Source:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion$$ExternalSyntheticLambda8.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.resources.RimeResources.withInstalled(RimeResources.kt:18)
+	at me.djyx.modularime.engine.RimeEngine$Companion.withIsolatedRuntimeForTest$lambda$35(RimeEngine.kt:140)
+	at me.djyx.modularime.engine.RimeEngine$Companion.$r8$lambda$3qyOmBW12OqEAVlGc-8T1rffQ5Q(Unknown Source:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion$$ExternalSyntheticLambda5.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.core.OrderedBatchQueue.barrier$lambda$5$lambda$4(OrderedBatchQueue.kt:24)
+	at me.djyx.modularime.core.OrderedBatchQueue.$r8$lambda$1FAcUcAtTq_tC1-IkDwGhdYREO4(Unknown Source:0)
+	at me.djyx.modularime.core.OrderedBatchQueue$$ExternalSyntheticLambda2.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+	at java.lang.Thread.run(Thread.java:1012)
+
+INSTRUMENTATION_STATUS: test=completeLiteralSentencesPrecedeSpellingRepairsWithEitherBoundaryStyle
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.PinyinCorrectionRegressionTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.PinyinCorrectionRegressionTest:
+INSTRUMENTATION_STATUS: test=editsLiteralGuardsRawConsumptionAndCrossJointPartialSelection
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.PinyinCorrectionRegressionTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stack=org.junit.ComparisonFailure: shengkqi expected:<[生气]> but was:<[盛开期]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.PinyinCorrectionRegressionTest.editsLiteralGuardsRawConsumptionAndCrossJointPartialSelection$lambda$18(PinyinCorrectionRegressionTest.kt:55)
+	at me.djyx.modularime.PinyinCorrectionRegressionTest.$r8$lambda$9FTspkU2UjBMJe1fXJZvLFhle40(Unknown Source:0)
+	at me.djyx.modularime.PinyinCorrectionRegressionTest$$ExternalSyntheticLambda0.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion.withIsolatedRuntimeForTest$lambda$35$lambda$33$lambda$32(RimeEngine.kt:143)
+	at me.djyx.modularime.engine.RimeEngine$Companion.$r8$lambda$ICdPm9zL4RMjr7wCMOdGTbWQA64(Unknown Source:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion$$ExternalSyntheticLambda8.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.resources.RimeResources.withInstalled(RimeResources.kt:18)
+	at me.djyx.modularime.engine.RimeEngine$Companion.withIsolatedRuntimeForTest$lambda$35(RimeEngine.kt:140)
+	at me.djyx.modularime.engine.RimeEngine$Companion.$r8$lambda$3qyOmBW12OqEAVlGc-8T1rffQ5Q(Unknown Source:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion$$ExternalSyntheticLambda5.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.core.OrderedBatchQueue.barrier$lambda$5$lambda$4(OrderedBatchQueue.kt:24)
+	at me.djyx.modularime.core.OrderedBatchQueue.$r8$lambda$1FAcUcAtTq_tC1-IkDwGhdYREO4(Unknown Source:0)
+	at me.djyx.modularime.core.OrderedBatchQueue$$ExternalSyntheticLambda2.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+	at java.lang.Thread.run(Thread.java:1012)
+
+INSTRUMENTATION_STATUS: stream=
+Error in editsLiteralGuardsRawConsumptionAndCrossJointPartialSelection(me.djyx.modularime.PinyinCorrectionRegressionTest):
+org.junit.ComparisonFailure: shengkqi expected:<[生气]> but was:<[盛开期]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.PinyinCorrectionRegressionTest.editsLiteralGuardsRawConsumptionAndCrossJointPartialSelection$lambda$18(PinyinCorrectionRegressionTest.kt:55)
+	at me.djyx.modularime.PinyinCorrectionRegressionTest.$r8$lambda$9FTspkU2UjBMJe1fXJZvLFhle40(Unknown Source:0)
+	at me.djyx.modularime.PinyinCorrectionRegressionTest$$ExternalSyntheticLambda0.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion.withIsolatedRuntimeForTest$lambda$35$lambda$33$lambda$32(RimeEngine.kt:143)
+	at me.djyx.modularime.engine.RimeEngine$Companion.$r8$lambda$ICdPm9zL4RMjr7wCMOdGTbWQA64(Unknown Source:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion$$ExternalSyntheticLambda8.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.resources.RimeResources.withInstalled(RimeResources.kt:18)
+	at me.djyx.modularime.engine.RimeEngine$Companion.withIsolatedRuntimeForTest$lambda$35(RimeEngine.kt:140)
+	at me.djyx.modularime.engine.RimeEngine$Companion.$r8$lambda$3qyOmBW12OqEAVlGc-8T1rffQ5Q(Unknown Source:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion$$ExternalSyntheticLambda5.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.core.OrderedBatchQueue.barrier$lambda$5$lambda$4(OrderedBatchQueue.kt:24)
+	at me.djyx.modularime.core.OrderedBatchQueue.$r8$lambda$1FAcUcAtTq_tC1-IkDwGhdYREO4(Unknown Source:0)
+	at me.djyx.modularime.core.OrderedBatchQueue$$ExternalSyntheticLambda2.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+	at java.lang.Thread.run(Thread.java:1012)
+
+INSTRUMENTATION_STATUS: test=editsLiteralGuardsRawConsumptionAndCrossJointPartialSelection
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AiWakeFlowTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.AiWakeFlowTest:
+INSTRUMENTATION_STATUS: test=keyboardAgentKeepsItsPromptLocalAndWritesOnlyTheExplicitToolText
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AiWakeFlowTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=keyboardAgentKeepsItsPromptLocalAndWritesOnlyTheExplicitToolText
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.MeetingInteractionTest:
+INSTRUMENTATION_STATUS: test=learnedSpellingChangesStayBehindExactWordsWhileRealTyposStillRepair
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: The real exact candidate was suppressed before local memory ranking
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.MeetingInteractionTest.waitFor(MeetingInteractionTest.kt:62)
+	at me.djyx.modularime.MeetingInteractionTest.learnedSpellingChangesStayBehindExactWordsWhileRealTyposStillRepair$lambda$320(MeetingInteractionTest.kt:709)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$6FRnjVnKhNd31vSuoENQORC94I8(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda236.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.learnedSpellingChangesStayBehindExactWordsWhileRealTyposStillRepair(MeetingInteractionTest.kt:697)
+
+INSTRUMENTATION_STATUS: stream=
+Error in learnedSpellingChangesStayBehindExactWordsWhileRealTyposStillRepair(me.djyx.modularime.MeetingInteractionTest):
+java.lang.AssertionError: The real exact candidate was suppressed before local memory ranking
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.MeetingInteractionTest.waitFor(MeetingInteractionTest.kt:62)
+	at me.djyx.modularime.MeetingInteractionTest.learnedSpellingChangesStayBehindExactWordsWhileRealTyposStillRepair$lambda$320(MeetingInteractionTest.kt:709)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$6FRnjVnKhNd31vSuoENQORC94I8(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda236.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.learnedSpellingChangesStayBehindExactWordsWhileRealTyposStillRepair(MeetingInteractionTest.kt:697)
+
+INSTRUMENTATION_STATUS: test=learnedSpellingChangesStayBehindExactWordsWhileRealTyposStillRepair
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=6
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=verifiedAiChoicesTeachWordsNativeDuplicatesAndAggregateCorrectionRules
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=6
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=verifiedAiChoicesTeachWordsNativeDuplicatesAndAggregateCorrectionRules
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=7
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=repairedMemoryRecallStaysSecondaryWhileAnExactRememberedPhraseCanLead
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=7
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=repairedMemoryRecallStaysSecondaryWhileAnExactRememberedPhraseCanLead
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=8
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=repeatedlyConfirmedNativeChoiceCanLeadExpandedAndPeripheralPagesWithItsRealIndex
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=8
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=repeatedlyConfirmedNativeChoiceCanLeadExpandedAndPeripheralPagesWithItsRealIndex
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=9
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=learnedSingleSyllablePrefixCannotOvertakeACompleteRepeatedSyllableChoice
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=9
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=learnedSingleSyllablePrefixCannotOvertakeACompleteRepeatedSyllableChoice
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=10
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=learnedNativeChoicesKeepTheirWeightAndAbsoluteIndexInExpandedAndPeripheralPages
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=10
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=learnedNativeChoicesKeepTheirWeightAndAbsoluteIndexInExpandedAndPeripheralPages
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 66.828
+There were 3 failures:
+1) completeLiteralSentencesPrecedeSpellingRepairsWithEitherBoundaryStyle(me.djyx.modularime.PinyinLiteralRankingRegressionTest)
+org.junit.ComparisonFailure: A complete literal phrase was suppressed by a spelling-changing phrase: xieyiduanh / modular_zh / append=false expected:<写一段[话]> but was:<写一段[]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.completeLiteralSentencesPrecedeSpellingRepairsWithEitherBoundaryStyle$lambda$12$lambda$10(PinyinLiteralRankingRegressionTest.kt:90)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.$r8$lambda$zkz9Exjxx1gogRO-wxH03npmVBk(Unknown Source:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.session(PinyinLiteralRankingRegressionTest.kt:76)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.completeLiteralSentencesPrecedeSpellingRepairsWithEitherBoundaryStyle$lambda$12(PinyinLiteralRankingRegressionTest.kt:87)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.$r8$lambda$-1DEdgUh-YZWL8sUoda5HtaP0fQ(Unknown Source:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest$$ExternalSyntheticLambda7.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.withNative$lambda$8(PinyinLiteralRankingRegressionTest.kt:67)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.$r8$lambda$hg6kVIQTn66sl9xxpblkOMYSIX8(Unknown Source:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion.withIsolatedRuntimeForTest$lambda$35$lambda$33$lambda$32(RimeEngine.kt:143)
+	at me.djyx.modularime.engine.RimeEngine$Companion.$r8$lambda$ICdPm9zL4RMjr7wCMOdGTbWQA64(Unknown Source:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion$$ExternalSyntheticLambda8.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.resources.RimeResources.withInstalled(RimeResources.kt:18)
+	at me.djyx.modularime.engine.RimeEngine$Companion.withIsolatedRuntimeForTest$lambda$35(RimeEngine.kt:140)
+	at me.djyx.modularime.engine.RimeEngine$Companion.$r8$lambda$3qyOmBW12OqEAVlGc-8T1rffQ5Q(Unknown Source:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion$$ExternalSyntheticLambda5.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.core.OrderedBatchQueue.barrier$lambda$5$lambda$4(OrderedBatchQueue.kt:24)
+	at me.djyx.modularime.core.OrderedBatchQueue.$r8$lambda$1FAcUcAtTq_tC1-IkDwGhdYREO4(Unknown Source:0)
+	at me.djyx.modularime.core.OrderedBatchQueue$$ExternalSyntheticLambda2.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+	at java.lang.Thread.run(Thread.java:1012)
+2) editsLiteralGuardsRawConsumptionAndCrossJointPartialSelection(me.djyx.modularime.PinyinCorrectionRegressionTest)
+org.junit.ComparisonFailure: shengkqi expected:<[生气]> but was:<[盛开期]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.PinyinCorrectionRegressionTest.editsLiteralGuardsRawConsumptionAndCrossJointPartialSelection$lambda$18(PinyinCorrectionRegressionTest.kt:55)
+	at me.djyx.modularime.PinyinCorrectionRegressionTest.$r8$lambda$9FTspkU2UjBMJe1fXJZvLFhle40(Unknown Source:0)
+	at me.djyx.modularime.PinyinCorrectionRegressionTest$$ExternalSyntheticLambda0.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion.withIsolatedRuntimeForTest$lambda$35$lambda$33$lambda$32(RimeEngine.kt:143)
+	at me.djyx.modularime.engine.RimeEngine$Companion.$r8$lambda$ICdPm9zL4RMjr7wCMOdGTbWQA64(Unknown Source:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion$$ExternalSyntheticLambda8.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.resources.RimeResources.withInstalled(RimeResources.kt:18)
+	at me.djyx.modularime.engine.RimeEngine$Companion.withIsolatedRuntimeForTest$lambda$35(RimeEngine.kt:140)
+	at me.djyx.modularime.engine.RimeEngine$Companion.$r8$lambda$3qyOmBW12OqEAVlGc-8T1rffQ5Q(Unknown Source:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion$$ExternalSyntheticLambda5.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.core.OrderedBatchQueue.barrier$lambda$5$lambda$4(OrderedBatchQueue.kt:24)
+	at me.djyx.modularime.core.OrderedBatchQueue.$r8$lambda$1FAcUcAtTq_tC1-IkDwGhdYREO4(Unknown Source:0)
+	at me.djyx.modularime.core.OrderedBatchQueue$$ExternalSyntheticLambda2.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+	at java.lang.Thread.run(Thread.java:1012)
+3) learnedSpellingChangesStayBehindExactWordsWhileRealTyposStillRepair(me.djyx.modularime.MeetingInteractionTest)
+java.lang.AssertionError: The real exact candidate was suppressed before local memory ranking
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.MeetingInteractionTest.waitFor(MeetingInteractionTest.kt:62)
+	at me.djyx.modularime.MeetingInteractionTest.learnedSpellingChangesStayBehindExactWordsWhileRealTyposStillRepair$lambda$320(MeetingInteractionTest.kt:709)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$6FRnjVnKhNd31vSuoENQORC94I8(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda236.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.learnedSpellingChangesStayBehindExactWordsWhileRealTyposStillRepair(MeetingInteractionTest.kt:697)
+
+FAILURES!!!
+Tests run: 10,  Failures: 3
+
+
+INSTRUMENTATION_CODE: -1

@@ -1,0 +1,65 @@
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.BurstInputPerformanceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.BurstInputPerformanceTest:
+INSTRUMENTATION_STATUS: test=fixedBurstAndMarkerAcknowledgement
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.BurstInputPerformanceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.reflect.InvocationTargetException
+	at java.lang.reflect.Method.invoke(Native Method)
+	at me.djyx.modularime.BurstInputPerformanceTest.fixedBurstAndMarkerAcknowledgement(BurstInputPerformanceTest.kt:180)
+	... 32 trimmed
+Caused by: java.lang.IllegalArgumentException: Wrong number of arguments; expected 2, got 1
+	at java.lang.reflect.Method.invoke(Native Method)
+	at me.djyx.modularime.BurstInputPerformanceTest.call(BurstInputPerformanceTest.kt:45)
+	at me.djyx.modularime.BurstInputPerformanceTest.fixedBurstAndMarkerAcknowledgement$lambda$44(BurstInputPerformanceTest.kt:69)
+	at me.djyx.modularime.BurstInputPerformanceTest.$r8$lambda$9o-e483fXiEoqKN9vcpdbiRoNXI(Unknown Source:0)
+	at me.djyx.modularime.BurstInputPerformanceTest$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	... 35 more
+
+INSTRUMENTATION_STATUS: stream=
+Error in fixedBurstAndMarkerAcknowledgement(me.djyx.modularime.BurstInputPerformanceTest):
+java.lang.reflect.InvocationTargetException
+	at java.lang.reflect.Method.invoke(Native Method)
+	at me.djyx.modularime.BurstInputPerformanceTest.fixedBurstAndMarkerAcknowledgement(BurstInputPerformanceTest.kt:180)
+	... 32 trimmed
+Caused by: java.lang.IllegalArgumentException: Wrong number of arguments; expected 2, got 1
+	at java.lang.reflect.Method.invoke(Native Method)
+	at me.djyx.modularime.BurstInputPerformanceTest.call(BurstInputPerformanceTest.kt:45)
+	at me.djyx.modularime.BurstInputPerformanceTest.fixedBurstAndMarkerAcknowledgement$lambda$44(BurstInputPerformanceTest.kt:69)
+	at me.djyx.modularime.BurstInputPerformanceTest.$r8$lambda$9o-e483fXiEoqKN9vcpdbiRoNXI(Unknown Source:0)
+	at me.djyx.modularime.BurstInputPerformanceTest$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	... 35 more
+
+INSTRUMENTATION_STATUS: test=fixedBurstAndMarkerAcknowledgement
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 3.026
+There was 1 failure:
+1) fixedBurstAndMarkerAcknowledgement(me.djyx.modularime.BurstInputPerformanceTest)
+java.lang.reflect.InvocationTargetException
+	at java.lang.reflect.Method.invoke(Native Method)
+	at me.djyx.modularime.BurstInputPerformanceTest.fixedBurstAndMarkerAcknowledgement(BurstInputPerformanceTest.kt:180)
+	... 32 trimmed
+Caused by: java.lang.IllegalArgumentException: Wrong number of arguments; expected 2, got 1
+	at java.lang.reflect.Method.invoke(Native Method)
+	at me.djyx.modularime.BurstInputPerformanceTest.call(BurstInputPerformanceTest.kt:45)
+	at me.djyx.modularime.BurstInputPerformanceTest.fixedBurstAndMarkerAcknowledgement$lambda$44(BurstInputPerformanceTest.kt:69)
+	at me.djyx.modularime.BurstInputPerformanceTest.$r8$lambda$9o-e483fXiEoqKN9vcpdbiRoNXI(Unknown Source:0)
+	at me.djyx.modularime.BurstInputPerformanceTest$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	... 35 more
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

@@ -1,0 +1,265 @@
+{
+  "original": {
+    "cases": 963,
+    "families": {
+      "clean": {
+        "cases": 14,
+        "beforeTop1": 13,
+        "afterTop1": 13,
+        "beforeTop5": 14,
+        "afterTop5": 14
+      },
+      "delete": {
+        "cases": 100,
+        "beforeTop1": 66,
+        "afterTop1": 53,
+        "beforeTop5": 91,
+        "afterTop5": 91
+      },
+      "neighbor_diagonal": {
+        "cases": 315,
+        "beforeTop1": 259,
+        "afterTop1": 244,
+        "beforeTop5": 308,
+        "afterTop5": 308
+      },
+      "transpose": {
+        "cases": 86,
+        "beforeTop1": 79,
+        "afterTop1": 78,
+        "beforeTop5": 86,
+        "afterTop5": 86
+      },
+      "insert_extra": {
+        "cases": 101,
+        "beforeTop1": 93,
+        "afterTop1": 92,
+        "beforeTop5": 101,
+        "afterTop5": 101
+      },
+      "neighbor_horizontal": {
+        "cases": 182,
+        "beforeTop1": 143,
+        "afterTop1": 134,
+        "beforeTop5": 179,
+        "afterTop5": 179
+      },
+      "duplicate": {
+        "cases": 100,
+        "beforeTop1": 90,
+        "afterTop1": 90,
+        "beforeTop5": 100,
+        "afterTop5": 100
+      },
+      "explicit_boundary": {
+        "cases": 5,
+        "beforeTop1": 5,
+        "afterTop1": 5,
+        "beforeTop5": 5,
+        "afterTop5": 5
+      },
+      "wrong_boundary": {
+        "cases": 1,
+        "beforeTop1": 1,
+        "afterTop1": 1,
+        "beforeTop5": 1,
+        "afterTop5": 1
+      },
+      "repeated_boundary": {
+        "cases": 1,
+        "beforeTop1": 1,
+        "afterTop1": 1,
+        "beforeTop5": 1,
+        "afterTop5": 1
+      },
+      "multi_error": {
+        "cases": 5,
+        "beforeTop1": 0,
+        "afterTop1": 0,
+        "beforeTop5": 2,
+        "afterTop5": 2
+      },
+      "abbreviation": {
+        "cases": 4,
+        "beforeTop1": 0,
+        "afterTop1": 0,
+        "beforeTop5": 1,
+        "afterTop5": 1
+      },
+      "valid_control": {
+        "cases": 5,
+        "beforeTop1": 5,
+        "afterTop1": 5,
+        "beforeTop5": 5,
+        "afterTop5": 5
+      },
+      "v_alias": {
+        "cases": 3,
+        "beforeTop1": 3,
+        "afterTop1": 3,
+        "beforeTop5": 3,
+        "afterTop5": 3
+      },
+      "v_literal": {
+        "cases": 3,
+        "beforeTop1": 0,
+        "afterTop1": 0,
+        "beforeTop5": 0,
+        "afterTop5": 0
+      },
+      "initial": {
+        "cases": 2,
+        "beforeTop1": 0,
+        "afterTop1": 0,
+        "beforeTop5": 0,
+        "afterTop5": 0
+      },
+      "fuzzy_initial": {
+        "cases": 3,
+        "beforeTop1": 1,
+        "afterTop1": 1,
+        "beforeTop5": 2,
+        "afterTop5": 2
+      },
+      "fuzzy_final": {
+        "cases": 3,
+        "beforeTop1": 0,
+        "afterTop1": 0,
+        "beforeTop5": 1,
+        "afterTop5": 1
+      },
+      "rare_word": {
+        "cases": 2,
+        "beforeTop1": 1,
+        "afterTop1": 1,
+        "beforeTop5": 1,
+        "afterTop5": 1
+      },
+      "homophone": {
+        "cases": 2,
+        "beforeTop1": 2,
+        "afterTop1": 2,
+        "beforeTop5": 2,
+        "afterTop5": 2
+      },
+      "domain": {
+        "cases": 1,
+        "beforeTop1": 1,
+        "afterTop1": 1,
+        "beforeTop5": 1,
+        "afterTop5": 1
+      },
+      "mixed_english": {
+        "cases": 6,
+        "beforeTop1": 0,
+        "afterTop1": 0,
+        "beforeTop5": 0,
+        "afterTop5": 0
+      },
+      "context": {
+        "cases": 6,
+        "beforeTop1": 6,
+        "afterTop1": 6,
+        "beforeTop5": 6,
+        "afterTop5": 6
+      },
+      "long_invalid": {
+        "cases": 4,
+        "beforeTop1": 0,
+        "afterTop1": 0,
+        "beforeTop5": 0,
+        "afterTop5": 0
+      },
+      "long_sentence": {
+        "cases": 2,
+        "beforeTop1": 0,
+        "afterTop1": 0,
+        "beforeTop5": 0,
+        "afterTop5": 0
+      },
+      "valid_short_or_distant_control": {
+        "cases": 7,
+        "beforeTop1": 4,
+        "afterTop1": 4,
+        "beforeTop5": 6,
+        "afterTop5": 6
+      }
+    },
+    "mutations": {
+      "cases": 884,
+      "beforeTop1": 730,
+      "afterTop1": 691,
+      "beforeTop5": 865,
+      "afterTop5": 865
+    }
+  },
+  "heldout": {
+    "cases": 1229,
+    "families": {
+      "clean": {
+        "cases": 20,
+        "beforeTop1": 20,
+        "afterTop1": 20,
+        "beforeTop5": 20,
+        "afterTop5": 20
+      },
+      "delete": {
+        "cases": 137,
+        "beforeTop1": 97,
+        "afterTop1": 85,
+        "beforeTop5": 126,
+        "afterTop5": 126
+      },
+      "duplicate": {
+        "cases": 137,
+        "beforeTop1": 137,
+        "afterTop1": 137,
+        "beforeTop5": 137,
+        "afterTop5": 137
+      },
+      "neighbor_diagonal": {
+        "cases": 429,
+        "beforeTop1": 387,
+        "afterTop1": 363,
+        "beforeTop5": 429,
+        "afterTop5": 429
+      },
+      "neighbor_horizontal": {
+        "cases": 252,
+        "beforeTop1": 224,
+        "afterTop1": 214,
+        "beforeTop5": 250,
+        "afterTop5": 250
+      },
+      "insert_extra": {
+        "cases": 137,
+        "beforeTop1": 131,
+        "afterTop1": 130,
+        "beforeTop5": 137,
+        "afterTop5": 137
+      },
+      "transpose": {
+        "cases": 117,
+        "beforeTop1": 113,
+        "afterTop1": 112,
+        "beforeTop5": 115,
+        "afterTop5": 115
+      }
+    },
+    "mutations": {
+      "cases": 1209,
+      "beforeTop1": 1089,
+      "afterTop1": 1041,
+      "beforeTop5": 1194,
+      "afterTop5": 1194
+    }
+  },
+  "checks": {
+    "perKeyAppendMismatches": 0,
+    "rawReturnMismatches": 0,
+    "unexpectedCommits": 0,
+    "firstSelections": 959,
+    "wrongSelectedCommits": 0
+  },
+  "caveat": "Fixed synthetic intentions; native private schema, not population accuracy or a whole-app/iFlytek equivalence claim."
+}

@@ -1,0 +1,18 @@
+{
+  "core/build/test-results/test": {
+    "tests": 260,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "app/build/test-results/testDebugUnitTest": {
+    "tests": 242,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Error": 0,
+    "Warning": 183
+  }
+}

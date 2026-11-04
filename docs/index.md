@@ -1,5 +1,9 @@
 # 组件与页面索引
 
+小蓝与候选学习：`AgentSession`保存正文／工具的有序片段；`AgentWorkspace`／`AgentToolCard`显示紧凑记录，`AgentPanel`／`MarkdownText`提供原生快捷栏与Markdown。`AgentEditRules`、`AgentTools`通过CommitController校验精确写入与光标操作；`PublicWebSearch`提供受限来源回退，`VocabularyDomainSupport`按领域判断周期拓词资格。见[Beta7验收](verification/agent-controls.md)。
+
+拼写排序：SHA校验的`PatchedSyllabifier.cmake`／`rime_bounded_correction.h`比较真实字面路径与纠错；`CorrectionMetadata`保留实际消费范围，`CandidateWeights`保留原生确认身份。`SpellingChoiceHistory`／`AiWordMemory`保存本地有界的拼写指纹选词统计；`ModularImeService`只在完整、已验证的明确采纳后记录，支持时间衰减和旧备份迁移。`PinyinLiteralRankingRegressionTest`、`PersonalCandidateIdentityTest`与`MeetingInteractionTest`验证真实词图、前缀、范围、学习及拒收，数据见[完整回归](verification/agent-controls.md)。
+
 浏览器续接与首键：`ExtractedTextRules`／`EditorTextProtocol`统一Android窗口规则与内部来源；`CommitController`区分原生待回读、确认和重连凭据，`ModularImeService`分别处理原生epoch与严格AI版本。`KeyboardRoot`复用相同绑定的触控目标，真实状态改变仍刷新。`BrowserHostActivity`仅在测试APK使用真实离线Chromium；候选、冷窗口和快输对照见[Beta6底层修复验收](verification/browser-first-key.md)。
 
 收紧键距背景：`KeyboardRoot.spacingBackdropBounds/dispatchDraw`补齐原键盘范围的两侧，`keyboardBackdropBox/backgroundMeasurements`统一照片视口与下次裁切比例；`SpacingBackdropTest`覆盖白底上的纯色／照片像素和范围外透明，见[本轮记录](verification/gap-backdrop.md)。

@@ -1,0 +1,147 @@
+[
+  {
+    "w": 320,
+    "h": 640,
+    "layout": {
+      "documentWidth": 320,
+      "viewport": 320,
+      "cards": [
+        {
+          "kind": "model",
+          "width": 266,
+          "height": 290.359375
+        },
+        {
+          "kind": "theme",
+          "width": 266,
+          "height": 189.96875
+        },
+        {
+          "kind": "settings",
+          "width": 266,
+          "height": 268.1875
+        }
+      ],
+      "overflow": []
+    },
+    "dialog": {
+      "width": 295.416259765625,
+      "options": [
+        "轻思考",
+        "适中",
+        "深度思考"
+      ]
+    }
+  },
+  {
+    "w": 360,
+    "h": 740,
+    "layout": {
+      "documentWidth": 360,
+      "viewport": 360,
+      "cards": [
+        {
+          "kind": "model",
+          "width": 306,
+          "height": 290.359375
+        },
+        {
+          "kind": "theme",
+          "width": 306,
+          "height": 189.96875
+        },
+        {
+          "kind": "settings",
+          "width": 306,
+          "height": 268.1875
+        }
+      ],
+      "overflow": []
+    },
+    "dialog": {
+      "width": 335.7655029296875,
+      "options": [
+        "轻思考",
+        "适中",
+        "深度思考"
+      ]
+    }
+  },
+  {
+    "w": 740,
+    "h": 360,
+    "layout": {
+      "documentWidth": 740,
+      "viewport": 740,
+      "cards": [
+        {
+          "kind": "model",
+          "width": 620,
+          "height": 290.359375
+        },
+        {
+          "kind": "theme",
+          "width": 620,
+          "height": 169.578125
+        },
+        {
+          "kind": "settings",
+          "width": 620,
+          "height": 268.1875
+        }
+      ],
+      "overflow": []
+    },
+    "dialog": {
+      "width": 420,
+      "options": [
+        "轻思考",
+        "适中",
+        "深度思考"
+      ]
+    }
+  },
+  {
+    "w": 1024,
+    "h": 768,
+    "layout": {
+      "documentWidth": 1024,
+      "viewport": 1024,
+      "cards": [
+        {
+          "kind": "model",
+          "width": 620,
+          "height": 290.359375
+        },
+        {
+          "kind": "theme",
+          "width": 620,
+          "height": 169.578125
+        },
+        {
+          "kind": "settings",
+          "width": 620,
+          "height": 268.1875
+        }
+      ],
+      "overflow": []
+    },
+    "dialog": {
+      "width": 419.4814758300781,
+      "options": [
+        "轻思考",
+        "适中",
+        "深度思考"
+      ]
+    }
+  },
+  {
+    "sent": [
+      {
+        "action": "agentSend",
+        "prompt": "请解释一下触摸板",
+        "thinking": "low"
+      }
+    ]
+  }
+]

@@ -1,0 +1,392 @@
+[
+  {
+    "raw": "shijike",
+    "target": "世界",
+    "family": "insert_extra",
+    "new": [
+      "十几颗",
+      "世界",
+      "师姐"
+    ]
+  },
+  {
+    "raw": "zhongcuo",
+    "target": "中国",
+    "family": "neighbor_diagonal",
+    "new": [
+      "重挫",
+      "中国",
+      "众多"
+    ]
+  },
+  {
+    "raw": "fangban",
+    "target": "方便",
+    "family": "delete",
+    "new": [
+      "方板",
+      "方便",
+      "方案"
+    ]
+  },
+  {
+    "raw": "zhonggui",
+    "target": "中国",
+    "family": "neighbor_horizontal",
+    "new": [
+      "终归",
+      "中国",
+      "中轨"
+    ]
+  },
+  {
+    "raw": "gangbian",
+    "target": "方便",
+    "family": "neighbor_horizontal",
+    "new": [
+      "钢鞭",
+      "方便",
+      "钢板"
+    ]
+  },
+  {
+    "raw": "zhonghuo",
+    "target": "中国",
+    "family": "neighbor_horizontal",
+    "new": [
+      "中火",
+      "中国",
+      "重活"
+    ]
+  },
+  {
+    "raw": "zenkele",
+    "target": "怎么了",
+    "family": "neighbor_diagonal",
+    "new": [
+      "怎可了",
+      "怎么了",
+      "怎么"
+    ]
+  },
+  {
+    "raw": "hongguo",
+    "target": "中国",
+    "family": "delete",
+    "new": [
+      "红果",
+      "中国",
+      "用过"
+    ]
+  },
+  {
+    "raw": "xiyuan",
+    "target": "喜欢",
+    "family": "neighbor_diagonal",
+    "new": [
+      "戏院",
+      "喜欢",
+      "资源"
+    ]
+  },
+  {
+    "raw": "gongzui",
+    "target": "工作",
+    "family": "neighbor_horizontal",
+    "new": [
+      "功罪",
+      "工作",
+      "工资"
+    ]
+  },
+  {
+    "raw": "sijie",
+    "target": "世界",
+    "family": "delete",
+    "new": [
+      "死结",
+      "世界",
+      "细节"
+    ]
+  },
+  {
+    "raw": "hengqi",
+    "target": "生气",
+    "family": "delete",
+    "new": [
+      "哼起",
+      "生气",
+      "蒸汽"
+    ]
+  },
+  {
+    "raw": "zhonggu",
+    "target": "中国",
+    "family": "delete",
+    "new": [
+      "中古",
+      "中国",
+      "终于"
+    ]
+  },
+  {
+    "raw": "pengtou",
+    "target": "朋友",
+    "family": "neighbor_horizontal",
+    "new": [
+      "碰头",
+      "朋友",
+      "蓬头"
+    ]
+  },
+  {
+    "raw": "zaimian",
+    "target": "再见",
+    "family": "neighbor_diagonal",
+    "new": [
+      "栽面",
+      "再见",
+      "在建"
+    ]
+  },
+  {
+    "raw": "tangbian",
+    "target": "方便",
+    "family": "neighbor_diagonal",
+    "new": [
+      "塘边",
+      "方便",
+      "钢鞭"
+    ]
+  },
+  {
+    "raw": "shanban",
+    "target": "上班",
+    "family": "delete",
+    "new": [
+      "舢板",
+      "上班",
+      "善变"
+    ]
+  },
+  {
+    "raw": "pengyu",
+    "target": "朋友",
+    "family": "delete",
+    "new": [
+      "彭宇",
+      "朋友",
+      "彭玉"
+    ]
+  },
+  {
+    "raw": "niha",
+    "target": "你好",
+    "family": "delete",
+    "new": [
+      "你哈",
+      "你好",
+      "你还"
+    ]
+  },
+  {
+    "raw": "gongduo",
+    "target": "工作",
+    "family": "neighbor_diagonal",
+    "new": [
+      "共夺",
+      "工作",
+      "宫斗"
+    ]
+  },
+  {
+    "raw": "shuangtai",
+    "target": "状态",
+    "family": "neighbor_diagonal",
+    "new": [
+      "双胎",
+      "状态",
+      "上台"
+    ]
+  },
+  {
+    "raw": "penyou",
+    "target": "朋友",
+    "family": "delete",
+    "new": [
+      "盆友",
+      "朋友",
+      "喷油"
+    ]
+  },
+  {
+    "raw": "congzuo",
+    "target": "工作",
+    "family": "neighbor_diagonal",
+    "new": [
+      "从左",
+      "工作",
+      "动作"
+    ]
+  },
+  {
+    "raw": "zhangban",
+    "target": "上班",
+    "family": "neighbor_diagonal",
+    "new": [
+      "长斑",
+      "上班",
+      "装扮"
+    ]
+  },
+  {
+    "raw": "shujie",
+    "target": "世界",
+    "family": "neighbor_horizontal",
+    "new": [
+      "疏解",
+      "世界",
+      "书籍"
+    ]
+  },
+  {
+    "raw": "zhongtuo",
+    "target": "中国",
+    "family": "neighbor_diagonal",
+    "new": [
+      "重托",
+      "中国",
+      "中投"
+    ]
+  },
+  {
+    "raw": "gongsuo",
+    "target": "工作",
+    "family": "neighbor_diagonal",
+    "new": [
+      "宫缩",
+      "工作",
+      "公所"
+    ]
+  },
+  {
+    "raw": "cihuan",
+    "target": "喜欢",
+    "family": "neighbor_horizontal",
+    "new": [
+      "磁环",
+      "喜欢",
+      "穿"
+    ]
+  },
+  {
+    "raw": "xiuhan",
+    "target": "喜欢",
+    "family": "transpose",
+    "new": [
+      "修函",
+      "喜欢",
+      "西幻"
+    ]
+  },
+  {
+    "raw": "shangnan",
+    "target": "上班",
+    "family": "neighbor_horizontal",
+    "new": [
+      "尚难",
+      "上班",
+      "上看"
+    ]
+  },
+  {
+    "raw": "gongzu",
+    "target": "工作",
+    "family": "delete",
+    "new": [
+      "公族",
+      "工作",
+      "工资"
+    ]
+  },
+  {
+    "raw": "tongzuo",
+    "target": "工作",
+    "family": "neighbor_diagonal",
+    "new": [
+      "同坐",
+      "工作",
+      "同桌"
+    ]
+  },
+  {
+    "raw": "zihuan",
+    "target": "喜欢",
+    "family": "neighbor_horizontal",
+    "new": [
+      "子桓",
+      "喜欢",
+      "资源"
+    ]
+  },
+  {
+    "raw": "sihuan",
+    "target": "喜欢",
+    "family": "neighbor_diagonal",
+    "new": [
+      "死缓",
+      "喜欢",
+      "四环"
+    ]
+  },
+  {
+    "raw": "dihuan",
+    "target": "喜欢",
+    "family": "neighbor_diagonal",
+    "new": [
+      "低缓",
+      "喜欢",
+      "兑换"
+    ]
+  },
+  {
+    "raw": "huangtai",
+    "target": "状态",
+    "family": "delete",
+    "new": [
+      "皇台",
+      "状态",
+      "黄盖"
+    ]
+  },
+  {
+    "raw": "zhangtai",
+    "target": "状态",
+    "family": "delete",
+    "new": [
+      "章台",
+      "状态",
+      "障碍"
+    ]
+  },
+  {
+    "raw": "zhuantai",
+    "target": "状态",
+    "family": "delete",
+    "new": [
+      "转台",
+      "状态",
+      "专题"
+    ]
+  },
+  {
+    "raw": "penghou",
+    "target": "朋友",
+    "family": "neighbor_diagonal",
+    "new": [
+      "彭侯",
+      "朋友",
+      "澎湖"
+    ]
+  }
+]

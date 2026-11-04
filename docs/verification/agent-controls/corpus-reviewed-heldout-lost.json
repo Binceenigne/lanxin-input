@@ -1,0 +1,482 @@
+[
+  {
+    "raw": "wome",
+    "target": "我们",
+    "family": "delete",
+    "new": [
+      "我么",
+      "我们",
+      "我没"
+    ]
+  },
+  {
+    "raw": "shkouji",
+    "target": "手机",
+    "family": "insert_extra",
+    "new": [
+      "漱口剂",
+      "手机",
+      "收集"
+    ]
+  },
+  {
+    "raw": "ruanmian",
+    "target": "软件",
+    "family": "neighbor_diagonal",
+    "new": [
+      "软绵",
+      "软件",
+      "断面"
+    ]
+  },
+  {
+    "raw": "kaisi",
+    "target": "开始",
+    "family": "delete",
+    "new": [
+      "凯斯",
+      "开始",
+      "开撕"
+    ]
+  },
+  {
+    "raw": "cezhi",
+    "target": "测试",
+    "family": "neighbor_diagonal",
+    "new": [
+      "厕纸",
+      "测试",
+      "得知"
+    ]
+  },
+  {
+    "raw": "maishi",
+    "target": "开始",
+    "family": "neighbor_diagonal",
+    "new": [
+      "脉石",
+      "买事",
+      "开始"
+    ]
+  },
+  {
+    "raw": "mianpan",
+    "target": "键盘",
+    "family": "neighbor_diagonal",
+    "new": [
+      "面盘",
+      "键盘",
+      "面庞"
+    ]
+  },
+  {
+    "raw": "nianpan",
+    "target": "键盘",
+    "family": "neighbor_diagonal",
+    "new": [
+      "碾盘",
+      "键盘",
+      "变盘"
+    ]
+  },
+  {
+    "raw": "xuexu",
+    "target": "学习",
+    "family": "neighbor_horizontal",
+    "new": [
+      "血虚",
+      "学习",
+      "些许"
+    ]
+  },
+  {
+    "raw": "jianlan",
+    "target": "键盘",
+    "family": "neighbor_diagonal",
+    "new": [
+      "剑兰",
+      "键盘",
+      "建兰"
+    ]
+  },
+  {
+    "raw": "chigan",
+    "target": "吃饭",
+    "family": "neighbor_horizontal",
+    "new": [
+      "吃干",
+      "吃饭",
+      "触感"
+    ]
+  },
+  {
+    "raw": "xuesi",
+    "target": "学习",
+    "family": "neighbor_diagonal",
+    "new": [
+      "血丝",
+      "学习",
+      "学子"
+    ]
+  },
+  {
+    "raw": "bianpan",
+    "target": "键盘",
+    "family": "neighbor_diagonal",
+    "new": [
+      "变盘",
+      "键盘",
+      "变胖"
+    ]
+  },
+  {
+    "raw": "shouni",
+    "target": "手机",
+    "family": "neighbor_diagonal",
+    "new": [
+      "受你",
+      "手机",
+      "说你"
+    ]
+  },
+  {
+    "raw": "jinghang",
+    "target": "经常",
+    "family": "delete",
+    "new": [
+      "京杭",
+      "经常",
+      "进场"
+    ]
+  },
+  {
+    "raw": "shibian",
+    "target": "时间",
+    "family": "neighbor_diagonal",
+    "new": [
+      "十遍",
+      "时间",
+      "事变"
+    ]
+  },
+  {
+    "raw": "shujian",
+    "target": "时间",
+    "family": "neighbor_horizontal",
+    "new": [
+      "书简",
+      "时间",
+      "事件"
+    ]
+  },
+  {
+    "raw": "ceshu",
+    "target": "测试",
+    "family": "neighbor_horizontal",
+    "new": [
+      "册书",
+      "测试",
+      "册数"
+    ]
+  },
+  {
+    "raw": "bingchang",
+    "target": "经常",
+    "family": "neighbor_diagonal",
+    "new": [
+      "冰场",
+      "经常",
+      "病床"
+    ]
+  },
+  {
+    "raw": "xuedi",
+    "target": "学习",
+    "family": "neighbor_diagonal",
+    "new": [
+      "学弟",
+      "学习",
+      "雪地"
+    ]
+  },
+  {
+    "raw": "ruanjia",
+    "target": "软件",
+    "family": "delete",
+    "new": [
+      "软甲",
+      "软件",
+      "阮籍"
+    ]
+  },
+  {
+    "raw": "shijia",
+    "target": "时间",
+    "family": "delete",
+    "new": [
+      "施加",
+      "时间",
+      "世家"
+    ]
+  },
+  {
+    "raw": "duanjian",
+    "target": "软件",
+    "family": "neighbor_diagonal",
+    "new": [
+      "短剑",
+      "软件",
+      "断剑"
+    ]
+  },
+  {
+    "raw": "shluji",
+    "target": "手机",
+    "family": "neighbor_diagonal",
+    "new": [
+      "摄录机",
+      "手机",
+      "书籍"
+    ]
+  },
+  {
+    "raw": "yongcheng",
+    "target": "工程",
+    "family": "neighbor_diagonal",
+    "new": [
+      "用成",
+      "工程",
+      "永成"
+    ]
+  },
+  {
+    "raw": "jingchan",
+    "target": "经常",
+    "family": "delete",
+    "new": [
+      "惊颤",
+      "经常",
+      "警察"
+    ]
+  },
+  {
+    "raw": "xiexi",
+    "target": "学习",
+    "family": "neighbor_horizontal",
+    "new": [
+      "血洗",
+      "学习",
+      "歇息"
+    ]
+  },
+  {
+    "raw": "chitan",
+    "target": "吃饭",
+    "family": "neighbor_diagonal",
+    "new": [
+      "侈谈",
+      "吃饭",
+      "池塘"
+    ]
+  },
+  {
+    "raw": "shendema",
+    "target": "真的吗",
+    "family": "neighbor_diagonal",
+    "new": [
+      "神的吗",
+      "真的吗",
+      "舍得吗"
+    ]
+  },
+  {
+    "raw": "zhendena",
+    "target": "真的吗",
+    "family": "neighbor_horizontal",
+    "new": [
+      "真的那",
+      "真的吗",
+      "真的"
+    ]
+  },
+  {
+    "raw": "taoxing",
+    "target": "高兴",
+    "family": "neighbor_diagonal",
+    "new": [
+      "桃杏",
+      "高兴",
+      "太行"
+    ]
+  },
+  {
+    "raw": "kaishu",
+    "target": "开始",
+    "family": "neighbor_horizontal",
+    "new": [
+      "楷书",
+      "开始",
+      "买书"
+    ]
+  },
+  {
+    "raw": "xuxi",
+    "target": "学习",
+    "family": "delete",
+    "new": [
+      "徐熙",
+      "学习",
+      "复习"
+    ]
+  },
+  {
+    "raw": "chian",
+    "target": "吃饭",
+    "family": "delete",
+    "new": [
+      "赤岸",
+      "吃饭",
+      "穿"
+    ]
+  },
+  {
+    "raw": "sijian",
+    "target": "时间",
+    "family": "delete",
+    "new": [
+      "四件",
+      "时间",
+      "事件"
+    ]
+  },
+  {
+    "raw": "shoumi",
+    "target": "手机",
+    "family": "neighbor_diagonal",
+    "new": [
+      "守密",
+      "手机",
+      "收集"
+    ]
+  },
+  {
+    "raw": "kashi",
+    "target": "开始",
+    "family": "delete",
+    "new": [
+      "喀什",
+      "开始",
+      "考试"
+    ]
+  },
+  {
+    "raw": "laishi",
+    "target": "开始",
+    "family": "neighbor_horizontal",
+    "new": [
+      "来时",
+      "来事",
+      "开始"
+    ]
+  },
+  {
+    "raw": "shuoji",
+    "target": "手机",
+    "family": "transpose",
+    "new": [
+      "说及",
+      "手机",
+      "收集"
+    ]
+  },
+  {
+    "raw": "jiesu",
+    "target": "结束",
+    "family": "delete",
+    "new": [
+      "借宿",
+      "结束",
+      "解读"
+    ]
+  },
+  {
+    "raw": "mingchang",
+    "target": "经常",
+    "family": "neighbor_diagonal",
+    "new": [
+      "命长",
+      "经常",
+      "鸣唱"
+    ]
+  },
+  {
+    "raw": "chidan",
+    "target": "吃饭",
+    "family": "neighbor_horizontal",
+    "new": [
+      "赤胆",
+      "吃饭",
+      "吃点"
+    ]
+  },
+  {
+    "raw": "hongcheng",
+    "target": "工程",
+    "family": "neighbor_horizontal",
+    "new": [
+      "红橙",
+      "工程",
+      "忠诚"
+    ]
+  },
+  {
+    "raw": "chiran",
+    "target": "吃饭",
+    "family": "neighbor_diagonal",
+    "new": [
+      "弛然",
+      "吃饭",
+      "侈谈"
+    ]
+  },
+  {
+    "raw": "mieshu",
+    "target": "结束",
+    "family": "neighbor_diagonal",
+    "new": [
+      "灭鼠",
+      "结束",
+      "美术"
+    ]
+  },
+  {
+    "raw": "zhouji",
+    "target": "手机",
+    "family": "neighbor_diagonal",
+    "new": [
+      "洲际",
+      "手机",
+      "肘击"
+    ]
+  },
+  {
+    "raw": "ruanjin",
+    "target": "软件",
+    "family": "delete",
+    "new": [
+      "软禁",
+      "软件",
+      "燃尽"
+    ]
+  },
+  {
+    "raw": "aomen",
+    "target": "我们",
+    "family": "neighbor_diagonal",
+    "new": [
+      "澳门",
+      "我们",
+      "豪门"
+    ]
+  }
+]

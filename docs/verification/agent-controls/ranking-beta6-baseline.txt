@@ -1,0 +1,137 @@
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.MeetingInteractionTest:
+INSTRUMENTATION_STATUS: test=verifiedAiChoicesTeachWordsNativeDuplicatesAndAggregateCorrectionRules
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Native duplicate did not receive its learned weight
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.MeetingInteractionTest.waitFor(MeetingInteractionTest.kt:62)
+	at me.djyx.modularime.MeetingInteractionTest.verifiedAiChoicesTeachWordsNativeDuplicatesAndAggregateCorrectionRules$lambda$302(MeetingInteractionTest.kt:663)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$ZKuC8Yq9smiYnDm1kJLxUjB8m7U(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda116.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.verifiedAiChoicesTeachWordsNativeDuplicatesAndAggregateCorrectionRules(MeetingInteractionTest.kt:649)
+
+INSTRUMENTATION_STATUS: stream=
+Error in verifiedAiChoicesTeachWordsNativeDuplicatesAndAggregateCorrectionRules(me.djyx.modularime.MeetingInteractionTest):
+java.lang.AssertionError: Native duplicate did not receive its learned weight
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.MeetingInteractionTest.waitFor(MeetingInteractionTest.kt:62)
+	at me.djyx.modularime.MeetingInteractionTest.verifiedAiChoicesTeachWordsNativeDuplicatesAndAggregateCorrectionRules$lambda$302(MeetingInteractionTest.kt:663)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$ZKuC8Yq9smiYnDm1kJLxUjB8m7U(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda116.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.verifiedAiChoicesTeachWordsNativeDuplicatesAndAggregateCorrectionRules(MeetingInteractionTest.kt:649)
+
+INSTRUMENTATION_STATUS: test=verifiedAiChoicesTeachWordsNativeDuplicatesAndAggregateCorrectionRules
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=repeatedlyConfirmedNativeChoiceCanLeadExpandedAndPeripheralPagesWithItsRealIndex
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Repeated native word did not become the first displayed choice
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.MeetingInteractionTest.waitFor(MeetingInteractionTest.kt:62)
+	at me.djyx.modularime.MeetingInteractionTest.repeatedlyConfirmedNativeChoiceCanLeadExpandedAndPeripheralPagesWithItsRealIndex$lambda$343(MeetingInteractionTest.kt:731)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$fHxlrDy2uTKJG74EGzNyH6ntrO0(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda196.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.repeatedlyConfirmedNativeChoiceCanLeadExpandedAndPeripheralPagesWithItsRealIndex(MeetingInteractionTest.kt:720)
+
+INSTRUMENTATION_STATUS: stream=
+Error in repeatedlyConfirmedNativeChoiceCanLeadExpandedAndPeripheralPagesWithItsRealIndex(me.djyx.modularime.MeetingInteractionTest):
+java.lang.AssertionError: Repeated native word did not become the first displayed choice
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.MeetingInteractionTest.waitFor(MeetingInteractionTest.kt:62)
+	at me.djyx.modularime.MeetingInteractionTest.repeatedlyConfirmedNativeChoiceCanLeadExpandedAndPeripheralPagesWithItsRealIndex$lambda$343(MeetingInteractionTest.kt:731)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$fHxlrDy2uTKJG74EGzNyH6ntrO0(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda196.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.repeatedlyConfirmedNativeChoiceCanLeadExpandedAndPeripheralPagesWithItsRealIndex(MeetingInteractionTest.kt:720)
+
+INSTRUMENTATION_STATUS: test=repeatedlyConfirmedNativeChoiceCanLeadExpandedAndPeripheralPagesWithItsRealIndex
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=learnedNativeChoicesKeepTheirWeightAndAbsoluteIndexInExpandedAndPeripheralPages
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Recalled local choice
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.MeetingInteractionTest.waitFor(MeetingInteractionTest.kt:62)
+	at me.djyx.modularime.MeetingInteractionTest.learnedNativeChoicesKeepTheirWeightAndAbsoluteIndexInExpandedAndPeripheralPages$lambda$323(MeetingInteractionTest.kt:708)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$uW4p-mpS6YkWgP0Rxep-S3Kf-RY(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda186.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.learnedNativeChoicesKeepTheirWeightAndAbsoluteIndexInExpandedAndPeripheralPages(MeetingInteractionTest.kt:696)
+
+INSTRUMENTATION_STATUS: stream=
+Error in learnedNativeChoicesKeepTheirWeightAndAbsoluteIndexInExpandedAndPeripheralPages(me.djyx.modularime.MeetingInteractionTest):
+java.lang.AssertionError: Recalled local choice
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.MeetingInteractionTest.waitFor(MeetingInteractionTest.kt:62)
+	at me.djyx.modularime.MeetingInteractionTest.learnedNativeChoicesKeepTheirWeightAndAbsoluteIndexInExpandedAndPeripheralPages$lambda$323(MeetingInteractionTest.kt:708)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$uW4p-mpS6YkWgP0Rxep-S3Kf-RY(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda186.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.learnedNativeChoicesKeepTheirWeightAndAbsoluteIndexInExpandedAndPeripheralPages(MeetingInteractionTest.kt:696)
+
+INSTRUMENTATION_STATUS: test=learnedNativeChoicesKeepTheirWeightAndAbsoluteIndexInExpandedAndPeripheralPages
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 86.101
+There were 3 failures:
+1) verifiedAiChoicesTeachWordsNativeDuplicatesAndAggregateCorrectionRules(me.djyx.modularime.MeetingInteractionTest)
+java.lang.AssertionError: Native duplicate did not receive its learned weight
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.MeetingInteractionTest.waitFor(MeetingInteractionTest.kt:62)
+	at me.djyx.modularime.MeetingInteractionTest.verifiedAiChoicesTeachWordsNativeDuplicatesAndAggregateCorrectionRules$lambda$302(MeetingInteractionTest.kt:663)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$ZKuC8Yq9smiYnDm1kJLxUjB8m7U(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda116.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.verifiedAiChoicesTeachWordsNativeDuplicatesAndAggregateCorrectionRules(MeetingInteractionTest.kt:649)
+2) repeatedlyConfirmedNativeChoiceCanLeadExpandedAndPeripheralPagesWithItsRealIndex(me.djyx.modularime.MeetingInteractionTest)
+java.lang.AssertionError: Repeated native word did not become the first displayed choice
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.MeetingInteractionTest.waitFor(MeetingInteractionTest.kt:62)
+	at me.djyx.modularime.MeetingInteractionTest.repeatedlyConfirmedNativeChoiceCanLeadExpandedAndPeripheralPagesWithItsRealIndex$lambda$343(MeetingInteractionTest.kt:731)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$fHxlrDy2uTKJG74EGzNyH6ntrO0(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda196.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.repeatedlyConfirmedNativeChoiceCanLeadExpandedAndPeripheralPagesWithItsRealIndex(MeetingInteractionTest.kt:720)
+3) learnedNativeChoicesKeepTheirWeightAndAbsoluteIndexInExpandedAndPeripheralPages(me.djyx.modularime.MeetingInteractionTest)
+java.lang.AssertionError: Recalled local choice
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.MeetingInteractionTest.waitFor(MeetingInteractionTest.kt:62)
+	at me.djyx.modularime.MeetingInteractionTest.learnedNativeChoicesKeepTheirWeightAndAbsoluteIndexInExpandedAndPeripheralPages$lambda$323(MeetingInteractionTest.kt:708)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$uW4p-mpS6YkWgP0Rxep-S3Kf-RY(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda186.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.learnedNativeChoicesKeepTheirWeightAndAbsoluteIndexInExpandedAndPeripheralPages(MeetingInteractionTest.kt:696)
+
+FAILURES!!!
+Tests run: 3,  Failures: 3
+
+
+INSTRUMENTATION_CODE: -1

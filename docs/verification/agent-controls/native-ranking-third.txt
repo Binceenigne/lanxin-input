@@ -1,0 +1,265 @@
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.PinyinLiteralRankingRegressionTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.PinyinLiteralRankingRegressionTest:
+INSTRUMENTATION_STATUS: test=exactSentencePreferenceRetainsSelectablePrefixesAndTheirUnconsumedSyllables
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.PinyinLiteralRankingRegressionTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=exactSentencePreferenceRetainsSelectablePrefixesAndTheirUnconsumedSyllables
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.PinyinLiteralRankingRegressionTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=completeLiteralSentencesPrecedeSpellingRepairsWithEitherBoundaryStyle
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.PinyinLiteralRankingRegressionTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stack=org.junit.ComparisonFailure: A complete literal phrase was suppressed by a spelling-changing phrase: xieyiduanh / modular_zh / append=false; preedit=xie'yi'duan'h; candidates=[Candidate(text=写一段和, comment=xie'yi'duan'he, index=0, source=NATIVE, nativeAbsolute=true, corrections=[], fullSpelling=false, consumedRaw=10, exactMatch=null), Candidate(text=写一段, comment=xie'yi'duan, index=1, source=NATIVE, nativeAbsolute=true, corrections=[SpellingCorrection(kind=EXTRA, start=9, end=10, replacement=, source=xieyiduanh)], fullSpelling=true, consumedRaw=10, exactMatch=null), Candidate(text=协议, comment=xie'yi, index=2, source=NATIVE, nativeAbsolute=true, corrections=[], fullSpelling=false, consumedRaw=5, exactMatch=null), Candidate(text=写意, comment=xie'yi, index=3, source=NATIVE, nativeAbsolute=true, corrections=[], fullSpelling=false, consumedRaw=5, exactMatch=null), Candidate(text=谢意, comment=xie'yi, index=4, source=NATIVE, nativeAbsolute=true, corrections=[], fullSpelling=false, consumedRaw=5, exactMatch=null), Candidate(text=血衣, comment=xie'yi, index=5, source=NATIVE, nativeAbsolute=true, corrections=[], fullSpelling=false, consumedRaw=5, exactMatch=null), Candidate(text=斜倚, comment=xie'yi, index=6, source=NATIVE, nativeAbsolute=true, corrections=[], fullSpelling=false, consumedRaw=5, exactMatch=null), Candidate(text=亵衣, comment=xie'yi, index=7, source=NATIVE, nativeAbsolute=true, corrections=[], fullSpelling=false, consumedRaw=5, exactMatch=null)] expected:<写一段[话]> but was:<写一段[和]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.completeLiteralSentencesPrecedeSpellingRepairsWithEitherBoundaryStyle$lambda$12$lambda$10(PinyinLiteralRankingRegressionTest.kt:90)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.$r8$lambda$zkz9Exjxx1gogRO-wxH03npmVBk(Unknown Source:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.session(PinyinLiteralRankingRegressionTest.kt:76)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.completeLiteralSentencesPrecedeSpellingRepairsWithEitherBoundaryStyle$lambda$12(PinyinLiteralRankingRegressionTest.kt:87)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.$r8$lambda$-1DEdgUh-YZWL8sUoda5HtaP0fQ(Unknown Source:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest$$ExternalSyntheticLambda7.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.withNative$lambda$8(PinyinLiteralRankingRegressionTest.kt:67)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.$r8$lambda$hg6kVIQTn66sl9xxpblkOMYSIX8(Unknown Source:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion.withIsolatedRuntimeForTest$lambda$35$lambda$33$lambda$32(RimeEngine.kt:143)
+	at me.djyx.modularime.engine.RimeEngine$Companion.$r8$lambda$ICdPm9zL4RMjr7wCMOdGTbWQA64(Unknown Source:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion$$ExternalSyntheticLambda8.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.resources.RimeResources.withInstalled(RimeResources.kt:18)
+	at me.djyx.modularime.engine.RimeEngine$Companion.withIsolatedRuntimeForTest$lambda$35(RimeEngine.kt:140)
+	at me.djyx.modularime.engine.RimeEngine$Companion.$r8$lambda$3qyOmBW12OqEAVlGc-8T1rffQ5Q(Unknown Source:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion$$ExternalSyntheticLambda5.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.core.OrderedBatchQueue.barrier$lambda$5$lambda$4(OrderedBatchQueue.kt:24)
+	at me.djyx.modularime.core.OrderedBatchQueue.$r8$lambda$1FAcUcAtTq_tC1-IkDwGhdYREO4(Unknown Source:0)
+	at me.djyx.modularime.core.OrderedBatchQueue$$ExternalSyntheticLambda2.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+	at java.lang.Thread.run(Thread.java:1012)
+
+INSTRUMENTATION_STATUS: stream=
+Error in completeLiteralSentencesPrecedeSpellingRepairsWithEitherBoundaryStyle(me.djyx.modularime.PinyinLiteralRankingRegressionTest):
+org.junit.ComparisonFailure: A complete literal phrase was suppressed by a spelling-changing phrase: xieyiduanh / modular_zh / append=false; preedit=xie'yi'duan'h; candidates=[Candidate(text=写一段和, comment=xie'yi'duan'he, index=0, source=NATIVE, nativeAbsolute=true, corrections=[], fullSpelling=false, consumedRaw=10, exactMatch=null), Candidate(text=写一段, comment=xie'yi'duan, index=1, source=NATIVE, nativeAbsolute=true, corrections=[SpellingCorrection(kind=EXTRA, start=9, end=10, replacement=, source=xieyiduanh)], fullSpelling=true, consumedRaw=10, exactMatch=null), Candidate(text=协议, comment=xie'yi, index=2, source=NATIVE, nativeAbsolute=true, corrections=[], fullSpelling=false, consumedRaw=5, exactMatch=null), Candidate(text=写意, comment=xie'yi, index=3, source=NATIVE, nativeAbsolute=true, corrections=[], fullSpelling=false, consumedRaw=5, exactMatch=null), Candidate(text=谢意, comment=xie'yi, index=4, source=NATIVE, nativeAbsolute=true, corrections=[], fullSpelling=false, consumedRaw=5, exactMatch=null), Candidate(text=血衣, comment=xie'yi, index=5, source=NATIVE, nativeAbsolute=true, corrections=[], fullSpelling=false, consumedRaw=5, exactMatch=null), Candidate(text=斜倚, comment=xie'yi, index=6, source=NATIVE, nativeAbsolute=true, corrections=[], fullSpelling=false, consumedRaw=5, exactMatch=null), Candidate(text=亵衣, comment=xie'yi, index=7, source=NATIVE, nativeAbsolute=true, corrections=[], fullSpelling=false, consumedRaw=5, exactMatch=null)] expected:<写一段[话]> but was:<写一段[和]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.completeLiteralSentencesPrecedeSpellingRepairsWithEitherBoundaryStyle$lambda$12$lambda$10(PinyinLiteralRankingRegressionTest.kt:90)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.$r8$lambda$zkz9Exjxx1gogRO-wxH03npmVBk(Unknown Source:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.session(PinyinLiteralRankingRegressionTest.kt:76)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.completeLiteralSentencesPrecedeSpellingRepairsWithEitherBoundaryStyle$lambda$12(PinyinLiteralRankingRegressionTest.kt:87)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.$r8$lambda$-1DEdgUh-YZWL8sUoda5HtaP0fQ(Unknown Source:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest$$ExternalSyntheticLambda7.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.withNative$lambda$8(PinyinLiteralRankingRegressionTest.kt:67)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.$r8$lambda$hg6kVIQTn66sl9xxpblkOMYSIX8(Unknown Source:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion.withIsolatedRuntimeForTest$lambda$35$lambda$33$lambda$32(RimeEngine.kt:143)
+	at me.djyx.modularime.engine.RimeEngine$Companion.$r8$lambda$ICdPm9zL4RMjr7wCMOdGTbWQA64(Unknown Source:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion$$ExternalSyntheticLambda8.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.resources.RimeResources.withInstalled(RimeResources.kt:18)
+	at me.djyx.modularime.engine.RimeEngine$Companion.withIsolatedRuntimeForTest$lambda$35(RimeEngine.kt:140)
+	at me.djyx.modularime.engine.RimeEngine$Companion.$r8$lambda$3qyOmBW12OqEAVlGc-8T1rffQ5Q(Unknown Source:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion$$ExternalSyntheticLambda5.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.core.OrderedBatchQueue.barrier$lambda$5$lambda$4(OrderedBatchQueue.kt:24)
+	at me.djyx.modularime.core.OrderedBatchQueue.$r8$lambda$1FAcUcAtTq_tC1-IkDwGhdYREO4(Unknown Source:0)
+	at me.djyx.modularime.core.OrderedBatchQueue$$ExternalSyntheticLambda2.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+	at java.lang.Thread.run(Thread.java:1012)
+
+INSTRUMENTATION_STATUS: test=completeLiteralSentencesPrecedeSpellingRepairsWithEitherBoundaryStyle
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.PinyinCorrectionRegressionTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.PinyinCorrectionRegressionTest:
+INSTRUMENTATION_STATUS: test=editsLiteralGuardsRawConsumptionAndCrossJointPartialSelection
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.PinyinCorrectionRegressionTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=editsLiteralGuardsRawConsumptionAndCrossJointPartialSelection
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AiWakeFlowTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.AiWakeFlowTest:
+INSTRUMENTATION_STATUS: test=keyboardAgentKeepsItsPromptLocalAndWritesOnlyTheExplicitToolText
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AiWakeFlowTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=keyboardAgentKeepsItsPromptLocalAndWritesOnlyTheExplicitToolText
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.MeetingInteractionTest:
+INSTRUMENTATION_STATUS: test=learnedSpellingChangesStayBehindExactWordsWhileRealTyposStillRepair
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: The real exact candidate was suppressed before local memory ranking: fixed=xiaoxizhuang expected=小西装; actualRaw=xiaoxizhuang preedit=xiao'xi'zhuang pending=0 candidates=[Candidate(text=消息装, comment=xiao'xi'zhuang, index=0, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=12, exactMatch=null), Candidate(text=xiaoxizhuang, comment=English, index=-1, source=ENGLISH, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=-1, exactMatch=null), Candidate(text=小辛庄, comment=xiao'xin'zhuang, index=1, source=NATIVE, nativeAbsolute=false, corrections=[SpellingCorrection(kind=MISSING, start=6, end=6, replacement=n, source=xiaoxizhuang)], fullSpelling=true, consumedRaw=12, exactMatch=null), Candidate(text=小地主, comment=xiao'di'zhu, index=2, source=NATIVE, nativeAbsolute=false, corrections=[SpellingCorrection(kind=REPLACE, start=4, end=5, replacement=d, source=xiaoxizhuang)], fullSpelling=true, consumedRaw=9, exactMatch=null), Candidate(text=消息树, comment=xiao'xi'shu, index=3, source=NATIVE, nativeAbsolute=false, corrections=[SpellingCorrection(kind=REPLACE, start=6, end=7, replacement=s, source=xiaoxizhuang)], fullSpelling=true, consumedRaw=9, exactMatch=null), Candidate(text=小西湖, comment=xiao'xi'hu, index=4, source=NATIVE, nativeAbsolute=false, corrections=[SpellingCorrection(kind=EXTRA, start=6, end=7, replacement=, source=xiaoxizhuang)], fullSpelling=true, consumedRaw=9, exactMatch=null), Candidate(text=消息, comment=xiao'xi, index=5, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=6, exactMatch=null), Candidate(text=小溪, comment=xiao'xi, index=6, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=6, exactMatch=null)]
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.MeetingInteractionTest.waitFor(MeetingInteractionTest.kt:62)
+	at me.djyx.modularime.MeetingInteractionTest.learnedSpellingChangesStayBehindExactWordsWhileRealTyposStillRepair$lambda$322(MeetingInteractionTest.kt:709)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$kLicVG8DN_wREI5MrqzJadw6Hiw(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda238.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.learnedSpellingChangesStayBehindExactWordsWhileRealTyposStillRepair(MeetingInteractionTest.kt:697)
+
+INSTRUMENTATION_STATUS: stream=
+Error in learnedSpellingChangesStayBehindExactWordsWhileRealTyposStillRepair(me.djyx.modularime.MeetingInteractionTest):
+java.lang.AssertionError: The real exact candidate was suppressed before local memory ranking: fixed=xiaoxizhuang expected=小西装; actualRaw=xiaoxizhuang preedit=xiao'xi'zhuang pending=0 candidates=[Candidate(text=消息装, comment=xiao'xi'zhuang, index=0, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=12, exactMatch=null), Candidate(text=xiaoxizhuang, comment=English, index=-1, source=ENGLISH, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=-1, exactMatch=null), Candidate(text=小辛庄, comment=xiao'xin'zhuang, index=1, source=NATIVE, nativeAbsolute=false, corrections=[SpellingCorrection(kind=MISSING, start=6, end=6, replacement=n, source=xiaoxizhuang)], fullSpelling=true, consumedRaw=12, exactMatch=null), Candidate(text=小地主, comment=xiao'di'zhu, index=2, source=NATIVE, nativeAbsolute=false, corrections=[SpellingCorrection(kind=REPLACE, start=4, end=5, replacement=d, source=xiaoxizhuang)], fullSpelling=true, consumedRaw=9, exactMatch=null), Candidate(text=消息树, comment=xiao'xi'shu, index=3, source=NATIVE, nativeAbsolute=false, corrections=[SpellingCorrection(kind=REPLACE, start=6, end=7, replacement=s, source=xiaoxizhuang)], fullSpelling=true, consumedRaw=9, exactMatch=null), Candidate(text=小西湖, comment=xiao'xi'hu, index=4, source=NATIVE, nativeAbsolute=false, corrections=[SpellingCorrection(kind=EXTRA, start=6, end=7, replacement=, source=xiaoxizhuang)], fullSpelling=true, consumedRaw=9, exactMatch=null), Candidate(text=消息, comment=xiao'xi, index=5, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=6, exactMatch=null), Candidate(text=小溪, comment=xiao'xi, index=6, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=6, exactMatch=null)]
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.MeetingInteractionTest.waitFor(MeetingInteractionTest.kt:62)
+	at me.djyx.modularime.MeetingInteractionTest.learnedSpellingChangesStayBehindExactWordsWhileRealTyposStillRepair$lambda$322(MeetingInteractionTest.kt:709)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$kLicVG8DN_wREI5MrqzJadw6Hiw(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda238.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.learnedSpellingChangesStayBehindExactWordsWhileRealTyposStillRepair(MeetingInteractionTest.kt:697)
+
+INSTRUMENTATION_STATUS: test=learnedSpellingChangesStayBehindExactWordsWhileRealTyposStillRepair
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=6
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=verifiedAiChoicesTeachWordsNativeDuplicatesAndAggregateCorrectionRules
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=6
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=verifiedAiChoicesTeachWordsNativeDuplicatesAndAggregateCorrectionRules
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=7
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=repairedMemoryRecallStaysSecondaryWhileAnExactRememberedPhraseCanLead
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=7
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=repairedMemoryRecallStaysSecondaryWhileAnExactRememberedPhraseCanLead
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=8
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=repeatedlyConfirmedNativeChoiceCanLeadExpandedAndPeripheralPagesWithItsRealIndex
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=8
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=repeatedlyConfirmedNativeChoiceCanLeadExpandedAndPeripheralPagesWithItsRealIndex
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=9
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=learnedSingleSyllablePrefixCannotOvertakeACompleteRepeatedSyllableChoice
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=9
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=learnedSingleSyllablePrefixCannotOvertakeACompleteRepeatedSyllableChoice
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=10
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=learnedNativeChoicesKeepTheirWeightAndAbsoluteIndexInExpandedAndPeripheralPages
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=10
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=learnedNativeChoicesKeepTheirWeightAndAbsoluteIndexInExpandedAndPeripheralPages
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 68.161
+There were 2 failures:
+1) completeLiteralSentencesPrecedeSpellingRepairsWithEitherBoundaryStyle(me.djyx.modularime.PinyinLiteralRankingRegressionTest)
+org.junit.ComparisonFailure: A complete literal phrase was suppressed by a spelling-changing phrase: xieyiduanh / modular_zh / append=false; preedit=xie'yi'duan'h; candidates=[Candidate(text=写一段和, comment=xie'yi'duan'he, index=0, source=NATIVE, nativeAbsolute=true, corrections=[], fullSpelling=false, consumedRaw=10, exactMatch=null), Candidate(text=写一段, comment=xie'yi'duan, index=1, source=NATIVE, nativeAbsolute=true, corrections=[SpellingCorrection(kind=EXTRA, start=9, end=10, replacement=, source=xieyiduanh)], fullSpelling=true, consumedRaw=10, exactMatch=null), Candidate(text=协议, comment=xie'yi, index=2, source=NATIVE, nativeAbsolute=true, corrections=[], fullSpelling=false, consumedRaw=5, exactMatch=null), Candidate(text=写意, comment=xie'yi, index=3, source=NATIVE, nativeAbsolute=true, corrections=[], fullSpelling=false, consumedRaw=5, exactMatch=null), Candidate(text=谢意, comment=xie'yi, index=4, source=NATIVE, nativeAbsolute=true, corrections=[], fullSpelling=false, consumedRaw=5, exactMatch=null), Candidate(text=血衣, comment=xie'yi, index=5, source=NATIVE, nativeAbsolute=true, corrections=[], fullSpelling=false, consumedRaw=5, exactMatch=null), Candidate(text=斜倚, comment=xie'yi, index=6, source=NATIVE, nativeAbsolute=true, corrections=[], fullSpelling=false, consumedRaw=5, exactMatch=null), Candidate(text=亵衣, comment=xie'yi, index=7, source=NATIVE, nativeAbsolute=true, corrections=[], fullSpelling=false, consumedRaw=5, exactMatch=null)] expected:<写一段[话]> but was:<写一段[和]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.completeLiteralSentencesPrecedeSpellingRepairsWithEitherBoundaryStyle$lambda$12$lambda$10(PinyinLiteralRankingRegressionTest.kt:90)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.$r8$lambda$zkz9Exjxx1gogRO-wxH03npmVBk(Unknown Source:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.session(PinyinLiteralRankingRegressionTest.kt:76)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.completeLiteralSentencesPrecedeSpellingRepairsWithEitherBoundaryStyle$lambda$12(PinyinLiteralRankingRegressionTest.kt:87)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.$r8$lambda$-1DEdgUh-YZWL8sUoda5HtaP0fQ(Unknown Source:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest$$ExternalSyntheticLambda7.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.withNative$lambda$8(PinyinLiteralRankingRegressionTest.kt:67)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest.$r8$lambda$hg6kVIQTn66sl9xxpblkOMYSIX8(Unknown Source:0)
+	at me.djyx.modularime.PinyinLiteralRankingRegressionTest$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion.withIsolatedRuntimeForTest$lambda$35$lambda$33$lambda$32(RimeEngine.kt:143)
+	at me.djyx.modularime.engine.RimeEngine$Companion.$r8$lambda$ICdPm9zL4RMjr7wCMOdGTbWQA64(Unknown Source:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion$$ExternalSyntheticLambda8.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.resources.RimeResources.withInstalled(RimeResources.kt:18)
+	at me.djyx.modularime.engine.RimeEngine$Companion.withIsolatedRuntimeForTest$lambda$35(RimeEngine.kt:140)
+	at me.djyx.modularime.engine.RimeEngine$Companion.$r8$lambda$3qyOmBW12OqEAVlGc-8T1rffQ5Q(Unknown Source:0)
+	at me.djyx.modularime.engine.RimeEngine$Companion$$ExternalSyntheticLambda5.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.core.OrderedBatchQueue.barrier$lambda$5$lambda$4(OrderedBatchQueue.kt:24)
+	at me.djyx.modularime.core.OrderedBatchQueue.$r8$lambda$1FAcUcAtTq_tC1-IkDwGhdYREO4(Unknown Source:0)
+	at me.djyx.modularime.core.OrderedBatchQueue$$ExternalSyntheticLambda2.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+	at java.lang.Thread.run(Thread.java:1012)
+2) learnedSpellingChangesStayBehindExactWordsWhileRealTyposStillRepair(me.djyx.modularime.MeetingInteractionTest)
+java.lang.AssertionError: The real exact candidate was suppressed before local memory ranking: fixed=xiaoxizhuang expected=小西装; actualRaw=xiaoxizhuang preedit=xiao'xi'zhuang pending=0 candidates=[Candidate(text=消息装, comment=xiao'xi'zhuang, index=0, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=12, exactMatch=null), Candidate(text=xiaoxizhuang, comment=English, index=-1, source=ENGLISH, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=-1, exactMatch=null), Candidate(text=小辛庄, comment=xiao'xin'zhuang, index=1, source=NATIVE, nativeAbsolute=false, corrections=[SpellingCorrection(kind=MISSING, start=6, end=6, replacement=n, source=xiaoxizhuang)], fullSpelling=true, consumedRaw=12, exactMatch=null), Candidate(text=小地主, comment=xiao'di'zhu, index=2, source=NATIVE, nativeAbsolute=false, corrections=[SpellingCorrection(kind=REPLACE, start=4, end=5, replacement=d, source=xiaoxizhuang)], fullSpelling=true, consumedRaw=9, exactMatch=null), Candidate(text=消息树, comment=xiao'xi'shu, index=3, source=NATIVE, nativeAbsolute=false, corrections=[SpellingCorrection(kind=REPLACE, start=6, end=7, replacement=s, source=xiaoxizhuang)], fullSpelling=true, consumedRaw=9, exactMatch=null), Candidate(text=小西湖, comment=xiao'xi'hu, index=4, source=NATIVE, nativeAbsolute=false, corrections=[SpellingCorrection(kind=EXTRA, start=6, end=7, replacement=, source=xiaoxizhuang)], fullSpelling=true, consumedRaw=9, exactMatch=null), Candidate(text=消息, comment=xiao'xi, index=5, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=6, exactMatch=null), Candidate(text=小溪, comment=xiao'xi, index=6, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=6, exactMatch=null)]
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.MeetingInteractionTest.waitFor(MeetingInteractionTest.kt:62)
+	at me.djyx.modularime.MeetingInteractionTest.learnedSpellingChangesStayBehindExactWordsWhileRealTyposStillRepair$lambda$322(MeetingInteractionTest.kt:709)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$kLicVG8DN_wREI5MrqzJadw6Hiw(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda238.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.learnedSpellingChangesStayBehindExactWordsWhileRealTyposStillRepair(MeetingInteractionTest.kt:697)
+
+FAILURES!!!
+Tests run: 10,  Failures: 2
+
+
+INSTRUMENTATION_CODE: -1

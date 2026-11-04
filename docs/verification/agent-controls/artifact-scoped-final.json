@@ -1,0 +1,66 @@
+{
+  "path": "E:\\modular-ime-0.1.0-alpha01\\dist\\lanxin-ime-beta-1.1.0-beta7-debug.apk",
+  "bytes": 109455702,
+  "sha256": "8e0f5bf33586155ab4c73e3d08cd53cd59cacf6849d8ad38558d385b6af87e3a",
+  "sourceCommit": "5ca5c23d2d71f90009aa12f89b0b4a9756d2a21c",
+  "signerSha256": "d82167906b4a07b87d4d7048422cc572ab79e427c80f1845fd321d696c4b2e4f",
+  "zip16kAligned": true,
+  "libraries": [
+    {
+      "name": "lib/arm64-v8a/libdigitalink.so",
+      "loadAlign": [
+        16384,
+        16384,
+        16384
+      ],
+      "sha256": "8b451088d59ef1ed74e772370bf70823ecea94fc17396ebce895d871eb145e92"
+    },
+    {
+      "name": "lib/arm64-v8a/libsherpa-onnx-jni.so",
+      "loadAlign": [
+        16384,
+        16384,
+        16384
+      ],
+      "sha256": "491b1b6e287fdfe5e0e1ffa918f5e5556299cb14bea7b7b8a0c19468f4156193"
+    },
+    {
+      "name": "lib/x86_64/libdigitalink.so",
+      "loadAlign": [
+        16384,
+        16384,
+        16384
+      ],
+      "sha256": "d7b2873ff560e36f9b9b64daaa16c61e92f547113f9bceb89f290399a235e6de"
+    },
+    {
+      "name": "lib/x86_64/libsherpa-onnx-jni.so",
+      "loadAlign": [
+        16384,
+        16384,
+        16384
+      ],
+      "sha256": "9cd971c6a7fc3ec3ea5c22c516ca346c7e395d665cde794e2319e596ec25719b"
+    },
+    {
+      "name": "lib/arm64-v8a/libmodular_rime.so",
+      "loadAlign": [
+        16384,
+        16384,
+        16384
+      ],
+      "sha256": "071da7a15099d5bab9dc4a17ff3ee4aa6eaa4f9004675e4d2023700461ad6051"
+    },
+    {
+      "name": "lib/x86_64/libmodular_rime.so",
+      "loadAlign": [
+        16384,
+        16384,
+        16384
+      ],
+      "sha256": "4a3270d8d20a33bdf0f3f88954964e95aba00ee57ecf78e2b6c8869f7fccbee3"
+    }
+  ],
+  "installedSha256": "8e0f5bf33586155ab4c73e3d08cd53cd59cacf6849d8ad38558d385b6af87e3a",
+  "installationMatches": true
+}
