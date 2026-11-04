@@ -1,0 +1,91 @@
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentSessionTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.AgentSessionTest:
+INSTRUMENTATION_STATUS: test=privacyGatePreventsRequestAndProducesNoConversationEntry
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentSessionTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=privacyGatePreventsRequestAndProducesNoConversationEntry
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentSessionTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=toolContinuationAndNextTurnRetainOnlyInMemoryConversation
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentSessionTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: expected:<2> but was:<1>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.junit.Assert.assertEquals(Assert.java:146)
+	at me.djyx.modularime.AgentSessionTest.toolContinuationAndNextTurnRetainOnlyInMemoryConversation(AgentSessionTest.kt:43)
+
+INSTRUMENTATION_STATUS: stream=
+Error in toolContinuationAndNextTurnRetainOnlyInMemoryConversation(me.djyx.modularime.AgentSessionTest):
+java.lang.AssertionError: expected:<2> but was:<1>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.junit.Assert.assertEquals(Assert.java:146)
+	at me.djyx.modularime.AgentSessionTest.toolContinuationAndNextTurnRetainOnlyInMemoryConversation(AgentSessionTest.kt:43)
+
+INSTRUMENTATION_STATUS: test=toolContinuationAndNextTurnRetainOnlyInMemoryConversation
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentSessionTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=newConversationDiscardsLateToolResultsAndPreventsAnotherRequest
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentSessionTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Agent did not reach the expected state
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.AgentSessionTest.waitFor(AgentSessionTest.kt:24)
+	at me.djyx.modularime.AgentSessionTest.newConversationDiscardsLateToolResultsAndPreventsAnotherRequest(AgentSessionTest.kt:57)
+
+INSTRUMENTATION_STATUS: stream=
+Error in newConversationDiscardsLateToolResultsAndPreventsAnotherRequest(me.djyx.modularime.AgentSessionTest):
+java.lang.AssertionError: Agent did not reach the expected state
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.AgentSessionTest.waitFor(AgentSessionTest.kt:24)
+	at me.djyx.modularime.AgentSessionTest.newConversationDiscardsLateToolResultsAndPreventsAnotherRequest(AgentSessionTest.kt:57)
+
+INSTRUMENTATION_STATUS: test=newConversationDiscardsLateToolResultsAndPreventsAnotherRequest
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 10.129
+There were 2 failures:
+1) toolContinuationAndNextTurnRetainOnlyInMemoryConversation(me.djyx.modularime.AgentSessionTest)
+java.lang.AssertionError: expected:<2> but was:<1>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.junit.Assert.assertEquals(Assert.java:146)
+	at me.djyx.modularime.AgentSessionTest.toolContinuationAndNextTurnRetainOnlyInMemoryConversation(AgentSessionTest.kt:43)
+2) newConversationDiscardsLateToolResultsAndPreventsAnotherRequest(me.djyx.modularime.AgentSessionTest)
+java.lang.AssertionError: Agent did not reach the expected state
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.AgentSessionTest.waitFor(AgentSessionTest.kt:24)
+	at me.djyx.modularime.AgentSessionTest.newConversationDiscardsLateToolResultsAndPreventsAnotherRequest(AgentSessionTest.kt:57)
+
+FAILURES!!!
+Tests run: 3,  Failures: 2
+
+
+INSTRUMENTATION_CODE: -1

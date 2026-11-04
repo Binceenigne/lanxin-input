@@ -1,0 +1,5 @@
+
+> jiayu-settings@0.1.0-alpha02 check:assets
+> node scripts/check-assets.mjs
+
+PASS: fixed local assets, CSP, precompiled Vue and native storage boundary

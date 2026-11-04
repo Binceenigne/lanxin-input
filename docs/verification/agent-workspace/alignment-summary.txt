@@ -1,0 +1,6 @@
+Verifying alignment of app/build/outputs/apk/debug/app-debug.apk (4)...
+      87 META-INF/com/android/build/gradle/app-metadata.properties (OK - compressed)
+[Per-entry output retained in local runtime; final lines follow.]
+16587308 classes8.dex (OK)
+ 8962182 assets/settings/app.js (OK - compressed)
+Verification succesful

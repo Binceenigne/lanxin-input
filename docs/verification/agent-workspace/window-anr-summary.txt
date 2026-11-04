@@ -1,0 +1,11 @@
+      Window #3: WindowStateAnimator{298abc1 Application Not Responding: com.android.systemui}
+    numWindow=1 mCanAddInternalSystemWindow=true mAlertWindowSurfaces={Surface(name=Application Not Responding: com.android.systemui)/@0x50611f9} mClientDead=false mSurfaceSession=android.view.SurfaceSession@ca5b53e
+  mCurrentFocus=Window{22ca70d u0 Application Not Responding: com.android.systemui}
+  mFocusedApp=ActivityRecord{4eecdd0 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t22}
+    mFocusedWindow=Window{22ca70d u0 Application Not Responding: com.android.systemui}
+    mNavBarColorWindowCandidate=Window{22ca70d u0 Application Not Responding: com.android.systemui}
+      Window{22ca70d u0 Application Not Responding: com.android.systemui}:
+        mControlTarget=Window{22ca70d u0 Application Not Responding: com.android.systemui}
+        mControlTarget=Window{22ca70d u0 Application Not Responding: com.android.systemui}
+  Window #6 Window{22ca70d u0 Application Not Responding: com.android.systemui}:
+    WindowStateAnimator{298abc1 Application Not Responding: com.android.systemui}:

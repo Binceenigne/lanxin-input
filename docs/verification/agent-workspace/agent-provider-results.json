@@ -1,0 +1,42 @@
+[
+  {
+    "case": 0,
+    "model": "deepseek-v4.1-flash",
+    "characters": 89,
+    "elapsedMs": 2277,
+    "assistantPreface": false,
+    "assistantClosing": false,
+    "toolCalls": 0,
+    "successfulToolCalls": 0
+  },
+  {
+    "case": 1,
+    "model": "deepseek-v4.1-flash",
+    "characters": 140,
+    "elapsedMs": 1343,
+    "assistantPreface": false,
+    "assistantClosing": false,
+    "toolCalls": 0,
+    "successfulToolCalls": 0
+  },
+  {
+    "case": 2,
+    "model": "deepseek-v4.1-flash",
+    "characters": 196,
+    "elapsedMs": 1888,
+    "assistantPreface": false,
+    "assistantClosing": false,
+    "toolCalls": 0,
+    "successfulToolCalls": 0
+  },
+  {
+    "case": 3,
+    "model": "deepseek-v4.1-flash",
+    "characters": 261,
+    "elapsedMs": 10430,
+    "assistantPreface": false,
+    "assistantClosing": false,
+    "toolCalls": 8,
+    "successfulToolCalls": 8
+  }
+]

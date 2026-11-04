@@ -1,0 +1,86 @@
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AiWakeFlowTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.AiWakeFlowTest:
+INSTRUMENTATION_STATUS: test=physicalCtrlZAndToolbarRedoShareTheActualNativeEditorHistory
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AiWakeFlowTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=org.junit.ComparisonFailure: Native Ctrl+Z restored an unexpected fixture range expected:<原文：[]> but was:<原文：[增加]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.AiWakeFlowTest.physicalCtrlZAndToolbarRedoShareTheActualNativeEditorHistory$lambda$100$lambda$99$lambda$89(AiWakeFlowTest.kt:367)
+	at me.djyx.modularime.AiWakeFlowTest.$r8$lambda$0PdyHW_9bZniVegpcnM-9m3yVA4(Unknown Source:0)
+	at me.djyx.modularime.AiWakeFlowTest$$ExternalSyntheticLambda99.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.AiWakeFlowTest.main$lambda$0(AiWakeFlowTest.kt:51)
+	at me.djyx.modularime.AiWakeFlowTest.$r8$lambda$TpI6WjZyeGlam7kuS_OnDhGt-nU(Unknown Source:0)
+	at me.djyx.modularime.AiWakeFlowTest$$ExternalSyntheticLambda9.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: stream=
+Error in physicalCtrlZAndToolbarRedoShareTheActualNativeEditorHistory(me.djyx.modularime.AiWakeFlowTest):
+org.junit.ComparisonFailure: Native Ctrl+Z restored an unexpected fixture range expected:<原文：[]> but was:<原文：[增加]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.AiWakeFlowTest.physicalCtrlZAndToolbarRedoShareTheActualNativeEditorHistory$lambda$100$lambda$99$lambda$89(AiWakeFlowTest.kt:367)
+	at me.djyx.modularime.AiWakeFlowTest.$r8$lambda$0PdyHW_9bZniVegpcnM-9m3yVA4(Unknown Source:0)
+	at me.djyx.modularime.AiWakeFlowTest$$ExternalSyntheticLambda99.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.AiWakeFlowTest.main$lambda$0(AiWakeFlowTest.kt:51)
+	at me.djyx.modularime.AiWakeFlowTest.$r8$lambda$TpI6WjZyeGlam7kuS_OnDhGt-nU(Unknown Source:0)
+	at me.djyx.modularime.AiWakeFlowTest$$ExternalSyntheticLambda9.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: test=physicalCtrlZAndToolbarRedoShareTheActualNativeEditorHistory
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 3.186
+There was 1 failure:
+1) physicalCtrlZAndToolbarRedoShareTheActualNativeEditorHistory(me.djyx.modularime.AiWakeFlowTest)
+org.junit.ComparisonFailure: Native Ctrl+Z restored an unexpected fixture range expected:<原文：[]> but was:<原文：[增加]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.AiWakeFlowTest.physicalCtrlZAndToolbarRedoShareTheActualNativeEditorHistory$lambda$100$lambda$99$lambda$89(AiWakeFlowTest.kt:367)
+	at me.djyx.modularime.AiWakeFlowTest.$r8$lambda$0PdyHW_9bZniVegpcnM-9m3yVA4(Unknown Source:0)
+	at me.djyx.modularime.AiWakeFlowTest$$ExternalSyntheticLambda99.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.AiWakeFlowTest.main$lambda$0(AiWakeFlowTest.kt:51)
+	at me.djyx.modularime.AiWakeFlowTest.$r8$lambda$TpI6WjZyeGlam7kuS_OnDhGt-nU(Unknown Source:0)
+	at me.djyx.modularime.AiWakeFlowTest$$ExternalSyntheticLambda9.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

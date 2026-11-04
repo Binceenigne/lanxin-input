@@ -1,0 +1,142 @@
+{
+  "unit": "ms",
+  "scope": "Android 15 x86_64 emulator; fixed synthetic 97-key screen-touch rounds, 512 learned words, 10ms requested pace, decoder cadence 0",
+  "early_beta4": {
+    "files": [
+      "burst-beta4.txt"
+    ],
+    "rounds": 6,
+    "jni_initials_p95_median": 52.603583,
+    "fixtures": {
+      "initials": {
+        "dispatch_ms": 4.262,
+        "widget_ack_ms": 5.593,
+        "widget_from_request_ms": 6.964,
+        "native_ack_ms": 103.295,
+        "native_cpu_ms": 52.101,
+        "max_widget_from_request": 97.831,
+        "median_native_cpu_total": 1150.063
+      },
+      "natural": {
+        "dispatch_ms": 3.819,
+        "widget_ack_ms": 5.825,
+        "widget_from_request_ms": 6.993,
+        "native_ack_ms": 13.224,
+        "native_cpu_ms": 5.225,
+        "max_widget_from_request": 9.885,
+        "median_native_cpu_total": 258.484
+      }
+    }
+  },
+  "early_beta5": {
+    "files": [
+      "burst-beta5.txt",
+      "burst-beta5-shipping.txt"
+    ],
+    "rounds": 12,
+    "jni_initials_p95_median": 51.074017,
+    "fixtures": {
+      "initials": {
+        "dispatch_ms": 3.437,
+        "widget_ack_ms": 6.105,
+        "widget_from_request_ms": 6.865,
+        "native_ack_ms": 97.735,
+        "native_cpu_ms": 51.177,
+        "max_widget_from_request": 85.631,
+        "median_native_cpu_total": 1164.4
+      },
+      "natural": {
+        "dispatch_ms": 3.865,
+        "widget_ack_ms": 6.089,
+        "widget_from_request_ms": 6.962,
+        "native_ack_ms": 13.43,
+        "native_cpu_ms": 4.926,
+        "max_widget_from_request": 11.325,
+        "median_native_cpu_total": 249.774
+      }
+    }
+  },
+  "slow_beta5": {
+    "files": [
+      "burst-beta5-final.txt"
+    ],
+    "rounds": 6,
+    "jni_initials_p95_median": 104.914329,
+    "fixtures": {
+      "initials": {
+        "dispatch_ms": 7.821,
+        "widget_ack_ms": 15.658,
+        "widget_from_request_ms": 16.629,
+        "native_ack_ms": 208.73,
+        "native_cpu_ms": 106.352,
+        "max_widget_from_request": 237.425,
+        "median_native_cpu_total": 1963.468
+      },
+      "natural": {
+        "dispatch_ms": 15.836,
+        "widget_ack_ms": 16.853,
+        "widget_from_request_ms": 18.916,
+        "native_ack_ms": 39.327,
+        "native_cpu_ms": 10.52,
+        "max_widget_from_request": 35.565,
+        "median_native_cpu_total": 470.765
+      }
+    }
+  },
+  "paired_beta4": {
+    "files": [
+      "burst-alternating-beta4.txt",
+      "burst-reverse-beta4.txt"
+    ],
+    "rounds": 12,
+    "jni_initials_p95_median": 96.1127585,
+    "fixtures": {
+      "initials": {
+        "dispatch_ms": 8.369,
+        "widget_ack_ms": 16.482,
+        "widget_from_request_ms": 17.133,
+        "native_ack_ms": 188.506,
+        "native_cpu_ms": 96.72,
+        "max_widget_from_request": 284.549,
+        "median_native_cpu_total": 1851.968
+      },
+      "natural": {
+        "dispatch_ms": 14.988,
+        "widget_ack_ms": 16.594,
+        "widget_from_request_ms": 18.753,
+        "native_ack_ms": 39.619,
+        "native_cpu_ms": 10.083,
+        "max_widget_from_request": 163.874,
+        "median_native_cpu_total": 473.095
+      }
+    }
+  },
+  "paired_beta5": {
+    "files": [
+      "burst-alternating-beta5.txt",
+      "burst-reverse-beta5.txt"
+    ],
+    "rounds": 12,
+    "jni_initials_p95_median": 102.1752945,
+    "fixtures": {
+      "initials": {
+        "dispatch_ms": 9.098,
+        "widget_ack_ms": 16.59,
+        "widget_from_request_ms": 17.596,
+        "native_ack_ms": 182.966,
+        "native_cpu_ms": 96.404,
+        "max_widget_from_request": 269.515,
+        "median_native_cpu_total": 1875.425
+      },
+      "natural": {
+        "dispatch_ms": 17.274,
+        "widget_ack_ms": 17.58,
+        "widget_from_request_ms": 20.287,
+        "native_ack_ms": 42.843,
+        "native_cpu_ms": 10.192,
+        "max_widget_from_request": 42.6,
+        "median_native_cpu_total": 455.182
+      }
+    }
+  }
+}

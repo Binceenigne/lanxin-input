@@ -1,0 +1,57 @@
+{
+  "source": "86196cd704bf0270cf5688a4491a677d74e9e501",
+  "static": 320,
+  "frontend": {
+    "tests": 94,
+    "failures": 0
+  },
+  "native": {
+    "tests": 89,
+    "passed": 88,
+    "conditionalSkip": 1,
+    "failures": 0
+  },
+  "provider": {
+    "tests": 1,
+    "liveSyntheticCases": 4,
+    "failures": 0
+  },
+  "browser": {
+    "surface": "compiled Vue assets with an explicit synthetic Android bridge; not Android MainActivity",
+    "viewports": [
+      "360x740",
+      "320x540",
+      "740x360"
+    ],
+    "checked": [
+      "no horizontal overflow",
+      "five-line composer stays visible",
+      "configuration cards",
+      "appearance navigation",
+      "memory navigation and reset",
+      "keyword expansion modal"
+    ],
+    "consoleErrors": 0
+  },
+  "limits": [
+    "No new physical-device verification",
+    "Android MainActivity WebView host emulator access violation; browser QA is separate",
+    "No live multimodal model screenshot acceptance or real microphone accuracy evaluation"
+  ],
+  "core": {
+    "tests": 236,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "app": {
+    "tests": 238,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Error": 0,
+    "Warning": 178
+  }
+}
