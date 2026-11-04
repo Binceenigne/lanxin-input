@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+完整候选发布：`ModularImeService.stageMergedFrame`暂存原生结果；`requestAuxiliary`合并／失败／超时只发布一次有效候选，`changed`及取消路径撤销待发布任务。对应暂停线程及迟到结果测试见[一次显示验收](verification/candidate-atomic.md)。
+
 候选尾部稳定：`ModularImeService.mixedCandidates`取消第三位强制插槽；`loadHorizontalCandidates`经`publishRankedFrame`发布已排序追加结果。真实原生／补充词与超64号分页测试见[后排跳位修复](verification/candidate-tail.md)。
 
 候选显示回归：`KeyboardRoot.CandidateLabel`分离纠错绘制与操作撤销；`transitionCandidates`保留已隐藏词的占位；`AiInteractionTest`增加逐像素及剩余文字坐标断言。见[候选闪动修复](verification/candidate-flicker.md)。

@@ -121,7 +121,7 @@ open class ModularImeService:InputMethodService() {
     private var horizontalRequest=0L
     private var horizontalLoading=false
     private fun loadHorizontalCandidates(){
-        if(horizontalLoading||!active||!viewVisible||hardwareActive||root?.panel!=""||!chinese()||nativePending>0||frame.raw.isEmpty()||!frame.hasNext)return
+        if(horizontalLoading||pendingMergedVersion!=null||!active||!viewVisible||hardwareActive||root?.panel!=""||!chinese()||nativePending>0||frame.raw.isEmpty()||!frame.hasNext)return
         val original=frame;val stamp=gate.stamp();val request=++horizontalRequest
         val native=original.candidates.filter {it.source==CandidateSource.NATIVE}
         val offset=(native.maxOfOrNull {it.index}?:-1)+1
@@ -281,6 +281,16 @@ open class ModularImeService:InputMethodService() {
     private var frame=EngineFrame()
     private var frameStamp=SessionStamp(0,0)
     private var candidateVersion=0L
+    private var pendingMergedVersion:Long?=null
+    private var mergedTimeout:Runnable?=null
+    private fun cancelMergedWait(){mergedTimeout?.let(main::removeCallbacks);mergedTimeout=null;pendingMergedVersion=null}
+    private fun stageMergedFrame(value:EngineFrame,stamp:SessionStamp){
+        cancelMergedWait()
+        frame=value.copy(commit="",candidateVersion=++candidateVersion);frameStamp=stamp
+        pendingMergedVersion=frame.candidateVersion;candidateSnapshot=null
+        syncPreeditLocation()
+        root?.pendingNativeInput(frame)
+    }
     private val pendingPreedit=PendingPreedit()
     private fun eagerPreedit()=mode==InputMode.ZH26&&!hardwareActive&&!hostPreedit()&&!privacy().sensitive&&
         !voiceOwnsEditor()&&!inkOwnsEditor()&&nativeDemo==null&&root?.panel in setOf("","candidates")
@@ -292,6 +302,7 @@ open class ModularImeService:InputMethodService() {
         publishRankedFrame(value.copy(candidates=if(chinese())rankLearnedChoices(value.candidates,value.raw)else value.candidates),stamp,holdCandidates)
     }
     private fun publishRankedFrame(value:EngineFrame,stamp:SessionStamp,holdCandidates:Boolean=false){
+        cancelMergedWait()
         frame=value.copy(commit="",candidateVersion=++candidateVersion);frameStamp=stamp
         candidateSnapshot=if(eagerPreedit()&&pendingPreedit.isPending)null else CandidateSnapshot(frame.candidateVersion,stamp,mode,frame.raw,frame.candidates)
         syncPreeditLocation()
@@ -1875,7 +1886,7 @@ open class ModularImeService:InputMethodService() {
         }
     }
     private fun restartInputState(){cancelAsync();writer.finish();writer.forgetCommitAcknowledgements();en="";frame=EngineFrame();gate.newSession();beginEngine();root?.keyboard(mode,shift,enterLabel());root?.frame(frame)}
-    private fun changed():SessionStamp {vocabularyReminder.dismiss();cancelSpeechExpression();horizontalRequest++;horizontalLoading=false;auxiliary.cancel();aiDismissedAnchor=null;aiDismissedContext=null;inlineAnchor=null;predictionEligibility.clear();root?.clearAiCandidate();cancelAi();cancelWork();if(captureEditor!=null)cancelCapture();return gate.edit()}
+    private fun changed():SessionStamp {cancelMergedWait();vocabularyReminder.dismiss();cancelSpeechExpression();horizontalRequest++;horizontalLoading=false;auxiliary.cancel();aiDismissedAnchor=null;aiDismissedContext=null;inlineAnchor=null;predictionEligibility.clear();root?.clearAiCandidate();cancelAi();cancelWork();if(captureEditor!=null)cancelCapture();return gate.edit()}
     private fun command(op:Int,value:Int=0,after:((EngineFrame)->Unit)?=null) {
         if(!canOrderNativeInput()){root?.notice(lastEngineError.ifEmpty {"中文引擎未就绪"});return}
         // Only an explicit whole candidate selection is spelling-specific evidence.
@@ -1975,8 +1986,11 @@ open class ModularImeService:InputMethodService() {
         val displayStamp=if(acknowledgedNativeDisplay){
             nativeCommitAcknowledged=false;gate.stamp()
         }else stamp
-        publishFrame(value.copy(candidates=immediate,preedit=if(invalidUmlaut&&native.isEmpty())value.raw else value.preedit),displayStamp,
-            holdCandidates=value.commit.isNotEmpty()&&value.raw.isEmpty()&&!decision.sensitive)
+        val display=value.copy(candidates=immediate,preedit=if(invalidUmlaut&&native.isEmpty())value.raw else value.preedit)
+        val mergeBeforeDisplay=active&&viewVisible&&chinese()&&!hardwareActive&&nativeDemo==null&&root?.panel==""&&
+            !voiceOwnsEditor()&&!inkOwnsEditor()&&gate.accepts(displayStamp)&&value.raw.isNotBlank()&&!decision.sensitive
+        if(mergeBeforeDisplay)stageMergedFrame(display,displayStamp)
+        else publishFrame(display,displayStamp,holdCandidates=value.commit.isNotEmpty()&&value.raw.isEmpty()&&!decision.sensitive)
         if(acknowledgedNativeDisplay)rebindAcknowledgedNativeBoard(displayStamp)
         if(gate.accepts(displayStamp)){
             if(value.raw.isNotBlank()&&!decision.sensitive)requestAuxiliary(frame,displayStamp)
@@ -1997,6 +2011,14 @@ open class ModularImeService:InputMethodService() {
         val learningReset=prefs.number("resetLearning",0)
         val expressions=if(learn&&prefs.number("paletteLearningReset",0)==learningReset)prefs.text("expressionUsage")else ""
         val personal=if(learn&&lookupMode==InputMode.EN26)personalLexicon.suggest(value.raw,"en")else emptyList()
+        val staged=pendingMergedVersion==version
+        fun current()=active&&viewVisible&&!voiceOwnsEditor()&&!inkOwnsEditor()&&gate.accepts(stamp)&&mode==lookupMode&&
+            !privacy().sensitive&&personalLearning()==learn&&prefs.number("resetLearning",0)==learningReset&&frame.candidateVersion==version&&frame.raw==value.raw
+        if(staged){
+            // Bound queue delay and failed/slow local lookup. Publish only once;
+            // a late result fails the candidate-version check below.
+            mergedTimeout=Runnable {if(current()&&pendingMergedVersion==version)publishAuxiliaryResult(value,stamp)}.also {main.postDelayed(it,600)}
+        }
         // Capture all editor-dependent decisions and engine references before leaving main.
         auxiliary.submitCancellable({obsolete->
             val deadline=android.os.SystemClock.uptimeMillis()+500
@@ -2013,8 +2035,9 @@ open class ModularImeService:InputMethodService() {
                 CandidateWeights.rank(items.distinctBy {it.text},weights,1).mapIndexed {index,candidate->candidate.copy(index=index)}
             }else mixedCandidates(value,lookupMode,learn,words,icons,pinyin,weights,cancelled)
         }){result->
-            if(!active||!viewVisible||voiceOwnsEditor()||inkOwnsEditor()||!gate.accepts(stamp)||mode!=lookupMode||privacy().sensitive||personalLearning()!=learn||prefs.number("resetLearning",0)!=learningReset||frame.candidateVersion!=version||frame.raw!=value.raw)return@submitCancellable
-            result.onSuccess {publishAuxiliaryResult(value.copy(candidates=it),stamp)}
+            if(!current())return@submitCancellable
+            result.onSuccess {publishAuxiliaryResult(value.copy(candidates=if(staged&&it.isEmpty())value.candidates else it),stamp)}
+                .onFailure {if(staged)publishAuxiliaryResult(value,stamp)}
         }
     }
     private fun publishAuxiliaryResult(value:EngineFrame,stamp:SessionStamp){
@@ -2041,10 +2064,9 @@ open class ModularImeService:InputMethodService() {
             .map {Candidate(it.word,"外部词库：${it.sourceName}",source=CandidateSource.MEMORY,exactMatch=LocalLexiconIndex.matchesWholeCode(value.raw,it.code))}else emptyList()
         val extras=(remembered+imported+words.take(1)+emoji.take(2)+words.drop(1)+emoji.drop(2))
             .mapIndexed {index,candidate->candidate.copy(index=-1-index)}
-        // Unlearned supplemental hits append to the real native list. Inserting
-        // them at slot three made the entire tail jump after every worker reply.
-        // Confirmed vocabulary/emoji preferences still use the normal ranking.
-        val merged=CandidateWeights.mergeRecall(native+extras,value.raw.length)
+        // The complete mixed menu is presented atomically; supplemental matches
+        // keep their original placement and all confirmed learning weights.
+        val merged=CandidateWeights.mergeRecall(native.take(2)+extras+native.drop(2),value.raw.length)
         return CandidateWeights.rankLocal(merged,weights,rawLength=value.raw.length)
     }
     private fun updateEnglish(){
@@ -2120,6 +2142,7 @@ open class ModularImeService:InputMethodService() {
     }
     private fun cancelAsync(keepDraft:Boolean=false)=cancelAsyncWork(keepDraft,false)
     private fun cancelAsyncWork(keepDraft:Boolean,keepNative:Boolean){
+        cancelMergedWait()
         stopAgentRuns();optionPending=false;optionRequest++;vocabularyReminder.dismiss();cancelSpeechExpression()
         if(!keepNative){pendingPreedit.clear();correctionIntents.clear();correctionSession.clear();selectionRequests.clear();spellingChoiceIntents.clear();selectedPhrase.clear();selectedTail=null}
         horizontalRequest++;horizontalLoading=false;resetHardwareCandidates();nativeCommitAcknowledged=false;cancelGestureState();auxiliary.cancel()

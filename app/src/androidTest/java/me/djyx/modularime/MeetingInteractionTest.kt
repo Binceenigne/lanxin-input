@@ -460,7 +460,7 @@ class MeetingInteractionTest {
     }
     @Test fun horizontallyAppendedCandidateBeyondTheFirstBatchCommitsItsDisplayedWord()=fixture(InputMode.ZH26){f->
         startRime(f);main {"shi".forEach {f.action(it.toString())}}
-        waitFor("Screen spelling before iterator loading"){f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0}
+        waitFor("Screen spelling before iterator loading"){f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0&&field<Long?>(f.service,"pendingMergedVersion")==null}
         val existing=main {f.frame.candidates.toList().also {invoke(f.service,"loadHorizontalCandidates")}}
         waitFor("Real horizontal iterator did not append beyond index 64"){
             !field<Boolean>(f.service,"horizontalLoading")&&f.frame.candidates.any {it.source==CandidateSource.NATIVE&&it.index>=64}
@@ -677,23 +677,72 @@ class MeetingInteractionTest {
             .invoke(f.service,native,InputMode.ZH26,learn,EnglishEngine(emptyList()),EmojiLexicon(emptyList()),readings,
                 field<AiWordMemory>(f.service,"aiWords").weights(learn),{false}) as List<Candidate>
     }
-    @Test fun delayedEnglishAndEmojiDoNotPushTheNativeTailAside()=fixture(InputMode.ZH26){f->
+    @Test fun mergedMenuWaitsWithoutPublishingAnIntermediateNativeList()=fixture(InputMode.ZH26){f->
         startRime(f);main {"shi".forEach {f.action(it.toString())}}
-        waitFor("Real spelling candidates"){f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0}
+        waitFor("Initial complete menu"){f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0&&field<Long?>(f.service,"pendingMergedVersion")==null}
+        val ready=main {f.frame}
+        val release=java.util.concurrent.CountDownLatch(1)
+        val entered=java.util.concurrent.CountDownLatch(1)
+        val auxiliary=field<Any>(f.service,"auxiliary")
+        val worker=auxiliary.javaClass.getDeclaredField("worker").apply {isAccessible=true}.get(auxiliary) as java.util.concurrent.Executor
+        worker.execute {entered.countDown();release.await(3,java.util.concurrent.TimeUnit.SECONDS)}
+        assertTrue(entered.await(2,java.util.concurrent.TimeUnit.SECONDS))
+        try {
+            main {
+                val stamp=f.gate.edit()
+                val changed=ready.copy(candidates=ready.candidates.reversed())
+                invoke(f.service,"stageMergedFrame",arrayOf(EngineFrame::class.java,SessionStamp::class.java),changed,stamp)
+                invoke(f.service,"requestAuxiliary",arrayOf(EngineFrame::class.java,SessionStamp::class.java),f.frame,stamp)
+                assertEquals("An intermediate list reached the view",ready,f.root.lastFrame)
+                assertNull(field<Any?>(f.service,"candidateSnapshot"))
+                assertTrue(views(candidateSlot(f.root)).filterIsInstance<TextView>().filter {it.visibility==View.VISIBLE}.all {!it.isEnabled})
+            }
+        }finally{release.countDown()}
+        waitFor("Merged result did not become actionable"){field<Long?>(f.service,"pendingMergedVersion")==null&&field<Any?>(f.service,"candidateSnapshot")!=null}
+        main {assertEquals(f.frame,f.root.lastFrame)}
+    }
+    @Test fun mergedMenuTimeoutPublishesOnceAndRejectsTheLateResult()=fixture(InputMode.ZH26){f->
+        startRime(f);main {"shi".forEach {f.action(it.toString())}}
+        waitFor("Initial complete menu"){f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0&&field<Long?>(f.service,"pendingMergedVersion")==null}
+        val release=java.util.concurrent.CountDownLatch(1);val entered=java.util.concurrent.CountDownLatch(1)
+        val auxiliary=field<Any>(f.service,"auxiliary")
+        val worker=auxiliary.javaClass.getDeclaredField("worker").apply {isAccessible=true}.get(auxiliary) as java.util.concurrent.Executor
+        worker.execute {entered.countDown();release.await(5,java.util.concurrent.TimeUnit.SECONDS)}
+        assertTrue(entered.await(2,java.util.concurrent.TimeUnit.SECONDS))
+        try {
+            main {
+                val stamp=f.gate.edit();val ready=f.frame
+                invoke(f.service,"stageMergedFrame",arrayOf(EngineFrame::class.java,SessionStamp::class.java),ready,stamp)
+                invoke(f.service,"requestAuxiliary",arrayOf(EngineFrame::class.java,SessionStamp::class.java),f.frame,stamp)
+            }
+            waitFor("Stalled lookup kept the menu disabled"){field<Long?>(f.service,"pendingMergedVersion")==null&&field<Any?>(f.service,"candidateSnapshot")!=null}
+            val published=main {f.frame.candidateVersion}
+            release.countDown()
+            val drained=java.util.concurrent.CountDownLatch(1)
+            worker.execute {android.os.Handler(android.os.Looper.getMainLooper()).post {drained.countDown()}}
+            assertTrue(drained.await(5,java.util.concurrent.TimeUnit.SECONDS))
+            main {assertEquals("Late lookup published a second ordering",published,f.frame.candidateVersion)}
+        }finally{release.countDown()}
+    }
+    @Test fun mergedEnglishAndEmojiKeepTheirNormalPlacement()=fixture(InputMode.ZH26){f->
+        startRime(f);main {"shi".forEach {f.action(it.toString())}}
+        waitFor("Real spelling candidates"){f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0&&field<Long?>(f.service,"pendingMergedVersion")==null}
         val native=main {f.frame.copy(candidates=f.frame.candidates.filter {it.source==CandidateSource.NATIVE})}
         assertTrue(native.candidates.size>3)
         @Suppress("UNCHECKED_CAST")
         val mixed=ModularImeService::class.java.declaredMethods.single {it.name=="mixedCandidates"}.apply {isAccessible=true}
             .invoke(f.service,native,InputMode.ZH26,false,EnglishEngine(listOf("ship","shirt")),EmojiLexicon(listOf("🙂\tshi")),null,emptyMap<String,Double>(),{false}) as List<Candidate>
         assertTrue("Fixture has no delayed English results",mixed.any {it.source==CandidateSource.ENGLISH})
-        assertEquals("Late extras displaced the already painted native tail",native.candidates,mixed.take(native.candidates.size))
+        assertEquals(native.candidates.take(2),mixed.take(2))
+        assertEquals(CandidateSource.ENGLISH,mixed[2].source)
+        assertTrue(mixed.any {it.source==CandidateSource.EMOJI})
     }
     private fun typeScopedSpellingFixture(f:Fixture,raw:String){
         main {if(f.root.panel.isNotEmpty())f.action("back_panel");f.action("clear")}
         waitFor("The prior fixed spelling did not clear"){f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
         main {f.clearHost();raw.forEach {f.action(if(it=='\'')"apostrophe"else it.toString())}}
         waitFor("The fixed spelling did not settle: $raw",details={"frame=${f.frame}"}){
-            f.frame.raw==raw&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.isNotEmpty()
+            f.frame.raw==raw&&field<Int>(f.service,"nativePending")==0&&field<Long?>(f.service,"pendingMergedVersion")==null&&f.frame.candidates.isNotEmpty()
         }
     }
     private fun chooseWholeScopedNativeFixture(f:Fixture,raw:String,word:String,hostAccepted:Boolean=true):Candidate {
