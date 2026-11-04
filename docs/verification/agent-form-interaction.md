@@ -97,4 +97,8 @@ Chromium 的无障碍树可能异步出现，显式读取空树时最多重试4�
 
 按指定流程读取 [Beautiful UI远程SKILL](https://tycoding.github.io/beautiful-ui-vue/agent/SKILL.md)、[组件清单](https://tycoding.github.io/beautiful-ui-vue/agent/component-registry.json) 和 ToolChips源码，沿用项目已复制的MIT组件并适配当前配色；未安装Beautiful UI包或新依赖，没有调用 `npm run ui`。
 
-包摘要、性能对照、小屏回放与本地提交见后续交付收据。本轮只对本地模拟器负责；实体手机／平板触控、厂商无障碍、真实服务的表单判断及公开搜索可达性仍需单独实测。
+生产源提交 `9662f26`。交付 [Beta9 APK](../../dist/lanxin-ime-beta-1.1.0-beta9-debug.apk)，105283718字节（100.4MiB），SHA-256 `1c9a291af62bbae66cc67d720ccbee9872ad95b132e0ee1eb50135a25f509224`。同Beta8签名、实际已安装包摘要一致；16KB ZIP与六个ELF载荷对齐、固定资源校验和与许可证全部通过。
+
+[完整收据](agent-form-interaction/package-check.json)、[签名](agent-form-interaction/signature.txt)、[ZIP对齐](agent-form-interaction/zipalign.txt)。收据的sourceDirty为true，因为原有宣传与词库对照编辑留在工作区，未混入本轮提交；主程序源码与该提交一致。证据日志只规范换行和行尾空白，不修改结果。本轮未移动main、标签或推送远程。
+
+本轮只对本地模拟器负责；实体手机／平板触控、厂商无障碍、真实服务的表单判断及公开搜索可达性仍需单独实测。优先试：长回答上翻后继续生成、关闭后重新打开、草稿中途切回宿主、写入后宿主被外部修改再尝试撤销，以及不同浏览器的普通文本表单。

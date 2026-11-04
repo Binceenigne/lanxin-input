@@ -1,0 +1,316 @@
+{
+  "applicationId": "me.djyx.modularime",
+  "displayName": "蓝心输入法",
+  "versionName": "1.1.0-beta9",
+  "sourceCommit": "9662f268f87565c24990a24e3d6d1f5227474cc1",
+  "sourceDirty": true,
+  "apkSha256": "1c9a291af62bbae66cc67d720ccbee9872ad95b132e0ee1eb50135a25f509224",
+  "privateBetaEnrollmentBundled": true,
+  "sizeBytes": 105283718,
+  "abis": [
+    "arm64-v8a",
+    "x86_64"
+  ],
+  "bundled": [
+    "Rime + Octagram native runtime, schemas, pack manifest and licenses",
+    "SCOWL English lexicon",
+    "CLDR Emoji Chinese/English/pinyin aliases",
+    "Rime-derived local phrase continuations",
+    "sherpa-onnx 2.0.1 native runtime, tokenizer, manifests and licenses",
+    "Vue settings + AgentWeb",
+    "Lucide native icons"
+  ],
+  "notBundled": [
+    "Rime Frost 8105/base/ext/others: consented SHA-256 verified download",
+    "Wanxiang LTS grammar: consented SHA-256 verified download",
+    "SenseVoice int8 weights: consented SHA-256 verified download",
+    "ML Kit handwriting: official dynamic download only; no compatible mirror claimed",
+    "Remote AI: user-configured service"
+  ],
+  "dictionaryPack": {
+    "version": 2,
+    "dictionary": "rime-frost",
+    "revision": "96278d8",
+    "license": "GPL-3.0",
+    "grammar": {
+      "name": "wanxiang",
+      "file": "wanxiang-lts-zh-hans.gram",
+      "url": "https://github.com/amzxyz/rime-wanxiang-data/releases/download/LTS/wanxiang-lts-zh-hans.gram",
+      "sha256": "e34500ab44626dc039a0641792ecba98ab63307646eb3d29186be56608ffe094",
+      "bytes": 418078764,
+      "license": "CC-BY-4.0",
+      "author": "amzxyz and rime-wanxiang-data contributors",
+      "source": "https://github.com/amzxyz/rime-wanxiang-data",
+      "revision": "LTS",
+      "modified": false
+    },
+    "files": {
+      "cn_dicts/8105.dict.yaml": "5a6bb545d07140406208728aeed70706e84279daeee132f10b069cd6387a042a",
+      "cn_dicts/base.dict.yaml": "9067f23b4505e57f5e380b154e22fb2fbbf2111ab0611f8bc6e8b82efa90b891",
+      "cn_dicts/ext.dict.yaml": "44b78e4feb8a3b302298844061626aa4e2194901b8ed4ee6acec84261b6aa90d",
+      "cn_dicts/others.dict.yaml": "c0c7cbb38cc8893dfec5e149a4ba1542dd415d6958db887127f01fd91a40f07f",
+      "han_readings.tsv": "0ae6454f3ff6d0186cc6db120faead2c82548ee2a12ef2a81a5bdb157bd2a428",
+      "wanxiang-lts-zh-hans.gram": "e34500ab44626dc039a0641792ecba98ab63307646eb3d29186be56608ffe094"
+    }
+  },
+  "downloadablePacks": {
+    "format": 1,
+    "note": "Pinned public assets only. Mirrors are independent third parties; identical SHA-256 and size are mandatory. No input/audio leaves device.",
+    "files": [
+      {
+        "id": "dictionary-8105",
+        "group": "dictionary",
+        "title": "常用单字",
+        "path": "rime/cn_dicts/8105.dict.yaml",
+        "bytes": 99367,
+        "sha256": "5a6bb545d07140406208728aeed70706e84279daeee132f10b069cd6387a042a",
+        "license": "GPL-3.0",
+        "source": "https://github.com/gaboolic/rime-frost",
+        "revision": "96278d8",
+        "sources": [
+          {
+            "label": "词库 CDN · jsDelivr",
+            "url": "https://cdn.jsdelivr.net/gh/gaboolic/rime-frost@96278d8/cn_dicts/8105.dict.yaml"
+          },
+          {
+            "label": "备用加速 · GH-Proxy 新节点",
+            "url": "https://gh-proxy.org/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/8105.dict.yaml"
+          },
+          {
+            "label": "国内加速 · GH-Proxy",
+            "url": "https://gh-proxy.com/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/8105.dict.yaml"
+          },
+          {
+            "label": "备用加速 · Ghfast",
+            "url": "https://ghfast.top/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/8105.dict.yaml"
+          },
+          {
+            "label": "GitHub 原站",
+            "url": "https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/8105.dict.yaml"
+          }
+        ]
+      },
+      {
+        "id": "dictionary-base",
+        "group": "dictionary",
+        "title": "基础词库",
+        "path": "rime/cn_dicts/base.dict.yaml",
+        "bytes": 9937947,
+        "sha256": "9067f23b4505e57f5e380b154e22fb2fbbf2111ab0611f8bc6e8b82efa90b891",
+        "license": "GPL-3.0",
+        "source": "https://github.com/gaboolic/rime-frost",
+        "revision": "96278d8",
+        "sources": [
+          {
+            "label": "词库 CDN · jsDelivr",
+            "url": "https://cdn.jsdelivr.net/gh/gaboolic/rime-frost@96278d8/cn_dicts/base.dict.yaml"
+          },
+          {
+            "label": "备用加速 · GH-Proxy 新节点",
+            "url": "https://gh-proxy.org/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/base.dict.yaml"
+          },
+          {
+            "label": "国内加速 · GH-Proxy",
+            "url": "https://gh-proxy.com/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/base.dict.yaml"
+          },
+          {
+            "label": "备用加速 · Ghfast",
+            "url": "https://ghfast.top/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/base.dict.yaml"
+          },
+          {
+            "label": "GitHub 原站",
+            "url": "https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/base.dict.yaml"
+          }
+        ]
+      },
+      {
+        "id": "dictionary-ext",
+        "group": "dictionary",
+        "title": "扩展词库",
+        "path": "rime/cn_dicts/ext.dict.yaml",
+        "bytes": 7711375,
+        "sha256": "44b78e4feb8a3b302298844061626aa4e2194901b8ed4ee6acec84261b6aa90d",
+        "license": "GPL-3.0",
+        "source": "https://github.com/gaboolic/rime-frost",
+        "revision": "96278d8",
+        "sources": [
+          {
+            "label": "词库 CDN · jsDelivr",
+            "url": "https://cdn.jsdelivr.net/gh/gaboolic/rime-frost@96278d8/cn_dicts/ext.dict.yaml"
+          },
+          {
+            "label": "备用加速 · GH-Proxy 新节点",
+            "url": "https://gh-proxy.org/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/ext.dict.yaml"
+          },
+          {
+            "label": "国内加速 · GH-Proxy",
+            "url": "https://gh-proxy.com/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/ext.dict.yaml"
+          },
+          {
+            "label": "备用加速 · Ghfast",
+            "url": "https://ghfast.top/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/ext.dict.yaml"
+          },
+          {
+            "label": "GitHub 原站",
+            "url": "https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/ext.dict.yaml"
+          }
+        ]
+      },
+      {
+        "id": "dictionary-others",
+        "group": "dictionary",
+        "title": "补充词库",
+        "path": "rime/cn_dicts/others.dict.yaml",
+        "bytes": 22262,
+        "sha256": "c0c7cbb38cc8893dfec5e149a4ba1542dd415d6958db887127f01fd91a40f07f",
+        "license": "GPL-3.0",
+        "source": "https://github.com/gaboolic/rime-frost",
+        "revision": "96278d8",
+        "sources": [
+          {
+            "label": "词库 CDN · jsDelivr",
+            "url": "https://cdn.jsdelivr.net/gh/gaboolic/rime-frost@96278d8/cn_dicts/others.dict.yaml"
+          },
+          {
+            "label": "备用加速 · GH-Proxy 新节点",
+            "url": "https://gh-proxy.org/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/others.dict.yaml"
+          },
+          {
+            "label": "国内加速 · GH-Proxy",
+            "url": "https://gh-proxy.com/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/others.dict.yaml"
+          },
+          {
+            "label": "备用加速 · Ghfast",
+            "url": "https://ghfast.top/https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/others.dict.yaml"
+          },
+          {
+            "label": "GitHub 原站",
+            "url": "https://raw.githubusercontent.com/gaboolic/rime-frost/96278d8/cn_dicts/others.dict.yaml"
+          }
+        ]
+      },
+      {
+        "id": "grammar",
+        "group": "grammar",
+        "title": "万象离线语法模型",
+        "path": "rime/wanxiang-lts-zh-hans.gram",
+        "bytes": 418078764,
+        "sha256": "e34500ab44626dc039a0641792ecba98ab63307646eb3d29186be56608ffe094",
+        "license": "CC-BY-4.0",
+        "source": "https://github.com/amzxyz/rime-wanxiang-data",
+        "revision": "LTS",
+        "sources": [
+          {
+            "label": "备用加速 · GH-Proxy 新节点",
+            "url": "https://gh-proxy.org/https://github.com/amzxyz/rime-wanxiang-data/releases/download/LTS/wanxiang-lts-zh-hans.gram"
+          },
+          {
+            "label": "国内加速 · GH-Proxy",
+            "url": "https://gh-proxy.com/https://github.com/amzxyz/rime-wanxiang-data/releases/download/LTS/wanxiang-lts-zh-hans.gram"
+          },
+          {
+            "label": "备用加速 · Ghfast",
+            "url": "https://ghfast.top/https://github.com/amzxyz/rime-wanxiang-data/releases/download/LTS/wanxiang-lts-zh-hans.gram"
+          },
+          {
+            "label": "GitHub 原站",
+            "url": "https://github.com/amzxyz/rime-wanxiang-data/releases/download/LTS/wanxiang-lts-zh-hans.gram"
+          }
+        ]
+      },
+      {
+        "id": "speech",
+        "group": "speech",
+        "title": "SenseVoice 离线语音",
+        "path": "speech/model.int8.onnx",
+        "bytes": 239233841,
+        "sha256": "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51",
+        "license": "FunASR Model Open Source License Agreement v1.1",
+        "source": "https://github.com/FunAudioLLM/SenseVoice",
+        "revision": "2365baeacb507f821a0c8120fcee3d484dba7a07",
+        "sources": [
+          {
+            "label": "国内镜像 · HF-Mirror",
+            "url": "https://hf-mirror.com/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07/model.int8.onnx"
+          },
+          {
+            "label": "Hugging Face 原站",
+            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07/model.int8.onnx"
+          }
+        ]
+      }
+    ],
+    "handwriting": {
+      "source": "Google ML Kit RemoteModelManager",
+      "mirror": null,
+      "byteProgress": false,
+      "notice": "官方SDK动态下载；未提供可合法部署的兼容镜像或字节进度。"
+    }
+  },
+  "versionCode": 10109,
+  "installedApkSha256": "1c9a291af62bbae66cc67d720ccbee9872ad95b132e0ee1eb50135a25f509224",
+  "signatureMatchesBeta8": true,
+  "zipAlign16K": "pass",
+  "elfLoadAlignments": {
+    "lib/arm64-v8a/libdigitalink.so": [
+      16384,
+      16384,
+      16384
+    ],
+    "lib/arm64-v8a/libmodular_rime.so": [
+      16384,
+      16384,
+      16384
+    ],
+    "lib/arm64-v8a/libsherpa-onnx-jni.so": [
+      16384,
+      16384,
+      16384
+    ],
+    "lib/x86_64/libdigitalink.so": [
+      16384,
+      16384,
+      16384
+    ],
+    "lib/x86_64/libmodular_rime.so": [
+      16384,
+      16384,
+      16384
+    ],
+    "lib/x86_64/libsherpa-onnx-jni.so": [
+      16384,
+      16384,
+      16384
+    ]
+  },
+  "unit": {
+    "core": {
+      "tests": 268,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 242,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "frontendTests": 99,
+  "static": 335,
+  "lint": {
+    "errors": 0,
+    "warnings": 191
+  },
+  "androidFinal": {
+    "passed": 32,
+    "skipped": 2,
+    "failures": 0
+  },
+  "smallPhoneWindow": {
+    "passed": 1
+  },
+  "sixNativePayloadsMatchBeta8": true,
+  "networkProviderValidation": "Fixed mock provider only; no public model or search certification"
+}
