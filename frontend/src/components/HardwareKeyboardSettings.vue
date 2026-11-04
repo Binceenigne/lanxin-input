@@ -4,6 +4,7 @@ import { native,prefs,setPref,send } from '../state'
 import { hardwareKey,hardwareLayout,hardwareRanges } from '../hardware'
 import Control from './SettingControl.vue'
 import UiIcon from './UiIcon.vue'
+import AppPicker from './AppPicker.vue'
 const active=computed(()=>hardwareLayout(prefs.hardwareLayout))
 watch(native,value=>{if(value)send('hardwarePreview',{enabled:true})},{immediate:true,flush:'post'})
 onBeforeUnmount(()=>{if(native.value)send('hardwarePreview',{enabled:false})})
@@ -25,6 +26,10 @@ const dimensions=[
     <span><strong>{{ layout==='strip'?'条形候选':'卡片候选' }}</strong><small>{{ layout==='strip'?'横向排列，轻巧跟随':'音节在上，候选在下' }}</small></span><UiIcon v-if="active===layout" name="check" :size="16"/>
    </button>
   </div>
+  <section class="card settings-list">
+   <Control name="hardwareIdleIndicator" label="中英状态浮窗" kind="choice" :options="[['always','始终显示'],['hidden','隐藏']]" detail="始终显示：聚焦输入框时显示；拼写时由候选菜单接替。隐藏只隐藏空闲状态，拼写候选仍显示。"/>
+   <Control name="hardwareEnglishWordMode" label="外设英文单词模式" kind="toggle" detail="可直接在英文浮窗中切换，与屏幕键盘的开关独立。"/>
+  </section>
   <p class="hardware-profile-note">两种布局分别保存参数，音节设置与屏幕键盘独立，配色沿用当前键盘。</p>
   <section class="card settings-list" :aria-label="`${active==='strip'?'条形':'卡片'}候选参数`">
    <Control v-for="item in dimensions" :key="key(item.field)" :name="key(item.field)" :label="item.label" kind="range" :min="hardwareRanges[item.field][0]" :max="hardwareRanges[item.field][1]" :unit="item.unit"/>
@@ -35,5 +40,10 @@ const dimensions=[
    <Control :name="key('PreeditSize')" label="菜单音节字号" kind="range" :min="hardwareRanges.PreeditSize[0]" :max="hardwareRanges.PreeditSize[1]" unit="sp" :disabled="prefs[key('PreeditLocation')]==='host'" detail="输入框内的字号沿用当前应用。"/>
    <Control :name="key('MaxLength')" label="菜单音节显示长度" kind="range" :min="hardwareRanges.MaxLength[0]" :max="hardwareRanges.MaxLength[1]" unit="字符" :disabled="prefs[key('PreeditLocation')]==='host'" detail="只影响菜单显示，完整输入仍保留。"/>
   </section>
+  <details class="hardware-routing"><summary>终端与远程输入</summary>
+   <p class="hardware-profile-note">没有输入连接时直接透传。终端可使用本机输入法；远程桌面可指定透传，交给远端输入法。透传优先。</p>
+   <AppPicker preference="hardwareLocalApps"/>
+   <AppPicker preference="hardwarePassthroughApps"/>
+  </details>
  </section>
 </template>

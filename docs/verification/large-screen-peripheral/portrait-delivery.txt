@@ -1,0 +1,31 @@
+
+me.djyx.modularime.LargeScreenPresentationTest:.....
+me.djyx.modularime.HardwareAnchorWindowTest:
+Error in stripFollowsFrameworkCaretAndWindowChanges(me.djyx.modularime.HardwareAnchorWindowTest):
+java.lang.AssertionError: No actual hardware candidate window
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.HardwareAnchorWindowTest.waitFor(HardwareAnchorWindowTest.kt:35)
+	at me.djyx.modularime.HardwareAnchorWindowTest.exercise$lambda$38$settle(HardwareAnchorWindowTest.kt:72)
+	at me.djyx.modularime.HardwareAnchorWindowTest.exercise(HardwareAnchorWindowTest.kt:103)
+	at me.djyx.modularime.HardwareAnchorWindowTest.stripFollowsFrameworkCaretAndWindowChanges(HardwareAnchorWindowTest.kt:40)
+.
+me.djyx.modularime.PeripheralLifecycleWindowTest:
+Process crashed while executing floatingHandleAndResizeGripReceiveRealWindowTouches(me.djyx.modularime.PeripheralLifecycleWindowTest):
+java.util.concurrent.RejectedExecutionException: Task me.djyx.modularime.ime.ModularImeService$$ExternalSyntheticLambda69@deaa634 rejected from java.util.concurrent.ThreadPoolExecutor@bc4cc5d[Terminated, pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 3]
+	at java.util.concurrent.ThreadPoolExecutor$AbortPolicy.rejectedExecution(ThreadPoolExecutor.java:2082)
+	at java.util.concurrent.ThreadPoolExecutor.reject(ThreadPoolExecutor.java:842)
+	at java.util.concurrent.ThreadPoolExecutor.execute(ThreadPoolExecutor.java:1374)
+	at java.util.concurrent.Executors$DelegatedExecutorService.execute(Executors.java:678)
+	at me.djyx.modularime.ime.ModularImeService.offerVocabularyReview(ModularImeService.kt:1885)
+	at me.djyx.modularime.ime.ModularImeService.$r8$lambda$zpKu6XH9NqWDj0jTO6bGSeM2b14(Unknown Source:0)
+	at me.djyx.modularime.ime.ModularImeService$$ExternalSyntheticLambda230.run(D8$$SyntheticClass:0)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+INSTRUMENTATION_RESULT: shortMsg=Process crashed.
+INSTRUMENTATION_CODE: 0

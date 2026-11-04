@@ -1,0 +1,8 @@
+
+me.djyx.modularime.LargeScreenPresentationTest:.....
+me.djyx.modularime.HardwareAnchorWindowTest:..
+me.djyx.modularime.PeripheralLifecycleWindowTest:....
+
+Time: 45.978
+
+OK (11 tests)

@@ -1,0 +1,8 @@
+{
+  "lib/arm64-v8a/libdigitalink.so": true,
+  "lib/arm64-v8a/libmodular_rime.so": true,
+  "lib/arm64-v8a/libsherpa-onnx-jni.so": true,
+  "lib/x86_64/libdigitalink.so": true,
+  "lib/x86_64/libmodular_rime.so": true,
+  "lib/x86_64/libsherpa-onnx-jni.so": true
+}

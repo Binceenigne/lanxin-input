@@ -242,6 +242,41 @@ class MeetingInteractionTest {
         assertEquals("Ab",f.editor.text.toString());f.press(KeyEvent.KEYCODE_TAB)
         assertEquals("Ab complete",f.editor.text.toString());assertFalse(f.writer.hasGhost);assertFalse(field<Boolean>(f.service,"aiGhostShown"))
     }}
+    @Test fun retiredServiceDoesNotSubmitItsDelayedVocabularyReminder()=fixture {f->main {
+        f.prefs.put("learning",true);f.prefs.put("vocabularyReviewReminder",true)
+        val worker=field<java.util.concurrent.ExecutorService>(f.service,"localWorker")
+        worker.shutdown()
+        put(f.service,"serviceDestroyed",true)
+        invoke(f.service,"offerVocabularyReview")
+        put(f.service,"serviceDestroyed",false);put(f.service,"viewVisible",false)
+        invoke(f.service,"offerVocabularyReview")
+        assertTrue(worker.isShutdown)
+    }}
+    @Test fun explicitlyOpenedScreenKeyboardSurvivesFurtherPhysicalTyping()=fixture {f->main {
+        f.press(KeyEvent.KEYCODE_A);assertTrue(f.root.hardwareMode)
+        f.action("hardware_screen");assertFalse(f.root.hardwareMode)
+        f.press(KeyEvent.KEYCODE_B);f.press(KeyEvent.KEYCODE_DEL)
+        assertEquals("a",f.editor.text.toString());assertFalse(f.root.hardwareMode)
+        assertTrue(field<Boolean>(f.service,"hardwareScreenRequested"))
+    }}
+    @Test fun perAppPassthroughDoesNotConsumeLettersDeleteOrShift()=fixture {f->main {
+        f.prefs.put("hardwarePassthroughApps",f.context.packageName)
+        val now=SystemClock.uptimeMillis()
+        for(code in listOf(KeyEvent.KEYCODE_A,KeyEvent.KEYCODE_DEL,KeyEvent.KEYCODE_SHIFT_LEFT)){
+            val down=KeyEvent(now,now,KeyEvent.ACTION_DOWN,code,0,0,0,0,0,InputDevice.SOURCE_KEYBOARD)
+            assertFalse(f.service.onKeyDown(code,down))
+            assertFalse(f.service.onKeyUp(code,KeyEvent.changeAction(down,KeyEvent.ACTION_UP)))
+        }
+        assertFalse(f.root.hardwareMode);assertEquals("",f.editor.text.toString())
+    }}
+    @Test fun peripheralWordSwitchIsIndependentAndProducesEditableEnglishComposition()=fixture {f->main {
+        f.press(KeyEvent.KEYCODE_A);f.action("hardware_word")
+        assertTrue(f.prefs.flag("hardwareEnglishWordMode"));assertFalse(f.prefs.flag("englishWordMode"))
+        f.press(KeyEvent.KEYCODE_H);f.press(KeyEvent.KEYCODE_E)
+        assertEquals("he",f.frame.raw);assertEquals("ahe",f.editor.text.toString())
+        f.action("hardware_word");assertFalse(f.prefs.flag("hardwareEnglishWordMode"))
+        assertEquals("",f.frame.raw);assertEquals("ahe",f.editor.text.toString())
+    }}
     @Test fun editableEnglishUsesTextConnectionAndNeverRequestsDirectKeyHiding()=fixture {f->main {
         var commits=0;var deletes=0
         f.connection=object:InputConnectionWrapper(f.ordinary,false){
@@ -414,12 +449,12 @@ class MeetingInteractionTest {
         type();waitFor("The no-learning composition did not settle"){f.frame.raw==raw&&field<Int>(f.service,"nativePending")==0}
         main {assertTrue(f.frame.candidates.none {it.source==CandidateSource.MEMORY&&it.text==word});assertEquals(before,memory.snapshot().toString())}
     }
-    @Test fun emptyPhysicalDeleteUsesTextConnectionAndHidingRestoresScreenKeyboard()=fixture(InputMode.ZH26){f->main {
+    @Test fun emptyPhysicalDeleteUsesTextConnectionAndHidingKeepsPeripheralOwnership()=fixture(InputMode.ZH26){f->main {
         f.editor.setText("ab");f.editor.setSelection(2)
         f.press(KeyEvent.KEYCODE_DEL);assertEquals("a",f.editor.text.toString())
         put(f.service,"hardwareActive",true);f.root.hardwareMode=true
         f.service.onFinishInputView(false);layout(f.root)
-        assertFalse(f.root.hardwareMode);assertEquals(View.VISIBLE,f.root.keyboardContentView.visibility)
+        assertTrue(f.root.hardwareMode);assertEquals(View.GONE,f.root.keyboardContentView.visibility)
     }}
     @Test fun physicalCandidateArrowsCrossPagesAndNumberingRestartsWithoutDroppingSpelling()=fixture(InputMode.ZH26){f->
         startRime(f)

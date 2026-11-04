@@ -1,0 +1,6 @@
+
+me.djyx.modularime.TermuxCompatibilityTest:.
+
+Time: 8.297
+
+OK (1 test)

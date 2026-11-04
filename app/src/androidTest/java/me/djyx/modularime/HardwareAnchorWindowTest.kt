@@ -41,13 +41,13 @@ class HardwareAnchorWindowTest {
     @Test fun cardFollowsFrameworkCaretAndWindowChanges()=exercise("card")
     private fun exercise(style:String){
         val prefs=AppPrefs(instrumentation.targetContext)
-        val keys=setOf("mode","aiConsent","learning","hardwareLayout","hardwareStripMaxWidth","hardwareCardMaxWidth")
+        val keys=setOf("mode","aiConsent","learning","hardwareIdleIndicator","hardwareLayout","hardwareStripMaxWidth","hardwareCardMaxWidth")
         val saved=prefs.raw.all.filterKeys {it in keys}
         val evidence=JSONArray()
         val directory=File(instrumentation.targetContext.cacheDir,"hardware-window").apply {mkdirs()}
         try {
             main {prefs.raw.edit().putString("mode","ZH26").putBoolean("aiConsent",false).putBoolean("learning",false)
-                .putString("hardwareLayout",style).putInt("hardwareCardMaxWidth",240).putInt("hardwareStripMaxWidth",240).commit()}
+                .putString("hardwareIdleIndicator","always").putString("hardwareLayout",style).putInt("hardwareCardMaxWidth",240).putInt("hardwareStripMaxWidth",240).commit()}
             ActivityScenario.launch(PhraseEditorActivity::class.java).use {scenario->
                 lateinit var editor:OwnEditorEditText
                 lateinit var host:FrameLayout
@@ -58,8 +58,8 @@ class HardwareAnchorWindowTest {
                     activity.setContentView(host);activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
                     editor.requestFocus();editor.post {activity.getSystemService(InputMethodManager::class.java).showSoftInput(editor,InputMethodManager.SHOW_IMPLICIT)}
                 }
-                waitFor("Fixture window not focused"){editor.hasWindowFocus()}
-                scenario.onActivity {editor.requestFocus();it.getSystemService(InputMethodManager::class.java).apply {restartInput(editor);showSoftInput(editor,InputMethodManager.SHOW_IMPLICIT)}}
+                waitFor("Fixture window not focused and served"){editor.hasWindowFocus()&&editor.context.getSystemService(InputMethodManager::class.java).isActive(editor)}
+                scenario.onActivity {editor.requestFocus();it.getSystemService(InputMethodManager::class.java).showSoftInput(editor,InputMethodManager.SHOW_IMPLICIT)}
                 waitFor("IME window not visible"){keyboard()!=null}
                 waitFor("The replacement host editor and real Rime engine are not ready") {
                     val ime=keyboard()!!.context as ModularImeService
@@ -67,6 +67,7 @@ class HardwareAnchorWindowTest {
                         ModularImeService::class.java.getDeclaredField("engineAvailable").apply {isAccessible=true}.getBoolean(ime)&&
                         ModularImeService::class.java.getDeclaredField("nativePending").apply {isAccessible=true}.getInt(ime)==0
                 }
+                main {prefs.raw.edit().putString("hardwareIdleIndicator","hidden").commit()}
                 fun menu()=views(keyboard()!!).first {it.tag=="hardware_candidate_menu"}
                 fun settle(){waitFor("No actual hardware candidate window"){keyboard()?.let {views(it).any {v->v.tag=="hardware_candidate_0"&&v.isShown}}==true};SystemClock.sleep(400)}
                 fun geometry(label:String)=main {

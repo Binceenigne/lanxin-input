@@ -3,8 +3,17 @@ package me.djyx.modularime.core
 /** Independent profiles; colors always come from the active screen-keyboard palette. */
 object HardwareCandidates {
     const val PREVIEW_EDITOR_OPTIONS="lanxin.settings.hardware"
-    val choices=mapOf("hardwareLayout" to listOf("strip","card"),"hardwareStripPreeditLocation" to listOf("host","menu"),"hardwareCardPreeditLocation" to listOf("host","menu"),"screenPreeditLocation" to listOf("host","menu"))
-    val strings=mapOf("hardwareLayout" to "strip","hardwareStripPreeditLocation" to "host","hardwareCardPreeditLocation" to "menu","screenPreeditLocation" to "menu")
+    val choices=mapOf("hardwareIdleIndicator" to listOf("always","hidden"),"hardwareLayout" to listOf("strip","card"),"hardwareStripPreeditLocation" to listOf("host","menu"),"hardwareCardPreeditLocation" to listOf("host","menu"),"screenPreeditLocation" to listOf("host","menu"))
+    val strings=mapOf("hardwareIdleIndicator" to "always","hardwareLocalApps" to "com.termux\ncom.termux.x11","hardwarePassthroughApps" to "","hardwareLayout" to "strip","hardwareStripPreeditLocation" to "host","hardwareCardPreeditLocation" to "menu","screenPreeditLocation" to "menu")
+    /** A raw-key client normally owns physical events. Selected terminals can instead
+     * accept local IME commits, without granting learning or network permissions. */
+    fun handlesEditor(connected:Boolean,type:Int,pkg:String,localApps:String,rawApps:String):Boolean {
+        if(!connected||pkg.isBlank())return false
+        fun contains(apps:String)=apps.lineSequence().any {it.trim()==pkg}
+        if(contains(rawApps))return false
+        return type and 15!=0||contains(localApps)
+    }
+    fun showIdle(value:String)=value!="hidden"
     val ranges=buildMap<String,Triple<Int,Int,Int>> {
         for(card in listOf(false,true)){
             val p=if(card)"hardwareCard"else"hardwareStrip"

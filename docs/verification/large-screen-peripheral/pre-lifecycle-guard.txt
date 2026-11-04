@@ -1,0 +1,87 @@
+
+me.djyx.modularime.MeetingInteractionTest:
+Error in retiredServiceDoesNotSubmitItsDelayedVocabularyReminder(me.djyx.modularime.MeetingInteractionTest):
+java.lang.RuntimeException: java.lang.reflect.InvocationTargetException
+	at androidx.test.runner.MonitoringInstrumentation.runOnMainSync(MonitoringInstrumentation.java:497)
+	at me.djyx.modularime.MeetingInteractionTest.main(MeetingInteractionTest.kt:51)
+	at me.djyx.modularime.MeetingInteractionTest.retiredServiceDoesNotSubmitItsDelayedVocabularyReminder$lambda$52(MeetingInteractionTest.kt:245)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$N1QDmnEbvxd7NpK1GdLkLGX58Ag(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda157.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.fixture$default(MeetingInteractionTest.kt:124)
+	at me.djyx.modularime.MeetingInteractionTest.retiredServiceDoesNotSubmitItsDelayedVocabularyReminder(MeetingInteractionTest.kt:245)
+	... 32 trimmed
+Caused by: java.lang.reflect.InvocationTargetException
+	at java.lang.reflect.Method.invoke(Native Method)
+	at me.djyx.modularime.MeetingInteractionTest.invoke(MeetingInteractionTest.kt:58)
+	at me.djyx.modularime.MeetingInteractionTest.invoke$default(MeetingInteractionTest.kt:57)
+	at me.djyx.modularime.MeetingInteractionTest.retiredServiceDoesNotSubmitItsDelayedVocabularyReminder$lambda$52$lambda$51(MeetingInteractionTest.kt:250)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$Ny6-4U8oRaxnaydeLqS5hvMxX5w(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda272.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.main$lambda$0(MeetingInteractionTest.kt:51)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$B4KaizcEbQgb7f937jF9ZlPKe3E(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda137.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+Caused by: java.util.concurrent.RejectedExecutionException: Task me.djyx.modularime.ime.ModularImeService$$ExternalSyntheticLambda69@92ec0b4 rejected from java.util.concurrent.ThreadPoolExecutor@6d714dd[Terminated, pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0]
+	at java.util.concurrent.ThreadPoolExecutor$AbortPolicy.rejectedExecution(ThreadPoolExecutor.java:2082)
+	at java.util.concurrent.ThreadPoolExecutor.reject(ThreadPoolExecutor.java:842)
+	at java.util.concurrent.ThreadPoolExecutor.execute(ThreadPoolExecutor.java:1374)
+	at java.util.concurrent.Executors$DelegatedExecutorService.execute(Executors.java:678)
+	at me.djyx.modularime.ime.ModularImeService.offerVocabularyReview(ModularImeService.kt:1885)
+	... 20 more
+
+
+Time: 0.696
+There was 1 failure:
+1) retiredServiceDoesNotSubmitItsDelayedVocabularyReminder(me.djyx.modularime.MeetingInteractionTest)
+java.lang.RuntimeException: java.lang.reflect.InvocationTargetException
+	at androidx.test.runner.MonitoringInstrumentation.runOnMainSync(MonitoringInstrumentation.java:497)
+	at me.djyx.modularime.MeetingInteractionTest.main(MeetingInteractionTest.kt:51)
+	at me.djyx.modularime.MeetingInteractionTest.retiredServiceDoesNotSubmitItsDelayedVocabularyReminder$lambda$52(MeetingInteractionTest.kt:245)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$N1QDmnEbvxd7NpK1GdLkLGX58Ag(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda157.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.fixture$default(MeetingInteractionTest.kt:124)
+	at me.djyx.modularime.MeetingInteractionTest.retiredServiceDoesNotSubmitItsDelayedVocabularyReminder(MeetingInteractionTest.kt:245)
+	... 32 trimmed
+Caused by: java.lang.reflect.InvocationTargetException
+	at java.lang.reflect.Method.invoke(Native Method)
+	at me.djyx.modularime.MeetingInteractionTest.invoke(MeetingInteractionTest.kt:58)
+	at me.djyx.modularime.MeetingInteractionTest.invoke$default(MeetingInteractionTest.kt:57)
+	at me.djyx.modularime.MeetingInteractionTest.retiredServiceDoesNotSubmitItsDelayedVocabularyReminder$lambda$52$lambda$51(MeetingInteractionTest.kt:250)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$Ny6-4U8oRaxnaydeLqS5hvMxX5w(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda272.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.main$lambda$0(MeetingInteractionTest.kt:51)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$B4KaizcEbQgb7f937jF9ZlPKe3E(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda137.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+Caused by: java.util.concurrent.RejectedExecutionException: Task me.djyx.modularime.ime.ModularImeService$$ExternalSyntheticLambda69@92ec0b4 rejected from java.util.concurrent.ThreadPoolExecutor@6d714dd[Terminated, pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0]
+	at java.util.concurrent.ThreadPoolExecutor$AbortPolicy.rejectedExecution(ThreadPoolExecutor.java:2082)
+	at java.util.concurrent.ThreadPoolExecutor.reject(ThreadPoolExecutor.java:842)
+	at java.util.concurrent.ThreadPoolExecutor.execute(ThreadPoolExecutor.java:1374)
+	at java.util.concurrent.Executors$DelegatedExecutorService.execute(Executors.java:678)
+	at me.djyx.modularime.ime.ModularImeService.offerVocabularyReview(ModularImeService.kt:1885)
+	... 20 more
+
+FAILURES!!!
+Tests run: 1,  Failures: 1

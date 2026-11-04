@@ -37,6 +37,15 @@ data class SplitKeyRow(val left:List<KeySpec>,val right:List<KeySpec>) {
 }
 object SplitKeyboard {
     fun row(mode:InputMode,index:Int,specs:List<KeySpec>):SplitKeyRow {
+        // Keep each three-column keypad intact on both sides. Splitting its middle
+        // column across the hinge makes nine-key spelling and numbers unusable.
+        if(mode in setOf(InputMode.ZH9,InputMode.NUMBERS)&&index<3&&specs.size==5){
+            val pad=specs.subList(1,4)
+            val leftPad=if(mode==InputMode.ZH9)pad.mapIndexed {column,key->
+                val digit=(index*3+column+1).toString();key.copy(label=digit,action="literal:$digit",hint="")
+            }else pad
+            return SplitKeyRow(listOf(specs.first())+leftPad,pad+specs.last())
+        }
         val space=specs.indexOfFirst {it.action=="space"}
         if(space>=0){val half=specs[space].copy(weight=specs[space].weight/2);return SplitKeyRow(specs.take(space)+half,listOf(half)+specs.drop(space+1))}
         if(mode in setOf(InputMode.ZH26,InputMode.EN26)){

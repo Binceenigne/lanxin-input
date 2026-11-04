@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+大屏与外设：`HardwareCandidates.handlesEditor/showIdle`集中输入路由与空闲策略；`ModularImeService`区分窗口／编辑器生命周期和手动屏幕覆盖，销毁后清理延迟回调；`HardwareCandidateMenu`提供独立单词模式及屏幕入口。`SplitKeyboard`保留九键／数字完整左右盘，`SplitPanelRow`统一符号／表情／手写控件留白；`InkCanvas`处理中间起笔；`FloatingKeyboardViews`／`KeyboardRoot`实时拖拽和缩放，`floatXFine/floatYFine`持久化精度。`HardwareKeyboardSettings`复用`AppPicker`配置终端与透传；`LargeScreenPresentationTest`、`PeripheralLifecycleWindowTest`与可选真实`TermuxCompatibilityTest`验证几何、窗口和提交。见[Beta8验收](verification/large-screen-peripheral.md)。
+
 中文英文候选：`EnglishEngine.suggest(includeUnknownRaw=false)`供`ModularImeService.lookupSupplementalCandidates`使用，过滤未知原文兜底；默认参数保留英文模式原行为。`LookupIndexTest`覆盖真实匹配与默认兼容，`MeetingInteractionTest`用实际Rime／英文词表验证拼音过滤、英文点选及原拼音回车。见[本轮记录](verification/candidate-literal.md)。
 
 候选即时回显：`ModularImeService.startSupplementalMenu`复用PendingPreedit投影并行查询；`applyFrame`立即发布原生结果，已有补充则一起合并；`deliverSupplementalMenuWhenIdle`只为迟到重排等待输入停顿。`KeyboardRoot.onCandidateInteraction`在DOWN时保护点选／滑动目标。`changed`及取消路径废弃旧任务；相同结果不换绑定，分页保留原前缀。见[原生回归与新旧候选可用延迟](verification/candidate-responsive.md)。

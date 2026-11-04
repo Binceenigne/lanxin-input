@@ -4,6 +4,34 @@ import org.junit.Test
 import org.junit.Assert.*
 
 class HardwareCandidatesTest {
+    @Test fun rawTerminalsAndRemoteTargetsHaveExplicitIndependentRouting(){
+        val terminals="com.termux\ncom.termux.x11"
+        assertFalse(HardwareCandidates.handlesEditor(false,1,"com.termux",terminals,""))
+        assertFalse(HardwareCandidates.handlesEditor(true,0,"",terminals,""))
+        assertFalse(HardwareCandidates.handlesEditor(true,0,"remote.desktop",terminals,""))
+        assertTrue(HardwareCandidates.handlesEditor(true,0,"com.termux",terminals,""))
+        assertTrue(HardwareCandidates.handlesEditor(true,1,"browser.example",terminals,""))
+        assertFalse(HardwareCandidates.handlesEditor(true,1,"remote.desktop",terminals,"remote.desktop"))
+        assertFalse(HardwareCandidates.handlesEditor(true,0,"com.termux",terminals,"com.termux"))
+        assertFalse(HardwareCandidates.handlesEditor(true,0,"com.termux.fake",terminals,""))
+    }
+    @Test fun idleIndicatorNeverDependsOnKeyboardLanguage(){
+        assertTrue(HardwareCandidates.showIdle("always"))
+        assertTrue(HardwareCandidates.showIdle(""))
+        assertFalse(HardwareCandidates.showIdle("hidden"))
+    }
+    @Test fun splitKeypadsRetainEveryThreeColumnGroupOnBothSides(){
+        for(mode in listOf(InputMode.ZH9,InputMode.NUMBERS)){
+            Layouts.rows(mode,false,"↵").take(3).forEachIndexed {index,keys->
+                val split=SplitKeyboard.row(mode,index,keys)
+                if(mode==InputMode.ZH9)assertEquals((1..3).map {"literal:${index*3+it}"},split.left.takeLast(3).map {it.action})
+                else assertEquals(keys.subList(1,4),split.left.takeLast(3))
+                assertEquals(keys.subList(1,4),split.right.take(3))
+                assertEquals(keys.first(),split.left.first())
+                assertEquals(keys.last(),split.right.last())
+            }
+        }
+    }
     @Test fun profilesAreIndependentAndHaveReferenceDefaults(){
         val strings=mutableMapOf<String,String>();val nums=mutableMapOf("hardwareStripCandidates" to 9,"hardwareStripRadius" to 22)
         fun profile()=HardwareCandidates.profile({k,d->strings[k]?:d},{k,d->nums[k]?:d})

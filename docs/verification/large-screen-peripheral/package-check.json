@@ -1,0 +1,62 @@
+{
+  "version": "1.1.0-beta8",
+  "versionCode": 10108,
+  "apkSha256": "522a608785dffcd44d57ae2029389f1d9e99d4e0808820860fb7eef0532fbf70",
+  "bytes": 104408342,
+  "unit": {
+    "core": {
+      "tests": 266,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 242,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "static": 327,
+  "frontendTests": 97,
+  "lint": {
+    "errors": 0,
+    "warnings": 193
+  },
+  "sixNativePayloadsMatchBaseline": true,
+  "resourceChecksumsAndLicenses": "pass",
+  "signature": "v2 verified, same signer as baseline (in-place downgrade/upgrade passed)",
+  "zipAlign16K": "pass",
+  "elfLoadAlignments": {
+    "lib/arm64-v8a/libdigitalink.so": [
+      16384,
+      16384,
+      16384
+    ],
+    "lib/arm64-v8a/libmodular_rime.so": [
+      16384,
+      16384,
+      16384
+    ],
+    "lib/arm64-v8a/libsherpa-onnx-jni.so": [
+      16384,
+      16384,
+      16384
+    ],
+    "lib/x86_64/libdigitalink.so": [
+      16384,
+      16384,
+      16384
+    ],
+    "lib/x86_64/libmodular_rime.so": [
+      16384,
+      16384,
+      16384
+    ],
+    "lib/x86_64/libsherpa-onnx-jni.so": [
+      16384,
+      16384,
+      16384
+    ]
+  }
+}

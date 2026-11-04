@@ -32,6 +32,8 @@ class InkCanvas(context:Context,private val color:Int,private val begin:()->Unit
     private val penPrefs by lazy(LazyThreadSafetyMode.NONE){AppPrefs(context)}
     private var drawing:Stroke?=null
     private var nextCharacter=false
+    var splitGapPercent=0
+    private fun gapWidth()=width*splitGapPercent.coerceIn(0,40)/100f
     val hasPreview:Boolean get()=nextCharacter
     val isDrawing:Boolean get()=active>=0
     init{contentDescription="手写区域";isFocusable=true}
@@ -78,7 +80,10 @@ class InkCanvas(context:Context,private val color:Int,private val begin:()->Unit
     }
     fun snapshot()=strokes.map {it.points.toList()}
     override fun onDraw(c:Canvas){super.onDraw(c)
-        if(strokes.isEmpty())c.drawText("在此书写 · 停笔后识别",width/2f,height/2f,hint)
+        if(strokes.isEmpty()){
+            if(splitGapPercent>0){val center=(width-gapWidth())/4;c.drawText("在此书写",center,height/2f,hint);c.drawText("在此书写",width-center,height/2f,hint)}
+            else c.drawText("在此书写 · 停笔后识别",width/2f,height/2f,hint)
+        }
         visible.forEach {stroke->
             paint.strokeWidth=stroke.width
             paint.alpha=Color.alpha(color)*stroke.alpha/255
@@ -95,6 +100,7 @@ class InkCanvas(context:Context,private val color:Int,private val begin:()->Unit
     private fun canceled(e:MotionEvent)=android.os.Build.VERSION.SDK_INT>=33&&e.flags and MotionEvent.FLAG_CANCELED!=0
     private fun discardDrawing(){drawing?.let {strokes.remove(it);visible.remove(it)};drawing=null;active=-1;stopPen()}
     private fun startStroke(e:MotionEvent,index:Int){
+        if(splitGapPercent>0&&kotlin.math.abs(e.getX(index)-width/2f)<gapWidth()/2)return
         val tool=e.getToolType(index)
         if(canceled(e)||(!isPen(tool)&&e.eventTime<penNearbyUntil))return
         if(e.actionMasked==MotionEvent.ACTION_DOWN&&active>=0)discardDrawing()

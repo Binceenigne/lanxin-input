@@ -1,0 +1,6 @@
+
+me.djyx.modularime.MeetingInteractionTest:.
+
+Time: 0.372
+
+OK (1 test)

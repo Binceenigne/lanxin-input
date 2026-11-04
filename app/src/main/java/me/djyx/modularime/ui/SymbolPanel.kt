@@ -70,13 +70,13 @@ class SymbolPanel(private val ui:KeyboardRoot,category:String,locked:Boolean,cat
         val grid=LinearLayout(context).apply {orientation=VERTICAL;dividerDrawable=divider();showDividers=SHOW_DIVIDER_MIDDLE;tag="symbol_grid"}
         scroll.addView(grid,FrameLayout.LayoutParams(-1,-2));addView(scroll,LayoutParams(0,-1,1f))
         repeat(maxOf(5,(items.size+3)/4)){row->
-            val line=LinearLayout(context).apply {dividerDrawable=divider();showDividers=SHOW_DIVIDER_MIDDLE}
+            val line=if(ui.splitLayout)SplitPanelRow(ui,4)else LinearLayout(context).apply {dividerDrawable=divider();showDividers=SHOW_DIVIDER_MIDDLE}
             repeat(4){column->
                 val item=items.getOrNull(row*4+column)
                 val cell=if(item==null)Space(context)else flatButton(item.first,item.second,gridColor,21f).apply {
                     setAutoSizeTextTypeUniformWithConfiguration(11,21,1,android.util.TypedValue.COMPLEX_UNIT_SP)
                 }
-                line.addView(cell,LayoutParams(0,-1,1f))
+                if(line is SplitPanelRow)line.cell(cell)else line.addView(cell,LayoutParams(0,-1,1f))
             }
             gridRows.add(line);grid.addView(line,LayoutParams(-1,ui.dp(44)))
         }

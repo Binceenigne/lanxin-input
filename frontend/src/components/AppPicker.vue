@@ -6,9 +6,12 @@ import { appChoices,selectApp } from '../apps'
 import UiIcon from './UiIcon.vue'
 import InlineSelect from './InlineSelect.vue'
 
-const props=defineProps<{preference:'aiApps'|'excludedApps'}>()
+const props=defineProps<{preference:'aiApps'|'excludedApps'|'hardwareLocalApps'|'hardwarePassthroughApps'}>()
 const id=useId(),query=ref(''),onlySelected=ref(false),failedIcons=ref(new Set<string>())
 const authorization=computed(()=>props.preference==='aiApps')
+const routing=computed(()=>props.preference.startsWith('hardware'))
+const title=computed(()=>routing.value?(props.preference==='hardwareLocalApps'?'使用本机输入法的终端':'按键直接透传的应用'):authorization.value?'允许使用 AI 的应用':'不学习与不联网的应用')
+const description=computed(()=>routing.value?(props.preference==='hardwareLocalApps'?'仅接管有输入连接的终端，隐私与联网限制照常生效。':'此应用的外设按键交由应用或远程电脑处理，不显示本机候选。'):authorization.value?'逐个勾选需要使用 AI 的应用。总授权与敏感字段保护仍然生效。':'勾选后停止该应用内的本地学习，并阻止云端请求。')
 const installed=computed(()=>state.value?.installedApps??[])
 const selected=computed(()=>allowedApps(prefs[props.preference]))
 const excluded=computed(()=>allowedApps(prefs.excludedApps))
@@ -26,7 +29,7 @@ function scenario(packageName:string,value:string){
 <template>
   <section class="app-picker" :data-app-preference="preference" :aria-labelledby="`${id}-title`">
     <header class="app-picker-head">
-      <div><h2 :id="`${id}-title`">{{ authorization?'允许使用 AI 的应用':'不学习与不联网的应用' }}</h2><p>{{ authorization?'逐个勾选需要使用 AI 的应用。总授权与敏感字段保护仍然生效。':'勾选后停止该应用内的本地学习，并阻止云端请求。' }}</p></div>
+      <div><h2 :id="`${id}-title`">{{ title }}</h2><p>{{ description }}</p></div>
       <span class="app-picker-count">已选 {{ selected.length }} 个</span>
     </header>
     <div class="app-picker-tools">
@@ -36,7 +39,7 @@ function scenario(packageName:string,value:string){
     <div class="app-picker-filter"><label><input v-model="onlySelected" type="checkbox">仅看已选</label><span>应用列表只在本机使用</span></div>
     <p v-if="state?.appsError" class="app-picker-status error" role="status">{{ state.appsError }}</p>
     <p v-if="authorization&&!prefs.aiConsent" class="app-picker-status">AI 总授权尚未开启。勾选应用不会自动开启云端 AI。</p>
-    <div class="card app-picker-list" role="group" tabindex="0" :aria-label="authorization?'应用 AI 授权和默认场景':'应用隐私排除列表'" :aria-busy="!!state?.appsLoading">
+    <div class="card app-picker-list" role="group" tabindex="0" :aria-label="title" :aria-busy="!!state?.appsLoading">
       <article v-for="app in choices" :key="app.packageName" class="app-picker-row" :class="{checked:app.selected,unavailable:!app.available}">
         <label class="app-picker-choice" :for="`${id}-${app.packageName}`">
           <span class="app-picker-icon" aria-hidden="true"><img v-if="app.icon&&!failedIcons.has(app.icon)" :src="app.icon" alt="" loading="lazy" decoding="async" @error="failedIcons.add(app.icon)"><UiIcon v-else name="app" :size="23"/></span>

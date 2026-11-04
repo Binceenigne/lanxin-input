@@ -1,0 +1,6 @@
+
+me.djyx.modularime.InkModelPreparationTest:.
+
+Time: 15.32
+
+OK (1 test)

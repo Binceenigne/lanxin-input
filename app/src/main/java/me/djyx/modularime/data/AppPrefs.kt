@@ -37,7 +37,7 @@ class AppPrefs(val context:Context) {
         edit.apply()
     }
     fun put(key:String,value:Boolean){raw.edit().putBoolean(key,value).apply()}
-    fun put(key:String,value:Int){raw.edit().putInt(key,value).apply()}
+    fun put(key:String,value:Int){raw.edit().putInt(key,value).apply {if(key=="floatX"||key=="floatY")remove(key+"Fine")}.apply()}
     fun completionMode()=text("aiCompletionMode",AiPreferences.DEFAULT_COMPLETION_MODE).takeIf {it in AiPreferences.completionModes}?:AiPreferences.DEFAULT_COMPLETION_MODE
     var mode:InputMode
         get()=runCatching {InputMode.valueOf(text("mode","ZH26"))}.getOrDefault(InputMode.ZH26)

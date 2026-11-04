@@ -295,6 +295,10 @@ open class ModularImeService:InputMethodService() {
     // Only a late supplemental reorder waits for a pause. Native candidates and
     // eager preedit are never held for this timer or the background lookup.
     private val supplementalQuietMillis=200L
+    private fun protectCandidateInteraction(){
+        supplementalMenu?.let {it.touched=true};supplementalDelivery?.let(main::removeCallbacks);supplementalDelivery=null
+        if(hardwareActive){hardwareNavigated=true;auxiliary.cancel()}
+    }
     private fun cancelSupplementalMenu(){supplementalDelivery?.let(main::removeCallbacks);supplementalDelivery=null;supplementalMenu=null}
     private val pendingPreedit=PendingPreedit()
     private fun eagerPreedit()=mode==InputMode.ZH26&&!hardwareActive&&!hostPreedit()&&!privacy().sensitive&&
@@ -365,13 +369,40 @@ open class ModularImeService:InputMethodService() {
     private var inkRevision=0L
     private var speechRevision=0L
     private var hardwareActive=false
+    private var physicalObserved=false
+    private var hardwareScreenRequested=false
+    private var hardwareDismissed=false
+    private fun physicalKeyboardConnected()=physicalObserved||resources.configuration.let {
+        it.keyboard==android.content.res.Configuration.KEYBOARD_QWERTY&&it.hardKeyboardHidden!=android.content.res.Configuration.HARDKEYBOARDHIDDEN_YES
+    }
+    private fun showOwnedInputWindow(){
+        // Keep InputMethodManager's requested visibility in sync with the service.
+        // showWindow alone can leave a visible menu behind a pending system hide.
+        requestShowSelf(InputMethodManager.SHOW_IMPLICIT)
+        showWindow(true)
+    }
+    private fun reconcileVisibleInputSurface(){
+        // A hide/re-show can deliver the previous view's finish callback after
+        // the new window is visible. Recover from framework visibility only;
+        // this never opens a dismissed window or changes editor ownership.
+        if(active&&!viewVisible&&isInputViewShown&&root?.isShown==true){
+            viewVisible=true
+            if(hardwareActive)updateHardwareCandidates()
+        }
+    }
+    private fun pinnedScreenPreview()=prefs.flag("settingsAppearancePinned")&&pkg()==packageName&&!hardwarePreviewTarget()
+    private fun ensureHardwareWindow(){
+        if(!active||!hardwareActive||hardwareDismissed||!hasPhysicalEditor())return
+        if(!viewVisible&&(HardwareCandidates.showIdle(prefs.text("hardwareIdleIndicator","always"))||frame.raw.isNotEmpty()||en.isNotEmpty()))showOwnedInputWindow()
+        if(viewVisible)requestGhostCursor()
+    }
     private val hardwareConsumed=mutableSetOf<Int>()
     private var hardwareShift:Int?=null
     private var hardwareShiftUsed=false
     private var directKeysHidden=false
     private fun hideForDirectKeys(){if(!directKeysHidden){directKeysHidden=true;if(window!=null)requestHideSelf(0)}}
-    private fun hasPhysicalEditor()=currentInputConnection!=null&&
-        (currentInputEditorInfo?.inputType?:InputType.TYPE_NULL) and InputType.TYPE_MASK_CLASS!=InputType.TYPE_NULL
+    private fun hasPhysicalEditor()=HardwareCandidates.handlesEditor(currentInputConnection!=null,
+        currentInputEditorInfo?.inputType?:InputType.TYPE_NULL,pkg(),prefs.text("hardwareLocalApps",HardwareCandidates.strings.getValue("hardwareLocalApps")),prefs.text("hardwarePassthroughApps"))
     private var hardwarePreviewSeeded=false
     private fun hardwarePreviewTarget()=::prefs.isInitialized&&prefs.flag("settingsHardwarePreview")&&
         currentInputEditorInfo?.packageName==packageName&&currentInputEditorInfo?.privateImeOptions==HardwareCandidates.PREVIEW_EDITOR_OPTIONS
@@ -387,11 +418,13 @@ open class ModularImeService:InputMethodService() {
     private var hardwareFrame:EngineFrame?=null
     private var hardwareSnapshot:CandidateSnapshot?=null
     private var hardwareRequest=0L
+    private var hardwareNavigated=false
     private var hardwareLoading=false
     private var nativePreeditClearPending=false
     private data class HardwareNavigation(val stamp:SessionStamp,val delta:Int,val page:Boolean)
     private val hardwareNavigation=java.util.ArrayDeque<HardwareNavigation>()
-    private fun hostPreedit()=if(hardwareActive)HardwareCandidates.profile(prefs::text,prefs::number).hostPreedit else prefs.text("screenPreeditLocation","menu")=="host"
+    private fun terminalMenuPreedit()=(currentInputEditorInfo?.inputType?:0) and InputType.TYPE_MASK_CLASS==InputType.TYPE_NULL
+    private fun hostPreedit()=if(hardwareActive)!terminalMenuPreedit()&&HardwareCandidates.profile(prefs::text,prefs::number).hostPreedit else prefs.text("screenPreeditLocation","menu")=="host"
     private fun syncPreeditLocation(){
         if(!chinese()||hasLocalDraft()||aiGhostShown||workStreaming||workLive||voiceOwnsEditor()||inkOwnsEditor())return
         val text=if(hostPreedit()&&!privacy().sensitive)frame.preedit.ifEmpty {frame.raw}else ""
@@ -399,7 +432,7 @@ open class ModularImeService:InputMethodService() {
         else if(text.isNotEmpty())nativePreeditClearPending=false
         writer.compose(text)
     }
-    private fun resetHardwareCandidates(clearNavigation:Boolean=true){hardwareRequest++;hardwareLoading=false;hardwareQuery="";hardwareOffset=0;hardwareSelected=0;hardwareFrame=null;hardwareSnapshot=null;if(clearNavigation)hardwareNavigation.clear()}
+    private fun resetHardwareCandidates(clearNavigation:Boolean=true){hardwareNavigated=false;hardwareRequest++;hardwareLoading=false;hardwareQuery="";hardwareOffset=0;hardwareSelected=0;hardwareFrame=null;hardwareSnapshot=null;if(clearNavigation)hardwareNavigation.clear()}
     private fun updateHardwareCandidates(){
         if(!hardwareActive)return
         val query="${gate.epoch}:${mode}:${frame.raw}:${frame.rawCaret}"
@@ -441,6 +474,7 @@ open class ModularImeService:InputMethodService() {
         }else deliver(frame.copy(candidates=frame.candidates.drop(target),hasNext=false),false)
     }
     private fun moveHardwareCandidate(delta:Int,page:Boolean=false){
+        hardwareNavigated=true;auxiliary.cancel()
         if(hardwareLoading||nativePending>0){if(hardwareNavigation.size<64)hardwareNavigation.addLast(HardwareNavigation(gate.stamp(),delta,page));return}
         val value=hardwareFrame?:return;val count=HardwareCandidates.profile(prefs::text,prefs::number).count
         val next=hardwareSelected+delta
@@ -511,7 +545,11 @@ open class ModularImeService:InputMethodService() {
         }
         if(key!=null&&!serviceDestroyed){
             when {
-                key in setOf("floatX","floatY","floatWidth","floatHeight")->root?.refreshLayoutGeometry()
+                key=="hardwareEnglishWordMode"&&hardwareActive->{
+                    if(mode==InputMode.EN26){commitEnglish();updateEnglish()}
+                    updateHardwareCandidates()
+                }
+                key in setOf("floatX","floatY","floatXFine","floatYFine","floatWidth","floatHeight")->root?.refreshLayoutGeometry()
                 key in appearanceKeys||key.startsWith("color.")||key in HardwareCandidates.strings||key in HardwareCandidates.ranges||key=="touchpadEdgeRepeat"->{
                     redrawTask?.let(main::removeCallbacks)
                     redrawTask=Runnable {
@@ -1150,15 +1188,25 @@ open class ModularImeService:InputMethodService() {
         }
     }
     override fun onEvaluateFullscreenMode()=false
-    override fun onEvaluateInputViewShown()=hardwareActive || (::prefs.isInitialized&&prefs.flag("settingsAppearancePreview")) || super.onEvaluateInputViewShown()
+    override fun onEvaluateInputViewShown():Boolean {
+        val normal=super.onEvaluateInputViewShown()
+        return hardwareScreenRequested||hardwareActive||(::prefs.isInitialized&&prefs.flag("settingsAppearancePreview"))||normal
+    }
     override fun onShowInputRequested(flags:Int,configChange:Boolean):Boolean {
-        // An explicit system request for the screen keyboard exits the physical-key presentation.
-        if(!configChange&&flags and InputMethod.SHOW_EXPLICIT!=0&&hardwareActive&&!hardwarePreviewTarget()){hardwareActive=false;resetHardwareCandidates();root?.hardwareMode=false;syncPreeditLocation();root?.keyboard(mode,shift,enterLabel());root?.frame(frame)}
-        return super.onShowInputRequested(flags,configChange)
+        // Apps commonly mark a focus/show request EXPLICIT too. It is not proof
+        // that the user chose the software keyboard over a peripheral menu.
+        if(!configChange&&flags and InputMethod.SHOW_EXPLICIT!=0)hardwareDismissed=false
+        if(!configChange&&flags and InputMethod.SHOW_FORCED!=0&&!hardwarePreviewTarget()){
+            hardwareScreenRequested=true;hardwareDismissed=false
+            if(hardwareActive){hardwareActive=false;resetHardwareCandidates();root?.hardwareMode=false;syncPreeditLocation();root?.keyboard(mode,shift,enterLabel());root?.frame(frame)}
+        }
+        val normal=super.onShowInputRequested(flags,configChange)
+        return normal||hardwareScreenRequested||(hardwareActive&&!hardwareDismissed&&hasPhysicalEditor())
     }
     override fun onConfigurationChanged(newConfig:android.content.res.Configuration){
         super.onConfigurationChanged(newConfig)
-        if(newConfig.keyboard==android.content.res.Configuration.KEYBOARD_NOKEYS){hardwareActive=false;resetHardwareCandidates();root?.hardwareMode=false;if(active&&nativeDemo==null)syncPreeditLocation()}
+        if(newConfig.keyboard==android.content.res.Configuration.KEYBOARD_NOKEYS){physicalObserved=false;hardwareScreenRequested=false;hardwareActive=false;resetHardwareCandidates();root?.hardwareMode=false;if(active&&nativeDemo==null)syncPreeditLocation()}
+        else if(active&&!hardwareScreenRequested&&!pinnedScreenPreview()&&hasPhysicalEditor()){hardwareActive=true;root?.hardwareMode=true;main.post(::ensureHardwareWindow)}
         root?.setFloatingViewportHeight(resources.displayMetrics.heightPixels)
         root?.refreshTheme();root?.refreshLayoutGeometry();updateNavigationBar()
     }
@@ -1175,11 +1223,12 @@ open class ModularImeService:InputMethodService() {
         root?.dispose()
         val view=KeyboardRoot(this,prefs,feedback,::act);root=view;view.onHeightMotion=motionFrameRate::request
         view.onCandidatesEnd=::loadHorizontalCandidates
+        view.onCandidateInteraction=::protectCandidateInteraction
         view.onGlobalInkStarted=::globalInkStarted;view.onGlobalInkStrokes=::globalInkStrokes;view.onGlobalInkFinished=::completeGlobalInk
         view.featureAvailability=::featureAvailable
         view.onFloatingGeometryChanged={window?.window?.decorView?.requestLayout()}
         view.addOnLayoutChangeListener {_,_,_,_,_,_,_,_,_->schedulePreviewGeometry(view)}
-        view.hardwareMode=hardwareActive;view.setFloatingViewportHeight(resources.displayMetrics.heightPixels)
+        view.hardwareMenuPreedit=terminalMenuPreedit();view.hardwareMode=hardwareActive;view.setFloatingViewportHeight(resources.displayMetrics.heightPixels)
         view.keyboard(mode,shift,enterLabel());view.frame(frame);return view
     }
     override fun onStartInput(attribute:EditorInfo?,restarting:Boolean){
@@ -1207,11 +1256,14 @@ open class ModularImeService:InputMethodService() {
         nativeDemo?.stop()
         clipboardEditorEnded=false;refreshClipboardPolicy()
         hardwareActive=false;directKeysHidden=false;hardwarePreviewSeeded=false;nativePreeditClearPending=false;hardwareConsumed.clear();hardwareShift=null;resetHardwareCandidates();root?.hardwareMode=false;root?.hardwareAnchor(null)
+        hardwareScreenRequested=false;hardwareDismissed=false
+        hardwareActive=physicalKeyboardConnected()&&hasPhysicalEditor()&&!pinnedScreenPreview()
+        root?.hardwareMenuPreedit=terminalMenuPreedit();root?.hardwareMode=hardwareActive
         active=true;cancelAsync();aiDismissedAnchor=null;aiDismissedContext=null;lastInputWasInk=false;gate.newSession();writer.forget();writer.selectionChanged(attribute?.initialSelStart?:-1,attribute?.initialSelEnd?:-1);frame=EngineFrame();en="";selecting=false;toolOriginInk=false;shift=false;lastEngineError=""
         val cls=(attribute?.inputType?:0) and InputType.TYPE_MASK_CLASS
         mode=when {
             cls==InputType.TYPE_CLASS_NUMBER || cls==InputType.TYPE_CLASS_PHONE || cls==InputType.TYPE_CLASS_DATETIME->InputMode.NUMBERS
-            privacy().sensitive->InputMode.EN26
+            privacy().sensitive&&!(hardwareActive&&cls==InputType.TYPE_NULL)->InputMode.EN26
             hardwarePreviewTarget()->InputMode.ZH26
             else->prefs.mode
         }
@@ -1220,6 +1272,7 @@ open class ModularImeService:InputMethodService() {
         if(attribute?.privateImeOptions!=NativeDemoScope.EDITOR_OPTIONS)beginEngine()
         root?.keyboardForNewEditor(mode,shift,enterLabel());root?.frame(frame)
         recordVoiceReadiness("editor");root?.refreshAvailability()
+        val focusStamp=gate.stamp();main.post {if(gate.sameEditor(focusStamp))ensureHardwareWindow()}
     }
     override fun onStartInputView(info:EditorInfo?,restarting:Boolean){super.onStartInputView(info,restarting)
         captureLayoutPending=false
@@ -1251,7 +1304,15 @@ open class ModularImeService:InputMethodService() {
         if(lastEngineError.isNotEmpty())root?.notice(lastEngineError)
         updateNavigationBar();requestGhostCursor();main.postDelayed(::resumeCapture,400);main.postDelayed(::offerVocabularyReview,450);scheduleAi()
     }
-    override fun onWindowShown(){super.onWindowShown();directKeysHidden=false;root?.post {root?.syncNavigationInsets()};main.postDelayed(::resumeCapture,400);main.postDelayed({if(active&&viewVisible)scheduleAi()},250)}
+    override fun onWindowShown(){super.onWindowShown();directKeysHidden=false;root?.post {reconcileVisibleInputSurface();root?.syncNavigationInsets()};main.postDelayed(::resumeCapture,400);main.postDelayed({if(active&&viewVisible)scheduleAi()},250)}
+    override fun onWindowHidden(){
+        super.onWindowHidden();viewVisible=false
+        // Closing a deliberately opened software keyboard returns future physical
+        // typing to the compact menu. A view replacement alone must not do this.
+        if(hardwareScreenRequested&&physicalKeyboardConnected()&&!pinnedScreenPreview()){
+            hardwareScreenRequested=false;hardwareActive=hasPhysicalEditor();root?.hardwareMode=hardwareActive
+        }
+    }
     private fun updateNavigationBar(){
         val color=root?.theme?.canvas?.toInt()?:return
         val light=androidx.core.graphics.ColorUtils.calculateLuminance(color)>.5
@@ -1264,15 +1325,18 @@ open class ModularImeService:InputMethodService() {
     private val motionFrameRate=MotionFrameRate {window?.window}
     override fun onFinishInputView(finishingInput:Boolean){vocabularyReminder.dismiss();
         nativeDemo?.stop()
-        hardwareActive=false;nativePreeditClearPending=false;root?.hardwareMode=false;resetHardwareCandidates()
+        // Window visibility is not editor ownership: physical composition may continue
+        // while the software keyboard is hidden. Keep the presentation for this focus.
+        nativePreeditClearPending=false;resetHardwareCandidates()
         viewVisible=false;writer.clearAiUndo();cancelAsync();if(chinese()&&writer.composing.isNotEmpty()&&!aiGhostShown){nativePreeditClearPending=true;writer.compose("")};writer.finish()
         // English preedit is already in the host and finish() finalizes it. Retaining en
         // would append a formerly displayed suggestion to those now committed letters.
         if(mode==InputMode.EN26 && en.isNotEmpty()){en="";frame=EngineFrame();frameStamp=gate.stamp()}
         super.onFinishInputView(finishingInput)
+        if(!finishingInput)main.post(::reconcileVisibleInputSurface)
     }
     override fun onFinishInput(){nativeDemo?.stop();nativeEditorIdentity=null;clipboardEditorEnded=true;refreshClipboardPolicy();active=false;viewVisible=false;cancelAsync();gate.newSession();engine.finish();writer.forget();ownFrameworkConnection=null;ownReadbackConnection=null;ownReaderToken=null;en="";frame=EngineFrame();super.onFinishInput()}
-    override fun onDestroy(){agentRemove?.invoke();agentRemove=null;vocabularyReminder.dismiss();nativeDemo?.dispose();serviceDestroyed=true;active=false;viewVisible=false;writer.forget();prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener);runCatching {unregisterReceiver(settingsActionReceiver)};ResourcePreparation.remove(resourceListener);SpeechModel.remove(speechReadyListener);redrawTask?.let(main::removeCallbacks);previewGeometryTask?.let(main::removeCallbacks);getSystemService(ClipboardManager::class.java).removePrimaryClipChangedListener(clipboardChanged);cancelAsync();aiContextReader.close();inlineContextReader.close();auxiliary.close();local.close();localWorker.shutdown();clipboardRetry?.let(main::removeCallbacks);clipboardWorker.shutdown();associationEngine.close();disposeSpeech();completion.close();inlineCompletion.close();workClients.forEach {it.close()};cancelCapture();engine.close();ink.close();feedback.close();root?.dispose();super.onDestroy()}
+    override fun onDestroy(){agentRemove?.invoke();agentRemove=null;vocabularyReminder.dismiss();nativeDemo?.dispose();serviceDestroyed=true;active=false;viewVisible=false;main.removeCallbacksAndMessages(null);writer.forget();prefs.raw.unregisterOnSharedPreferenceChangeListener(preferenceListener);runCatching {unregisterReceiver(settingsActionReceiver)};ResourcePreparation.remove(resourceListener);SpeechModel.remove(speechReadyListener);redrawTask?.let(main::removeCallbacks);previewGeometryTask?.let(main::removeCallbacks);getSystemService(ClipboardManager::class.java).removePrimaryClipChangedListener(clipboardChanged);cancelAsync();aiContextReader.close();inlineContextReader.close();auxiliary.close();local.close();localWorker.shutdown();clipboardRetry?.let(main::removeCallbacks);clipboardWorker.shutdown();associationEngine.close();disposeSpeech();completion.close();inlineCompletion.close();workClients.forEach {it.close()};cancelCapture();engine.close();ink.close();feedback.close();root?.dispose();super.onDestroy()}
     override fun onUpdateSelection(oldStart:Int,oldEnd:Int,newStart:Int,newEnd:Int,candidatesStart:Int,candidatesEnd:Int){
         super.onUpdateSelection(oldStart,oldEnd,newStart,newEnd,candidatesStart,candidatesEnd)
         if(nativeDemo!=null||phraseDraft!=null)return
@@ -1413,7 +1477,7 @@ open class ModularImeService:InputMethodService() {
         if(event!=null&&isPhysicalEvent(event)&&!hasPhysicalEditor()){
             // Only absent editors and explicitly raw key targets bypass the IME.
             // A focused text editor still needs CommitController, including plain English.
-            hardwareShift=null
+            hardwareShift=null;hardwareScreenRequested=false
             if(hardwareActive){hardwareActive=false;root?.hardwareMode=false;resetHardwareCandidates()}
             hideForDirectKeys()
             return false
@@ -1428,6 +1492,7 @@ open class ModularImeService:InputMethodService() {
         // Letting the host edit a legacy composing span would bypass its owned range.
         if(keyCode==KeyEvent.KEYCODE_DEL&&active&&viewVisible&&aiGhostShown&&writer.hasGhost){act("backspace");return true}
         if(keyCode==KeyEvent.KEYCODE_BACK && root?.panel?.isNotEmpty()==true){backPanel();return true}
+        if(keyCode==KeyEvent.KEYCODE_BACK&&hardwareActive&&viewVisible){hardwareDismissed=true;requestHideSelf(0);return true}
         return super.onKeyDown(keyCode,event)
     }
     override fun onKeyUp(keyCode:Int,event:KeyEvent?):Boolean {
@@ -1446,9 +1511,10 @@ open class ModularImeService:InputMethodService() {
     private fun usePhysicalPresentation(){
         // Physical typing in an appearance editor must not remove the surface being
         // previewed. The dedicated peripheral preview and ordinary apps remain native menus.
-        val menu=!(prefs.flag("settingsAppearancePinned")&&pkg()==packageName&&!hardwarePreviewTarget())
+        physicalObserved=true
+        val menu=!hardwareScreenRequested&&!pinnedScreenPreview()
         val previous=hardwareActive
-        hardwareActive=menu;root?.hardwareMode=menu
+        hardwareActive=menu;root?.hardwareMenuPreedit=terminalMenuPreedit();root?.hardwareMode=menu
         if(previous&&!menu){resetHardwareCandidates();root?.frame(frame)}
     }
     private fun physicalKey(code:Int,event:KeyEvent):Boolean {
@@ -1469,7 +1535,7 @@ open class ModularImeService:InputMethodService() {
             KeyEvent.KEYCODE_DPAD_LEFT,KeyEvent.KEYCODE_DPAD_RIGHT,KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_DOWN)&&unicode<=0)return false
         val entering=!hardwareActive
         usePhysicalPresentation()
-        if(!viewVisible)showWindow(true)
+        if(!viewVisible){hardwareDismissed=false;showOwnedInputWindow()}
         root?.apply {hardwareMode=hardwareActive;setFloatingViewportHeight(resources.displayMetrics.heightPixels)}
         clearAssociations();cancelInline();if(entering&&hardwareActive)requestGhostCursor()
         if(entering&&hardwareActive&&frame.raw.isNotEmpty()){
@@ -1515,7 +1581,7 @@ open class ModularImeService:InputMethodService() {
             val letter=unicode.toChar().toString()
             if(chinese())act(letter.lowercase())else if(mode==InputMode.EN26){
                 // A physical keyboard's Shift/Caps state belongs to the event, not the screen toggle.
-                changed();if(privacy().sensitive||!prefs.flag("englishWordMode")){writer.commit(letter);markCommitted()}
+                changed();if(privacy().sensitive||!prefs.flag("hardwareEnglishWordMode")){writer.commit(letter);markCommitted()}
                 else {en+=letter;updateEnglish()}
             }else return false
             return true
@@ -1814,7 +1880,7 @@ open class ModularImeService:InputMethodService() {
             runCatching {VocabularyReviewStore(this).recordConfirmed(word,source,true)}}
     }
     private fun offerVocabularyReview(){
-        if(!prefs.flag("vocabularyReviewReminder",true)||!personalLearning()||frame.raw.isNotEmpty()||en.isNotEmpty()||hasLocalDraft()||root?.panel?.isNotEmpty()==true)return
+        if(serviceDestroyed||!active||!viewVisible||!prefs.flag("vocabularyReviewReminder",true)||!personalLearning()||frame.raw.isNotEmpty()||en.isNotEmpty()||hasLocalDraft()||root?.panel?.isNotEmpty()==true)return
         val editor=gate.stamp();val ui=root?:return
         localWorker.execute {
             val store=VocabularyReviewStore(this)
@@ -2014,6 +2080,7 @@ open class ModularImeService:InputMethodService() {
     }
     private fun requestAuxiliary(value:EngineFrame,stamp:SessionStamp){
         if(!active||!viewVisible||voiceOwnsEditor()||inkOwnsEditor()||!gate.accepts(stamp)||value.raw.isBlank()||privacy().sensitive)return
+        if(hardwareActive&&hardwareNavigated)return
         if(screenSupplementalMenu()){
             val menu=startSupplementalMenu(value.raw,stamp)?:return
             menu.nativeVersion=frame.candidateVersion
@@ -2088,7 +2155,7 @@ open class ModularImeService:InputMethodService() {
         cancelSupplementalMenu()
         val menu=SupplementalMenu(raw,stamp,mode,learn,reset,english,emojis,readings);supplementalMenu=menu
         // Once the user touches or scrolls the menu, preserve that selection surface.
-        root?.onCandidateInteraction={supplementalMenu?.let {it.touched=true};supplementalDelivery?.let(main::removeCallbacks);supplementalDelivery=null}
+        root?.onCandidateInteraction=::protectCandidateInteraction
         val expressions=if(learn&&prefs.number("paletteLearningReset",0)==reset)prefs.text("expressionUsage")else ""
         auxiliary.submitCancellable({obsolete->
             val deadline=SystemClock.uptimeMillis()+500
@@ -2417,9 +2484,12 @@ open class ModularImeService:InputMethodService() {
         if(toolOriginInk && root?.panel!="ink"){toolOriginInk=false;showInk();return}
         toolOriginInk=false;root?.keyboard(mode,shift,enterLabel());root?.frame(frame);updateNavigationBar();renderDraft()}
     private fun act(request:String){vocabularyReminder.dismiss();
+        reconcileVisibleInputSurface()
         val tap=if(request.startsWith("space_tap:"))request.substringAfter(':').toLongOrNull()else null
         val id=if(tap!=null)"space"else request
-        if(!active||!viewVisible)return
+        // Synchronous controls and physical keys belong to the focused editor.
+        // View callbacks may lag a hide/show; async AI/lookups still require visibility.
+        if(!active)return
         val localAgent=assistantDraft!=null&&draftKind=="agent"
         if(localAgent&&AgentSessions.keyboard.busy&&id !in setOf("agent","agent_prompt","agent_new","agent_stop","agent_history","capture_cancel")){
             if(id in setOf("hide","ai_prompt_cancel"))AgentSessions.keyboard.cancel()
@@ -2492,7 +2562,7 @@ open class ModularImeService:InputMethodService() {
         try {spaceTapToken=tap;actInternal(id)}finally {spaceTapToken=null;renderDraft()}
     }
     private fun actInternal(id:String) {
-        if(!active || !viewVisible)return
+        if(!active)return
         val ui=root?:return
         val tap=spaceTapToken?.takeUnless {privacy().sensitive}
         fun commitSpace(){if(tap!=null)writer.commitTapSpace(tap)else writer.commit(" ")}
@@ -2522,10 +2592,11 @@ open class ModularImeService:InputMethodService() {
             }
         }
         when {
-            id=="hardware_screen"->{hardwareActive=false;root?.hardwareMode=false;resetHardwareCandidates();syncPreeditLocation();ui.keyboard(mode,shift,enterLabel());ui.frame(frame);return}
+            id=="hardware_screen"->{hardwareScreenRequested=true;hardwareDismissed=false;hardwareActive=false;root?.hardwareMode=false;resetHardwareCandidates();syncPreeditLocation();ui.keyboard(mode,shift,enterLabel());ui.frame(frame);if(window!=null){requestShowSelf(0);updateInputViewShown()};return}
             id=="hardware_language"->{toggleHardwareLanguage();return}
+            id=="hardware_word"->{changed();commitEnglish();prefs.put("hardwareEnglishWordMode",!prefs.flag("hardwareEnglishWordMode"));updateEnglish();return}
             id.startsWith("hardware_page:")->{moveHardwareCandidate(id.substringAfter(':').toIntOrNull()?:return,true);return}
-            id.startsWith("hardware_tool:")->{hardwareActive=false;root?.hardwareMode=false;resetHardwareCandidates();root?.keyboard(mode,shift,enterLabel());act(id.substringAfter(':'));return}
+            id.startsWith("hardware_tool:")->{hardwareScreenRequested=true;hardwareDismissed=false;hardwareActive=false;root?.hardwareMode=false;resetHardwareCandidates();root?.keyboard(mode,shift,enterLabel());if(window!=null){requestShowSelf(0);updateInputViewShown()};act(id.substringAfter(':'));return}
             id.startsWith("preedit_caret:")->{if(chinese())command(8,id.substringAfter(':').toIntOrNull()?:return);return}
             id.startsWith("literal:")->{insert(id.removePrefix("literal:"));return}
             id.startsWith("pair:")->{val pair=id.removePrefix("pair:");flushThen {writer.pair(pair.take(1),pair.drop(1));rememberSymbol(pair);if(!symbolsLocked)backPanel()};return}
@@ -2613,7 +2684,7 @@ open class ModularImeService:InputMethodService() {
             "zh26"->setMode(InputMode.ZH26)
             "language"->{val new=if(mode==InputMode.EN26)InputMode.ZH26 else InputMode.EN26;if(chinese()&&!canOrderNativeInput())setModeWithoutEngine(new)else setMode(new)}
             "layout"->showInputModes()
-            "hide"->{if(prefs.flag("settingsAppearancePinned"))ui.notice("外观预览期间保持键盘展开")else {cancelAsync();requestHideSelf(0)}}
+            "hide"->{if(prefs.flag("settingsAppearancePinned"))ui.notice("外观预览期间保持键盘展开")else {hardwareDismissed=true;cancelAsync();requestHideSelf(0)}}
             "ime"->getSystemService(InputMethodManager::class.java).showInputMethodPicker()
             "back_panel"->backPanel()
             "menu"->{cancelAi();ui.grid("工具","menu",Layouts.actions.filterKeys {it!="menu"}.map {it.value to it.key},4,true)}
@@ -3086,18 +3157,22 @@ open class ModularImeService:InputMethodService() {
                     }
                 };inkTask=work;main.postDelayed(work,450)
             }
-        };inkCanvas=canvas;inkInput=HandwritingSession(writer,canvas,::cancelInkRequest)
+        };canvas.splitGapPercent=if(ui.splitLayout&&!inkExpanded)prefs.number("splitGap",18)else 0
+        inkCanvas=canvas;inkInput=HandwritingSession(writer,canvas,::cancelInkRequest)
         if(inkExpanded)ui.fullscreenInk(canvas)else {
             val area=LinearLayout(this);box.addView(area,LinearLayout.LayoutParams(-1,0,1f));area.addView(canvas,LinearLayout.LayoutParams(0,-1,1f))
             val side=LinearLayout(this).apply {orientation=LinearLayout.VERTICAL};area.addView(side,LinearLayout.LayoutParams(ui.dp(46),-1))
             side.addView(ui.actionKey("删除","backspace","backspace"),LinearLayout.LayoutParams(-1,0,1f))
             listOf("，","。","？","！").forEach {mark->side.addView(ui.button(mark){writer.finish();canvas.clearSilently();cancelInkRequest();changed();writer.commit(mark);ui.inkToolbar()},LinearLayout.LayoutParams(-1,0,1f))}
         }
-        val row=LinearLayout(this)
-        listOf(Triple("符","symbols",""),Triple("123","numbers",""),Triple(if(inkExpanded)"全/半"else"半/全","ink_toggle",""),Triple("","space","space"),Triple("中/英","language",""),Triple("","enter","enter")).forEach {(label,id,icon)->
-            val key=ui.actionKey(label,id,icon);row.addView(key,LinearLayout.LayoutParams(0,ui.dp(48),if(id=="space")1.6f else 1f))
+        val row=if(ui.splitLayout)me.djyx.modularime.ui.SplitPanelRow(ui,8)else LinearLayout(this)
+        val controls=if(ui.splitLayout)listOf(Triple("符","symbols",""),Triple("123","numbers",""),Triple(if(inkExpanded)"全/半"else"半/全","ink_toggle",""),Triple("","space","space"),Triple("","space","space"),Triple("。","period",""),Triple("中/英","language",""),Triple("","enter","enter"))
+            else listOf(Triple("符","symbols",""),Triple("123","numbers",""),Triple(if(inkExpanded)"全/半"else"半/全","ink_toggle",""),Triple("","space","space"),Triple("中/英","language",""),Triple("","enter","enter"))
+        controls.forEach {(label,id,icon)->
+            val key=ui.actionKey(label,id,icon)
+            if(row is me.djyx.modularime.ui.SplitPanelRow)row.cell(key)else row.addView(key,LinearLayout.LayoutParams(0,-1,if(id=="space")1.6f else 1f))
             if(id=="ink_toggle")key.setOnLongClickListener {showInkColors();true}
-        };box.addView(row)
+        };box.addView(row,LinearLayout.LayoutParams(-1,ui.dp(48)))
         status.setOnClickListener {showInkColors()};status.contentDescription="手写状态，点击设置笔迹颜色"
         ink.ready(lang){ready->if(ticket==inkRevision)status.text=if(ready)"${if(lang=="zh-Hans")"中文"else"English"}手写 · 笔迹颜色"else"请在设置 → 手写下载语言模型"}
     }

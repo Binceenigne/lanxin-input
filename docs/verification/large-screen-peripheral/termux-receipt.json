@@ -1,0 +1,8 @@
+{
+  "configuration": "original Termux properties; local input explicitly selected; Android keyboard entry enabled",
+  "version": "0.118.3",
+  "source": "Android UiAutomation SOURCE_KEYBOARD",
+  "expected": "你好\n",
+  "actual": "你好\n",
+  "match": true
+}

@@ -62,25 +62,29 @@ class ActualHandwritingFlowTest {
     }
     private fun ten(target:View){
         val size=main {target.width.toFloat() to target.height.toFloat()}
-        stroke(target,size.first*.18f,size.second*.30f,size.first*.78f,size.second*.30f)
-        stroke(target,size.first*.48f,size.second*.10f,size.first*.48f,size.second*.56f)
+        val split=InstrumentationRegistry.getArguments().getString("splitReplay")=="true"
+        stroke(target,size.first*(if(split).08f else .18f),size.second*.30f,size.first*(if(split).38f else .78f),size.second*.30f)
+        stroke(target,size.first*(if(split).23f else .48f),size.second*.10f,size.first*(if(split).23f else .48f),size.second*.56f)
     }
     @Test fun downloadedInkAutoPreviewReplacesByTouchAndQuickGestureCompletes(){
         assumeTrue("Run the downloaded real handwriting replay explicitly",InstrumentationRegistry.getArguments().getString("actualInkReplay")=="true")
         val context=instrumentation.targetContext;val prefs=AppPrefs(context)
-        val keys=setOf("onboardingVersion","aiConsent","learning","mode","globalHandwriting","stylusQuickInk","keyGapHorizontalDp","keyGapVerticalDp")
+        val keys=setOf("onboardingVersion","aiConsent","learning","mode","globalHandwriting","stylusQuickInk","keyGapHorizontalDp","keyGapVerticalDp","layout")
         val saved=prefs.raw.all.filterKeys {it in keys}
         val stylus=InstrumentationRegistry.getArguments().getString("stylusReplay")=="true"
         var scenario:ActivityScenario<*>?=null
         try {
             main {prefs.raw.edit().putInt("onboardingVersion",2).putBoolean("aiConsent",false).putBoolean("learning",false).putString("mode","ZH26").putBoolean("globalHandwriting",true).putBoolean("stylusQuickInk",true).commit()}
             if(InstrumentationRegistry.getArguments().getString("spacingReplay")=="true")main {prefs.raw.edit().putInt("keyGapHorizontalDp",6).putInt("keyGapVerticalDp",5).commit()}
+            if(InstrumentationRegistry.getArguments().getString("splitReplay")=="true")main {prefs.put("layout","split")}
             if(stylus)instrumentation.context.startActivity(Intent().setClassName(instrumentation.context.packageName,"me.djyx.modularime.ImeHostActivity")
                 .putExtra("syntheticCorrectionAudit",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             else scenario=ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java).putExtra("page","appearance").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             waitFor("The real preview editor did not connect"){root()!=null&&
                 (if(stylus)ime().currentInputEditorInfo?.packageName==instrumentation.context.packageName else ime().currentInputEditorInfo?.privateImeOptions=="lanxin.settings.preview")&&
                 field<Boolean>("engineAvailable")&&field<Int>("nativePending")==0}
+            main {if(root()!!.hardwareMode)root()!!.action("hardware_screen")}
+            waitFor("Explicit software keyboard did not open"){root()?.hardwareMode==false&&root()?.keyboardContentView?.isShown==true}
             waitFor("Chinese handwriting model is not installed; no fabricated fallback is allowed"){ResourcePreparation.inkJson().optBoolean("zh-Hans")}
             val before=main {field<CommitController>("writer").context(400)}
             main {root()!!.action("ink_half")}

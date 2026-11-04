@@ -1,6 +1,7 @@
 export type HardwareLayout = 'strip' | 'card'
 export type HardwareField = 'Candidates' | 'FontSize' | 'PreeditSize' | 'RowHeight' | 'MaxWidth' | 'Radius' | 'MaxLength' | 'PreeditLocation'
 export const hardwareDefaults = {
+  hardwareIdleIndicator:'always', hardwareEnglishWordMode:false, hardwareLocalApps:'com.termux\ncom.termux.x11', hardwarePassthroughApps:'',
   hardwareLayout:'strip', screenPreeditLocation:'menu',
   hardwareStripCandidates:7, hardwareStripFontSize:16, hardwareStripPreeditSize:16,
   hardwareStripRowHeight:40, hardwareStripMaxWidth:480, hardwareStripRadius:8,

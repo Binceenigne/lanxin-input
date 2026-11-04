@@ -9,7 +9,7 @@ import android.view.ViewConfiguration
 
 /** The handle stays inside the IME touch region; its transparent surroundings do not. */
 internal class FloatingKeyboardHandle(context:Context,private val begin:()->Unit,
-                                      private val move:(Float,Float)->Unit,private val adjust:()->Unit):View(context) {
+                                      private val move:(Float,Float)->Unit,private val adjust:()->Unit,private val end:()->Unit={}):View(context) {
     var color=0xff687082.toInt()
     var adjusting=false
     private val d=resources.displayMetrics.density
@@ -28,15 +28,15 @@ internal class FloatingKeyboardHandle(context:Context,private val begin:()->Unit
                 if(!dragging&&kotlin.math.abs(dx)+kotlin.math.abs(dy)>ViewConfiguration.get(context).scaledTouchSlop)dragging=true
                 if(dragging)move(dx,dy)
             }
-            MotionEvent.ACTION_UP->{if(pointer>=0&&!dragging)performClick();pointer=-1}
-            MotionEvent.ACTION_CANCEL->pointer=-1
+            MotionEvent.ACTION_UP->{if(pointer>=0&&!dragging)performClick();pointer=-1;end()}
+            MotionEvent.ACTION_CANCEL->{pointer=-1;end()}
         };return true
     }
     override fun performClick():Boolean {super.performClick();adjust();return true}
 }
 
-/** Visible only while adjusting. The ordinary floating keyboard has no edit outline. */
-internal class FloatingKeyboardResize(context:Context,private val begin:()->Unit,private val resize:(Float,Float)->Unit):View(context) {
+/** An always available grip in the handle row, outside all typing keys. */
+internal class FloatingKeyboardResize(context:Context,private val begin:()->Unit,private val resize:(Float,Float)->Unit,private val end:()->Unit={}):View(context) {
     var color=0xff274a7e.toInt()
     private val d=resources.displayMetrics.density
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {strokeCap=Paint.Cap.ROUND;strokeWidth=2*d}
@@ -46,7 +46,8 @@ internal class FloatingKeyboardResize(context:Context,private val begin:()->Unit
     override fun onTouchEvent(event:MotionEvent):Boolean {when(event.actionMasked){
         MotionEvent.ACTION_DOWN->{downX=event.rawX;downY=event.rawY;begin();parent?.requestDisallowInterceptTouchEvent(true)}
         MotionEvent.ACTION_MOVE->resize(event.rawX-downX,event.rawY-downY)
-        MotionEvent.ACTION_UP->performClick()
+        MotionEvent.ACTION_UP->{performClick();end()}
+        MotionEvent.ACTION_CANCEL->end()
     };return true}
     override fun performClick():Boolean {super.performClick();return true}
 }

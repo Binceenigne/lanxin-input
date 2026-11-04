@@ -1,0 +1,328 @@
+PASS Python syntax audit_project.py
+PASS Python syntax build.py
+PASS Python syntax burst_input_performance.py
+PASS Python syntax clipboard_persistence_replay.py
+PASS Python syntax correction_audit_collect.py
+PASS Python syntax correction_audit_compare.py
+PASS Python syntax correction_audit_ocr.py
+PASS Python syntax correction_cases.py
+PASS Python syntax correction_fix_compare.py
+PASS Python syntax correction_regression_cases.py
+PASS Python syntax emulator_test.py
+PASS Python syntax fetch_verified.py
+PASS Python syntax generate_mode_icons.py
+PASS Python syntax gradle.py
+PASS Python syntax long_input_performance.py
+PASS Python syntax package_demo.py
+PASS Python syntax prepare.py
+PASS Python syntax prepare_associations.py
+PASS Python syntax prepare_lookup.py
+PASS Python syntax prepare_speech.py
+PASS Python syntax setup_windows.py
+PASS Python syntax test_core.py
+PASS Python syntax test_native.py
+PASS Python syntax test_resource_downloads.py
+PASS Python syntax typing_performance.py
+PASS Python syntax verify_resource_sources.py
+PASS XML app/src/main/AndroidManifest.xml
+PASS XML app/src/main/res/drawable/ic_launcher.xml
+PASS XML app/src/main/res/drawable/lucide_arrow_big_up.xml
+PASS XML app/src/main/res/drawable/lucide_book_a.xml
+PASS XML app/src/main/res/drawable/lucide_bot_message_square.xml
+PASS XML app/src/main/res/drawable/lucide_check.xml
+PASS XML app/src/main/res/drawable/lucide_chevron_down.xml
+PASS XML app/src/main/res/drawable/lucide_chevron_left.xml
+PASS XML app/src/main/res/drawable/lucide_chevron_right.xml
+PASS XML app/src/main/res/drawable/lucide_chevron_up.xml
+PASS XML app/src/main/res/drawable/lucide_circle_minus.xml
+PASS XML app/src/main/res/drawable/lucide_circle_x.xml
+PASS XML app/src/main/res/drawable/lucide_clipboard_list.xml
+PASS XML app/src/main/res/drawable/lucide_clipboard_paste.xml
+PASS XML app/src/main/res/drawable/lucide_copy.xml
+PASS XML app/src/main/res/drawable/lucide_corner_down_left.xml
+PASS XML app/src/main/res/drawable/lucide_delete.xml
+PASS XML app/src/main/res/drawable/lucide_globe.xml
+PASS XML app/src/main/res/drawable/lucide_keyboard.xml
+PASS XML app/src/main/res/drawable/lucide_languages.xml
+PASS XML app/src/main/res/drawable/lucide_layout_grid.xml
+PASS XML app/src/main/res/drawable/lucide_list_filter.xml
+PASS XML app/src/main/res/drawable/lucide_lock.xml
+PASS XML app/src/main/res/drawable/lucide_messages_square.xml
+PASS XML app/src/main/res/drawable/lucide_mic.xml
+PASS XML app/src/main/res/drawable/lucide_moon.xml
+PASS XML app/src/main/res/drawable/lucide_move.xml
+PASS XML app/src/main/res/drawable/lucide_palette.xml
+PASS XML app/src/main/res/drawable/lucide_pencil.xml
+PASS XML app/src/main/res/drawable/lucide_plus.xml
+PASS XML app/src/main/res/drawable/lucide_pointer.xml
+PASS XML app/src/main/res/drawable/lucide_scissors.xml
+PASS XML app/src/main/res/drawable/lucide_search.xml
+PASS XML app/src/main/res/drawable/lucide_settings.xml
+PASS XML app/src/main/res/drawable/lucide_shield.xml
+PASS XML app/src/main/res/drawable/lucide_smile.xml
+PASS XML app/src/main/res/drawable/lucide_space.xml
+PASS XML app/src/main/res/drawable/lucide_sparkles.xml
+PASS XML app/src/main/res/drawable/lucide_text_cursor.xml
+PASS XML app/src/main/res/drawable/lucide_text_cursor_input.xml
+PASS XML app/src/main/res/drawable/lucide_text_select.xml
+PASS XML app/src/main/res/drawable/lucide_undo_2.xml
+PASS XML app/src/main/res/drawable/lucide_vibrate.xml
+PASS XML app/src/main/res/drawable/lucide_wand_sparkles.xml
+PASS XML app/src/main/res/drawable/lucide_x.xml
+PASS XML app/src/main/res/drawable/mode_english_26.xml
+PASS XML app/src/main/res/drawable/mode_ink_full.xml
+PASS XML app/src/main/res/drawable/mode_ink_half.xml
+PASS XML app/src/main/res/drawable/mode_pinyin_26.xml
+PASS XML app/src/main/res/drawable/mode_pinyin_9.xml
+PASS XML app/src/main/res/values/bools.xml
+PASS XML app/src/main/res/values/settings_styles.xml
+PASS XML app/src/main/res/values/strings.xml
+PASS XML app/src/main/res/values/styles.xml
+PASS XML app/src/main/res/values-v30/bools.xml
+PASS XML app/src/main/res/xml/accessibility_capture.xml
+PASS XML app/src/main/res/xml/data_extraction_rules.xml
+PASS XML app/src/main/res/xml/input_method.xml
+PASS Only declared network/microphone/haptics and private capture/resource foreground permissions
+PASS IME protected by BIND_INPUT_METHOD
+PASS Manifest rejects cleartext traffic
+PASS Backup disabled
+PASS Capture service is private and restricted to media projection
+PASS Explicit resource transfers use a private dataSync foreground service
+PASS Shipped resource manifest matches the reviewed source lock
+PASS Resource has pinned digest/size and fallback sources dictionary-8105
+PASS Resource has pinned digest/size and fallback sources dictionary-base
+PASS Resource has pinned digest/size and fallback sources dictionary-ext
+PASS Resource has pinned digest/size and fallback sources dictionary-others
+PASS Resource has pinned digest/size and fallback sources grammar
+PASS Resource has pinned digest/size and fallback sources speech
+PASS Screen capture authorization activity is not exported
+PASS Accessibility screenshot service is protected by the system binding permission
+PASS Screenshot process is separate and its app IPC relay is not exported
+PASS Accessibility capability is screenshot-only, without content/key/event/gesture access
+PASS Manifest class settings.MainActivity
+PASS Manifest class settings.PhraseEditorActivity
+PASS Manifest class speech.MicrophonePermissionActivity
+PASS Manifest class ai.ScreenCaptureActivity
+PASS Manifest class ai.ScreenCaptureService
+PASS Manifest class ai.AccessibilityCaptureRelayService
+PASS Manifest class resources.ResourceDownloadService
+PASS Manifest class ai.AccessibilityCaptureService
+PASS Manifest class ime.ModularImeService
+PASS Eight pinned source archives including Octagram
+PASS Pinned HTTPS SHA256 librime
+PASS Pinned HTTPS SHA256 yaml-cpp
+PASS Pinned HTTPS SHA256 leveldb
+PASS Pinned HTTPS SHA256 marisa
+PASS Pinned HTTPS SHA256 opencc
+PASS Pinned HTTPS SHA256 frost
+PASS Pinned HTTPS SHA256 boost
+PASS Pinned HTTPS SHA256 octagram
+PASS Learning schema modular_zh
+PASS Local grammar without post-commit suggestion takeover modular_zh
+PASS Local grammar without post-commit suggestion takeover modular_zh
+PASS Private schema disables user dict modular_zh
+PASS Learning schema modular_t9
+PASS Local grammar without post-commit suggestion takeover modular_t9
+PASS Local grammar without post-commit suggestion takeover modular_t9
+PASS Private schema disables user dict modular_t9
+PASS AI refuses cross-host redirects
+PASS SSE line, event and cumulative response caps used in production
+PASS AI validates HTTPS before issuing a request
+PASS AI requires normal finish and a validated result before adoption
+PASS AI queued callbacks revalidate job ownership at delivery
+PASS AI scans all supplied fields and their boundaries before network transmission
+PASS AI final text uses the shared Unicode and output-limit validator
+PASS Extended voice budget cannot be used by other AI tasks
+PASS Writing and other AI tasks retain explicit Unicode and request safety boundaries
+PASS Network consent defaults off and application consent uses exact nonempty package names
+PASS AI visibility and revision guards present
+PASS IME remains a native InputMethodService
+PASS Candidate slot explicitly fixed at 42dp
+PASS Real bundled English lexicon read
+PASS No embedded API key AndroidManifest.xml
+PASS No embedded API key rime_correction_test.cpp
+PASS No embedded API key rime_jni.cpp
+PASS No embedded API key rime_ranking_test.cpp
+PASS No embedded API key rime_smoke.cpp
+PASS No embedded API key default.yaml
+PASS No embedded API key modular_t9.schema.yaml
+PASS No embedded API key modular_t9_private.schema.yaml
+PASS No embedded API key modular_zh.dict.yaml
+PASS No embedded API key modular_zh.schema.yaml
+PASS No embedded API key modular_zh_private.schema.yaml
+PASS No embedded API key 8105.dict.yaml
+PASS No embedded API key base.dict.yaml
+PASS No embedded API key ext.dict.yaml
+PASS No embedded API key others.dict.yaml
+PASS No embedded API key AgentClient.kt
+PASS No embedded API key AgentSession.kt
+PASS No embedded API key AgentTools.kt
+PASS No embedded API key AppAgentWorkspace.kt
+PASS No embedded API key PublicWebSearch.kt
+PASS No embedded API key AccessibilityCaptureClient.kt
+PASS No embedded API key AccessibilityCaptureRelayService.kt
+PASS No embedded API key AccessibilityCaptureService.kt
+PASS No embedded API key AiBindingProbe.kt
+PASS No embedded API key AiRequestFailure.kt
+PASS No embedded API key AiTransport.kt
+PASS No embedded API key CompletionClient.kt
+PASS No embedded API key FimEndpoints.kt
+PASS No embedded API key ReasoningPolicy.kt
+PASS No embedded API key ScreenCaptureActivity.kt
+PASS No embedded API key ScreenCaptureBroker.kt
+PASS No embedded API key ScreenCaptureService.kt
+PASS No embedded API key VocabularyExpansionClient.kt
+PASS No embedded API key AiPreferences.kt
+PASS No embedded API key AiWordMemory.kt
+PASS No embedded API key AppearancePreferences.kt
+PASS No embedded API key AppPrefs.kt
+PASS No embedded API key AssistantPreferences.kt
+PASS No embedded API key ClipboardHistory.kt
+PASS No embedded API key ClipboardText.kt
+PASS No embedded API key CorrectionMemory.kt
+PASS No embedded API key EncryptedTextFile.kt
+PASS No embedded API key ExternalLexiconStore.kt
+PASS No embedded API key LocalStore.kt
+PASS No embedded API key PersonalLexicon.kt
+PASS No embedded API key PhraseStore.kt
+PASS No embedded API key PreferenceBundle.kt
+PASS No embedded API key SecretStore.kt
+PASS No embedded API key SpeechApiPreferences.kt
+PASS No embedded API key VocabularyInventory.kt
+PASS No embedded API key VocabularyReviewStore.kt
+PASS No embedded API key VoiceReadinessLog.kt
+PASS No embedded API key AssociationEngine.kt
+PASS No embedded API key AuxiliaryLookup.kt
+PASS No embedded API key RimeEngine.kt
+PASS No embedded API key RimeNative.kt
+PASS No embedded API key InkProvider.kt
+PASS No embedded API key AssistantDraft.kt
+PASS No embedded API key CommitController.kt
+PASS No embedded API key EditorContextReader.kt
+PASS No embedded API key EditorTextSnapshot.kt
+PASS No embedded API key HandwritingSession.kt
+PASS No embedded API key ModularImeService.kt
+PASS No embedded API key OwnEditorReadbacks.kt
+PASS No embedded API key ResourceCatalog.kt
+PASS No embedded API key ResourceDownloadService.kt
+PASS No embedded API key ResourceNetworkPolicy.kt
+PASS No embedded API key ResourceReadiness.kt
+PASS No embedded API key RimeResources.kt
+PASS No embedded API key VerifiedDownloader.kt
+PASS No embedded API key BackgroundCropDialog.kt
+PASS No embedded API key BetaEnrollment.kt
+PASS No embedded API key InstalledAppIcons.kt
+PASS No embedded API key MainActivity.kt
+PASS No embedded API key PaletteKeyboardPreview.kt
+PASS No embedded API key PhraseEditorActivity.kt
+PASS No embedded API key ResourcePreparation.kt
+PASS No embedded API key SettingsWebContainer.kt
+PASS No embedded API key ThemeGenerationClient.kt
+PASS No embedded API key VocabularyWorkspace.kt
+PASS No embedded API key CloudSpeech.kt
+PASS No embedded API key CloudSpeechDiscovery.kt
+PASS No embedded API key CloudSpeechProbe.kt
+PASS No embedded API key HoldSpeechSegments.kt
+PASS No embedded API key MicrophonePermissionActivity.kt
+PASS No embedded API key OfflineSpeech.kt
+PASS No embedded API key QwenRealtimeClient.kt
+PASS No embedded API key SpeechRecoveryBuffer.kt
+PASS No embedded API key SystemSpeech.kt
+PASS No embedded API key AgentPanel.kt
+PASS No embedded API key AiConsentPanel.kt
+PASS No embedded API key AiEditNotice.kt
+PASS No embedded API key AiPanel.kt
+PASS No embedded API key AssistantChoicePanel.kt
+PASS No embedded API key AssistantPromptEditor.kt
+PASS No embedded API key CompletionPreview.kt
+PASS No embedded API key CompositionOverlay.kt
+PASS No embedded API key CursorTouchpad.kt
+PASS No embedded API key DefaultScenarioPanel.kt
+PASS No embedded API key EditorDirectionPad.kt
+PASS No embedded API key Feedback.kt
+PASS No embedded API key FloatingKeyboardViews.kt
+PASS No embedded API key GlobalInkArea.kt
+PASS No embedded API key HardwareCandidateMenu.kt
+PASS No embedded API key HeightMotion.kt
+PASS No embedded API key HistoryToolGesture.kt
+PASS No embedded API key HoldVoiceOverlay.kt
+PASS No embedded API key InkCanvas.kt
+PASS No embedded API key KeyboardAdjustView.kt
+PASS No embedded API key KeyboardBackground.kt
+PASS No embedded API key KeyboardRoot.kt
+PASS No embedded API key KeyGestureRouter.kt
+PASS No embedded API key KeyView.kt
+PASS No embedded API key LucideIcons.kt
+PASS No embedded API key MarkdownText.kt
+PASS No embedded API key MotionFrameRate.kt
+PASS No embedded API key NativeDemoStepCaption.kt
+PASS No embedded API key NativeFeatureDemo.kt
+PASS No embedded API key OwnEditorEditText.kt
+PASS No embedded API key PhraseDraftEditor.kt
+PASS No embedded API key SplitPanelRow.kt
+PASS No embedded API key StylusHaptics.kt
+PASS No embedded API key SymbolPanel.kt
+PASS No embedded API key ToolbarEditor.kt
+PASS No embedded API key TriggerSurface.kt
+PASS No embedded API key TypingRow.kt
+PASS No embedded API key VocabularyReminder.kt
+PASS No embedded API key VoicePanel.kt
+PASS No embedded API key VoiceWaveView.kt
+PASS No embedded API key ic_launcher.xml
+PASS No embedded API key lucide_arrow_big_up.xml
+PASS No embedded API key lucide_book_a.xml
+PASS No embedded API key lucide_bot_message_square.xml
+PASS No embedded API key lucide_check.xml
+PASS No embedded API key lucide_chevron_down.xml
+PASS No embedded API key lucide_chevron_left.xml
+PASS No embedded API key lucide_chevron_right.xml
+PASS No embedded API key lucide_chevron_up.xml
+PASS No embedded API key lucide_circle_minus.xml
+PASS No embedded API key lucide_circle_x.xml
+PASS No embedded API key lucide_clipboard_list.xml
+PASS No embedded API key lucide_clipboard_paste.xml
+PASS No embedded API key lucide_copy.xml
+PASS No embedded API key lucide_corner_down_left.xml
+PASS No embedded API key lucide_delete.xml
+PASS No embedded API key lucide_globe.xml
+PASS No embedded API key lucide_keyboard.xml
+PASS No embedded API key lucide_languages.xml
+PASS No embedded API key lucide_layout_grid.xml
+PASS No embedded API key lucide_list_filter.xml
+PASS No embedded API key lucide_lock.xml
+PASS No embedded API key lucide_messages_square.xml
+PASS No embedded API key lucide_mic.xml
+PASS No embedded API key lucide_moon.xml
+PASS No embedded API key lucide_move.xml
+PASS No embedded API key lucide_palette.xml
+PASS No embedded API key lucide_pencil.xml
+PASS No embedded API key lucide_plus.xml
+PASS No embedded API key lucide_pointer.xml
+PASS No embedded API key lucide_scissors.xml
+PASS No embedded API key lucide_search.xml
+PASS No embedded API key lucide_settings.xml
+PASS No embedded API key lucide_shield.xml
+PASS No embedded API key lucide_smile.xml
+PASS No embedded API key lucide_space.xml
+PASS No embedded API key lucide_sparkles.xml
+PASS No embedded API key lucide_text_cursor.xml
+PASS No embedded API key lucide_text_cursor_input.xml
+PASS No embedded API key lucide_text_select.xml
+PASS No embedded API key lucide_undo_2.xml
+PASS No embedded API key lucide_vibrate.xml
+PASS No embedded API key lucide_wand_sparkles.xml
+PASS No embedded API key lucide_x.xml
+PASS No embedded API key mode_english_26.xml
+PASS No embedded API key mode_ink_full.xml
+PASS No embedded API key mode_ink_half.xml
+PASS No embedded API key mode_pinyin_26.xml
+PASS No embedded API key mode_pinyin_9.xml
+PASS No embedded API key bools.xml
+PASS No embedded API key settings_styles.xml
+PASS No embedded API key strings.xml
+PASS No embedded API key styles.xml
+PASS No embedded API key bools.xml
+PASS No embedded API key accessibility_capture.xml
+PASS No embedded API key data_extraction_rules.xml
+PASS No embedded API key input_method.xml
+RESULT: 327 static assertions passed. Android build and runtime NOT checked.
