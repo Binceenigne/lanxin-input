@@ -17,9 +17,10 @@ import me.djyx.modularime.core.ThemeContrast
 @android.annotation.SuppressLint("ViewConstructor","AppCompatCustomView") // Programmatic child of the platform Material IME theme, not an AppCompat/XML view.
 class AssistantPromptEditor(private val root:KeyboardRoot,private val focus:()->Unit):LinearLayout(root.context) {
     private var localFocused=true
+    private var agentRunning=false
     val editor=object:EditText(context){
         @android.annotation.SuppressLint("ClickableViewAccessibility") // EditText handles its own click/selection; keep that path and activate the local route first.
-        override fun onTouchEvent(event:MotionEvent):Boolean {if(event.actionMasked==MotionEvent.ACTION_DOWN)focus();return super.onTouchEvent(event)}
+        override fun onTouchEvent(event:MotionEvent):Boolean {if(event.actionMasked==MotionEvent.ACTION_DOWN)focus();if(agentRunning)return true;return super.onTouchEvent(event)}
         override fun performClick():Boolean {if(!localFocused)focus();return super.performClick()}
         override fun performAccessibilityAction(action:Int,arguments:android.os.Bundle?):Boolean {
             if(!localFocused&&action in setOf(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK,android.view.accessibility.AccessibilityNodeInfo.ACTION_FOCUS,android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT))focus()
@@ -58,18 +59,21 @@ class AssistantPromptEditor(private val root:KeyboardRoot,private val focus:()->
         if(mode==trailingMode)return
         trailingMode=mode;trailing.removeAllViews()
         val colors=if(sending)root.theme.copy(label=ThemeContrast.textOn(root.theme.accent))else root.theme
-        val key=KeyView(context,KeySpec(if(sending)"发送指令"else"关闭指令栏",if(sending)"ai_prompt_send"else"ai_prompt_cancel",icon=if(sending)"pencil"else"clear"),colors,root.prefs,root.feedback,root.action).apply {
+        val key=KeyView(context,KeySpec(if(sending)"发送指令"else if(agentRunning)"停止回答"else"关闭指令栏",if(sending)"ai_prompt_send"else if(agentRunning)"agent_stop"else"ai_prompt_cancel",icon=if(sending)"pencil"else if(agentRunning)"stop"else"clear"),colors,root.prefs,root.feedback,root.action).apply {
             tag=if(sending)"assistant_prompt_send"else"assistant_prompt_close"
-            contentDescription=if(sending)"发送指令"else if(busy)"停止生成并关闭指令栏"else"关闭指令栏"
+            contentDescription=if(sending)"发送指令"else if(agentRunning)"停止回答"else if(busy)"停止生成并关闭指令栏"else"关闭指令栏"
             if(sending)background=GradientDrawable().apply {cornerRadius=root.dp(7).toFloat();setColor(root.theme.accent.toInt())}
         }
         trailing.addView(key,FrameLayout.LayoutParams(-1,-1))
     }
-    fun bind(label:String,focused:Boolean,progress:String=""){
+    fun bind(label:String,focused:Boolean,progress:String="",running:Boolean=false){
         localFocused=focused
+        if(agentRunning!=running)trailingMode=""
+        agentRunning=running
+        trailing.visibility=if(running)GONE else VISIBLE
         editor.maxLines=visibleLines()
-        option.text=label;busy=progress.isNotBlank();option.isEnabled=!busy
-        editor.visibility=if(busy)GONE else VISIBLE;status.visibility=if(busy)VISIBLE else GONE;status.text=progress
+        option.text=label;busy=progress.isNotBlank()||running;option.isEnabled=!busy
+        editor.visibility=if(progress.isNotBlank())GONE else VISIBLE;status.visibility=if(progress.isNotBlank())VISIBLE else GONE;status.text=progress
         editor.isCursorVisible=focused&&!busy;editor.alpha=if(focused)1f else .72f
         renderTrailing()
     }

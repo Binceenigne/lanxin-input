@@ -1,0 +1,245 @@
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentPresentationTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.AgentPresentationTest:
+INSTRUMENTATION_STATUS: test=collapseKeepsOneStatusLineAndGenerationNeverChangesPreviewHeight
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentPresentationTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=collapseKeepsOneStatusLineAndGenerationNeverChangesPreviewHeight
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentPresentationTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=readingUpOffersNewContentAndFullViewContainsTheWholeConversation
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentPresentationTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=readingUpOffersNewContentAndFullViewContainsTheWholeConversation
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentPresentationTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=firstOpenHasNoEmptyTranscriptAndPreviewContainsOnlyCurrentTurn
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentPresentationTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=firstOpenHasNoEmptyTranscriptAndPreviewContainsOnlyCurrentTurn
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentPresentationTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=toolWritesExposeUndoWithoutOfferingADuplicateInsertion
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentPresentationTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stack=org.junit.ComparisonFailure: expected:<已[撤销]> but was:<已[写入]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at org.junit.Assert.assertEquals(Assert.java:146)
+	at me.djyx.modularime.AgentPresentationTest.toolWritesExposeUndoWithoutOfferingADuplicateInsertion$lambda$23(AgentPresentationTest.kt:59)
+	at me.djyx.modularime.AgentPresentationTest.$r8$lambda$FGFx77FnIAW3mfaSj4rsRrWoQ-c(Unknown Source:0)
+	at me.djyx.modularime.AgentPresentationTest$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.AgentPresentationTest.exercise$lambda$2(AgentPresentationTest.kt:24)
+	at me.djyx.modularime.AgentPresentationTest.$r8$lambda$FPht74XcDEtCmb1fYBxaSuWgqdA(Unknown Source:0)
+	at me.djyx.modularime.AgentPresentationTest$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: stream=
+Error in toolWritesExposeUndoWithoutOfferingADuplicateInsertion(me.djyx.modularime.AgentPresentationTest):
+org.junit.ComparisonFailure: expected:<已[撤销]> but was:<已[写入]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at org.junit.Assert.assertEquals(Assert.java:146)
+	at me.djyx.modularime.AgentPresentationTest.toolWritesExposeUndoWithoutOfferingADuplicateInsertion$lambda$23(AgentPresentationTest.kt:59)
+	at me.djyx.modularime.AgentPresentationTest.$r8$lambda$FGFx77FnIAW3mfaSj4rsRrWoQ-c(Unknown Source:0)
+	at me.djyx.modularime.AgentPresentationTest$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.AgentPresentationTest.exercise$lambda$2(AgentPresentationTest.kt:24)
+	at me.djyx.modularime.AgentPresentationTest.$r8$lambda$FPht74XcDEtCmb1fYBxaSuWgqdA(Unknown Source:0)
+	at me.djyx.modularime.AgentPresentationTest$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: test=toolWritesExposeUndoWithoutOfferingADuplicateInsertion
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentPanelTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.AgentPanelTest:
+INSTRUMENTATION_STATUS: test=toolCallsStayOneLineBetweenReadableBodyParagraphsAndExpandOnDemand
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentPanelTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=toolCallsStayOneLineBetweenReadableBodyParagraphsAndExpandOnDemand
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentPanelTest
+INSTRUMENTATION_STATUS: current=6
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=nativeAgentPanelRetainsControlsAndThoughtExpansionAtPhoneAndLandscapeWidths
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentPanelTest
+INSTRUMENTATION_STATUS: current=6
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=nativeAgentPanelRetainsControlsAndThoughtExpansionAtPhoneAndLandscapeWidths
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=7
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.AgentFormWindowTest:
+INSTRUMENTATION_STATUS: test=nativeFormReadsLabelsSkipsProtectedFieldsAndFillsThreeFieldsThroughTheIme
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=7
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=nativeFormReadsLabelsSkipsProtectedFieldsAndFillsThreeFieldsThroughTheIme
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=8
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=staleSnapshotForeignChangesExistingTextAndRevocationNeverOverwrite
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=8
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=staleSnapshotForeignChangesExistingTextAndRevocationNeverOverwrite
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=9
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=keyboardAgentKeepsDraftsAcrossReadingModesAndWritesThenStrictlyUndoes
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=9
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Agent preview was not shown during generation
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.AgentFormWindowTest.waitFor(AgentFormWindowTest.kt:44)
+	at me.djyx.modularime.AgentFormWindowTest.keyboardAgentKeepsDraftsAcrossReadingModesAndWritesThenStrictlyUndoes$lambda$112(AgentFormWindowTest.kt:137)
+	at me.djyx.modularime.AgentFormWindowTest.$r8$lambda$Ta7imO3uhDOu6zvK8nEH_1xtDZA(Unknown Source:0)
+	at me.djyx.modularime.AgentFormWindowTest$$ExternalSyntheticLambda57.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.AgentFormWindowTest.exercise(AgentFormWindowTest.kt:72)
+	at me.djyx.modularime.AgentFormWindowTest.keyboardAgentKeepsDraftsAcrossReadingModesAndWritesThenStrictlyUndoes(AgentFormWindowTest.kt:117)
+
+INSTRUMENTATION_STATUS: stream=
+Error in keyboardAgentKeepsDraftsAcrossReadingModesAndWritesThenStrictlyUndoes(me.djyx.modularime.AgentFormWindowTest):
+java.lang.AssertionError: Agent preview was not shown during generation
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.AgentFormWindowTest.waitFor(AgentFormWindowTest.kt:44)
+	at me.djyx.modularime.AgentFormWindowTest.keyboardAgentKeepsDraftsAcrossReadingModesAndWritesThenStrictlyUndoes$lambda$112(AgentFormWindowTest.kt:137)
+	at me.djyx.modularime.AgentFormWindowTest.$r8$lambda$Ta7imO3uhDOu6zvK8nEH_1xtDZA(Unknown Source:0)
+	at me.djyx.modularime.AgentFormWindowTest$$ExternalSyntheticLambda57.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.AgentFormWindowTest.exercise(AgentFormWindowTest.kt:72)
+	at me.djyx.modularime.AgentFormWindowTest.keyboardAgentKeepsDraftsAcrossReadingModesAndWritesThenStrictlyUndoes(AgentFormWindowTest.kt:117)
+
+INSTRUMENTATION_STATUS: test=keyboardAgentKeepsDraftsAcrossReadingModesAndWritesThenStrictlyUndoes
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=10
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=10
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=10
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 48.03
+There were 2 failures:
+1) toolWritesExposeUndoWithoutOfferingADuplicateInsertion(me.djyx.modularime.AgentPresentationTest)
+org.junit.ComparisonFailure: expected:<已[撤销]> but was:<已[写入]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at org.junit.Assert.assertEquals(Assert.java:146)
+	at me.djyx.modularime.AgentPresentationTest.toolWritesExposeUndoWithoutOfferingADuplicateInsertion$lambda$23(AgentPresentationTest.kt:59)
+	at me.djyx.modularime.AgentPresentationTest.$r8$lambda$FGFx77FnIAW3mfaSj4rsRrWoQ-c(Unknown Source:0)
+	at me.djyx.modularime.AgentPresentationTest$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.AgentPresentationTest.exercise$lambda$2(AgentPresentationTest.kt:24)
+	at me.djyx.modularime.AgentPresentationTest.$r8$lambda$FPht74XcDEtCmb1fYBxaSuWgqdA(Unknown Source:0)
+	at me.djyx.modularime.AgentPresentationTest$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+2) keyboardAgentKeepsDraftsAcrossReadingModesAndWritesThenStrictlyUndoes(me.djyx.modularime.AgentFormWindowTest)
+java.lang.AssertionError: Agent preview was not shown during generation
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.AgentFormWindowTest.waitFor(AgentFormWindowTest.kt:44)
+	at me.djyx.modularime.AgentFormWindowTest.keyboardAgentKeepsDraftsAcrossReadingModesAndWritesThenStrictlyUndoes$lambda$112(AgentFormWindowTest.kt:137)
+	at me.djyx.modularime.AgentFormWindowTest.$r8$lambda$Ta7imO3uhDOu6zvK8nEH_1xtDZA(Unknown Source:0)
+	at me.djyx.modularime.AgentFormWindowTest$$ExternalSyntheticLambda57.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.AgentFormWindowTest.exercise(AgentFormWindowTest.kt:72)
+	at me.djyx.modularime.AgentFormWindowTest.keyboardAgentKeepsDraftsAcrossReadingModesAndWritesThenStrictlyUndoes(AgentFormWindowTest.kt:117)
+
+FAILURES!!!
+Tests run: 10,  Failures: 2
+
+
+INSTRUMENTATION_CODE: -1

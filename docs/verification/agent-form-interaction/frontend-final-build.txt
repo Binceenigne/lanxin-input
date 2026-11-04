@@ -1,0 +1,24 @@
+
+> jiayu-settings@0.1.0-alpha02 build
+> vue-tsc --noEmit && vite build
+
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 3634 modules transformed.
+rendering chunks...
+computing gzip size...
+../app/src/main/assets/settings/index.html    0.76 kB │ gzip:   0.45 kB
+../app/src/main/assets/settings/app.css     247.29 kB │ gzip:  42.36 kB
+../app/src/main/assets/settings/app.js      668.26 kB │ gzip: 208.68 kB
+
+✓ built in 987ms
+[plugin builtin:vite-reporter]
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+
+> jiayu-settings@0.1.0-alpha02 check:assets
+> node scripts/check-assets.mjs
+
+PASS: fixed local assets, CSP, precompiled Vue and native storage boundary

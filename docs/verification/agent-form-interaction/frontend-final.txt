@@ -1,0 +1,608 @@
+
+> jiayu-settings@0.1.0-alpha02 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: assistant offers four plain labels backed by available provider values
+ok 1 - assistant offers four plain labels backed by available provider values
+  ---
+  duration_ms: 2.4079
+  type: 'test'
+  ...
+# Subtest: assistant keeps unknown and switch-only capabilities honest
+ok 2 - assistant keeps unknown and switch-only capabilities honest
+  ---
+  duration_ms: 0.4187
+  type: 'test'
+  ...
+# Subtest: AI app defaults choose reply for WeChat and QQ, write elsewhere
+ok 3 - AI app defaults choose reply for WeChat and QQ, write elsewhere
+  ---
+  duration_ms: 1.8813
+  type: 'test'
+  ...
+# Subtest: app scenarios validate values and preserve independent application choices
+ok 4 - app scenarios validate values and preserve independent application choices
+  ---
+  duration_ms: 1.0871
+  type: 'test'
+  ...
+# Subtest: malformed saved scenarios and package wildcards cannot become app grants
+ok 5 - malformed saved scenarios and package wildcards cannot become app grants
+  ---
+  duration_ms: 1.81
+  type: 'test'
+  ...
+# Subtest: wake rules share panel aliases and keep explicit actions and disabled words
+ok 6 - wake rules share panel aliases and keep explicit actions and disabled words
+  ---
+  duration_ms: 1.1838
+  type: 'test'
+  ...
+# Subtest: wake rules reject duplicates, controls, unknown actions and excessive configuration
+ok 7 - wake rules reject duplicates, controls, unknown actions and excessive configuration
+  ---
+  duration_ms: 0.8627
+  type: 'test'
+  ...
+# Subtest: domain keywords allow bounded user-authored lines without control characters
+ok 8 - domain keywords allow bounded user-authored lines without control characters
+  ---
+  duration_ms: 0.3789
+  type: 'test'
+  ...
+# Subtest: provider model IDs preserve visible routing characters and reject blanks or controls
+ok 9 - provider model IDs preserve visible routing characters and reject blanks or controls
+  ---
+  duration_ms: 0.5075
+  type: 'test'
+  ...
+# Subtest: an empty provider configuration never enables a connection request
+ok 10 - an empty provider configuration never enables a connection request
+  ---
+  duration_ms: 1.9042
+  type: 'test'
+  ...
+# Subtest: optional FIM addresses share the primary HTTPS boundary without inventing a default endpoint
+ok 11 - optional FIM addresses share the primary HTTPS boundary without inventing a default endpoint
+  ---
+  duration_ms: 1.0643
+  type: 'test'
+  ...
+# Subtest: completion interfaces are independent explicit choices with Chat as the default
+ok 12 - completion interfaces are independent explicit choices with Chat as the default
+  ---
+  duration_ms: 1.1176
+  type: 'test'
+  ...
+# Subtest: custom eight-color palette reaches app surfaces and actions
+ok 13 - custom eight-color palette reaches app surfaces and actions
+  ---
+  duration_ms: 4.2046
+  type: 'test'
+  ...
+# Subtest: custom system palettes and explicit app mode keep their independent selection
+ok 14 - custom system palettes and explicit app mode keep their independent selection
+  ---
+  duration_ms: 0.6263
+  type: 'test'
+  ...
+# Subtest: low-contrast palettes still change the app without hiding settings text
+ok 15 - low-contrast palettes still change the app without hiding settings text
+  ---
+  duration_ms: 0.7406
+  type: 'test'
+  ...
+# Subtest: checking apps preserves alphabetical rows and never invents installed applications
+ok 16 - checking apps preserves alphabetical rows and never invents installed applications
+  ---
+  duration_ms: 15.5479
+  type: 'test'
+  ...
+# Subtest: one explicit checkbox change preserves other grants and permits revoking missing apps
+ok 17 - one explicit checkbox change preserves other grants and permits revoking missing apps
+  ---
+  duration_ms: 0.7603
+  type: 'test'
+  ...
+# Subtest: app search uses real labels and stable package identities without changing stored grants
+ok 18 - app search uses real labels and stable package identities without changing stored grants
+  ---
+  duration_ms: 0.4443
+  type: 'test'
+  ...
+# Subtest: icons are restricted to the native local appassets hash namespace
+ok 19 - icons are restricted to the native local appassets hash namespace
+  ---
+  duration_ms: 0.4302
+  type: 'test'
+  ...
+# Subtest: scene creation validates its name before prompting and accepts only a complete bounded draft
+ok 20 - scene creation validates its name before prompting and accepts only a complete bounded draft
+  ---
+  duration_ms: 1.7794
+  type: 'test'
+  ...
+# Subtest: each reply owns its instruction and thinking rather than inheriting another row
+ok 21 - each reply owns its instruction and thinking rather than inheriting another row
+  ---
+  duration_ms: 0.3809
+  type: 'test'
+  ...
+# Subtest: polish order defines the first default without losing prompts or IDs
+ok 22 - polish order defines the first default without losing prompts or IDs
+  ---
+  duration_ms: 0.9178
+  type: 'test'
+  ...
+# Subtest: translation choices include common and regional targets
+ok 23 - translation choices include common and regional targets
+  ---
+  duration_ms: 0.4288
+  type: 'test'
+  ...
+# Subtest: unknown services show one honest default state instead of fabricated thinking controls
+ok 24 - unknown services show one honest default state instead of fabricated thinking controls
+  ---
+  duration_ms: 0.7583
+  type: 'test'
+  ...
+# Subtest: always-on models never offer or display a disabled state inherited from saved profiles
+ok 25 - always-on models never offer or display a disabled state inherited from saved profiles
+  ---
+  duration_ms: 0.4716
+  type: 'test'
+  ...
+# Subtest: binary and fixed-thinking models do not turn old low/medium/high preferences into fake levels
+ok 26 - binary and fixed-thinking models do not turn old low/medium/high preferences into fake levels
+  ---
+  duration_ms: 0.1973
+  type: 'test'
+  ...
+# Subtest: Qwen3.8 canonical xhigh and expanded saved effort values survive frontend parsing
+ok 27 - Qwen3.8 canonical xhigh and expanded saved effort values survive frontend parsing
+  ---
+  duration_ms: 0.4699
+  type: 'test'
+  ...
+# Subtest: test results use distinct success, failure and progress states with text as well as color
+ok 28 - test results use distinct success, failure and progress states with text as well as color
+  ---
+  duration_ms: 3.9035
+  type: 'test'
+  ...
+# Subtest: empty, cancelled and configuration-changed tests cannot appear as connection failures
+ok 29 - empty, cancelled and configuration-changed tests cannot appear as connection failures
+  ---
+  duration_ms: 0.2647
+  type: 'test'
+  ...
+# Subtest: a real observation dwell advances against its published start without resetting on renders
+ok 30 - a real observation dwell advances against its published start without resetting on renders
+  ---
+  duration_ms: 2.9077
+  type: 'test'
+  ...
+# Subtest: unknown engine waits and stopped steps never masquerade as timed completions
+ok 31 - unknown engine waits and stopped steps never masquerade as timed completions
+  ---
+  duration_ms: 1.6388
+  type: 'test'
+  ...
+# Subtest: demo setup still requires selected resources and simulated system activation
+ok 32 - demo setup still requires selected resources and simulated system activation
+  ---
+  duration_ms: 11.8385
+  type: 'test'
+  ...
+# Subtest: resource and handwriting failure scenarios are retryable
+ok 33 - resource and handwriting failure scenarios are retryable
+  ---
+  duration_ms: 5.3081
+  type: 'test'
+  ...
+# Subtest: demo keys never enter storage, and AI cancellation prevents late success
+ok 34 - demo keys never enter storage, and AI cancellation prevents late success
+  ---
+  duration_ms: 7.8573
+  type: 'test'
+  ...
+# Subtest: settings clamp ranges, reject unknown actions and restore a saved toolbar
+ok 35 - settings clamp ranges, reject unknown actions and restore a saved toolbar
+  ---
+  duration_ms: 4.0694
+  type: 'test'
+  ...
+# Subtest: saved legacy toolbars migrate while new commands cannot move fixed ends
+ok 36 - saved legacy toolbars migrate while new commands cannot move fixed ends
+  ---
+  duration_ms: 2.5362
+  type: 'test'
+  ...
+# Subtest: reset cancels pending work and restores an unconfigured demo
+ok 37 - reset cancels pending work and restores an unconfigured demo
+  ---
+  duration_ms: 4.9502
+  type: 'test'
+  ...
+# Subtest: automatic demos cover every agreed native feature with distinct operation lists
+ok 38 - automatic demos cover every agreed native feature with distinct operation lists
+  ---
+  duration_ms: 3.0235
+  type: 'test'
+  ...
+# Subtest: existing help aliases and every gesture preference lead to their specific native demo
+ok 39 - existing help aliases and every gesture preference lead to their specific native demo
+  ---
+  duration_ms: 0.8471
+  type: 'test'
+  ...
+# Subtest: active AI scenes and native panel actions have separate reachable coverage
+ok 40 - active AI scenes and native panel actions have separate reachable coverage
+  ---
+  duration_ms: 0.3103
+  type: 'test'
+  ...
+# Subtest: new assistant settings and tutorial copy describe one writing result and both output targets
+ok 41 - new assistant settings and tutorial copy describe one writing result and both output targets
+  ---
+  duration_ms: 0.3303
+  type: 'test'
+  ...
+# Subtest: external layouts have independent candidate and syllable preferences
+ok 42 - external layouts have independent candidate and syllable preferences
+  ---
+  duration_ms: 1.3788
+  type: 'test'
+  ...
+# Subtest: external setting defaults stay within the agreed native ranges
+ok 43 - external setting defaults stay within the agreed native ranges
+  ---
+  duration_ms: 2.6719
+  type: 'test'
+  ...
+# Subtest: peripheral settings cannot write the screen keyboard syllable preference
+ok 44 - peripheral settings cannot write the screen keyboard syllable preference
+  ---
+  duration_ms: 5.3062
+  type: 'test'
+  ...
+# Subtest: word drafts normalize codes without changing the saved source or edited identity
+ok 45 - word drafts normalize codes without changing the saved source or edited identity
+  ---
+  duration_ms: 2.8899
+  type: 'test'
+  ...
+# Subtest: native word boundaries preserve Unicode while rejecting controls and invalid weights
+ok 46 - native word boundaries preserve Unicode while rejecting controls and invalid weights
+  ---
+  duration_ms: 2.5508
+  type: 'test'
+  ...
+# Subtest: duplicate detection and capacity allow editing at the limit but reject accidental copies
+ok 47 - duplicate detection and capacity allow editing at the limit but reject accidental copies
+  ---
+  duration_ms: 55.9731
+  type: 'test'
+  ...
+# Subtest: search and language filters preserve saved order and return stable weight ranking
+ok 48 - search and language filters preserve saved order and return stable weight ranking
+  ---
+  duration_ms: 0.7854
+  type: 'test'
+  ...
+# Subtest: markdown renders headings, lists, code and tables without treating HTML as markup
+ok 49 - markdown renders headings, lists, code and tables without treating HTML as markup
+  ---
+  duration_ms: 4.5289
+  type: 'test'
+  ...
+# Subtest: inline text excludes executable URLs and preserves incomplete streaming markup
+ok 50 - inline text excludes executable URLs and preserves incomplete streaming markup
+  ---
+  duration_ms: 0.8519
+  type: 'test'
+  ...
+# Subtest: agent parts keep actual text tool text order instead of collecting all tools at the end
+ok 51 - agent parts keep actual text tool text order instead of collecting all tools at the end
+  ---
+  duration_ms: 0.46
+  type: 'test'
+  ...
+# Subtest: phone setup retains every actual setup step and skips only the large-screen layout
+ok 52 - phone setup retains every actual setup step and skips only the large-screen layout
+  ---
+  duration_ms: 2.2945
+  type: 'test'
+  ...
+# Subtest: optional interface and speech chapters require a real saved binding and verified backend
+ok 53 - optional interface and speech chapters require a real saved binding and verified backend
+  ---
+  duration_ms: 0.3001
+  type: 'test'
+  ...
+# Subtest: only the first chapter has a hero; later chapters open their actual controls
+ok 54 - only the first chapter has a hero; later chapters open their actual controls
+  ---
+  duration_ms: 0.7958
+  type: 'test'
+  ...
+# Subtest: each current assistant workflow has its own forward and backward onboarding stage
+ok 55 - each current assistant workflow has its own forward and backward onboarding stage
+  ---
+  duration_ms: 0.6143
+  type: 'test'
+  ...
+# Subtest: onboarding completion requires the full resource bundle and both Android activation states
+ok 56 - onboarding completion requires the full resource bundle and both Android activation states
+  ---
+  duration_ms: 0.3775
+  type: 'test'
+  ...
+# Subtest: bottom touchpad preserves real edge actions and identifies center-tool conflicts
+ok 57 - bottom touchpad preserves real edge actions and identifies center-tool conflicts
+  ---
+  duration_ms: 0.4039
+  type: 'test'
+  ...
+# Subtest: cold-start checks never look like a stuck 99 percent download
+ok 58 - cold-start checks never look like a stuck 99 percent download
+  ---
+  duration_ms: 2.3429
+  type: 'test'
+  ...
+# Subtest: only real transfer reports download progress and completion requires actual readiness
+ok 59 - only real transfer reports download progress and completion requires actual readiness
+  ---
+  duration_ms: 0.3172
+  type: 'test'
+  ...
+# Subtest: setup keeps the banner through accepted download, pause, failure and restart
+ok 60 - setup keeps the banner through accepted download, pause, failure and restart
+  ---
+  duration_ms: 0.3182
+  type: 'test'
+  ...
+# Subtest: a new setup does not invent download work and actual completion dismisses the banner
+ok 61 - a new setup does not invent download work and actual completion dismisses the banner
+  ---
+  duration_ms: 0.2273
+  type: 'test'
+  ...
+# Subtest: late native provider configuration populates all untouched service drafts
+ok 62 - late native provider configuration populates all untouched service drafts
+  ---
+  duration_ms: 2.3278
+  type: 'test'
+  ...
+# Subtest: a focused dirty field survives native refresh while other fields still update
+ok 63 - a focused dirty field survives native refresh while other fields still update
+  ---
+  duration_ms: 0.326
+  type: 'test'
+  ...
+# Subtest: focused pristine fields receive native updates and confirmed saves clear dirtiness
+ok 64 - focused pristine fields receive native updates and confirmed saves clear dirtiness
+  ---
+  duration_ms: 0.1525
+  type: 'test'
+  ...
+# Subtest: native confirmation of the current edit does not leave a false dirty marker
+ok 65 - native confirmation of the current edit does not leave a false dirty marker
+  ---
+  duration_ms: 0.2138
+  type: 'test'
+  ...
+# Subtest: all settings text fields retain editor ownership, including protected fields
+ok 66 - all settings text fields retain editor ownership, including protected fields
+  ---
+  duration_ms: 2.8602
+  type: 'test'
+  ...
+# Subtest: non-editing controls and disabled fields do not take preview ownership
+ok 67 - non-editing controls and disabled fields do not take preview ownership
+  ---
+  duration_ms: 0.3736
+  type: 'test'
+  ...
+# Subtest: local speech can always be selected without a valid cloud model and cloud selections remain explicit
+ok 68 - local speech can always be selected without a valid cloud model and cloud selections remain explicit
+  ---
+  duration_ms: 2.0248
+  type: 'test'
+  ...
+# Subtest: aggregate engine readiness only reports genuinely completed resources
+ok 69 - aggregate engine readiness only reports genuinely completed resources
+  ---
+  duration_ms: 2.906
+  type: 'test'
+  ...
+# Subtest: aggregate engine readiness includes every selected handwriting language
+ok 70 - aggregate engine readiness includes every selected handwriting language
+  ---
+  duration_ms: 0.6174
+  type: 'test'
+  ...
+# Subtest: dictionary readiness releases basic input while the mandatory bundle is unfinished
+ok 71 - dictionary readiness releases basic input while the mandatory bundle is unfinished
+  ---
+  duration_ms: 0.2528
+  type: 'test'
+  ...
+# Subtest: cloud speech readiness requires a verified selected backend without completing local model setup
+ok 72 - cloud speech readiness requires a verified selected backend without completing local model setup
+  ---
+  duration_ms: 0.2758
+  type: 'test'
+  ...
+# Subtest: mandatory English handwriting cannot be omitted by an empty requested-language list
+ok 73 - mandatory English handwriting cannot be omitted by an empty requested-language list
+  ---
+  duration_ms: 0.1773
+  type: 'test'
+  ...
+# Subtest: stale ready flags cannot finish setup while native checks or transfers remain active
+ok 74 - stale ready flags cannot finish setup while native checks or transfers remain active
+  ---
+  duration_ms: 0.1543
+  type: 'test'
+  ...
+# Subtest: native snapshots do not toggle unchanged preferences through defaults
+ok 75 - native snapshots do not toggle unchanged preferences through defaults
+  ---
+  duration_ms: 1.8293
+  type: 'test'
+  ...
+# Subtest: confirmed touchpad changes retain explicit user confirmation in the native command
+ok 76 - confirmed touchpad changes retain explicit user confirmation in the native command
+  ---
+  duration_ms: 0.2162
+  type: 'test'
+  ...
+# Subtest: offline defaults and native preference contract are preserved
+ok 77 - offline defaults and native preference contract are preserved
+  ---
+  duration_ms: 0.3949
+  type: 'test'
+  ...
+# Subtest: the six selectable textures match the native IDs and keep distinct descriptions
+ok 78 - the six selectable textures match the native IDs and keep distinct descriptions
+  ---
+  duration_ms: 3.2673
+  type: 'test'
+  ...
+# Subtest: schematic space follows the native function cap and keeps accent2 separate
+ok 79 - schematic space follows the native function cap and keeps accent2 separate
+  ---
+  duration_ms: 1.8678
+  type: 'test'
+  ...
+# Subtest: a previous or malformed generated palette cannot unlock a new result
+ok 80 - a previous or malformed generated palette cannot unlock a new result
+  ---
+  duration_ms: 0.7707
+  type: 'test'
+  ...
+# Subtest: palette preview requires all eight real hex colors
+ok 81 - palette preview requires all eight real hex colors
+  ---
+  duration_ms: 0.267
+  type: 'test'
+  ...
+# Subtest: multiline intention text obeys the native one-line request contract
+ok 82 - multiline intention text obeys the native one-line request contract
+  ---
+  duration_ms: 0.35
+  type: 'test'
+  ...
+# Subtest: agent entry survives toolbar snapshots and backup normalization
+ok 83 - agent entry survives toolbar snapshots and backup normalization
+  ---
+  duration_ms: 2.4307
+  type: 'test'
+  ...
+# Subtest: toolbar migration matches fixed ends, empty middle, and customized AI contract
+ok 84 - toolbar migration matches fixed ends, empty middle, and customized AI contract
+  ---
+  duration_ms: 0.5694
+  type: 'test'
+  ...
+# Subtest: writes protect both ends and enforce five unique middle actions
+ok 85 - writes protect both ends and enforce five unique middle actions
+  ---
+  duration_ms: 0.3265
+  type: 'test'
+  ...
+# Subtest: backup migration accepts old ordering but rejects malformed and excessive lists
+ok 86 - backup migration accepts old ordering but rejects malformed and excessive lists
+  ---
+  duration_ms: 0.443
+  type: 'test'
+  ...
+# Subtest: review selectors preserve original word records while showing coarse frequency and added sources
+ok 87 - review selectors preserve original word records while showing coarse frequency and added sources
+  ---
+  duration_ms: 2.4974
+  type: 'test'
+  ...
+# Subtest: incremental review includes unreviewed counts and zero-use added words exactly once
+ok 88 - incremental review includes unreviewed counts and zero-use added words exactly once
+  ---
+  duration_ms: 0.4153
+  type: 'test'
+  ...
+# Subtest: current and historical periods stay explicit and disappeared selections fall back safely
+ok 89 - current and historical periods stay explicit and disappeared selections fall back safely
+  ---
+  duration_ms: 1.9869
+  type: 'test'
+  ...
+# Subtest: paused and failed tasks require an explicit resume and complete does not remain busy
+ok 90 - paused and failed tasks require an explicit resume and complete does not remain busy
+  ---
+  duration_ms: 0.6887
+  type: 'test'
+  ...
+# Subtest: result retries include only unprocessed candidates, without another mandatory confirmation
+ok 91 - result retries include only unprocessed candidates, without another mandatory confirmation
+  ---
+  duration_ms: 0.5925
+  type: 'test'
+  ...
+# Subtest: bounded bridge previews keep real totals and do not turn a hidden pending word into an empty period
+ok 92 - bounded bridge previews keep real totals and do not turn a hidden pending word into an empty period
+  ---
+  duration_ms: 0.603
+  type: 'test'
+  ...
+# Subtest: cold restored checkpoints show saved stage progress even when controller counters start at zero
+ok 93 - cold restored checkpoints show saved stage progress even when controller counters start at zero
+  ---
+  duration_ms: 0.2757
+  type: 'test'
+  ...
+# Subtest: new-word evidence takes priority over counts and bounded totals remain honest
+ok 94 - new-word evidence takes priority over counts and bounded totals remain honest
+  ---
+  duration_ms: 0.204
+  type: 'test'
+  ...
+# Subtest: scheduled retry remains active and cannot be mistaken for failed or completed
+ok 95 - scheduled retry remains active and cannot be mistaken for failed or completed
+  ---
+  duration_ms: 0.3763
+  type: 'test'
+  ...
+# Subtest: system and visual back have the same parent for nested AI pages
+ok 96 - system and visual back have the same parent for nested AI pages
+  ---
+  duration_ms: 1.8185
+  type: 'test'
+  ...
+# Subtest: completed users open actual settings while resource checks are still pending
+ok 97 - completed users open actual settings while resource checks are still pending
+  ---
+  duration_ms: 0.5458
+  type: 'test'
+  ...
+# Subtest: a destination does not release the mandatory first-run setup gate
+ok 98 - a destination does not release the mandatory first-run setup gate
+  ---
+  duration_ms: 0.1682
+  type: 'test'
+  ...
+# Subtest: both voice API entrances share one page and return to their own parent
+ok 99 - both voice API entrances share one page and return to their own parent
+  ---
+  duration_ms: 0.1712
+  type: 'test'
+  ...
+1..99
+# tests 99
+# suites 0
+# pass 99
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 695.8207

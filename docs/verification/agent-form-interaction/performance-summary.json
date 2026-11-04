@@ -1,0 +1,38 @@
+{
+  "beta8": {
+    "natural": {
+      "runs": 3,
+      "widgetP95Ms": 7.469096,
+      "widgetRequestP95Ms": 8.499016,
+      "nativeP95Ms": 19.84904,
+      "lastCandidateMs": 18.487724,
+      "cpuTotalMs": 378.5995610000001
+    },
+    "initials": {
+      "runs": 3,
+      "widgetP95Ms": 7.848396,
+      "widgetRequestP95Ms": 9.20229,
+      "nativeP95Ms": 149.039368,
+      "lastCandidateMs": 104.887743,
+      "cpuTotalMs": 1216.672546
+    }
+  },
+  "beta9": {
+    "natural": {
+      "runs": 3,
+      "widgetP95Ms": 7.358899,
+      "widgetRequestP95Ms": 8.17674,
+      "nativeP95Ms": 18.405435,
+      "lastCandidateMs": 12.799429,
+      "cpuTotalMs": 383.93619399999994
+    },
+    "initials": {
+      "runs": 3,
+      "widgetP95Ms": 8.691721,
+      "widgetRequestP95Ms": 9.596839,
+      "nativeP95Ms": 142.585959,
+      "lastCandidateMs": 113.281211,
+      "cpuTotalMs": 1257.1520199999998
+    }
+  }
+}

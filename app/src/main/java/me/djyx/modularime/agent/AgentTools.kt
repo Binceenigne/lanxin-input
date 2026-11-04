@@ -32,6 +32,8 @@ object AgentToolSchema {
             list+=tool("configure_model","展示密钥私密填写和真实连接测试卡片。密钥不进入对话。",mapOf("business" to ("string" to "main或speech"),"base" to ("string" to "HTTPS Base URL，可留空"),"model" to ("string" to "模型ID，可留空")))
         }
         if(surface==AgentPolicy.Surface.KEYBOARD){
+            list+=tool("read_form","仅在用户要求代填时，按需读取当前应用可见表单文本框的标签与临时ID，不读取密码或完整HTML，不提交。未启用独立表单辅助服务时返回设置入口。",emptyMap())
+            list+=tool("fill_form_field","填写read_form刚读取的一个文本框。只使用用户提供或明确确认的资料，不猜测缺失信息；逐项填写，最后报告实际结果，不点击提交。",mapOf("snapshot" to ("string" to "read_form返回的snapshot"),"field" to ("string" to "read_form返回的字段ID"),"text" to ("string" to "要填写的用户资料"),"replace_existing" to ("boolean" to "默认false；仅用户明确要求覆盖已有文字时true")),listOf("snapshot","field","text"))
             list+=tool("write_input","只有用户要求输入时才向本次原输入框插入正文。编辑器或光标变更会拒绝；不可自行覆盖原文。",mapOf("text" to ("string" to "要输入的正文")))
             list+=tool("open_settings","展示打开对应App设置页的入口，不自行离开会话。",mapOf("page" to ("string" to "speech,service,appearance,vocabulary,ai,enhancement,hardware,stylus,privacy之一")))
             list+=tool("read_input","仅在用户要求查看或修改输入框时读取完整正文与光标，拒绝敏感内容。先读取再定位局部替换。",emptyMap())

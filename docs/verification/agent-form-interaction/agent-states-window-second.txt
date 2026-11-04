@@ -1,0 +1,53 @@
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.AgentFormWindowTest:
+INSTRUMENTATION_STATUS: test=keyboardAgentKeepsDraftsAcrossReadingModesAndWritesThenStrictlyUndoes
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Agent preview was not shown during generation; synthetic-session={"busy":false,"revision":2,"error":"","turns":[]} panel= hardware=false rows=agent_transcript:visible=8,shown=false,height=0, agent_stop:visible=8,shown=false,height=0, assistant_prompt_bar:visible=0,shown=true,height=82
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.AgentFormWindowTest.waitFor(AgentFormWindowTest.kt:45)
+	at me.djyx.modularime.AgentFormWindowTest.keyboardAgentKeepsDraftsAcrossReadingModesAndWritesThenStrictlyUndoes$lambda$117(AgentFormWindowTest.kt:139)
+	at me.djyx.modularime.AgentFormWindowTest.$r8$lambda$nPDfLg8VQvrfQGj0-Wt_cHr2oKI(Unknown Source:0)
+	at me.djyx.modularime.AgentFormWindowTest$$ExternalSyntheticLambda14.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.AgentFormWindowTest.exercise(AgentFormWindowTest.kt:73)
+	at me.djyx.modularime.AgentFormWindowTest.keyboardAgentKeepsDraftsAcrossReadingModesAndWritesThenStrictlyUndoes(AgentFormWindowTest.kt:118)
+
+INSTRUMENTATION_STATUS: stream=
+Error in keyboardAgentKeepsDraftsAcrossReadingModesAndWritesThenStrictlyUndoes(me.djyx.modularime.AgentFormWindowTest):
+java.lang.AssertionError: Agent preview was not shown during generation; synthetic-session={"busy":false,"revision":2,"error":"","turns":[]} panel= hardware=false rows=agent_transcript:visible=8,shown=false,height=0, agent_stop:visible=8,shown=false,height=0, assistant_prompt_bar:visible=0,shown=true,height=82
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.AgentFormWindowTest.waitFor(AgentFormWindowTest.kt:45)
+	at me.djyx.modularime.AgentFormWindowTest.keyboardAgentKeepsDraftsAcrossReadingModesAndWritesThenStrictlyUndoes$lambda$117(AgentFormWindowTest.kt:139)
+	at me.djyx.modularime.AgentFormWindowTest.$r8$lambda$nPDfLg8VQvrfQGj0-Wt_cHr2oKI(Unknown Source:0)
+	at me.djyx.modularime.AgentFormWindowTest$$ExternalSyntheticLambda14.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.AgentFormWindowTest.exercise(AgentFormWindowTest.kt:73)
+	at me.djyx.modularime.AgentFormWindowTest.keyboardAgentKeepsDraftsAcrossReadingModesAndWritesThenStrictlyUndoes(AgentFormWindowTest.kt:118)
+
+INSTRUMENTATION_STATUS: test=keyboardAgentKeepsDraftsAcrossReadingModesAndWritesThenStrictlyUndoes
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 28.291
+There was 1 failure:
+1) keyboardAgentKeepsDraftsAcrossReadingModesAndWritesThenStrictlyUndoes(me.djyx.modularime.AgentFormWindowTest)
+java.lang.AssertionError: Agent preview was not shown during generation; synthetic-session={"busy":false,"revision":2,"error":"","turns":[]} panel= hardware=false rows=agent_transcript:visible=8,shown=false,height=0, agent_stop:visible=8,shown=false,height=0, assistant_prompt_bar:visible=0,shown=true,height=82
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.AgentFormWindowTest.waitFor(AgentFormWindowTest.kt:45)
+	at me.djyx.modularime.AgentFormWindowTest.keyboardAgentKeepsDraftsAcrossReadingModesAndWritesThenStrictlyUndoes$lambda$117(AgentFormWindowTest.kt:139)
+	at me.djyx.modularime.AgentFormWindowTest.$r8$lambda$nPDfLg8VQvrfQGj0-Wt_cHr2oKI(Unknown Source:0)
+	at me.djyx.modularime.AgentFormWindowTest$$ExternalSyntheticLambda14.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.AgentFormWindowTest.exercise(AgentFormWindowTest.kt:73)
+	at me.djyx.modularime.AgentFormWindowTest.keyboardAgentKeepsDraftsAcrossReadingModesAndWritesThenStrictlyUndoes(AgentFormWindowTest.kt:118)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

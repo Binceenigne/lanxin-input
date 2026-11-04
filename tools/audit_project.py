@@ -43,6 +43,14 @@ def main():
     check(accessibility.attrib[NS+'process']==':capture' and relay.attrib[NS+'process']==':capture' and relay.attrib[NS+'exported']=='false',
         'Screenshot process is separate and its app IPC relay is not exported')
     access_config=ET.parse(ROOT/'app/src/main/res/xml/accessibility_capture.xml').getroot()
+    form_access=next(x for x in app.findall('service') if x.attrib[NS+'name']=='.agent.FormAccessibilityService')
+    form_config=ET.parse(ROOT/'app/src/main/res/xml/accessibility_form.xml').getroot()
+    check(form_access.attrib[NS+'permission']=='android.permission.BIND_ACCESSIBILITY_SERVICE' and
+        form_config.attrib[NS+'canRetrieveWindowContent']=='true' and form_config.attrib[NS+'canPerformGestures']=='false' and
+        form_config.attrib[NS+'canRequestFilterKeyEvents']=='false','Form access requires a separate system opt-in and cannot filter keys or perform gestures')
+    form_source=(ROOT/'app/src/main/java/me/djyx/modularime/agent/FormAccessibilityService.kt').read_text(encoding='utf-8')
+    check('eventTypes=0' in form_source and 'ACTION_SET_TEXT' not in form_source and 'ACTION_CLICK' not in form_source and 'File(' not in form_source,
+        'Form service is on-demand and only focuses fields; it does not write host text, click submit or persist a tree')
     check(access_config.attrib[NS+'canTakeScreenshot']=='true' and all(access_config.attrib[NS+key]=='false' for key in ['canRetrieveWindowContent','canRequestFilterKeyEvents','canPerformGestures']) and NS+'accessibilityEventTypes' not in access_config.attrib,
         'Accessibility capability is screenshot-only, without content/key/event/gesture access')
     for node in list(app.findall('activity'))+list(app.findall('service')):

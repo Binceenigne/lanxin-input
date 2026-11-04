@@ -1,5 +1,9 @@
 # 组件与页面索引
 
+小蓝三态阅读：`AgentPanel.Presentation` 保存进程内草稿、选区和双阅读位置；`AgentPanel` 原生呈现单行／当前轮／完整历史，`ModularImeService` 挂载快捷栏、当前轮明确写入和严格撤销。`AssistantDraft` 动态读取可见Editable，`AgentThinking` 与前端对应工具只映射实际支持层级；App沿用 `ToolChips` 紧凑时序回执。
+
+表单实验：独立 `FormAccessibilityService` 由用户系统授权，`FormFieldRules` 保护敏感字段，键盘 `read_form/fill_form_field` 以短期快照聚焦后交给CommitController；`AgentFormWindowTest` 验证实际原生／Chromium窗口与完整工具循环，`AgentPresentationTest` 验证三态与阅读状态。见[Beta9完整记录](verification/agent-form-interaction.md)。
+
 大屏与外设：`HardwareCandidates.handlesEditor/showIdle`集中输入路由与空闲策略；`ModularImeService`区分窗口／编辑器生命周期和手动屏幕覆盖，销毁后清理延迟回调；`HardwareCandidateMenu`提供独立单词模式及屏幕入口。`SplitKeyboard`保留九键／数字完整左右盘，`SplitPanelRow`统一符号／表情／手写控件留白；`InkCanvas`处理中间起笔；`FloatingKeyboardViews`／`KeyboardRoot`实时拖拽和缩放，`floatXFine/floatYFine`持久化精度。`HardwareKeyboardSettings`复用`AppPicker`配置终端与透传；`LargeScreenPresentationTest`、`PeripheralLifecycleWindowTest`与可选真实`TermuxCompatibilityTest`验证几何、窗口和提交。见[Beta8验收](verification/large-screen-peripheral.md)。
 
 中文英文候选：`EnglishEngine.suggest(includeUnknownRaw=false)`供`ModularImeService.lookupSupplementalCandidates`使用，过滤未知原文兜底；默认参数保留英文模式原行为。`LookupIndexTest`覆盖真实匹配与默认兼容，`MeetingInteractionTest`用实际Rime／英文词表验证拼音过滤、英文点选及原拼音回车。见[本轮记录](verification/candidate-literal.md)。

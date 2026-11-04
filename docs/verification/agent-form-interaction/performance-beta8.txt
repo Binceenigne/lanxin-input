@@ -1,0 +1,51 @@
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.BurstInputPerformanceTest
+
+INSTRUMENTATION_STATUS: current=1
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+
+INSTRUMENTATION_STATUS: numtests=1
+
+INSTRUMENTATION_STATUS: stream=
+
+me.djyx.modularime.BurstInputPerformanceTest:
+
+INSTRUMENTATION_STATUS: test=fixedBurstAndMarkerAcknowledgement
+
+INSTRUMENTATION_STATUS_CODE: 1
+
+INSTRUMENTATION_STATUS: stream=BURST_INPUT_PERF_JSON {"schema":1,"route":"screen","touch_events":true,"length":96,"cadence_ms":0,"grammar_verified":true,"learned_words":0,"memory_pattern":false,"bundled_lookups":true,"spelling_choices":0,"abi":"x86_64","jni_initials_ms":{"count":96,"p50":40.287693,"p95":77.795372,"max":91.514011,"mean":40.971881999999994},"runs":[{"fixture":"initials","round":0,"count":97,"pace_ms":10,"dispatch_ms":{"count":97,"p50":1.578151,"p95":4.020833,"max":15.49332,"mean":2.118759329896907},"widget_ack_ms":{"count":97,"p50":4.687643,"p95":7.234703,"max":15.571605,"mean":4.473054051546391},"native_ack_ms":{"count":97,"p50":71.574613,"p95":148.438164,"max":177.919635,"mean":76.35977320618557},"main_queue_ms":{"count":97,"p50":0.333828,"p95":3.818223,"max":12.180228,"mean":0.9718272886597938},"widget_from_request_ms":{"count":97,"p50":5.287136,"p95":9.20229,"max":17.642988,"mean":5.444881340206185},"marker_widget_ms":5.484909,"marker_native_ms":77.597365,"marker_widget_from_request_ms":5.682203,"last_widget_ms":2.328325,"last_native_ms":104.887743,"last_candidate_ms":104.887743,"last_candidate_from_request_ms":105.045677,"native_passes":42,"fast_batches":25,"batch_sizes":{"count":42,"p50":2,"p95":5,"max":6,"mean":2.3095238095238093},"native_batch_ms":{"count":42,"p50":30.664435,"p95":75.434574,"max":86.413183,"mean":33.69062133333333},"native_work_total_ms":1415.0060959999996,"native_cpu_ms":{"count":42,"p50":25.278624,"p95":70.789703,"max":81.797591,"mean":29.91234580952381},"native_cpu_total_ms":1256.318524},{"fixture":"initials","round":1,"count":97,"pace_ms":10,"dispatch_ms":{"count":97,"p50":1.425737,"p95":3.320212,"max":6.670007,"mean":1.6196951030927835},"widget_ack_ms":{"count":97,"p50":4.560186,"p95":7.848396,"max":9.323964,"mean":4.2987870206185566},"native_ack_ms":{"count":97,"p50":80.231819,"p95":149.039368,"max":176.555115,"mean":75.93032462886598},"main_queue_ms":{"count":97,"p50":0.285027,"p95":1.980643,"max":4.1245,"mean":0.4990592783505154},"widget_from_request_ms":{"count":97,"p50":4.951576,"p95":8.200072,"max":13.448464,"mean":4.797846298969073},"marker_widget_ms":5.641176,"marker_native_ms":109.830898,"marker_widget_from_request_ms":7.016755,"last_widget_ms":5.958544,"last_native_ms":92.913105,"last_candidate_ms":92.913105,"last_candidate_from_request_ms":93.162114,"native_passes":44,"fast_batches":22,"batch_sizes":{"count":44,"p50":1,"p95":5,"max":7,"mean":2.2045454545454546},"native_batch_ms":{"count":44,"p50":19.598343,"p95":74.096086,"max":87.519014,"mean":30.02311327272727},"native_work_total_ms":1321.0169839999999,"native_cpu_ms":{"count":44,"p50":18.445638,"p95":70.189922,"max":80.252798,"mean":27.651648772727274},"native_cpu_total_ms":1216.672546},{"fixture":"initials","round":2,"count":97,"pace_ms":10,"dispatch_ms":{"count":97,"p50":1.900979,"p95":8.191595,"max":14.537337,"mean":2.993021072164949},"widget_ack_ms":{"count":97,"p50":4.905137,"p95":9.060569,"max":14.655365,"mean":5.055960175257733},"native_ack_ms":{"count":97,"p50":109.078173,"p95":186.588122,"max":246.104473,"mean":101.92008067010308},"main_queue_ms":{"count":97,"p50":0.27946,"p95":3.123844,"max":5.781108,"mean":0.6908713917525773},"widget_from_request_ms":{"count":97,"p50":5.485745,"p95":12.131795,"max":14.855671,"mean":5.74683156701031},"marker_widget_ms":4.540916,"marker_native_ms":161.564436,"marker_widget_from_request_ms":4.807527,"last_widget_ms":1.700575,"last_native_ms":126.893913,"last_candidate_ms":126.893913,"last_candidate_from_request_ms":127.033519,"native_passes":37,"fast_batches":22,"batch_sizes":{"count":37,"p50":2,"p95":6,"max":6,"mean":2.6216216216216215},"native_batch_ms":{"count":37,"p50":27.585108,"p95":113.636736,"max":136.797829,"mean":41.02189072972973},"native_work_total_ms":1517.809957,"native_cpu_ms":{"count":37,"p50":21.568795,"p95":79.893406,"max":83.422516,"mean":30.012982918918926},"native_cpu_total_ms":1110.4803680000002},{"fixture":"natural","round":0,"count":97,"pace_ms":10,"dispatch_ms":{"count":97,"p50":1.641354,"p95":6.442491,"max":7.708064,"mean":2.2566181546391753},"widget_ack_ms":{"count":97,"p50":4.636007,"p95":7.469096,"max":8.869416,"mean":4.447444886597938},"native_ack_ms":{"count":97,"p50":11.762409,"p95":18.698392,"max":20.412873,"mean":11.912378494845361},"main_queue_ms":{"count":97,"p50":0.246388,"p95":2.024309,"max":4.769348,"mean":0.4715737010309279},"widget_from_request_ms":{"count":97,"p50":5.098351,"p95":8.183468,"max":10.643735,"mean":4.919018587628866},"marker_widget_ms":5.029591,"marker_native_ms":10.680808,"marker_widget_from_request_ms":5.109977,"last_widget_ms":6.898923,"last_native_ms":18.88195,"last_candidate_ms":18.88195,"last_candidate_from_request_ms":19.047015,"native_passes":97,"fast_batches":0,"batch_sizes":{"count":97,"p50":1,"p95":1,"max":1,"mean":1},"native_batch_ms":{"count":97,"p50":3.740283,"p95":8.333689,"max":12.074329,"mean":4.211702257731958},"native_work_total_ms":408.5351189999999,"native_cpu_ms":{"count":97,"p50":3.701252,"p95":6.982017,"max":8.709839,"mean":3.8334939072164955},"native_cpu_total_ms":371.84890900000005},{"fixture":"natural","round":1,"count":97,"pace_ms":10,"dispatch_ms":{"count":97,"p50":1.912268,"p95":6.246358,"max":10.647806,"mean":2.6433124948453606},"widget_ack_ms":{"count":97,"p50":4.946306,"p95":7.251278,"max":10.703126,"mean":4.857827659793814},"native_ack_ms":{"count":97,"p50":11.768671,"p95":20.565949,"max":23.580318,"mean":12.53453171134021},"main_queue_ms":{"count":97,"p50":0.297121,"p95":2.448948,"max":4.831303,"mean":0.6072464639175259},"widget_from_request_ms":{"count":97,"p50":5.505726,"p95":8.773935,"max":15.534429,"mean":5.465074123711342},"marker_widget_ms":6.615013,"marker_native_ms":10.963742,"marker_widget_from_request_ms":6.974743,"last_widget_ms":6.306792,"last_native_ms":18.487724,"last_candidate_ms":18.487724,"last_candidate_from_request_ms":19.094294,"native_passes":97,"fast_batches":0,"batch_sizes":{"count":97,"p50":1,"p95":1,"max":1,"mean":1},"native_batch_ms":{"count":97,"p50":3.881804,"p95":9.409644,"max":11.231473,"mean":4.398921134020619},"native_work_total_ms":426.6953499999999,"native_cpu_ms":{"count":97,"p50":3.753093,"p95":7.56632,"max":10.96527,"mean":3.9850470618556697},"native_cpu_total_ms":386.549565},{"fixture":"natural","round":2,"count":97,"pace_ms":10,"dispatch_ms":{"count":97,"p50":1.396011,"p95":6.201328,"max":7.986409,"mean":2.2135600824742268},"widget_ack_ms":{"count":97,"p50":4.835226,"p95":7.92473,"max":8.504718,"mean":4.650824948453608},"native_ack_ms":{"count":97,"p50":11.577332,"p95":19.84904,"max":26.113875,"mean":11.99178787628866},"main_queue_ms":{"count":97,"p50":0.27825,"p95":2.904734,"max":4.54013,"mean":0.6354314226804123},"widget_from_request_ms":{"count":97,"p50":5.348706,"p95":8.499016,"max":10.751851,"mean":5.286256371134022},"marker_widget_ms":4.895187,"marker_native_ms":10.025143,"marker_widget_from_request_ms":7.035394,"last_widget_ms":7.92473,"last_native_ms":14.499629,"last_candidate_ms":14.499629,"last_candidate_from_request_ms":14.70858,"native_passes":97,"fast_batches":0,"batch_sizes":{"count":97,"p50":1,"p95":1,"max":1,"mean":1},"native_batch_ms":{"count":97,"p50":4.267188,"p95":8.440769,"max":11.57203,"mean":4.337163721649484},"native_work_total_ms":420.7048809999999,"native_cpu_ms":{"count":97,"p50":4.015642,"p95":7.5992,"max":11.034066,"mean":3.9030882577319583},"native_cpu_total_ms":378.5995610000001}]}
+
+
+
+INSTRUMENTATION_STATUS_CODE: 2
+
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.BurstInputPerformanceTest
+
+INSTRUMENTATION_STATUS: current=1
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+
+INSTRUMENTATION_STATUS: numtests=1
+
+INSTRUMENTATION_STATUS: stream=.
+
+INSTRUMENTATION_STATUS: test=fixedBurstAndMarkerAcknowledgement
+
+INSTRUMENTATION_STATUS_CODE: 0
+
+INSTRUMENTATION_RESULT: stream=
+
+
+
+Time: 33.276
+
+
+
+OK (1 test)
+
+
+
+
+
+INSTRUMENTATION_CODE: -1

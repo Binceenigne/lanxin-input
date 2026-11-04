@@ -1,0 +1,4 @@
+<resources>
+    <string name="accessibility_form_name">蓝心 · 主动表单辅助（实验）</string>
+    <string name="accessibility_form_description">仅在你要求键盘小蓝读取或填写表单时，读取当前应用可见文本框的标签并聚焦指定文本框，经输入法写入你提供的资料。不会读取密码等敏感字段，不点击提交，不监听按键，不在后台记录页面或个人资料。表单标签可能发送给你配置的 AI，仍需开启 AI 并允许当前应用。可随时关闭。</string>
+</resources>

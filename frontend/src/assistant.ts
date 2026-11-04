@@ -12,6 +12,17 @@ export function sceneDraftError(name:string,instruction:string,step:'name'|'inst
 }
 export const thinkingOptions=[['default','跟随模型'],['disabled','不思考'],['enabled','开启思考'],['minimal','最少思考'],['low','轻思考'],['medium','适中'],['high','深度思考'],['xhigh','更深思考'],['max','最高思考']] as const
 export function reasoningOptions(capability?:ReasoningCapability):readonly (readonly [Thinking,string])[]{return capability?.options?.length?capability.options:[['default','跟随模型（未识别能力）']]}
+export function agentThinkingOptions(capability?:ReasoningCapability):[Thinking,string][]{
+ const ids=new Set(reasoningOptions(capability).map(([id])=>id)),result:[Thinking,string][]=[]
+ for(const [order,label] of [[['disabled'],'不思考'],[['low','minimal'],'轻思考'],[['high','medium','enabled'],'深度思考'],[['max','xhigh'],'最高思考']] as [Thinking[],string][]){const id=order.find(value=>ids.has(value));if(id)result.push([id,label])}
+ return result.length?result:[[reasoningOptions(capability)[0]![0],'跟随模型']]
+}
+export function agentThinkingValue(value:Thinking,capability?:ReasoningCapability):Thinking {
+ const options=agentThinkingOptions(capability),normalized=normalizeThinking(value,capability)
+ if(options.some(([id])=>id===normalized))return normalized
+ const group=normalized==='minimal'?'轻思考':normalized==='medium'||normalized==='enabled'?'深度思考':'最高思考'
+ return options.find(([,label])=>label===group)?.[0]??options[0]![0]
+}
 export function normalizeThinking(value:unknown,capability?:ReasoningCapability):Thinking{
  const ids=reasoningOptions(capability).map(([id])=>id),level=String(value)
  if(ids.includes(level as Thinking))return level as Thinking

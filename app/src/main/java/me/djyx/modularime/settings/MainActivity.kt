@@ -206,7 +206,7 @@ class MainActivity:ComponentActivity() {
         if(intent.getStringExtra("page")=="appearance")appearanceNavigationPending=navigationVersion
         ensureSelfAiDefault()
         AccessibilityCaptureService.initialize(this)
-        ContextCompat.registerReceiver(this,captureReceiver,IntentFilter(AccessibilityCaptureService.STATE_CHANGED),ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(this,captureReceiver,IntentFilter(AccessibilityCaptureService.STATE_CHANGED).apply {addAction(me.djyx.modularime.agent.FormAccessibilityService.STATE_CHANGED)},ContextCompat.RECEIVER_NOT_EXPORTED)
         bundleSelection=state?.getStringArrayList("bundleSelection")?.filter {it in PreferenceBundle.groups}?.toSet().orEmpty()
         bundlePickerPending=state?.getBoolean("bundlePickerPending",false)?:false;bundleBusy=bundlePickerPending
         if(!prefs.raw.contains("rowHeight") && prefs.raw.contains("keyHeight"))prefs.put("rowHeight",prefs.number("keyHeight",54).coerceIn(40,76))
@@ -317,6 +317,7 @@ class MainActivity:ComponentActivity() {
             .put("imeVisible",container.imeVisible)
             .put("accessibilityCaptureSupported",android.os.Build.VERSION.SDK_INT>=30)
             .put("accessibilityCaptureReady",AccessibilityCaptureService.ready()).put("accessibilityCaptureStatus",AccessibilityCaptureService.status())
+            .put("formAccessibilityReady",me.djyx.modularime.agent.FormAccessibilityService.ready())
             .put("darkSystem",(resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES)
             .put("microphoneGranted",checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)
             .put("reduceMotion",Settings.Global.getFloat(contentResolver,Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f)
@@ -450,6 +451,7 @@ class MainActivity:ComponentActivity() {
                 cancelKeywordReview();startActivity(Intent(this,PhraseEditorActivity::class.java).putExtra("original",original))
             }
             "openAccessibilityCapture"->startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            "openFormAccessibility"->startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             "set"->{
                 val k=data.getString("key")
                 when {

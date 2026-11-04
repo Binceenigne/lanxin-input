@@ -56,7 +56,9 @@ class AgentClientTest {
         fun names(s:AgentPolicy.Surface)=AgentToolSchema.forSurface(s).let {a->(0 until a.length()).map {a.getJSONObject(it).getJSONObject("function").getString("name")}.toSet()}
         assertEquals(setOf("web_search"),names(AgentPolicy.Surface.VOICE))
         assertEquals(setOf("web_search","add_words"),names(AgentPolicy.Surface.VOCABULARY))
-        assertEquals(setOf("web_search","write_input","read_screen","open_settings","read_input","replace_input","move_cursor","search_settings","set_setting","configure_toolbar","open_keyboard_tool"),names(AgentPolicy.Surface.KEYBOARD))
+        assertEquals(setOf("web_search","write_input","read_screen","open_settings","read_input","replace_input","move_cursor","search_settings","set_setting","configure_toolbar","open_keyboard_tool","read_form","fill_form_field"),names(AgentPolicy.Surface.KEYBOARD))
+        assertFalse(names(AgentPolicy.Surface.APP).contains("fill_form_field"))
+        assertFalse(names(AgentPolicy.Surface.KEYBOARD).any {it.contains("submit")||it.contains("click")})
         assertTrue(names(AgentPolicy.Surface.APP).containsAll(listOf("set_setting","configure_model","design_theme")))
         assertFalse(AgentSettingCatalog.items.any {it.key in setOf("private","aiConsent","aiApps","apiBase","model","apiKey","excludedApps")})
         assertThrows(Exception::class.java){AgentSettingCatalog.items.first {it.key=="keyWidthPercent"}.parse("1000")}

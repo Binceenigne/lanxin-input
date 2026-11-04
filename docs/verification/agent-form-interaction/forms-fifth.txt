@@ -1,0 +1,84 @@
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.AgentFormWindowTest:
+INSTRUMENTATION_STATUS: test=nativeFormReadsLabelsSkipsProtectedFieldsAndFillsThreeFieldsThroughTheIme
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=nativeFormReadsLabelsSkipsProtectedFieldsAndFillsThreeFieldsThroughTheIme
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=staleSnapshotForeignChangesExistingTextAndRevocationNeverOverwrite
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=staleSnapshotForeignChangesExistingTextAndRevocationNeverOverwrite
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: {"ok":true,"summary":"找到 0 个可填文本框，跳过 0 个受保护字段","snapshot":"594c7502-dc6d-457a-a04b-3bec32d2cb08","fields":[],"scope":"仅当前应用可访问的可见文本框；不含HTML源码；不自动提交"} expected:<2> but was:<0>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at me.djyx.modularime.AgentFormWindowTest.realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission$lambda$63(AgentFormWindowTest.kt:130)
+	at me.djyx.modularime.AgentFormWindowTest.$r8$lambda$PSyjD4-jGmVpxI-iRwnH444u6-I(Unknown Source:0)
+	at me.djyx.modularime.AgentFormWindowTest$$ExternalSyntheticLambda9.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.AgentFormWindowTest.exercise(AgentFormWindowTest.kt:66)
+	at me.djyx.modularime.AgentFormWindowTest.realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission(AgentFormWindowTest.kt:111)
+
+INSTRUMENTATION_STATUS: stream=
+Error in realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission(me.djyx.modularime.AgentFormWindowTest):
+java.lang.AssertionError: {"ok":true,"summary":"找到 0 个可填文本框，跳过 0 个受保护字段","snapshot":"594c7502-dc6d-457a-a04b-3bec32d2cb08","fields":[],"scope":"仅当前应用可访问的可见文本框；不含HTML源码；不自动提交"} expected:<2> but was:<0>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at me.djyx.modularime.AgentFormWindowTest.realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission$lambda$63(AgentFormWindowTest.kt:130)
+	at me.djyx.modularime.AgentFormWindowTest.$r8$lambda$PSyjD4-jGmVpxI-iRwnH444u6-I(Unknown Source:0)
+	at me.djyx.modularime.AgentFormWindowTest$$ExternalSyntheticLambda9.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.AgentFormWindowTest.exercise(AgentFormWindowTest.kt:66)
+	at me.djyx.modularime.AgentFormWindowTest.realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission(AgentFormWindowTest.kt:111)
+
+INSTRUMENTATION_STATUS: test=realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 24.61
+There was 1 failure:
+1) realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission(me.djyx.modularime.AgentFormWindowTest)
+java.lang.AssertionError: {"ok":true,"summary":"找到 0 个可填文本框，跳过 0 个受保护字段","snapshot":"594c7502-dc6d-457a-a04b-3bec32d2cb08","fields":[],"scope":"仅当前应用可访问的可见文本框；不含HTML源码；不自动提交"} expected:<2> but was:<0>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at me.djyx.modularime.AgentFormWindowTest.realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission$lambda$63(AgentFormWindowTest.kt:130)
+	at me.djyx.modularime.AgentFormWindowTest.$r8$lambda$PSyjD4-jGmVpxI-iRwnH444u6-I(Unknown Source:0)
+	at me.djyx.modularime.AgentFormWindowTest$$ExternalSyntheticLambda9.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.AgentFormWindowTest.exercise(AgentFormWindowTest.kt:66)
+	at me.djyx.modularime.AgentFormWindowTest.realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission(AgentFormWindowTest.kt:111)
+
+FAILURES!!!
+Tests run: 3,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

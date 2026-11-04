@@ -1,0 +1,81 @@
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.AgentFormWindowTest:
+INSTRUMENTATION_STATUS: test=nativeFormReadsLabelsSkipsProtectedFieldsAndFillsThreeFieldsThroughTheIme
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=nativeFormReadsLabelsSkipsProtectedFieldsAndFillsThreeFieldsThroughTheIme
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=staleSnapshotForeignChangesExistingTextAndRevocationNeverOverwrite
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=staleSnapshotForeignChangesExistingTextAndRevocationNeverOverwrite
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.AgentFormWindowTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: {"ok":false,"summary":"输入位置或授权已变化，已停止填写"}
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at me.djyx.modularime.AgentFormWindowTest.realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission$lambda$68(AgentFormWindowTest.kt:134)
+	at me.djyx.modularime.AgentFormWindowTest.$r8$lambda$e4BNfUKW1MlF1pM9NwKwBQPaW60(Unknown Source:0)
+	at me.djyx.modularime.AgentFormWindowTest$$ExternalSyntheticLambda15.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.AgentFormWindowTest.exercise(AgentFormWindowTest.kt:66)
+	at me.djyx.modularime.AgentFormWindowTest.realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission(AgentFormWindowTest.kt:111)
+
+INSTRUMENTATION_STATUS: stream=
+Error in realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission(me.djyx.modularime.AgentFormWindowTest):
+java.lang.AssertionError: {"ok":false,"summary":"输入位置或授权已变化，已停止填写"}
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at me.djyx.modularime.AgentFormWindowTest.realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission$lambda$68(AgentFormWindowTest.kt:134)
+	at me.djyx.modularime.AgentFormWindowTest.$r8$lambda$e4BNfUKW1MlF1pM9NwKwBQPaW60(Unknown Source:0)
+	at me.djyx.modularime.AgentFormWindowTest$$ExternalSyntheticLambda15.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.AgentFormWindowTest.exercise(AgentFormWindowTest.kt:66)
+	at me.djyx.modularime.AgentFormWindowTest.realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission(AgentFormWindowTest.kt:111)
+
+INSTRUMENTATION_STATUS: test=realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 25.126
+There was 1 failure:
+1) realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission(me.djyx.modularime.AgentFormWindowTest)
+java.lang.AssertionError: {"ok":false,"summary":"输入位置或授权已变化，已停止填写"}
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at me.djyx.modularime.AgentFormWindowTest.realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission$lambda$68(AgentFormWindowTest.kt:134)
+	at me.djyx.modularime.AgentFormWindowTest.$r8$lambda$e4BNfUKW1MlF1pM9NwKwBQPaW60(Unknown Source:0)
+	at me.djyx.modularime.AgentFormWindowTest$$ExternalSyntheticLambda15.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.AgentFormWindowTest.exercise(AgentFormWindowTest.kt:66)
+	at me.djyx.modularime.AgentFormWindowTest.realChromiumFormExposesVirtualFieldsAndReceivesVerifiedTextWithoutSubmission(AgentFormWindowTest.kt:111)
+
+FAILURES!!!
+Tests run: 3,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1
