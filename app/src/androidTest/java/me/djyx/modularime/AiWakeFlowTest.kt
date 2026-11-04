@@ -160,6 +160,7 @@ class AiWakeFlowTest {
         }
         fun stop(){invoke(service,"act",arrayOf(String::class.java),"ai_stop")}
         fun close(){
+            field<(() -> Unit)?>(service,"agentRemove")?.invoke()
             firstTokenRelease.countDown();release.countDown();invoke(service,"cancelAsync",arrayOf(Boolean::class.javaPrimitiveType!!),false);field<Handler>(service,"main").removeCallbacksAndMessages(null)
             field<AuxiliaryLookup>(service,"auxiliary").close();associations.close();local.close();engine.close()
             field<OfflineSpeech>(service,"speech").dispose();field<InkProvider>(service,"ink").close()
@@ -177,6 +178,16 @@ class AiWakeFlowTest {
         finally{try{main {f.close()}}catch(error:Throwable){if(failure!=null)failure.addSuppressed(error)else throw error}}
     }
     private fun router()=WakeTriggers.VoiceSession(WakeTriggers.voiceRules(listOf(WakeTriggers.Rule("小蓝","reply"),WakeTriggers.Rule("小兰","translate"))))
+
+    @Test fun enteringAgentRetiresTheOldWritingPromptWithoutWritingItToTheHost()=fixture {f->main {
+        invoke(f.service,"beginDraft",arrayOf(String::class.java),"write")
+        field<me.djyx.modularime.ime.AssistantDraft>(f.service,"assistantDraft").text.append("旧写作指令")
+        invoke(f.service,"showAgentConversation")
+        assertEquals("agent",f.root.panel);assertNull(field<Any?>(f.service,"assistantDraft"));assertEquals("原文：",f.editor.text.toString())
+        assertFalse(views(f.root).any {it.tag=="assistant_prompt_bar"})
+        invoke(f.service,"beginAgentPrompt");assertEquals("agent",field<String>(f.service,"draftKind"));assertTrue(field<me.djyx.modularime.ime.AssistantDraft>(f.service,"assistantDraft").text.isEmpty())
+        assertEquals(0,f.requests.get());assertEquals("原文：",f.editor.text.toString())
+    }}
 
     @Test fun keyboardAgentKeepsItsPromptLocalAndWritesOnlyTheExplicitToolText()=fixture {f->
         val session=me.djyx.modularime.agent.AgentSessions.keyboard

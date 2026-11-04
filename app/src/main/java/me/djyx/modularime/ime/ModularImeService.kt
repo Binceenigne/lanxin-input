@@ -905,11 +905,15 @@ open class ModularImeService:InputMethodService() {
         }
     }
     private fun showAgentConversation(){withAiConsent {
+        if(assistantDraft!=null&&draftKind!="agent")closeDraft()
         if(assistantDraftFocused)pauseDraft()
         aiPanel=null
         agentRemove?.invoke()
         agentPanel=AgentPanel(root?:return@withAiConsent,::act)
-        fun render(){if(root?.panel=="agent")agentPanel?.bind(AgentSessions.keyboard.snapshot())}
+        fun render(){if(root?.panel=="agent"){
+            agentPanel?.bind(AgentSessions.keyboard.snapshot())
+            if(assistantDraft!=null&&draftKind=="agent"){draftStatus=if(AgentSessions.keyboard.busy)"正在回答…"else"";renderDraft()}
+        }}
         agentRemove=AgentSessions.keyboard.listen(::render);render()
     }}
     private fun beginAgentPrompt(){
@@ -922,7 +926,7 @@ open class ModularImeService:InputMethodService() {
         pauseDraft();showAgentConversation()
         var host=readDraftHost()?:return
         val sourcePackage=pkg()
-        fun allowed()=active&&!serviceDestroyed&&(viewVisible||agentCaptureDone!=null)&&privacy().network&&
+        fun allowed()=active&&!serviceDestroyed&&(viewVisible||agentCaptureDone!=null)&&privacy().network&&(root?.panel in setOf("agent","capture")||agentCaptureDone!=null)&&
             (if(agentCaptureDone!=null)true else pkg()==sourcePackage&&readDraftHost()==host)
         val config=aiConfig()
         val tools=AgentTools(AgentPolicy.Surface.KEYBOARD,prefs,config,extra={name,args,current,done->
@@ -1461,7 +1465,7 @@ open class ModularImeService:InputMethodService() {
                 if(holdValid(run)){
                     run.text=text;run.complete=done
                     val route=run.wake.update(text,done,wakeEnabled())
-                    if(route is WakeTriggers.Route.Prompt&&route.first){feedback.tap(ui,"flick");overlay.status("小蓝已唤醒 · 松手开始写作")}
+                    if(route is WakeTriggers.Route.Prompt&&route.first){feedback.tap(ui,"flick");overlay.status("小蓝已唤醒 · 松手后回答")}
                     if(done&&run.released)finishHoldVoice(run)
                 }else if(holdVoice===run)cancelHoldVoice()
             },{text->if(holdValid(run))overlay.status(text)},{level->if(holdValid(run))overlay.level(level)},language=speechLanguage(),ended={
@@ -2192,6 +2196,9 @@ open class ModularImeService:InputMethodService() {
         val tap=if(request.startsWith("space_tap:"))request.substringAfter(':').toLongOrNull()else null
         val id=if(tap!=null)"space"else request
         if(!active||!viewVisible)return
+        if(root?.panel=="agent"&&id !in setOf("agent","agent_prompt","agent_new","agent_stop","ai_prompt_option","ai_prompt_send")){
+            AgentSessions.cancelKeyboardIfRunning();if(draftKind=="agent"&&assistantDraft!=null)closeDraft()
+        }
         if(workVoice&&workStreaming&&id !in setOf("ai_stop","hide"))return
         if(id!="accept_phrase"&&(writer.hasPendingCompletion || (aiGhostShown&&writer.hasHostGhost&&currentInputConnection is AsyncEditorSnapshot&&
             id !in setOf("enter","accept_ai","backspace","dismiss_ai")))){deferCompletionAction(request);return}
@@ -2220,7 +2227,7 @@ open class ModularImeService:InputMethodService() {
             "capture_cancel"->{val agent=agentCaptureDone!=null;cancelCapture();if(agent)showAgentConversation()else {showAi("reply");aiPanel?.status("已取消截图")};return}
             "agent"->{withAiConsent {flushForAi {showAgentConversation()}};return}
             "agent_prompt"->{beginAgentPrompt();return}
-            "agent_new"->{AgentSessions.keyboard.newConversation();showAgentConversation();return}
+            "agent_new"->{AgentSessions.keyboard.newConversation();if(draftKind=="agent")assistantDraft?.text?.clear();showAgentConversation();return}
             "agent_stop"->{AgentSessions.keyboard.cancel();showAgentConversation();return}
             "ai_key"->{aiKey();return}
             "ai"->{withAiConsent {flushForAi {showAi()}};return}

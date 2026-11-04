@@ -126,8 +126,8 @@ function chooseReasoningFormat(format:string){
   </section>
   <section id="ai-feature-wake" class="ai-feature-section" tabindex="-1" :class="{ targeted: feature === 'wake' }" aria-labelledby="ai-wake-title">
     <div class="section-heading"><h2 id="ai-wake-title">关键词唤醒</h2><div class="ai-section-meta"><span>统一动作规则</span><FeatureHelp kind="text_keyword"/></div></div>
-    <div class="surface"><div class="setting-row"><div class="row-copy"><span class="setting-label">语音“小蓝 / 小兰”</span><span class="setting-detail">主动录音开头说出名字，松手后按指令写作；不在后台监听。</span></div><FeatureHelp kind="voice_wake"/></div><Control name="aiWake" label="允许关键词唤醒" detail="拼音或手写在候选首位提供带星标的 AI 入口，点按后才激活。主动语音以“小蓝/小兰”开头时固定进入写作，识别后在语音页显示思考与实时写入，完成回语音待机，不进入 AI 面板；指令不写入聊天框。仍需当前应用的 AI 授权。"/>
-      <div class="setting-field"><p class="setting-detail">下方动作规则用于拼音/手写入口，仍需点按候选。语音“小蓝/小兰”固定写作，使用高思考与更高输出预算，停止保留已输入文字；对应名字规则可关闭，不在后台监听。</p>
+    <div class="surface"><div class="setting-row"><div class="row-copy"><span class="setting-label">语音“小蓝 / 小兰”</span><span class="setting-detail">主动录音开头说出名字，松手后由小蓝直接回答；不在后台监听。</span></div><FeatureHelp kind="voice_wake"/></div><Control name="aiWake" label="允许关键词唤醒" detail="拼音或手写在候选首位提供带星标的 AI 入口，点按后才激活。主动语音以“小蓝/小兰”开头时进入通用小蓝，可写作、解释或交流，按需搜索；识别后在语音页显示思考与实时写入，完成回语音待机，不进入 AI 面板；指令不写入聊天框。仍需当前应用的 AI 授权。"/>
+      <div class="setting-field"><p class="setting-detail">下方动作规则用于拼音/手写入口，仍需点按候选。语音“小蓝/小兰”调用通用小蓝，使用高思考与较宽输出预算，停止保留已输入文字；对应名字规则可关闭，不在后台监听。</p>
         <div v-for="(rule, index) of wakeDraft" :key="index" class="wake-rule">
           <label class="sr-only" :for="`wake-word-${index}`">唤醒词 {{ index + 1 }}</label><input :id="`wake-word-${index}`" v-model="rule.word" :disabled="!native" maxlength="24" placeholder="唤醒词" autocomplete="off">
           <InlineSelect :id="`wake-action-${index}`" :model-value="rule.action" :label="`对应动作 ${index + 1}`" :options="wakeOptions" :disabled="!native" @update:model-value="chooseWakeAction(rule,$event)"/>

@@ -44,8 +44,11 @@ class AgentProviderTest {
                     assertTrue("Provider returned an empty final answer",text.isNotBlank())
                     val preface=Regex("^(?:好的[，。！!]?|以下是|当然可以|作为.{0,12}(?:助手|AI))").containsMatchIn(text.trim())
                     assertFalse("Provider included an assistant preface for synthetic case $index",preface)
-                    if(index==3){assertTrue("Search was requested but not executed",turn.getJSONArray("traces").length()>0);assertTrue(text.contains("https://"))}
-                    results.put(JSONObject().put("case",index).put("model",beta.model).put("characters",text.length).put("elapsedMs",SystemClock.uptimeMillis()-start).put("assistantPreface",preface).put("toolCalls",turn.getJSONArray("traces").length()))
+                    val closing=Regex("希望.{0,25}(?:对你|帮到你)|(?:如果|若)你(?:还|需要|想).{0,40}(?:我可以|告诉我|随时)").containsMatchIn(text.takeLast(120))
+                    if(index==0){assertFalse("Writing included an assistant closing",closing);assertTrue("Writing lost the first person",text.contains("我"))}
+                    val traces=turn.getJSONArray("traces");val successful=(0 until traces.length()).count {traces.getJSONObject(it).optString("status")=="done"}
+                    if(index==3){assertTrue("Search did not return a successful result",successful>0);assertTrue(text.contains("https://"))}
+                    results.put(JSONObject().put("case",index).put("model",beta.model).put("characters",text.length).put("elapsedMs",SystemClock.uptimeMillis()-start).put("assistantPreface",preface).put("assistantClosing",closing).put("toolCalls",traces.length()).put("successfulToolCalls",successful))
                 }finally{main {session.close()}}
             }
             java.io.File(inst.targetContext.cacheDir,"agent-provider-results.json").writeText(results.toString(2))
