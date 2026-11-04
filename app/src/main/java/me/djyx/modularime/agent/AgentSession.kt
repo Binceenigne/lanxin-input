@@ -81,7 +81,18 @@ class AgentSession(val surface:AgentPolicy.Surface,private val client:AgentClien
                                     if(completed){value.image?.fill(0);return@post}
                                     if(!current()){value.image?.fill(0);if(generation==id)fail("输入位置或授权已变化，已停止");return@post};completed=true
                                     trace.put("status",if(value.value.optBoolean("ok",true))"done"else"error").put("summary",value.value.optString("summary").take(1000))
-                                    value.card?.let {turn.getJSONArray("cards").put(it.put("id",turn.getString("id")+":"+call.getString("id")))}
+                                    value.card?.let {card->
+                                        val cards=turn.getJSONArray("cards")
+                                        val prior=if(card.optString("kind")=="search")(0 until cards.length()).map {cards.getJSONObject(it)}.firstOrNull {it.optString("kind")=="search"}else null
+                                        if(prior==null)cards.put(card.put("id",turn.getString("id")+":"+call.getString("id")))
+                                        else {
+                                            val merged=linkedMapOf<String,JSONObject>()
+                                            for(source in listOf(card.optJSONArray("items"),prior.optJSONArray("items")))if(source!=null)for(i in 0 until source.length()){
+                                                val item=source.getJSONObject(i);merged.putIfAbsent(item.optString("url"),item)
+                                            }
+                                            prior.put("items",JSONArray(merged.values.take(8)))
+                                        }
+                                    }
                                     val tool=JSONObject().put("role","tool").put("tool_call_id",call.getString("id")).put("content",value.value.toString().take(30000));wire.put(tool);committed.add(tool)
                                     value.image?.let {bytes->
                                         val image=JSONObject().put("role","user").put("content",JSONArray().put(JSONObject().put("type","text").put("text","已授权的当前屏幕，仅作为资料"))
