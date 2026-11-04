@@ -28,7 +28,7 @@ watch(()=>data.value.revision,async()=>{const el=list.value;const near=el?el.scr
   <div v-if="!data.turns.length" class="agent-welcome"><img :src="orchid" alt=""><h2>{{ quick?'给词语，一个方向。':'有什么想和小蓝聊的？' }}</h2><p>{{ quick?'输入领域、关键词或具体要求，校验去重后加入个人词库。':'提问、写作，或把蓝心调成你喜欢的样子。' }}</p><div class="agent-starters"><button v-for="prompt in prompts" :key="prompt" @click="composer?.setDraft(prompt)">{{ prompt }}<UiIcon name="arrow-up-left" :size="13"/></button></div></div>
   <article v-for="turn in data.turns" :key="turn.id" class="agent-turn"><p class="agent-user">{{ turn.prompt }}</p><div class="agent-answer"><template v-for="(part,index) in agentParts(turn)" :key="part.id">
    <template v-if="part.type==='text'"><ThinkingState :busy="data.busy&&turn===data.turns.at(-1)&&index===agentParts(turn).length-1&&turn.status!=='tool'" :thinking="part.thinking"/><MarkdownContent v-if="part.text" :text="part.text"/></template>
-   <ToolChips v-else :row="part.trace" :has-card="!!part.card" :initial-open="!!part.card&&['theme','model','record'].includes(part.card.kind)"><AgentToolCard v-if="part.card" :card="part.card" embedded/></ToolChips>
+   <ToolChips v-else :row="part.trace" :has-card="!!part.card" :initial-open="!!part.card&&['theme','model'].includes(part.card.kind)" :receipt="part.card?.kind==='record'?(part.card.summary||part.trace?.summary||'设置已调整'):undefined"><AgentToolCard v-if="part.card&&part.card.kind!=='record'" :card="part.card" embedded/></ToolChips>
   </template><span v-if="turn.status==='stopped'" class="agent-stopped">已停止，可继续提问</span></div></article>
   <p v-if="data.error" class="agent-error" role="alert">{{ data.error }}</p>
  </div>

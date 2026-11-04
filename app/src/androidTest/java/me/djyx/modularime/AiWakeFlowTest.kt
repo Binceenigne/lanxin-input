@@ -202,8 +202,9 @@ class AiWakeFlowTest {
                 f.agentWrite="工具正文";f.immediateCompletion="已写入。"
                 invoke(f.service,"act",arrayOf(String::class.java),"menu")
                 views(f.root).single {it.tag=="agent"}.performClick()
-                assertEquals("agent",f.root.panel)
-                invoke(f.service,"beginDraft",arrayOf(String::class.java),"agent")
+                assertEquals("",f.root.panel)
+                assertEquals("agent",field<String>(f.service,"draftKind"))
+                assertTrue(views(f.root).any {it.tag=="assistant_prompt_bar"})
                 field<me.djyx.modularime.ime.AssistantDraft>(f.service,"assistantDraft").text.append("请把工具正文写进原输入框")
                 assertEquals("原文：",f.editor.text.toString());invoke(f.service,"submitDraft")
             }
@@ -211,7 +212,7 @@ class AiWakeFlowTest {
             main {
                 assertEquals(session.snapshot().toString(),"",session.snapshot().getString("error"))
                 assertEquals("原文：工具正文",f.editor.text.toString());assertEquals(1,f.commitWrites);assertEquals(2,f.requests.get())
-                assertEquals("agent",f.root.panel);assertFalse(field<Boolean>(f.service,"assistantDraftFocused"))
+                assertEquals("",f.root.panel);assertTrue(views(f.root).any {it.tag=="assistant_prompt_bar"});assertFalse(field<Boolean>(f.service,"assistantDraftFocused"))
                 invoke(f.service,"backPanel");assertEquals(1,session.snapshot().getJSONArray("turns").length())
                 invoke(f.service,"showAgentConversation");assertEquals("agent",f.root.panel)
                 assertTrue(views(f.root).filterIsInstance<TextView>().any {it.text.toString()=="已写入。"})
