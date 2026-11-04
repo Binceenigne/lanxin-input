@@ -59,7 +59,9 @@ class AgentSession(val surface:AgentPolicy.Surface,private val client:AgentClien
         rememberInterrupted={
             val traces=turn.getJSONArray("traces")
             val completed=(0 until traces.length()).map {traces.getJSONObject(it)}.filter {it.optString("status")=="done"}.map {it.optString("summary")}
-            val text=turn.optString("text")+if(completed.isEmpty())""else"\n已完成的工具记录："+completed.joinToString("；")
+            val parts=turn.getJSONArray("parts")
+            val content=(0 until parts.length()).map {parts.getJSONObject(it)}.filter {it.optString("type")=="text"}.map {it.optString("text")}.filter {it.isNotBlank()}.joinToString("\n")
+            val text=content+if(completed.isEmpty())""else"\n已完成的工具记录："+completed.joinToString("；")
             if(text.isNotBlank())history.add(JSONObject().put("role","assistant").put("content",text))
         }
         val committed=mutableListOf(user);var rounds=0;var calls=0
