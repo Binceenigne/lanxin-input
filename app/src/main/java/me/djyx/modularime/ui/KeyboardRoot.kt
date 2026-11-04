@@ -312,13 +312,15 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     /** Rebinding while a finger is down must never retarget its eventual click. */
     private inner class CandidateLabel:androidx.appcompat.widget.AppCompatTextView(context) {
         var cell:Cell?=null
+        // Rendering survives revocation of the old action while decoding.
+        private var paintedCorrection=false
         var binding=0L
         private var downBinding:Long?=null
         private var star:android.graphics.drawable.Drawable?=null
         private val correctionPaint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {style=android.graphics.Paint.Style.STROKE}
         override fun onDraw(canvas:android.graphics.Canvas){
             super.onDraw(canvas)
-            if(cell?.corrected==true){
+            if(paintedCorrection){
                 val x=width-dp(6).toFloat();val y=height/2f+dp(5);val radius=dp(3).toFloat()
                 correctionPaint.color=currentTextColor;correctionPaint.strokeWidth=resources.displayMetrics.density*.8f
                 canvas.drawCircle(x,y,radius,correctionPaint)
@@ -347,7 +349,8 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
         }
         override fun onDetachedFromWindow(){downBinding=null;super.onDetachedFromWindow()}
         fun bind(value:Cell,revision:Long){
-            val markerChanged=cell?.corrected!=value.corrected
+            val markerChanged=paintedCorrection!=value.corrected
+            paintedCorrection=value.corrected
             typeface=android.graphics.Typeface.create(if(prefs.texture()==KeyboardTexture.LAN)"serif"else"sans-serif",android.graphics.Typeface.NORMAL)
             cell=value;binding=revision;isEnabled=true;visibility=VISIBLE
             if(text.toString()!=value.text)text=value.text
@@ -661,7 +664,9 @@ class KeyboardRoot(context:Context,val prefs:AppPrefs,val feedback:Feedback,val 
     /** Keep real, unchosen pixels while a replacement is pending; revoke every old hit target now. */
     fun transitionCandidates(consumedText:String?=null){
         if(hardwareMode||panel !in setOf("","ink")||slot.childCount!=1||slot.getChildAt(0)!==candidateLayer){pendingCandidates();return}
-        if(!consumedText.isNullOrEmpty())candidateLabels.filter {it.text.toString()==consumedText}.forEach {it.text="";it.contentDescription="";it.visibility=GONE}
+        // Retire the chosen word without collapsing its width: the remaining
+        // words must not jump left then right before the next association arrives.
+        if(!consumedText.isNullOrEmpty())candidateLabels.filter {it.text.toString()==consumedText}.forEach {it.contentDescription="";it.visibility=INVISIBLE}
         freezeCandidateBindings()
         candidateSlot={mountSlot(candidateLayer);freezeCandidateBindings()}
     }

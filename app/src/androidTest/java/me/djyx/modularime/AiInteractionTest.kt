@@ -36,6 +36,28 @@ import java.util.concurrent.TimeUnit
 /** Native interaction tests; synthetic text below exercises routing, not decoder/STT accuracy. */
 @RunWith(AndroidJUnit4::class)
 class AiInteractionTest {
+    @Test fun pendingDecodeKeepsEveryCandidatePixelIncludingCorrectionMarks(){
+        val actions=mutableListOf<String>()
+        withRoot({actions+=it}){root->InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val edit=me.djyx.modularime.core.SpellingCorrection(me.djyx.modularime.core.CorrectionKind.MISSING,3,3,"o","niha")
+            val frame=EngineFrame(raw="niha",candidates=listOf(Candidate("你好",corrections=listOf(edit)),Candidate("你哈",index=1)),candidateVersion=10)
+            root.frame(frame);layout(root)
+            val slot=root.getChildAt(1)
+            fun pixels():android.graphics.Bitmap=android.graphics.Bitmap.createBitmap(slot.width,slot.height,android.graphics.Bitmap.Config.ARGB_8888).also {slot.draw(android.graphics.Canvas(it))}
+            val before=pixels()
+            repeat(4){
+                root.pendingNativeInput(frame.copy(raw="niha"+"m".repeat(it+1)));layout(root)
+                val pending=pixels()
+                try {assertTrue("Pending decode changed candidate pixels",before.sameAs(pending))}finally{pending.recycle()}
+                descendants(slot).filterIsInstance<TextView>().forEach {it.performClick()}
+                assertTrue("Frozen pixels retained an active commit",actions.isEmpty())
+            }
+            root.frame(frame.copy(candidateVersion=11));layout(root)
+            val after=pixels();try{assertTrue(before.sameAs(after))}finally{before.recycle();after.recycle()}
+            descendants(slot).filterIsInstance<TextView>().single {it.text=="你好"}.performClick()
+            assertEquals(listOf("candidate:11:0"),actions)
+        }}
+    }
     @Test fun wakeEntryIsFirstAndRequiresItsOwnDeliberateTap(){
         var wakes=0;val actions=mutableListOf<String>()
         withRoot({actions+=it}){root->InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -314,9 +336,13 @@ class AiInteractionTest {
             val slot=root.getChildAt(1) as ViewGroup;val layer=slot.getChildAt(0)
             val chosen=descendants(slot).filterIsInstance<TextView>().single {it.text=="朋友"}
             val remaining=descendants(slot).filterIsInstance<TextView>().single {it.text=="世界"}
+            val remainingLeft=remaining.left
+            val remainingWidth=remaining.width
             root.transitionCandidates("朋友");layout(root)
             assertSame(layer,slot.getChildAt(0));assertTrue(chosen.visibility!=View.VISIBLE)
             assertEquals("世界",remaining.text.toString());assertEquals(View.VISIBLE,remaining.visibility);assertFalse(remaining.isEnabled)
+            assertEquals("Retiring the chosen word shifted the remaining words",remainingLeft,remaining.left)
+            assertEquals(remainingWidth,remaining.width)
             chosen.performClick();remaining.performClick();assertTrue(selected.isEmpty())
             root.setKeywordEntry("AI"){};root.clearAiCandidate();layout(root)
             assertEquals("世界",remaining.text.toString());assertFalse(remaining.isEnabled)
