@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+浏览器续接与首键：`ExtractedTextRules`／`EditorTextProtocol`统一Android窗口规则与内部来源；`CommitController`区分原生待回读、确认和重连凭据，`ModularImeService`分别处理原生epoch与严格AI版本。`KeyboardRoot`复用相同绑定的触控目标，真实状态改变仍刷新。`BrowserHostActivity`仅在测试APK使用真实离线Chromium；候选、冷窗口和快输对照见[Beta6底层修复验收](verification/browser-first-key.md)。
+
 收紧键距背景：`KeyboardRoot.spacingBackdropBounds/dispatchDraw`补齐原键盘范围的两侧，`keyboardBackdropBox/backgroundMeasurements`统一照片视口与下次裁切比例；`SpacingBackdropTest`覆盖白底上的纯色／照片像素和范围外透明，见[本轮记录](verification/gap-backdrop.md)。
 
 键位间距：`core/KeySpacingGeometry`从基准单元计算可伸缩键距；`TypingRow`保留键帽尺寸并移动／扩展触控格，`KeyboardRoot`调整键盘body范围和行间位置，候选与工具栏不扩张。默认2dp旧包像素对照、独立轴、缩放／分体与真实点按见[本轮验证](verification/key-spacing.md)。

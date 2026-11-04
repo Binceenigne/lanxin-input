@@ -3,7 +3,7 @@
   <h1>蓝心输入法 · Lanxin Input</h1>
   <p>本地输入，随心表达。把拼音、手写、语音和 AI 放进同一块键盘。</p>
   <p>
-    <img alt="Version" src="https://img.shields.io/badge/version-1.1.0--beta5-31558C">
+    <img alt="Version" src="https://img.shields.io/badge/version-1.1.0--beta6-31558C">
     <img alt="Android 9 and later" src="https://img.shields.io/badge/Android-9%2B-3DDC84?logo=android&amp;logoColor=white">
     <a href="LICENSE"><img alt="GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-697586"></a>
   </p>
@@ -12,7 +12,7 @@
 
 蓝心是一款 **Kotlin 原生 Android 输入法**。中文输入使用 Rime 与本地词库，离线语音使用 SenseVoice；AI 是可选能力，由你配置服务、选择接口、授权应用。设置工作区使用 Vue，实际键盘、候选词、手写画板和编辑工具均为原生 Android View。
 
-当前开发版本 **1.1.0-beta5**（versionCode `10105`），以 Beta4 为本轮基线，支持 Android 9+、`arm64-v8a` 与 `x86_64`。新增 App／原生键盘双端小蓝、语音通用助手与快速关键词扩词；[更新记录](CHANGELOG.md#110-beta5--2026-11-04)、[实现、实测与边界](docs/verification/agent-workspace.md)。公开源码不包含 API Key、内测账号、签名私钥或大型模型权重。
+当前开发版本 **1.1.0-beta6**（versionCode `10106`），以 Beta5 为本轮比较基线，支持 Android 9+、`arm64-v8a` 与 `x86_64`。修复浏览器分字选词后的音节续接、异步上屏确认与首键触控目标重建；[更新记录](CHANGELOG.md#110-beta6--2026-11-04)、[底层修复、实测与边界](docs/verification/browser-first-key.md)。公开源码不包含 API Key、内测账号、签名私钥或大型模型权重。
 
 品牌落地页使用真实原生截图与响应式交互，源码见 [website](website/README.md)，可独立本地运行和部署；[页面预览](docs/verification/landing-page/desktop.jpg)。
 

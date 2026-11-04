@@ -1,0 +1,237 @@
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ImeCandidateLifecycleTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.ImeCandidateLifecycleTest:
+INSTRUMENTATION_STATUS: test=windowedBrowserAcknowledgementKeepsUnselectedSyllables
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ImeCandidateLifecycleTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stack=org.junit.ComparisonFailure: Windowed browser extraction erased unselected syllables expected:<[aini]> but was:<[]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.windowedBrowserAcknowledgementKeepsUnselectedSyllables$lambda$131$lambda$129(ImeCandidateLifecycleTest.kt:383)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.$r8$lambda$ZgABw-Qk-mLt5B9M7mMefph3vbg(Unknown Source:0)
+	at me.djyx.modularime.ImeCandidateLifecycleTest$$ExternalSyntheticLambda101.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.main$lambda$0(ImeCandidateLifecycleTest.kt:47)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.$r8$lambda$vu6pzSwbA99oHiX03IyG6avG6z4(Unknown Source:0)
+	at me.djyx.modularime.ImeCandidateLifecycleTest$$ExternalSyntheticLambda45.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: stream=
+Error in windowedBrowserAcknowledgementKeepsUnselectedSyllables(me.djyx.modularime.ImeCandidateLifecycleTest):
+org.junit.ComparisonFailure: Windowed browser extraction erased unselected syllables expected:<[aini]> but was:<[]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.windowedBrowserAcknowledgementKeepsUnselectedSyllables$lambda$131$lambda$129(ImeCandidateLifecycleTest.kt:383)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.$r8$lambda$ZgABw-Qk-mLt5B9M7mMefph3vbg(Unknown Source:0)
+	at me.djyx.modularime.ImeCandidateLifecycleTest$$ExternalSyntheticLambda101.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.main$lambda$0(ImeCandidateLifecycleTest.kt:47)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.$r8$lambda$vu6pzSwbA99oHiX03IyG6avG6z4(Unknown Source:0)
+	at me.djyx.modularime.ImeCandidateLifecycleTest$$ExternalSyntheticLambda45.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: test=windowedBrowserAcknowledgementKeepsUnselectedSyllables
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ImeCandidateLifecycleTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=sameEditorBrowserRestartKeepsPartialChoiceAndNextKey
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ImeCandidateLifecycleTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stack=org.junit.ComparisonFailure: Restarting the same browser editor erased its tail expected:<[aini]> but was:<[]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.sameEditorBrowserRestartKeepsPartialChoiceAndNextKey$lambda$137$lambda$135(ImeCandidateLifecycleTest.kt:401)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.$r8$lambda$_leowDNx_YTGk-QEI4LkoTiOabA(Unknown Source:0)
+	at me.djyx.modularime.ImeCandidateLifecycleTest$$ExternalSyntheticLambda19.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.main$lambda$0(ImeCandidateLifecycleTest.kt:47)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.$r8$lambda$vu6pzSwbA99oHiX03IyG6avG6z4(Unknown Source:0)
+	at me.djyx.modularime.ImeCandidateLifecycleTest$$ExternalSyntheticLambda45.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: stream=
+Error in sameEditorBrowserRestartKeepsPartialChoiceAndNextKey(me.djyx.modularime.ImeCandidateLifecycleTest):
+org.junit.ComparisonFailure: Restarting the same browser editor erased its tail expected:<[aini]> but was:<[]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.sameEditorBrowserRestartKeepsPartialChoiceAndNextKey$lambda$137$lambda$135(ImeCandidateLifecycleTest.kt:401)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.$r8$lambda$_leowDNx_YTGk-QEI4LkoTiOabA(Unknown Source:0)
+	at me.djyx.modularime.ImeCandidateLifecycleTest$$ExternalSyntheticLambda19.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.main$lambda$0(ImeCandidateLifecycleTest.kt:47)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.$r8$lambda$vu6pzSwbA99oHiX03IyG6avG6z4(Unknown Source:0)
+	at me.djyx.modularime.ImeCandidateLifecycleTest$$ExternalSyntheticLambda45.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: test=sameEditorBrowserRestartKeepsPartialChoiceAndNextKey
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.MeetingInteractionTest:
+INSTRUMENTATION_STATUS: test=firstScreenKeySurvivesRedundantKeyboardBindingDuringPress
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stack=org.junit.ComparisonFailure: An identical lifecycle rebind cancelled the first touch expected:<[w]> but was:<[]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.MeetingInteractionTest.firstScreenKeySurvivesRedundantKeyboardBindingDuringPress$lambda$26$lambda$25(MeetingInteractionTest.kt:182)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$OuAfZPLm7J2Z0XGgDIQP6yRXbF4(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda128.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.main$lambda$0(MeetingInteractionTest.kt:51)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$B4KaizcEbQgb7f937jF9ZlPKe3E(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda127.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: stream=
+Error in firstScreenKeySurvivesRedundantKeyboardBindingDuringPress(me.djyx.modularime.MeetingInteractionTest):
+org.junit.ComparisonFailure: An identical lifecycle rebind cancelled the first touch expected:<[w]> but was:<[]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.MeetingInteractionTest.firstScreenKeySurvivesRedundantKeyboardBindingDuringPress$lambda$26$lambda$25(MeetingInteractionTest.kt:182)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$OuAfZPLm7J2Z0XGgDIQP6yRXbF4(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda128.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.main$lambda$0(MeetingInteractionTest.kt:51)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$B4KaizcEbQgb7f937jF9ZlPKe3E(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda127.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: test=firstScreenKeySurvivesRedundantKeyboardBindingDuringPress
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 3.834
+There were 3 failures:
+1) windowedBrowserAcknowledgementKeepsUnselectedSyllables(me.djyx.modularime.ImeCandidateLifecycleTest)
+org.junit.ComparisonFailure: Windowed browser extraction erased unselected syllables expected:<[aini]> but was:<[]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.windowedBrowserAcknowledgementKeepsUnselectedSyllables$lambda$131$lambda$129(ImeCandidateLifecycleTest.kt:383)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.$r8$lambda$ZgABw-Qk-mLt5B9M7mMefph3vbg(Unknown Source:0)
+	at me.djyx.modularime.ImeCandidateLifecycleTest$$ExternalSyntheticLambda101.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.main$lambda$0(ImeCandidateLifecycleTest.kt:47)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.$r8$lambda$vu6pzSwbA99oHiX03IyG6avG6z4(Unknown Source:0)
+	at me.djyx.modularime.ImeCandidateLifecycleTest$$ExternalSyntheticLambda45.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+2) sameEditorBrowserRestartKeepsPartialChoiceAndNextKey(me.djyx.modularime.ImeCandidateLifecycleTest)
+org.junit.ComparisonFailure: Restarting the same browser editor erased its tail expected:<[aini]> but was:<[]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.sameEditorBrowserRestartKeepsPartialChoiceAndNextKey$lambda$137$lambda$135(ImeCandidateLifecycleTest.kt:401)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.$r8$lambda$_leowDNx_YTGk-QEI4LkoTiOabA(Unknown Source:0)
+	at me.djyx.modularime.ImeCandidateLifecycleTest$$ExternalSyntheticLambda19.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.main$lambda$0(ImeCandidateLifecycleTest.kt:47)
+	at me.djyx.modularime.ImeCandidateLifecycleTest.$r8$lambda$vu6pzSwbA99oHiX03IyG6avG6z4(Unknown Source:0)
+	at me.djyx.modularime.ImeCandidateLifecycleTest$$ExternalSyntheticLambda45.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+3) firstScreenKeySurvivesRedundantKeyboardBindingDuringPress(me.djyx.modularime.MeetingInteractionTest)
+org.junit.ComparisonFailure: An identical lifecycle rebind cancelled the first touch expected:<[w]> but was:<[]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.MeetingInteractionTest.firstScreenKeySurvivesRedundantKeyboardBindingDuringPress$lambda$26$lambda$25(MeetingInteractionTest.kt:182)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$OuAfZPLm7J2Z0XGgDIQP6yRXbF4(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda128.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.main$lambda$0(MeetingInteractionTest.kt:51)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$B4KaizcEbQgb7f937jF9ZlPKe3E(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda127.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+FAILURES!!!
+Tests run: 3,  Failures: 3
+
+
+INSTRUMENTATION_CODE: -1

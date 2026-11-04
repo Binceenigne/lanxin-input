@@ -1,0 +1,33 @@
+{
+  "core": {
+    "tests": 240,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "app": {
+    "tests": 238,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Error": 0,
+    "Warning": 178
+  },
+  "static": 321,
+  "nativeRegression": {
+    "executed": 190,
+    "passed": 189,
+    "conditionalSkip": 1,
+    "failures": 0
+  },
+  "finalNativeSubset": {
+    "executed": 73,
+    "passed": 73,
+    "failures": 0
+  },
+  "coldProcesses": 4,
+  "physicalEdgeTested": false,
+  "productionSourceClean": true
+}

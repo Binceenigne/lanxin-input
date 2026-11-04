@@ -1,0 +1,530 @@
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.ObservedCommitTest:
+INSTRUMENTATION_STATUS: test=incompleteReadbackAndChangedConnectionCannotProveAComposingRange
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=incompleteReadbackAndChangedConnectionCannotProveAComposingRange
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=fragmentTailsRejectForeignContentConnectionsGapsAndUnavailableProof
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=fragmentTailsRejectForeignContentConnectionsGapsAndUnavailableProof
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=directReplacementPreservesOriginalUntilTheFirstDeltaThenStreamsInsideItsRange
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=directReplacementPreservesOriginalUntilTheFirstDeltaThenStreamsInsideItsRange
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=rejectedWritesNeverClaimAcknowledgementsButAProvenComposingCommitDoes
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=rejectedWritesNeverClaimAcknowledgementsButAProvenComposingCommitDoes
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=browserRestartCanRestoreOnlyTheOwnedTailDroppedAfterAProvenCommit
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=browserRestartCanRestoreOnlyTheOwnedTailDroppedAfterAProvenCommit
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=6
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=verifiedFragmentsKeepAContiguousTailAcrossHostPreeditReplacement
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=6
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=verifiedFragmentsKeepAContiguousTailAcrossHostPreeditReplacement
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=7
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=ignoredAndRejectedComposingDispatchesRemainUnprovenWithoutBlockingNormalWrites
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=7
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=ignoredAndRejectedComposingDispatchesRemainUnprovenWithoutBlockingNormalWrites
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=8
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=menuOnlyPreeditDoesNotReadHostTextForUnrelatedSelectionCallbacks
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=8
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=menuOnlyPreeditDoesNotReadHostTextForUnrelatedSelectionCallbacks
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=9
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=exactInsertionAndSelectedReplacementAreConfirmed
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=9
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=exactInsertionAndSelectedReplacementAreConfirmed
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=10
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=compositionKeepsOnlyOneInitialSnapshotUntilAnAdoptionNeedsVerification
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=10
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=compositionKeepsOnlyOneInitialSnapshotUntilAnAdoptionNeedsVerification
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=11
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=unreadableEditorsAndNonChineseFieldsKeepNormalWritesWithoutPerKeyProbes
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=11
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=unreadableEditorsAndNonChineseFieldsKeepNormalWritesWithoutPerKeyProbes
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=12
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=handwritingPreservesRejectedPreviewAndCompletesSubmittedInputWithoutLearning
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=12
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=handwritingPreservesRejectedPreviewAndCompletesSubmittedInputWithoutLearning
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=13
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=aPriorCommitAckNeedsAnIntactLatestOwnedComposition
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=13
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=aPriorCommitAckNeedsAnIntactLatestOwnedComposition
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=14
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=streamingWholeEditorWorksFromAMiddleCaretAndStopsOnForeignPrefixChanges
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=14
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=streamingWholeEditorWorksFromAMiddleCaretAndStopsOnForeignPrefixChanges
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=15
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=selectedAndWholeEditorTargetsReplaceOnlyWhenTheirCompleteSnapshotIsCurrent
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=15
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=selectedAndWholeEditorTargetsReplaceOnlyWhenTheirCompleteSnapshotIsCurrent
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=16
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=differentCursorConnectionAndPrivacyForgetCannotConsumeAnOldCommitAcknowledgement
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=16
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=differentCursorConnectionAndPrivacyForgetCannotConsumeAnOldCommitAcknowledgement
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=17
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=observedCommitReusesItsExistingSnapshotForAcknowledgementEvidence
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=17
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=observedCommitReusesItsExistingSnapshotForAcknowledgementEvidence
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=18
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=unavailablePartialOrOffsetSnapshotsPermitInputWithoutLearning
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=18
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=unavailablePartialOrOffsetSnapshotsPermitInputWithoutLearning
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=19
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=delayedCompositionAckProvesTheLatestSpanWithNoPerLetterReadback
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=19
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=delayedCompositionAckProvesTheLatestSpanWithNoPerLetterReadback
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=20
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=ordinaryCommitAcknowledgementsVerifyOnlyPossibleMatchesAndReuseOneBaseline
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=20
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=ordinaryCommitAcknowledgementsVerifyOnlyPossibleMatchesAndReuseOneBaseline
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=21
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=hostRejectionAndTrueButIgnoredWriteCannotBecomeSuccessfulAdoption
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=21
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=hostRejectionAndTrueButIgnoredWriteCannotBecomeSuccessfulAdoption
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=22
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=ignoredComposingAndForeignCompositionCannotAcquireOwnership
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=22
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=ignoredComposingAndForeignCompositionCannotAcquireOwnership
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=23
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=ownedComposingRangeCanBeReplacedButMovedCaretOrChangedTextCannot
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=23
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=ownedComposingRangeCanBeReplacedButMovedCaretOrChangedTextCannot
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=24
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=handwritingWakeConsumptionStillRemovesTheExistingPreview
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=24
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=handwritingWakeConsumptionStillRemovesTheExistingPreview
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=25
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=ignoredOrTransformedDispatchCannotHideARealCursorMoveAtTheForecastPosition
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=25
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=ignoredOrTransformedDispatchCannotHideARealCursorMoveAtTheForecastPosition
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=26
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=asynchronousBrowserReadbackCannotReanchorTheNextPreeditBeforeItsPendingCommit
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=26
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=asynchronousBrowserReadbackCannotReanchorTheNextPreeditBeforeItsPendingCommit
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=27
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=unavailableAndChangedTargetsCannotAcquireStreamReplacementOwnership
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=27
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=unavailableAndChangedTargetsCannotAcquireStreamReplacementOwnership
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=28
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=handwritingStillSubmitsWhenEditorOffersNoExtractedText
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=28
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=handwritingStillSubmitsWhenEditorOffersNoExtractedText
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=29
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=repeatedBrowserNotificationsNeedAnAlreadyObservedInsertionAndUnchangedContent
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=29
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=repeatedBrowserNotificationsNeedAnAlreadyObservedInsertionAndUnchangedContent
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=30
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=changedConnectionUnrelatedMutationOrWrongFinalCaretFailsReadback
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=30
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=changedConnectionUnrelatedMutationOrWrongFinalCaretFailsReadback
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=31
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=sameLengthForeignCompositionCannotAcquireAnOldRangeAcknowledgement
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ObservedCommitTest
+INSTRUMENTATION_STATUS: current=31
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=sameLengthForeignCompositionCannotAcquireAnOldRangeAcknowledgement
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ColdKeyWindowTest
+INSTRUMENTATION_STATUS: current=32
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.ColdKeyWindowTest:
+INSTRUMENTATION_STATUS: test=actualChromiumEditorsKeepSuffixAcrossFrameworkRestart
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.ColdKeyWindowTest
+INSTRUMENTATION_STATUS: current=32
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=32
+INSTRUMENTATION_STATUS: stack=org.junit.ComparisonFailure: Framework restart erased editable (host=false); before=NativeEditorIdentity(pkg=me.djyx.modularime.test, field=11148281, name=null, type=180385, options=301989889, privateOptions=null) after=NativeEditorIdentity(pkg=me.djyx.modularime.test, field=11148281, name=null, type=180385, options=301989889, privateOptions=null) start=restart=true active=true same=true proof=false selection=commit=false composition=false clear=false initial=false restart=false repeat=false reset metadata={"offset":0,"length":1,"selStart":1,"selEnd":1,"partialStart":-1,"partialEnd":1,"beforeLength":1,"afterLength":0,"beforeCodepoints":"25105"} trace=selection 0,0 -> 1,1 span=-1,-1 raw=aini writer=commitOwner=RemoteInputConnection{idHash=#944048c}, commitCursor=(1, 1), reportedSelection=(RemoteInputConnection{idHash=#944048c}, 0, 0), lastNativeCommit=CommitAck(position=(1, 1), anchor=CommitAnchor(length=1, start=1, end=1, before=我, after=, full=true), first=0, count=1, before=, after=, digest=[-1, 34, 32, 19, 20, 5, 85, -55, -35, -103, 79, -41, -53, 19, -77, 121, 87, 81, 6, 97, 59, -108, -121, 19, 41, -110, 80, 25, -79, 60, -79, -21]), observedNativeCommit=null, nativeStart=CommitAnchor(length=0, start=0, end=0, before=, after=, full=false), composing=, nativeResumeAck=null
+commit=false composition=false clear=false initial=false restart=false repeat=false raw=aini writer=commitOwner=RemoteInputConnection{idHash=#944048c}, commitCursor=(1, 1), reportedSelection=(RemoteInputConnection{idHash=#944048c}, 0, 0), lastNativeCommit=null, observedNativeCommit=null, nativeStart=CommitAnchor(length=0, start=0, end=0, before=, after=, full=false), composing=, nativeResumeAck=null
+reset raw=aini writer=commitOwner=RemoteInputConnection{idHash=#944048c}, commitCursor=(1, 1), reportedSelection=(RemoteInputConnection{idHash=#944048c}, 1, 1), lastNativeCommit=null, observedNativeCommit=null, nativeStart=CommitAnchor(length=0, start=0, end=0, before=, after=, full=false), composing=, nativeResumeAck=null
+start restart=true active=true same=true proof=false raw= writer=commitOwner=null, commitCursor=null, reportedSelection=(RemoteInputConnection{idHash=#944048c}, 1, 1), lastNativeCommit=null, observedNativeCommit=null, nativeStart=null, composing=, nativeResumeAck=null expected:<[aini]> but was:<[]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.ColdKeyWindowTest.actualChromiumEditorsKeepSuffixAcrossFrameworkRestart$lambda$57(ColdKeyWindowTest.kt:229)
+	at me.djyx.modularime.ColdKeyWindowTest.$r8$lambda$8Wf3q5_X7oSFQfVEQ5THncPM224(Unknown Source:0)
+	at me.djyx.modularime.ColdKeyWindowTest$$ExternalSyntheticLambda2.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.ColdKeyWindowTest.main$lambda$0(ColdKeyWindowTest.kt:37)
+	at me.djyx.modularime.ColdKeyWindowTest.$r8$lambda$REZr7ppUeXnOJt9uuYB05GSa0RI(Unknown Source:0)
+	at me.djyx.modularime.ColdKeyWindowTest$$ExternalSyntheticLambda10.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: stream=
+Error in actualChromiumEditorsKeepSuffixAcrossFrameworkRestart(me.djyx.modularime.ColdKeyWindowTest):
+org.junit.ComparisonFailure: Framework restart erased editable (host=false); before=NativeEditorIdentity(pkg=me.djyx.modularime.test, field=11148281, name=null, type=180385, options=301989889, privateOptions=null) after=NativeEditorIdentity(pkg=me.djyx.modularime.test, field=11148281, name=null, type=180385, options=301989889, privateOptions=null) start=restart=true active=true same=true proof=false selection=commit=false composition=false clear=false initial=false restart=false repeat=false reset metadata={"offset":0,"length":1,"selStart":1,"selEnd":1,"partialStart":-1,"partialEnd":1,"beforeLength":1,"afterLength":0,"beforeCodepoints":"25105"} trace=selection 0,0 -> 1,1 span=-1,-1 raw=aini writer=commitOwner=RemoteInputConnection{idHash=#944048c}, commitCursor=(1, 1), reportedSelection=(RemoteInputConnection{idHash=#944048c}, 0, 0), lastNativeCommit=CommitAck(position=(1, 1), anchor=CommitAnchor(length=1, start=1, end=1, before=我, after=, full=true), first=0, count=1, before=, after=, digest=[-1, 34, 32, 19, 20, 5, 85, -55, -35, -103, 79, -41, -53, 19, -77, 121, 87, 81, 6, 97, 59, -108, -121, 19, 41, -110, 80, 25, -79, 60, -79, -21]), observedNativeCommit=null, nativeStart=CommitAnchor(length=0, start=0, end=0, before=, after=, full=false), composing=, nativeResumeAck=null
+commit=false composition=false clear=false initial=false restart=false repeat=false raw=aini writer=commitOwner=RemoteInputConnection{idHash=#944048c}, commitCursor=(1, 1), reportedSelection=(RemoteInputConnection{idHash=#944048c}, 0, 0), lastNativeCommit=null, observedNativeCommit=null, nativeStart=CommitAnchor(length=0, start=0, end=0, before=, after=, full=false), composing=, nativeResumeAck=null
+reset raw=aini writer=commitOwner=RemoteInputConnection{idHash=#944048c}, commitCursor=(1, 1), reportedSelection=(RemoteInputConnection{idHash=#944048c}, 1, 1), lastNativeCommit=null, observedNativeCommit=null, nativeStart=CommitAnchor(length=0, start=0, end=0, before=, after=, full=false), composing=, nativeResumeAck=null
+start restart=true active=true same=true proof=false raw= writer=commitOwner=null, commitCursor=null, reportedSelection=(RemoteInputConnection{idHash=#944048c}, 1, 1), lastNativeCommit=null, observedNativeCommit=null, nativeStart=null, composing=, nativeResumeAck=null expected:<[aini]> but was:<[]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.ColdKeyWindowTest.actualChromiumEditorsKeepSuffixAcrossFrameworkRestart$lambda$57(ColdKeyWindowTest.kt:229)
+	at me.djyx.modularime.ColdKeyWindowTest.$r8$lambda$8Wf3q5_X7oSFQfVEQ5THncPM224(Unknown Source:0)
+	at me.djyx.modularime.ColdKeyWindowTest$$ExternalSyntheticLambda2.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.ColdKeyWindowTest.main$lambda$0(ColdKeyWindowTest.kt:37)
+	at me.djyx.modularime.ColdKeyWindowTest.$r8$lambda$REZr7ppUeXnOJt9uuYB05GSa0RI(Unknown Source:0)
+	at me.djyx.modularime.ColdKeyWindowTest$$ExternalSyntheticLambda10.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+INSTRUMENTATION_STATUS: test=actualChromiumEditorsKeepSuffixAcrossFrameworkRestart
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 9.988
+There was 1 failure:
+1) actualChromiumEditorsKeepSuffixAcrossFrameworkRestart(me.djyx.modularime.ColdKeyWindowTest)
+org.junit.ComparisonFailure: Framework restart erased editable (host=false); before=NativeEditorIdentity(pkg=me.djyx.modularime.test, field=11148281, name=null, type=180385, options=301989889, privateOptions=null) after=NativeEditorIdentity(pkg=me.djyx.modularime.test, field=11148281, name=null, type=180385, options=301989889, privateOptions=null) start=restart=true active=true same=true proof=false selection=commit=false composition=false clear=false initial=false restart=false repeat=false reset metadata={"offset":0,"length":1,"selStart":1,"selEnd":1,"partialStart":-1,"partialEnd":1,"beforeLength":1,"afterLength":0,"beforeCodepoints":"25105"} trace=selection 0,0 -> 1,1 span=-1,-1 raw=aini writer=commitOwner=RemoteInputConnection{idHash=#944048c}, commitCursor=(1, 1), reportedSelection=(RemoteInputConnection{idHash=#944048c}, 0, 0), lastNativeCommit=CommitAck(position=(1, 1), anchor=CommitAnchor(length=1, start=1, end=1, before=我, after=, full=true), first=0, count=1, before=, after=, digest=[-1, 34, 32, 19, 20, 5, 85, -55, -35, -103, 79, -41, -53, 19, -77, 121, 87, 81, 6, 97, 59, -108, -121, 19, 41, -110, 80, 25, -79, 60, -79, -21]), observedNativeCommit=null, nativeStart=CommitAnchor(length=0, start=0, end=0, before=, after=, full=false), composing=, nativeResumeAck=null
+commit=false composition=false clear=false initial=false restart=false repeat=false raw=aini writer=commitOwner=RemoteInputConnection{idHash=#944048c}, commitCursor=(1, 1), reportedSelection=(RemoteInputConnection{idHash=#944048c}, 0, 0), lastNativeCommit=null, observedNativeCommit=null, nativeStart=CommitAnchor(length=0, start=0, end=0, before=, after=, full=false), composing=, nativeResumeAck=null
+reset raw=aini writer=commitOwner=RemoteInputConnection{idHash=#944048c}, commitCursor=(1, 1), reportedSelection=(RemoteInputConnection{idHash=#944048c}, 1, 1), lastNativeCommit=null, observedNativeCommit=null, nativeStart=CommitAnchor(length=0, start=0, end=0, before=, after=, full=false), composing=, nativeResumeAck=null
+start restart=true active=true same=true proof=false raw= writer=commitOwner=null, commitCursor=null, reportedSelection=(RemoteInputConnection{idHash=#944048c}, 1, 1), lastNativeCommit=null, observedNativeCommit=null, nativeStart=null, composing=, nativeResumeAck=null expected:<[aini]> but was:<[]>
+	at org.junit.Assert.assertEquals(Assert.java:117)
+	at me.djyx.modularime.ColdKeyWindowTest.actualChromiumEditorsKeepSuffixAcrossFrameworkRestart$lambda$57(ColdKeyWindowTest.kt:229)
+	at me.djyx.modularime.ColdKeyWindowTest.$r8$lambda$8Wf3q5_X7oSFQfVEQ5THncPM224(Unknown Source:0)
+	at me.djyx.modularime.ColdKeyWindowTest$$ExternalSyntheticLambda2.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.ColdKeyWindowTest.main$lambda$0(ColdKeyWindowTest.kt:37)
+	at me.djyx.modularime.ColdKeyWindowTest.$r8$lambda$REZr7ppUeXnOJt9uuYB05GSa0RI(Unknown Source:0)
+	at me.djyx.modularime.ColdKeyWindowTest$$ExternalSyntheticLambda10.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+FAILURES!!!
+Tests run: 32,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

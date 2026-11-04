@@ -1,0 +1,3 @@
+zipalign -c -P 16 -v 4 lanxin-ime-beta-1.1.0-beta6-debug.apk
+Verification succesful
+All six ELF PT_LOAD segments have 16384-byte alignment; see artifact-final.json.

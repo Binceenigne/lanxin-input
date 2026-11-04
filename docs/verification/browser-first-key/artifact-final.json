@@ -1,0 +1,67 @@
+{
+  "versionName": "1.1.0-beta6",
+  "versionCode": 10106,
+  "sourceCommit": "43e4bbc9b9317214309c8b3464d61d227f4b27e0",
+  "apkSha256": "c8936801b1344202aa27ea0528d1ff565badf84fef3a7aa2ecb9dd93412213d5",
+  "installedSha256": "c8936801b1344202aa27ea0528d1ff565badf84fef3a7aa2ecb9dd93412213d5",
+  "bytes": 104174737,
+  "productionSourceClean": true,
+  "sourceDirty": true,
+  "signerSha256": "d82167906b4a07b87d4d7048422cc572ab79e427c80f1845fd321d696c4b2e4f",
+  "nativeLibraries": {
+    "lib/arm64-v8a/libdigitalink.so": {
+      "sha256": "8b451088d59ef1ed74e772370bf70823ecea94fc17396ebce895d871eb145e92",
+      "loadAlignment": [
+        16384,
+        16384,
+        16384
+      ],
+      "unchangedFromBeta5": true
+    },
+    "lib/arm64-v8a/libmodular_rime.so": {
+      "sha256": "507773447c02d208a32728a2635d5ef6eb5d4853f14237136852a57899744af1",
+      "loadAlignment": [
+        16384,
+        16384,
+        16384
+      ],
+      "unchangedFromBeta5": true
+    },
+    "lib/arm64-v8a/libsherpa-onnx-jni.so": {
+      "sha256": "491b1b6e287fdfe5e0e1ffa918f5e5556299cb14bea7b7b8a0c19468f4156193",
+      "loadAlignment": [
+        16384,
+        16384,
+        16384
+      ],
+      "unchangedFromBeta5": true
+    },
+    "lib/x86_64/libdigitalink.so": {
+      "sha256": "d7b2873ff560e36f9b9b64daaa16c61e92f547113f9bceb89f290399a235e6de",
+      "loadAlignment": [
+        16384,
+        16384,
+        16384
+      ],
+      "unchangedFromBeta5": true
+    },
+    "lib/x86_64/libmodular_rime.so": {
+      "sha256": "e3de9db9699e681d7f6b71a75ace628ee6948797830644317970b74bbc447d02",
+      "loadAlignment": [
+        16384,
+        16384,
+        16384
+      ],
+      "unchangedFromBeta5": true
+    },
+    "lib/x86_64/libsherpa-onnx-jni.so": {
+      "sha256": "9cd971c6a7fc3ec3ea5c22c516ca346c7e395d665cde794e2319e596ec25719b",
+      "loadAlignment": [
+        16384,
+        16384,
+        16384
+      ],
+      "unchangedFromBeta5": true
+    }
+  }
+}
