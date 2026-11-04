@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+候选尾部稳定：`ModularImeService.mixedCandidates`取消第三位强制插槽；`loadHorizontalCandidates`经`publishRankedFrame`发布已排序追加结果。真实原生／补充词与超64号分页测试见[后排跳位修复](verification/candidate-tail.md)。
+
 候选显示回归：`KeyboardRoot.CandidateLabel`分离纠错绘制与操作撤销；`transitionCandidates`保留已隐藏词的占位；`AiInteractionTest`增加逐像素及剩余文字坐标断言。见[候选闪动修复](verification/candidate-flicker.md)。
 
 小蓝与候选学习：`AgentSession`保存正文／工具的有序片段；`AgentWorkspace`／`AgentToolCard`显示紧凑记录，`AgentPanel`／`MarkdownText`提供原生快捷栏与Markdown。`AgentEditRules`、`AgentTools`通过CommitController校验精确写入与光标操作；`PublicWebSearch`提供受限来源回退，`VocabularyDomainSupport`按领域判断周期拓词资格。见[Beta7验收](verification/agent-controls.md)。

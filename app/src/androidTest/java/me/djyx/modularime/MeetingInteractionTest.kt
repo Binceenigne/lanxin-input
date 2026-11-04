@@ -461,11 +461,12 @@ class MeetingInteractionTest {
     @Test fun horizontallyAppendedCandidateBeyondTheFirstBatchCommitsItsDisplayedWord()=fixture(InputMode.ZH26){f->
         startRime(f);main {"shi".forEach {f.action(it.toString())}}
         waitFor("Screen spelling before iterator loading"){f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0}
-        main {invoke(f.service,"loadHorizontalCandidates")}
+        val existing=main {f.frame.candidates.toList().also {invoke(f.service,"loadHorizontalCandidates")}}
         waitFor("Real horizontal iterator did not append beyond index 64"){
             !field<Boolean>(f.service,"horizontalLoading")&&f.frame.candidates.any {it.source==CandidateSource.NATIVE&&it.index>=64}
         }
         val expected=main {
+            assertEquals("Loading more reordered already visible candidates",existing,f.frame.candidates.take(existing.size))
             assertFalse(f.root.hardwareMode);assertEquals("",f.root.panel)
             val displayed=f.frame.candidates.first {it.source==CandidateSource.NATIVE&&it.index>=64}
             assertTrue(displayed.nativeAbsolute);layout(f.root)
@@ -675,6 +676,17 @@ class MeetingInteractionTest {
         return ModularImeService::class.java.declaredMethods.single {it.name=="mixedCandidates"}.apply {isAccessible=true}
             .invoke(f.service,native,InputMode.ZH26,learn,EnglishEngine(emptyList()),EmojiLexicon(emptyList()),readings,
                 field<AiWordMemory>(f.service,"aiWords").weights(learn),{false}) as List<Candidate>
+    }
+    @Test fun delayedEnglishAndEmojiDoNotPushTheNativeTailAside()=fixture(InputMode.ZH26){f->
+        startRime(f);main {"shi".forEach {f.action(it.toString())}}
+        waitFor("Real spelling candidates"){f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0}
+        val native=main {f.frame.copy(candidates=f.frame.candidates.filter {it.source==CandidateSource.NATIVE})}
+        assertTrue(native.candidates.size>3)
+        @Suppress("UNCHECKED_CAST")
+        val mixed=ModularImeService::class.java.declaredMethods.single {it.name=="mixedCandidates"}.apply {isAccessible=true}
+            .invoke(f.service,native,InputMode.ZH26,false,EnglishEngine(listOf("ship","shirt")),EmojiLexicon(listOf("🙂\tshi")),null,emptyMap<String,Double>(),{false}) as List<Candidate>
+        assertTrue("Fixture has no delayed English results",mixed.any {it.source==CandidateSource.ENGLISH})
+        assertEquals("Late extras displaced the already painted native tail",native.candidates,mixed.take(native.candidates.size))
     }
     private fun typeScopedSpellingFixture(f:Fixture,raw:String){
         main {if(f.root.panel.isNotEmpty())f.action("back_panel");f.action("clear")}

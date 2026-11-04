@@ -1,0 +1,56 @@
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.MeetingInteractionTest:
+INSTRUMENTATION_STATUS: test=delayedEnglishAndEmojiDoNotPushTheNativeTailAside
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Late extras displaced the already painted native tail expected:<[Candidate(text=是, comment=shi, index=0, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=时, comment=shi, index=1, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=事, comment=shi, index=2, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=使, comment=shi, index=3, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=式, comment=shi, index=4, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=史, comment=shi, index=5, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=诗, comment=shi, index=6, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=市, comment=shi, index=7, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null)]> but was:<[Candidate(text=是, comment=shi, index=0, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=时, comment=shi, index=1, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=shi, comment=English, index=-1, source=ENGLISH, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=-1, exactMatch=null), Candidate(text=🙂, comment=Emoji, index=-2, source=EMOJI, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=-1, exactMatch=null), Candidate(text=ship, comment=English, index=-3, source=ENGLISH, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=-1, exactMatch=null), Candidate(text=shirt, comment=English, index=-4, source=ENGLISH, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=-1, exactMatch=null), Candidate(text=事, comment=shi, index=2, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=使, comment=shi, index=3, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null)]>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at me.djyx.modularime.MeetingInteractionTest.delayedEnglishAndEmojiDoNotPushTheNativeTailAside$lambda$308(MeetingInteractionTest.kt:689)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$DaBohKPEfx0T5RCwVeTG0MXIbh8(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda304.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.delayedEnglishAndEmojiDoNotPushTheNativeTailAside(MeetingInteractionTest.kt:680)
+
+INSTRUMENTATION_STATUS: stream=
+Error in delayedEnglishAndEmojiDoNotPushTheNativeTailAside(me.djyx.modularime.MeetingInteractionTest):
+java.lang.AssertionError: Late extras displaced the already painted native tail expected:<[Candidate(text=是, comment=shi, index=0, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=时, comment=shi, index=1, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=事, comment=shi, index=2, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=使, comment=shi, index=3, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=式, comment=shi, index=4, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=史, comment=shi, index=5, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=诗, comment=shi, index=6, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=市, comment=shi, index=7, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null)]> but was:<[Candidate(text=是, comment=shi, index=0, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=时, comment=shi, index=1, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=shi, comment=English, index=-1, source=ENGLISH, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=-1, exactMatch=null), Candidate(text=🙂, comment=Emoji, index=-2, source=EMOJI, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=-1, exactMatch=null), Candidate(text=ship, comment=English, index=-3, source=ENGLISH, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=-1, exactMatch=null), Candidate(text=shirt, comment=English, index=-4, source=ENGLISH, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=-1, exactMatch=null), Candidate(text=事, comment=shi, index=2, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=使, comment=shi, index=3, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null)]>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at me.djyx.modularime.MeetingInteractionTest.delayedEnglishAndEmojiDoNotPushTheNativeTailAside$lambda$308(MeetingInteractionTest.kt:689)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$DaBohKPEfx0T5RCwVeTG0MXIbh8(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda304.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.delayedEnglishAndEmojiDoNotPushTheNativeTailAside(MeetingInteractionTest.kt:680)
+
+INSTRUMENTATION_STATUS: test=delayedEnglishAndEmojiDoNotPushTheNativeTailAside
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 5.969
+There was 1 failure:
+1) delayedEnglishAndEmojiDoNotPushTheNativeTailAside(me.djyx.modularime.MeetingInteractionTest)
+java.lang.AssertionError: Late extras displaced the already painted native tail expected:<[Candidate(text=是, comment=shi, index=0, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=时, comment=shi, index=1, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=事, comment=shi, index=2, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=使, comment=shi, index=3, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=式, comment=shi, index=4, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=史, comment=shi, index=5, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=诗, comment=shi, index=6, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=市, comment=shi, index=7, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null)]> but was:<[Candidate(text=是, comment=shi, index=0, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=时, comment=shi, index=1, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=shi, comment=English, index=-1, source=ENGLISH, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=-1, exactMatch=null), Candidate(text=🙂, comment=Emoji, index=-2, source=EMOJI, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=-1, exactMatch=null), Candidate(text=ship, comment=English, index=-3, source=ENGLISH, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=-1, exactMatch=null), Candidate(text=shirt, comment=English, index=-4, source=ENGLISH, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=-1, exactMatch=null), Candidate(text=事, comment=shi, index=2, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null), Candidate(text=使, comment=shi, index=3, source=NATIVE, nativeAbsolute=false, corrections=[], fullSpelling=false, consumedRaw=3, exactMatch=null)]>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at me.djyx.modularime.MeetingInteractionTest.delayedEnglishAndEmojiDoNotPushTheNativeTailAside$lambda$308(MeetingInteractionTest.kt:689)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$DaBohKPEfx0T5RCwVeTG0MXIbh8(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda304.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.delayedEnglishAndEmojiDoNotPushTheNativeTailAside(MeetingInteractionTest.kt:680)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

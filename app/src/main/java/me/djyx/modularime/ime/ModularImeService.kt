@@ -133,7 +133,9 @@ open class ModularImeService:InputMethodService() {
             result.onSuccess {batch->
                 val existing=frame.candidates
                 val added=batch.candidates.filter {item->existing.none {it.source==CandidateSource.NATIVE&&it.index==item.index}}
-                publishFrame(frame.copy(candidates=existing+added,hasNext=batch.hasNext&&batch.candidates.isNotEmpty()),stamp)
+                // Paging extends an already presented list. Rank only the new
+                // batch, so learned late entries cannot move the user's target.
+                publishRankedFrame(frame.copy(candidates=existing+rankLearnedChoices(added,frame.raw,recall=false),hasNext=batch.hasNext&&batch.candidates.isNotEmpty()),stamp)
             }.onFailure {root?.notice("更多候选暂未加载，滑动可重试")}
         }
     }
@@ -287,7 +289,10 @@ open class ModularImeService:InputMethodService() {
     private var expandedSnapshot:CandidateSnapshot?=null
     private var expandedFrame:EngineFrame?=null
     private fun publishFrame(value:EngineFrame,stamp:SessionStamp,holdCandidates:Boolean=false){
-        frame=value.copy(commit="",candidates=if(chinese())rankLearnedChoices(value.candidates,value.raw)else value.candidates,candidateVersion=++candidateVersion);frameStamp=stamp
+        publishRankedFrame(value.copy(candidates=if(chinese())rankLearnedChoices(value.candidates,value.raw)else value.candidates),stamp,holdCandidates)
+    }
+    private fun publishRankedFrame(value:EngineFrame,stamp:SessionStamp,holdCandidates:Boolean=false){
+        frame=value.copy(commit="",candidateVersion=++candidateVersion);frameStamp=stamp
         candidateSnapshot=if(eagerPreedit()&&pendingPreedit.isPending)null else CandidateSnapshot(frame.candidateVersion,stamp,mode,frame.raw,frame.candidates)
         syncPreeditLocation()
         if(eagerPreedit()&&pendingPreedit.isPending)root?.pendingNativeInput(pendingPreedit.preview()?:frame.copy(candidates=emptyList()))
@@ -2036,7 +2041,10 @@ open class ModularImeService:InputMethodService() {
             .map {Candidate(it.word,"外部词库：${it.sourceName}",source=CandidateSource.MEMORY,exactMatch=LocalLexiconIndex.matchesWholeCode(value.raw,it.code))}else emptyList()
         val extras=(remembered+imported+words.take(1)+emoji.take(2)+words.drop(1)+emoji.drop(2))
             .mapIndexed {index,candidate->candidate.copy(index=-1-index)}
-        val merged=CandidateWeights.mergeRecall(native.take(2)+extras+native.drop(2),value.raw.length)
+        // Unlearned supplemental hits append to the real native list. Inserting
+        // them at slot three made the entire tail jump after every worker reply.
+        // Confirmed vocabulary/emoji preferences still use the normal ranking.
+        val merged=CandidateWeights.mergeRecall(native+extras,value.raw.length)
         return CandidateWeights.rankLocal(merged,weights,rawLength=value.raw.length)
     }
     private fun updateEnglish(){
