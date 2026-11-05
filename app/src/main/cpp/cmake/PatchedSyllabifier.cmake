@@ -299,6 +299,44 @@ function(modular_patch_rime_syllabifier target source_root)
 ]=])
   string(REPLACE "  return nullptr;\n}\n\n}  // namespace rime"
     "${sentence_fallback}  return nullptr;\n}\n\n}  // namespace rime" translator_patched "${translator_patched}")
+  string(REPLACE "#include \"rime_bounded_correction.h\""
+    "#include \"rime_bounded_correction.h\"\n#include \"rime_candidate_organization.h\"" translator_patched "${translator_patched}")
+  set(organization_method [=[  an<Translation> Organized(const an<ScriptTranslation>& self, Dictionary* dict, UserDictionary* personal) {
+    const auto& graph = syllabifier_->syllable_graph();
+    auto first = Peek();
+    an<Translation> literal;
+    // Intentional initials/mixed spelling retain the original rich whole-word
+    // competition. Only an actual repair opts an otherwise incomplete path in.
+    if (first && modular_ime::HasTaggedCorrections(graph) &&
+        (modular_ime::HasCompleteLiteralSpelling(graph) || !modular_ime::CandidateEdit(first).empty())) {
+      SyllableGraph unedited; modular_ime::CopyUneditedGraph(graph, &unedited, true);
+      auto words = dict->Lookup(unedited, 0, &translator_->blacklist(), false);
+      auto own = personal ? personal->Lookup(unedited, 0, 0, 0) : nullptr;
+      literal = New<modular_ime::LiteralCandidateLane>(words, own,
+        [self](an<DictEntry> entry, size_t end, bool personal) -> an<Candidate> {
+          auto result = New<Phrase>(self->translator_->language(), personal ? "user_phrase" : "phrase", self->start_, self->start_ + end, entry);
+          result->set_quality(std::exp(entry->weight) + self->translator_->initial_quality() +
+                              entry->quality_len / (self->end_of_input_ - self->start_));
+          result->set_preedit(self->syllabifier_->GetPreeditString(*result));
+          auto comment = result->comment();
+          if (comment.empty()) {
+            auto spelling = self->syllabifier_->GetOriginalSpelling(*result);
+            if (self->translator_->always_show_comments() || spelling != result->preedit()) comment = spelling;
+          }
+          auto marker = comment.find(char(30));
+          if (marker != string::npos) comment.resize(marker);
+          result->set_comment(comment + string(1, char(30)) + modular_ime::CandidateEnvelope(self->syllabifier_->syllable_graph(), result->matching_code(), end, self->start_));
+          result->set_syllabifier(self->syllabifier_); return result;
+        });
+    }
+    return New<modular_ime::OrganizedCandidateTranslation>(self, literal, end_of_input_);
+  }
+
+]=])
+  string(REPLACE "  bool Evaluate(Dictionary* dict, UserDictionary* user_dict);"
+    "  bool Evaluate(Dictionary* dict, UserDictionary* user_dict);\n${organization_method}" translator_patched "${translator_patched}")
+  string(REPLACE "  auto deduped = New<DistinctTranslation>(result);"
+    "  auto deduped = result->Organized(result, dict_.get(), enable_user_dict ? user_dict_.get() : nullptr);" translator_patched "${translator_patched}")
   set(translator_generated "${CMAKE_CURRENT_BINARY_DIR}/patched-rime/script_translator.cc")
   file(CONFIGURE OUTPUT "${translator_generated}" CONTENT "${translator_patched}" @ONLY)
   get_target_property(original_sources ${target} SOURCES)

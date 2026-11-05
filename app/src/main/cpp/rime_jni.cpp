@@ -166,7 +166,9 @@ void commit_selected_prefix(RimeSessionId id,PrefixCarry carry={}) {
 jobjectArray snapshot(JNIEnv* env,RimeSessionId session,bool handled,const std::string& raw_commit={},int candidate_offset=-1,bool include_source=false,const std::string& source={}) {
   std::vector<std::string> values(8);
   std::vector<std::string> edits;
-  auto candidate=[&](const char* text,const char* comment){
+  std::vector<std::string> addresses;
+  auto candidate=[&](const char* text,const char* comment,int address){
+    addresses.push_back(std::to_string(address));
     auto visible=safe(comment);const auto marker=visible.find(char(30));
     edits.push_back(marker==visible.npos?"":visible.substr(marker+1));
     if(marker!=visible.npos)visible.resize(marker);
@@ -185,12 +187,12 @@ jobjectArray snapshot(JNIEnv* env,RimeSessionId session,bool handled,const std::
     values[4]=std::to_string(ctx.menu.page_no);values[5]=ctx.menu.is_last_page?"0":"1";
     if(candidate_offset<0){
       int count=ctx.menu.num_candidates; values[7]=std::to_string(count);
-      for(int i=0;i<count;i++)candidate(ctx.menu.candidates[i].text,ctx.menu.candidates[i].comment);
+      for(int i=0;i<count;i++)candidate(ctx.menu.candidates[i].text,ctx.menu.candidates[i].comment,ctx.menu.page_no*ctx.menu.page_size+i);
     }else{
       RimeCandidateListIterator iterator{};int count=0;bool more=false;
       if(api->candidate_list_from_index(session,&iterator,candidate_offset)){
         while(count<64 && api->candidate_list_next(&iterator)){
-          candidate(iterator.candidate.text,iterator.candidate.comment);count++;
+          candidate(iterator.candidate.text,iterator.candidate.comment,candidate_offset+count);count++;
         }
         more=count==64 && api->candidate_list_next(&iterator);
         api->candidate_list_end(&iterator);
@@ -201,6 +203,7 @@ jobjectArray snapshot(JNIEnv* env,RimeSessionId session,bool handled,const std::
   }
   values.push_back(std::to_string(sel_start));values.push_back(std::to_string(sel_end));values.push_back(std::to_string(caret));values.push_back(std::to_string(api->get_caret_pos(session)));
   values.push_back("ce1");values.insert(values.end(),edits.begin(),edits.end());
+  values.push_back("ca1");values.insert(values.end(),addresses.begin(),addresses.end());
   if(include_source)values.push_back(source);
   jclass cls=env->FindClass("java/lang/String");
   auto out=env->NewObjectArray((jsize)values.size(),cls,nullptr);

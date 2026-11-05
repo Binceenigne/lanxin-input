@@ -115,43 +115,47 @@ open class ModularImeService:InputMethodService() {
             }
         }
     }
-    private val expandedCandidates=mutableListOf<Candidate>()
     private var candidateLoading=false
-    private var candidateRequest=0L
     private var horizontalRequest=0L
     private var horizontalLoading=false
+    private val horizontalWaiters=mutableListOf<(EngineFrame?)->Unit>()
     private fun loadHorizontalCandidates(){
-        if(horizontalLoading||!active||!viewVisible||hardwareActive||root?.panel!=""||!chinese()||nativePending>0||frame.raw.isEmpty()||!frame.hasNext)return
+        if(hardwareActive||root?.panel !in setOf("","candidates"))return
+        extendCandidatePool {}
+    }
+    /** One native continuation and one displayed pool for strip, board and peripheral pages. */
+    private fun extendCandidatePool(complete:(EngineFrame?)->Unit){
+        if(!active||!viewVisible||!chinese()||nativePending>0||frame.raw.isEmpty()){complete(null);return}
+        if(!frame.hasNext){complete(frame);return}
+        horizontalWaiters.add(complete)
+        if(horizontalLoading)return
         val original=frame;val stamp=gate.stamp();val request=++horizontalRequest
         val native=original.candidates.filter {it.source==CandidateSource.NATIVE}
         val offset=(native.maxOfOrNull {it.index}?:-1)+1
-        horizontalLoading=true
+        horizontalLoading=true;candidateLoading=root?.panel=="candidates"
         engine.command(stamp,10,offset){result->
             if(request!=horizontalRequest)return@command
-            horizontalLoading=false
-            if(!active||!viewVisible||!gate.accepts(stamp)||frame.raw!=original.raw||root?.panel!="")return@command
+            horizontalLoading=false;candidateLoading=false
+            val waiters=horizontalWaiters.toList();horizontalWaiters.clear()
+            if(!active||!viewVisible||!gate.accepts(stamp)||frame.raw!=original.raw){waiters.forEach {it(null)};return@command}
             result.onSuccess {batch->
                 val existing=frame.candidates
-                val added=batch.candidates.filter {item->existing.none {it.source==CandidateSource.NATIVE&&it.index==item.index}}
+                val addresses=existing.filter {it.source==CandidateSource.NATIVE}.mapTo(HashSet()) {it.index}
+                val added=batch.candidates.filter {it.index !in addresses}
                 // Paging extends an already presented list. Rank only the new
                 // batch, so learned late entries cannot move the user's target.
-                publishRankedFrame(frame.copy(candidates=existing+rankLearnedChoices(added,frame.raw,recall=false),hasNext=batch.hasNext&&batch.candidates.isNotEmpty()),stamp)
-            }.onFailure {root?.notice("更多候选暂未加载，滑动可重试")}
+                publishRankedFrame(frame.copy(candidates=existing+rankLearnedChoices(added,frame.raw,recall=false),hasNext=batch.hasNext&&batch.candidates.isNotEmpty()),stamp,refreshHardware=false)
+                if(root?.panel=="candidates")publishCandidateBoard(frame,stamp)
+                waiters.forEach {it(frame)}
+            }.onFailure {root?.notice("更多候选暂未加载，滑动可重试");waiters.forEach {it(null)}}
         }
     }
     private fun expandedCandidates(reset:Boolean){
-        val ui=root?:return
-        if(reset){candidateRequest++;expandedCandidates.clear();candidateLoading=false}
+        root?:return
         if(!chinese() || literalUmlautOnly(frame)){publishCandidateBoard(frame,frameStamp);return}
-        if(candidateLoading)return
-        candidateLoading=true;val ticket=candidateRequest;val stamp=gate.stamp()
-        if(reset)publishCandidateBoard(frame.copy(candidates=emptyList(),hasNext=true),frameStamp)
-        engine.command(stamp,10,expandedCandidates.size){result->
-            if(ticket!=candidateRequest||!gate.accepts(stamp)||root!==ui||ui.panel!="candidates")return@command
-            candidateLoading=false
-            result.onSuccess {batch->expandedCandidates.addAll(batch.candidates);publishCandidateBoard(batch.copy(candidates=expandedCandidates.toList()),stamp)}
-                .onFailure {ui.notice("候选加载失败，请返回重试")}
-        }
+        protectCandidateInteraction()
+        if(reset)publishCandidateBoard(frame,gate.stamp())
+        if(!horizontalLoading)extendCandidatePool {}
     }
     private var root:KeyboardRoot?=null
     private var nativeDemo:NativeFeatureDemo?=null
@@ -320,17 +324,17 @@ open class ModularImeService:InputMethodService() {
     private fun publishFrame(value:EngineFrame,stamp:SessionStamp,holdCandidates:Boolean=false){
         publishRankedFrame(value.copy(candidates=if(chinese())rankLearnedChoices(value.candidates,value.raw)else value.candidates),stamp,holdCandidates)
     }
-    private fun publishRankedFrame(value:EngineFrame,stamp:SessionStamp,holdCandidates:Boolean=false){
+    private fun publishRankedFrame(value:EngineFrame,stamp:SessionStamp,holdCandidates:Boolean=false,refreshHardware:Boolean=true){
         frame=value.copy(commit="",candidateVersion=++candidateVersion);frameStamp=stamp
         candidateSnapshot=if(eagerPreedit()&&pendingPreedit.isPending)null else CandidateSnapshot(frame.candidateVersion,stamp,mode,frame.raw,frame.candidates)
         syncPreeditLocation()
         if(eagerPreedit()&&pendingPreedit.isPending)root?.pendingNativeInput(pendingPreedit.preview()?:frame.copy(candidates=emptyList()))
         else root?.frame(frame,holdCandidates,value.commit.takeIf {it.isNotEmpty()},
             preserveCandidates=!holdCandidates&&value.commit.isEmpty()&&frame.raw.isEmpty()&&frame.candidates.isEmpty()&&(associationPending||associationItems.isNotEmpty()))
-        if(hardwareActive)updateHardwareCandidates()
+        if(hardwareActive&&refreshHardware)updateHardwareCandidates()
     }
     private fun publishCandidateBoard(value:EngineFrame,stamp:SessionStamp){
-        val displayed=value.copy(candidates=if(chinese())rankLearnedChoices(value.candidates,value.raw)else value.candidates,candidateVersion=++candidateVersion)
+        val displayed=value.copy(candidateVersion=++candidateVersion)
         expandedFrame=displayed
         expandedSnapshot=CandidateSnapshot(displayed.candidateVersion,stamp,mode,displayed.raw,displayed.candidates,true)
         root?.candidateBoard(displayed)
@@ -449,6 +453,10 @@ open class ModularImeService:InputMethodService() {
         if(query!=hardwareQuery){resetHardwareCandidates(false);hardwareQuery=query}
         if(frame.raw.isEmpty()){hardwareFrame=null;hardwareSnapshot=null;return}
         if(nativePending>0){hardwareSnapshot=null;return}
+        // A same-spelling auxiliary publication must not replace an in-flight
+        // requested page with the last completed offset. Its callback reads the
+        // current shared pool; a genuinely new spelling resets ownership above.
+        if(hardwareLoading)return
         loadHardwarePage(hardwareOffset,hardwareSelected)
     }
     private fun loadHardwarePage(offset:Int,selected:Int=0){
@@ -465,22 +473,27 @@ open class ModularImeService:InputMethodService() {
             // Rank within this page, not the entire returned batch: otherwise arrow paging
             // could repeat a promoted native candidate from a later absolute slice.
             val visible=value.candidates.take(count)
-            val page=value.copy(raw=frame.raw,preedit=frame.preedit,candidates=if(chinese())rankLearnedChoices(visible,raw,false)else visible,hasNext=value.hasNext||value.candidates.size>count,candidateVersion=++candidateVersion)
+            val page=value.copy(raw=frame.raw,preedit=frame.preedit,candidates=visible,hasNext=value.hasNext||value.candidates.size>count,candidateVersion=++candidateVersion)
             hardwareFrame=page;hardwareSnapshot=CandidateSnapshot(page.candidateVersion,gate.stamp(),mode,raw,page.candidates,absolute)
             root?.hardwareCandidates(page,hardwareSelected,target>0,page.hasNext)
             val navigation=hardwareNavigation.toList();hardwareNavigation.clear()
             navigation.filter {gate.sameEditor(it.stamp)}.forEach {moveHardwareCandidate(it.delta,it.page)}
         }
         if(chinese()&&engineAvailable&&!literalUmlautOnly(frame)){
-            // Fetch absolute native indices even when the screen menu was on another page.
-            // Personal codes lead; ordinary English/emoji extras follow two native choices.
-            val extra=frame.candidates.filter {it.source!=CandidateSource.NATIVE}.mapIndexed {i,item->item.copy(index=-20000-i)}
-            val personal=extra.filter {it.comment=="个人词库"};val mixed=extra.filter {it.comment!="个人词库"}
-            val nativeOffset=if(target<extra.size+2)0 else target-extra.size
-            engine.command(stamp,10,nativeOffset){result->
-                result.onSuccess {val items=if(nativeOffset==0)(personal+it.candidates.take(2)+mixed+it.candidates.drop(2)).drop(target)else it.candidates;deliver(it.copy(candidates=items),true)}
-                    .onFailure {if(request==hardwareRequest){hardwareLoading=false;hardwareNavigation.clear();root?.notice("候选加载失败，可再次翻页")}}
+            fun showPool(){
+                if(request!=hardwareRequest)return
+                if(frame.candidates.size<target+count&&frame.hasNext){
+                    extendCandidatePool {value->
+                        if(value!=null)showPool()else if(request==hardwareRequest){
+                            hardwareLoading=false
+                            if(!gate.accepts(stamp)&&gate.sameEditor(stamp)&&frame.raw==raw&&frame.rawCaret==caret&&nativePending==0)
+                                loadHardwarePage(target,selected)
+                            else hardwareNavigation.clear()
+                        }
+                    }
+                }else deliver(frame.copy(candidates=frame.candidates.drop(target)),true)
             }
+            showPool()
         }else deliver(frame.copy(candidates=frame.candidates.drop(target),hasNext=false),false)
     }
     private fun moveHardwareCandidate(delta:Int,page:Boolean=false){
@@ -2110,7 +2123,7 @@ open class ModularImeService:InputMethodService() {
         }
     }
     private fun restartInputState(){cancelAsync();writer.finish();writer.forgetCommitAcknowledgements();en="";frame=EngineFrame();gate.newSession();beginEngine();root?.keyboard(mode,shift,enterLabel());root?.frame(frame)}
-    private fun changed():SessionStamp {cancelSupplementalMenu();vocabularyReminder.dismiss();cancelSpeechExpression();horizontalRequest++;horizontalLoading=false;auxiliary.cancel();aiDismissedAnchor=null;aiDismissedContext=null;inlineAnchor=null;predictionEligibility.clear();root?.clearAiCandidate();cancelAi();cancelWork();if(captureEditor!=null)cancelCapture();return gate.edit()}
+    private fun changed():SessionStamp {cancelSupplementalMenu();vocabularyReminder.dismiss();cancelSpeechExpression();horizontalRequest++;horizontalLoading=false;candidateLoading=false;horizontalWaiters.clear();auxiliary.cancel();aiDismissedAnchor=null;aiDismissedContext=null;inlineAnchor=null;predictionEligibility.clear();root?.clearAiCandidate();cancelAi();cancelWork();if(captureEditor!=null)cancelCapture();return gate.edit()}
     private fun command(op:Int,value:Int=0,after:((EngineFrame)->Unit)?=null) {
         if(!canOrderNativeInput()){root?.notice(lastEngineError.ifEmpty {"中文引擎未就绪"});return}
         // Only an explicit whole candidate selection is spelling-specific evidence.
@@ -2285,14 +2298,15 @@ open class ModularImeService:InputMethodService() {
     private fun lookupSupplementalCandidates(raw:String,lookupMode:InputMode,learn:Boolean,wordsEngine:EnglishEngine,icons:EmojiLexicon,pinyin:PinyinReadingValidator?,weights:Map<String,Double>,cancelled:()->Boolean):List<Candidate>{
         if(cancelled())return emptyList()
         val query=raw.replace("'","")
-        val words=if(lookupMode==InputMode.ZH26)wordsEngine.suggest(query,includeUnknownRaw=false).take(3).map {Candidate(it,"English",source=CandidateSource.ENGLISH)}else emptyList()
-        val emoji=icons.search(query,3,weights).map {Candidate(it,"Emoji",source=CandidateSource.EMOJI)}
+        val words=if(lookupMode==InputMode.ZH26&&query.length>=3)listOfNotNull(wordsEngine.exact(query))
+            .map {Candidate(it,"English",source=CandidateSource.ENGLISH)}else emptyList()
+        val emoji=icons.search(query,1,weights).map {Candidate(it,"Emoji",source=CandidateSource.EMOJI)}
         val remembered=if(lookupMode==InputMode.ZH26)aiWords.pinyinMatches(raw,pinyin,learn,cancelled)
             .map {Candidate(it.word,"记忆",source=CandidateSource.MEMORY,exactMatch=it.exact)}else emptyList()
         if(cancelled())return emptyList()
         val imported=if(lookupMode==InputMode.ZH26)externalLexicon.suggest(raw,"zh",learn,6)
             .map {Candidate(it.word,"外部词库：${it.sourceName}",source=CandidateSource.MEMORY,exactMatch=LocalLexiconIndex.matchesWholeCode(raw,it.code))}else emptyList()
-        return (remembered+imported+words.take(1)+emoji.take(2)+words.drop(1)+emoji.drop(2))
+        return (remembered+imported+words+emoji)
             .mapIndexed {index,candidate->candidate.copy(index=-1-index)}
     }
     private fun mergeSupplementalCandidates(native:List<Candidate>,extras:List<Candidate>,weights:Map<String,Double>,rawLength:Int):List<Candidate> =
@@ -2411,7 +2425,7 @@ open class ModularImeService:InputMethodService() {
         cancelSupplementalMenu()
         stopAgentRuns();optionPending=false;optionRequest++;vocabularyReminder.dismiss();cancelSpeechExpression()
         if(!keepNative){pendingPreedit.clear();correctionIntents.clear();correctionSession.clear();selectionRequests.clear();spellingChoiceIntents.clear();selectedPhrase.clear();selectedTail=null}
-        horizontalRequest++;horizontalLoading=false;resetHardwareCandidates();nativeCommitAcknowledged=false;cancelGestureState();auxiliary.cancel()
+        horizontalRequest++;horizontalLoading=false;candidateLoading=false;horizontalWaiters.clear();resetHardwareCandidates();nativeCommitAcknowledged=false;cancelGestureState();auxiliary.cancel()
         candidateSnapshot=null;expandedSnapshot=null;expandedFrame=null;clipboardRequest++;clipboardSelecting=false;clipboardSelected.clear()
         clearAssociations();predictionEligibility.clear();inlineAnchor=null;root?.clearAiCandidate();inkSpelling=emptyList();cancelAi();cancelWork()
         if(captureResumed||(captureEditor!=null&&captureToken==null))cancelCapture()

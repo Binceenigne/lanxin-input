@@ -9,6 +9,8 @@ class EnglishEngine(words:List<String>) {
     private val byInitialAndLength=this.words.groupBy {it.first()}.mapValues {(_,words)->words.groupBy {it.length}}
     private val prefixCache=BoundedQueryCache<String,List<String>>(96)
     private val correctionCache=BoundedQueryCache<String,List<String>>(96)
+    /** Chinese supplemental recall only needs a real whole word, not prefix/typo work. */
+    fun exact(raw:String):String? = raw.takeIf {order.containsKey(it.lowercase(java.util.Locale.ROOT))}
     private fun prefixes(query:String):List<String> {
         prefixCache.get(query)?.let {return it}
         if(query.length>32)return emptyList()

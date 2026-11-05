@@ -263,7 +263,7 @@ class RimeEngine(private val context: Context) {
             val outcome=runCatching {
                 physical?.let(::keyboardGeometry)
                 val frame=decode(RimeNative.command(handle,op,value))
-                if(op==10)frame.copy(candidates=frame.candidates.map {it.copy(index=it.index+value.coerceAtLeast(0),nativeAbsolute=true)})else frame
+                if(op==10)frame.copy(candidates=frame.candidates.map {if(it.nativeAbsolute)it else it.copy(index=it.index+value.coerceAtLeast(0),nativeAbsolute=true)})else frame
             }
             val generation=sessionGeneration
             main.post {if(!closed.get() && generation==sessionGeneration)result(outcome)}
@@ -295,9 +295,13 @@ class RimeEngine(private val context: Context) {
         val n=a[7].toInt();require(n>=0 && n<=(a.size-8)/2)
         val offset=8+n*2
         val known=a.getOrNull(offset+4)=="ce1"
+        val addresses=offset+5+n
+        val absolute=known&&a.getOrNull(addresses)=="ca1"
         val candidates=(0 until n).map {index->
             val edit=CorrectionMetadata.decode(if(known)a.getOrNull(offset+5+index).orEmpty()else"",a[0])
-            Candidate(a[8+index*2],a[9+index*2],index,corrections=edit.edits,fullSpelling=edit.fullSpelling,consumedRaw=edit.consumedRaw)
+            val address=if(absolute)a.getOrNull(addresses+1+index)?.toIntOrNull()?.takeIf {it>=0} else null
+            require(!absolute||address!=null){"Invalid native candidate address"}
+            Candidate(a[8+index*2],a[9+index*2],address?:index,nativeAbsolute=absolute,corrections=edit.edits,fullSpelling=edit.fullSpelling,consumedRaw=edit.consumedRaw)
         }
         return EngineFrame(a[0],a[1],a[2],candidates,a[3],a[5]=="1",a[4].toInt(),a[6]=="1",
             a.getOrNull(offset)?.toIntOrNull()?:0,a.getOrNull(offset+1)?.toIntOrNull()?:0,a.getOrNull(offset+2)?.toIntOrNull()?:0,a.getOrNull(offset+3)?.toIntOrNull()?:0,

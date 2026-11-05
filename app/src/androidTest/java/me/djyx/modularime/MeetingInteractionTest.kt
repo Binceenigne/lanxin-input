@@ -128,6 +128,15 @@ class MeetingInteractionTest {
             var cleanupFailure:Throwable?=null
             fun cleanup(action:()->Unit){try {action()}catch(error:Throwable){val previous=cleanupFailure;if(previous==null)cleanupFailure=error else previous.addSuppressed(error)}}
             cleanup {main {f.close()}}
+            // Confirmed-word persistence is deliberately asynchronous. Drain this
+            // fixture's writer before deleting its isolated directory.
+            cleanup {
+                val auxiliary=field<Any>(f.service,"auxiliary")
+                val auxiliaryWorker=auxiliary.javaClass.getDeclaredField("worker").apply {isAccessible=true}.get(auxiliary) as ExecutorService
+                val associationWorker=AssociationEngine::class.java.getDeclaredField("worker").apply {isAccessible=true}.get(field<AssociationEngine>(f.service,"associationEngine")) as ExecutorService
+                for(worker in listOf(field<ExecutorService>(f.service,"localWorker"),auxiliaryWorker,associationWorker))
+                    assertTrue(worker.awaitTermination(20,TimeUnit.SECONDS))
+            }
             if(f.rimeUsed)cleanup {resetRime(f.context)}
             cleanup {ResourceTestFixtures.cleanup(f.context)}
             val originalFailure=failure
@@ -519,7 +528,9 @@ class MeetingInteractionTest {
             f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0&&!field<Boolean>(f.service,"hardwareLoading")
         }
         main {invoke(f.service,"loadHardwarePage",arrayOf(Int::class.javaPrimitiveType!!,Int::class.javaPrimitiveType!!),66,1)}
-        waitFor("Real peripheral iterator did not reach its requested late page"){
+        waitFor("Real peripheral iterator did not reach its requested late page",details={
+            "offset=${field<Int>(f.service,"hardwareOffset")} hardwareLoading=${field<Boolean>(f.service,"hardwareLoading")} horizontal=${field<Boolean>(f.service,"horizontalLoading")} active=${field<Boolean>(f.service,"hardwareActive")} pending=${field<Int>(f.service,"nativePending")} size=${f.frame.candidates.size} hasNext=${f.frame.hasNext} max=${f.frame.candidates.maxOfOrNull {it.index}}"
+        }){
             field<Int>(f.service,"hardwareOffset")==66&&!field<Boolean>(f.service,"hardwareLoading")
         }
         val displayed=main {
@@ -537,6 +548,25 @@ class MeetingInteractionTest {
             assertEquals("The selected late candidate was not committed",displayed.text,f.editor.text.toString())
             assertEquals("The selected single-syllable candidate left spelling","",f.frame.raw)
         }
+    }
+    @Test fun twoPeripheralRequestsShareAnInFlightContinuationAndHonorTheLatestSelection()=fixture(InputMode.ZH26){f->
+        startRime(f);main {f.prefs.put("hardwareStripCandidates",3);"shi".forEach {f.press(KeyEvent.KEYCODE_A+(it-'a'))}}
+        waitFor("Initial peripheral menu"){f.frame.raw=="shi"&&field<Int>(f.service,"nativePending")==0&&!field<Boolean>(f.service,"hardwareLoading")}
+        pauseNativeQueue {
+            main {
+                invoke(f.service,"loadHardwarePage",arrayOf(Int::class.javaPrimitiveType!!,Int::class.javaPrimitiveType!!),66,0)
+                assertTrue(field<Boolean>(f.service,"horizontalLoading"))
+                invoke(f.service,"loadHardwarePage",arrayOf(Int::class.javaPrimitiveType!!,Int::class.javaPrimitiveType!!),66,2)
+                // Reproduce a late, same-spelling supplemental publication while
+                // the requested continuation is queued on the real native worker.
+                f.publish(f.frame)
+            }
+        }
+        waitFor("Latest peripheral request was discarded by the shared continuation"){
+            field<Int>(f.service,"hardwareOffset")==66&&field<Int>(f.service,"hardwareSelected")==2&&!field<Boolean>(f.service,"hardwareLoading")
+        }
+        val choice=main {field<EngineFrame>(f.service,"hardwareFrame").candidates[2].also {f.press(KeyEvent.KEYCODE_SPACE)}}
+        waitFor("The latest shared-page address did not commit"){field<Int>(f.service,"nativePending")==0&&f.editor.text.toString()==choice.text&&f.frame.raw.isEmpty()}
     }
     @Test fun arrowImmediatelyAfterQueuedLettersIsNotLostOrSentToHost()=fixture(InputMode.ZH26){f->
         startRime(f);main {f.press(KeyEvent.KEYCODE_N);f.press(KeyEvent.KEYCODE_I);f.press(KeyEvent.KEYCODE_DPAD_RIGHT)}
@@ -580,20 +610,25 @@ class MeetingInteractionTest {
     }
     @Test fun selectedEmojiLearnsAndReordersItsCachedPinyinAliases()=fixture(InputMode.ZH26){f->
         val icons=EmojiLexicon(f.context.assets.open("emoji.tsv").bufferedReader().use {it.readLines()})
-        main {f.prefs.put("learning",true);put(f.service,"emojis",icons);put(f.service,"expressionValues",icons.all().toSet())}
+        main {f.prefs.put("learning",true);put(f.service,"emojis",icons);put(f.service,"expressionValues",icons.all().toSet());put(f.service,"emojiItems",icons.all());put(f.service,"lexicalReady",true)}
         startRime(f);main {"xiaolian".forEach {f.action(it.toString())}}
-        waitFor("Bundled Emoji aliases did not appear"){f.frame.raw=="xiaolian"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.count {it.source==CandidateSource.EMOJI}>=2}
-        val before=main {f.frame.candidates.filter {it.source==CandidateSource.EMOJI}}
-        val chosen=before.last();assertNotEquals(before.first().text,chosen.text)
-        main {f.action("candidate:${f.frame.candidateVersion}:${chosen.index}")}
-        waitFor("Emoji was not committed"){f.editor.text.toString()==chosen.text&&field<Int>(f.service,"nativePending")==0}
-        main {f.clearHost();"xiaolian".forEach {f.action(it.toString())}}
+        waitFor("Bundled Emoji alias did not appear"){f.frame.raw=="xiaolian"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.count {it.source==CandidateSource.EMOJI}==1}
+        val before=main {f.frame.candidates.single {it.source==CandidateSource.EMOJI}.text}
+        val chosen=icons.search("xiaolian",4).first {it!=before}
+        main {f.action("clear")}
+        waitFor("Prior spelling did not clear"){f.frame.raw.isEmpty()&&field<Int>(f.service,"nativePending")==0}
+        main {
+            f.action("emoji");put(f.service,"emojiCategory","黄脸");invoke(f.service,"showEmoji");layout(f.root)
+            views(f.root).filterIsInstance<TextView>().single {it.text.toString()==chosen}.performClick()
+        }
+        waitFor("Real Emoji panel selection was not committed"){f.editor.text.toString()==chosen&&field<Int>(f.service,"nativePending")==0}
+        main {f.action("back_panel");f.clearHost();"xiaolian".forEach {f.action(it.toString())}}
         waitFor("Emoji aliases did not reload"){f.frame.raw=="xiaolian"&&field<Int>(f.service,"nativePending")==0&&f.frame.candidates.any {it.source==CandidateSource.EMOJI}}
         main {
-            assertEquals("The selected Emoji did not rise in the cached alias results",chosen.text,f.frame.candidates.first {it.source==CandidateSource.EMOJI}.text)
+            assertEquals("The selected Emoji did not win the one-slot cached alias budget",chosen,f.frame.candidates.single {it.source==CandidateSource.EMOJI}.text)
             val memory=field<AiWordMemory>(f.service,"aiWords")
-            assertTrue(memory.weights(true).getValue(chosen.text)>0)
-            assertTrue(f.prefs.text("expressionUsage").contains(chosen.text))
+            assertTrue(memory.weights(true).getValue(chosen)>0)
+            assertTrue(f.prefs.text("expressionUsage").contains(chosen))
             assertEquals(AiWordHistory.Counter(),memory.counter(AiWordHistory.Kind.INLINE))
             assertEquals(AiWordHistory.Counter(),memory.counter(AiWordHistory.Kind.SPELL))
         }
@@ -723,7 +758,7 @@ class MeetingInteractionTest {
     private fun supplement(f:Fixture)=field<Any?>(f.service,"supplementalMenu")
     private fun supplementField(menu:Any,name:String)=menu.javaClass.getDeclaredField(name).apply {isAccessible=true}.get(menu)
     private fun seedSupplementFixture(f:Fixture){
-        put(f.service,"english",EnglishEngine(listOf("ship","shirt")))
+        put(f.service,"english",EnglishEngine(listOf("shi","ship","shirt")))
         put(f.service,"emojis",EmojiLexicon(listOf("🙂\tshi")))
     }
     @Test fun nativeMenuIsActionableWhileTheSupplementalWorkerIsBlocked()=fixture(InputMode.ZH26){f->
@@ -897,13 +932,13 @@ class MeetingInteractionTest {
         assertTrue(native.candidates.size>3)
         @Suppress("UNCHECKED_CAST")
         val mixed=ModularImeService::class.java.declaredMethods.single {it.name=="mixedCandidates"}.apply {isAccessible=true}
-            .invoke(f.service,native,InputMode.ZH26,false,EnglishEngine(listOf("ship","shirt")),EmojiLexicon(listOf("🙂\tshi")),null,emptyMap<String,Double>(),{false}) as List<Candidate>
+            .invoke(f.service,native,InputMode.ZH26,false,EnglishEngine(listOf("shi","ship","shirt")),EmojiLexicon(listOf("🙂\tshi")),null,emptyMap<String,Double>(),{false}) as List<Candidate>
         assertTrue("Fixture has no delayed English results",mixed.any {it.source==CandidateSource.ENGLISH})
         assertEquals(native.candidates.take(2),mixed.take(2))
         assertEquals(CandidateSource.ENGLISH,mixed[2].source)
-        assertEquals("ship",mixed[2].text)
-        assertFalse("Raw spelling was mistaken for an English match",mixed.any {it.source==CandidateSource.ENGLISH&&it.text=="shi"})
-        assertTrue(mixed.any {it.source==CandidateSource.EMOJI})
+        assertEquals("shi",mixed[2].text)
+        assertEquals("Chinese spelling must not recall unrelated English prefixes",listOf("shi"),mixed.filter {it.source==CandidateSource.ENGLISH}.map {it.text})
+        assertEquals(1,mixed.count {it.source==CandidateSource.EMOJI})
     }
     @Test fun chineseMenusDoNotFillASlotWithUnmatchedPinyinRaw()=fixture(InputMode.ZH26){f->
         val words=EnglishEngine(f.context.assets.open("english.txt").bufferedReader().use {it.readLines()})

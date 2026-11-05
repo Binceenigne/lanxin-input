@@ -87,7 +87,15 @@ object CandidateWeights {
             val unknownDuplicate=candidate.source==CandidateSource.NATIVE&&candidate.consumedRaw<0&&candidate.text in exactRecallWords
             val blocked=wholeLiteral&&(repaired||partial||unknownDuplicate)||literalLead&&repaired
             Ranked(candidate,score,local&&score>=3.0&&!blocked,saved>0.0,blocked)
-        }.sortedWith(compareByDescending<Ranked> {it.preferred}.thenBy {it.repaired}.thenByDescending {it.score}.thenByDescending {it.saved})
+        }.sortedWith(Comparator {a,b->
+            when {
+                a.preferred!=b.preferred->if(a.preferred)-1 else 1
+                a.preferred->compareValues(b.score,a.score).takeIf {it!=0}?:compareValues(b.saved,a.saved)
+                // The native translator already organizes real coverage groups.
+                // Unrelated heat must not send every prefix behind weak whole repairs.
+                else->0
+            }
+        })
         return items.take(keep)+ranked.map {it.candidate}
     }
 }

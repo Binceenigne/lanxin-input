@@ -42,6 +42,22 @@ import java.util.concurrent.atomic.AtomicReference
  * No system IME selection, network, audio, input log, or Android hidden field is used. */
 @RunWith(AndroidJUnit4::class)
 class ImeCandidateLifecycleTest {
+    @Test fun stripExpandedAndReturnedStripShareOneAppendOnlyPool()=fixture(InputMode.ZH26){f->
+        startRime(f,"nihao")
+        val initial=main {f.frame.candidates}
+        main {f.action("candidates")}
+        waitFor("Shared native continuation did not complete"){!field<Boolean>(f.service,"candidateLoading")&&field<EngineFrame?>(f.service,"expandedFrame")?.candidates?.size?.let {it>initial.size}==true}
+        main {
+            val board=field<EngineFrame>(f.service,"expandedFrame")
+            assertEquals(initial,board.candidates.take(initial.size))
+            assertEquals(f.frame.candidates,board.candidates)
+            assertTrue(board.candidates.filter {it.source==CandidateSource.NATIVE}.all {it.nativeAbsolute})
+            f.action("back_panel")
+            assertEquals(board.candidates,f.frame.candidates)
+            val snapshot=field<CandidateSnapshot>(f.service,"candidateSnapshot")
+            board.candidates.forEach {c->assertEquals(c,snapshot.select("candidate:${snapshot.version}:${c.index}",f.gate.stamp(),InputMode.ZH26,f.frame.raw))}
+        }
+    }
     private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
     private fun <T> main(block:()->T):T {
         val result=AtomicReference<T>();instrumentation.runOnMainSync {result.set(block())};return result.get()
@@ -67,7 +83,13 @@ class ImeCandidateLifecycleTest {
     private inner class Fixture(val mode:InputMode,ordinaryEditor:Boolean=false){
         val base=instrumentation.targetContext
         val prefix="ime-lifecycle-${UUID.randomUUID()}-";val names=mutableSetOf<String>()
-        val context=object:ContextWrapper(base){override fun getSharedPreferences(name:String,mode:Int)=base.getSharedPreferences(prefix+name,mode).also {names+=prefix+name}}
+        // This unattached service fixture represents a phone, not the headless AVD's
+        // virtual QWERTY peripheral. Real peripheral/window tests use their own surface.
+        val phone=base.createConfigurationContext(android.content.res.Configuration(base.resources.configuration).apply {
+            keyboard=android.content.res.Configuration.KEYBOARD_NOKEYS
+            hardKeyboardHidden=android.content.res.Configuration.HARDKEYBOARDHIDDEN_YES
+        })
+        val context=object:ContextWrapper(phone){override fun getSharedPreferences(name:String,mode:Int)=base.getSharedPreferences(prefix+name,mode).also {names+=prefix+name}}
         val service=if(ordinaryEditor)object:ModularImeService(){
             override fun getCurrentInputConnection()=connection
             override fun getCurrentInputEditorInfo()=EditorInfo().apply {
