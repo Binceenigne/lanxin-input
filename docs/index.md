@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+应用／时段词频实验：`experiments/contextual-word-learning/model.py`为独立合成原型，`schema.sql`描述默认拒绝写入的稀疏事实与多标签关系；`test_model.py`验证时间边界、授权、交集与迁移，`benchmark.py`仅测桌面合成数据。没有生产挂载点，实际接入步骤与独立声明见[exp方案](experiments/contextual-word-learning.md)。
+
 候选组织实现：`rime_candidate_organization.h`／`PatchedSyllabifier.cmake`以真实字典、消费范围和编辑元数据组织整词／前缀，保留懒续载；`rime_jni.cpp`／`RimeEngine`传递兼容的绝对地址。`ModularImeService.extendCandidatePool`共用横条／展开／外设池和进行中的请求，`EnglishEngine.exact`只查完整单词。`CandidateOrganizationRegressionTest`、`CandidateOrganizationTest`和`verify_candidate_organization.py`验证真实点选、学习与固定语料对照，见[Beta10记录](verification/candidate-organization-fix.md)。
 
 候选组织研究：`CandidateOrganizationAuditTest`只在显式开启的测试APK读取固定180组语料，记录真实触屏、像素与原生候选消费范围；`candidate_organization_report.py`生成可筛选图册和逐项数据。该研究阶段没有修改生产排序／纠错／解码调度，见[讯飞与蓝心对照、统计、反例与后续方案](verification/candidate-organization.md)；后续实现见上方Beta10记录。

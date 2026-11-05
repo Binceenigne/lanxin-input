@@ -1,0 +1,12 @@
+{
+  "catalog_revision": "synthetic-catalog-v1",
+  "memberships": {
+    "synthetic_social_a": {"chat": 0.65, "work_communication": 0.25, "gaming": 0.1},
+    "synthetic_social_b": {"chat": 0.6, "work_communication": 0.15, "gaming": 0.25},
+    "synthetic_terminal": {"development": 0.9, "work_communication": 0.1}
+  },
+  "transfers": [
+    {"source": "synthetic_social_a", "target": "synthetic_social_b", "confidence": 0.75},
+    {"source": "synthetic_social_b", "target": "synthetic_social_a", "confidence": 0.6}
+  ]
+}

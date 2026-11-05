@@ -1,0 +1,35 @@
+{
+  "syntheticOnly": true,
+  "platform": "Windows-11-10.0.26200-SP0",
+  "python": "3.12.10",
+  "vocabulary": 50000,
+  "aggregateRows": 150000,
+  "apps": 12,
+  "fixtureBuild_ms": 77.13430002331734,
+  "snapshotBuild_ms": 548.6457999795675,
+  "warmRank": [
+    {
+      "candidates": 8,
+      "samples": 500,
+      "p50_ms": 0.0769,
+      "p95_ms": 0.1098,
+      "max_ms": 0.2035
+    },
+    {
+      "candidates": 32,
+      "samples": 500,
+      "p50_ms": 0.25739999999999996,
+      "p95_ms": 0.4674,
+      "max_ms": 0.828
+    },
+    {
+      "candidates": 64,
+      "samples": 500,
+      "p50_ms": 0.49655,
+      "p95_ms": 0.6836,
+      "max_ms": 1.2428
+    }
+  ],
+  "scope": "Python host sanity probe, full in-memory snapshot. No IME, Android, disk, network or physical FPS measurement.",
+  "memoryMeasured": false
+}
