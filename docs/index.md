@@ -1,5 +1,7 @@
 # 组件与页面索引
 
+候选组织研究：`CandidateOrganizationAuditTest`只在显式开启的测试APK读取固定180组语料，记录真实触屏、像素与原生候选消费范围；`candidate_organization_report.py`生成可筛选图册和逐项数据。生产排序／纠错／解码调度未改，见[讯飞与蓝心对照、统计、反例与后续方案](verification/candidate-organization.md)。
+
 小蓝三态阅读：`AgentPanel.Presentation` 保存进程内草稿、选区和双阅读位置；`AgentPanel` 原生呈现单行／当前轮／完整历史，`ModularImeService` 挂载快捷栏、当前轮明确写入和严格撤销。`AssistantDraft` 动态读取可见Editable，`AgentThinking` 与前端对应工具只映射实际支持层级；App沿用 `ToolChips` 紧凑时序回执。
 
 表单实验：独立 `FormAccessibilityService` 由用户系统授权，`FormFieldRules` 保护敏感字段，键盘 `read_form/fill_form_field` 以短期快照聚焦后交给CommitController；`AgentFormWindowTest` 验证实际原生／Chromium窗口与完整工具循环，`AgentPresentationTest` 验证三态与阅读状态。见[Beta9完整记录](verification/agent-form-interaction.md)。

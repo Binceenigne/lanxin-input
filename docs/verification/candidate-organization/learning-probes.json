@@ -1,0 +1,186 @@
+{
+  "syntheticOnly": true,
+  "scope": "Same-session actual coining, not durability or time-decay certification.",
+  "observations": [
+    {
+      "profile": "ifly-learning-v1",
+      "raw": "lanxuciqiao",
+      "target": "岚序词桥",
+      "coinedHost": "岚序词桥",
+      "selected": [
+        {
+          "target": "岚",
+          "page": 0,
+          "rect": [
+            690,
+            1761,
+            900,
+            1916
+          ]
+        },
+        {
+          "target": "序",
+          "page": 0,
+          "rect": [
+            240,
+            2103,
+            450,
+            2258
+          ]
+        },
+        {
+          "target": "词",
+          "page": 0,
+          "rect": [
+            690,
+            1932,
+            900,
+            2087
+          ]
+        },
+        {
+          "target": "桥",
+          "page": 0,
+          "rect": [
+            15,
+            1590,
+            225,
+            1745
+          ]
+        }
+      ],
+      "observations": [
+        {
+          "afterConfirmed": 1,
+          "firstPageRank": 2
+        },
+        {
+          "afterConfirmed": 2,
+          "firstPageRank": 1
+        },
+        {
+          "afterConfirmed": 3,
+          "firstPageRank": 1
+        },
+        {
+          "afterConfirmed": 4,
+          "firstPageRank": 1
+        },
+        {
+          "afterConfirmed": 5,
+          "firstPageRank": 1
+        },
+        {
+          "afterConfirmed": 6,
+          "firstPageRank": 1
+        },
+        {
+          "afterConfirmed": 7,
+          "firstPageRank": 1
+        },
+        {
+          "afterConfirmed": 8,
+          "firstPageRank": 1
+        },
+        {
+          "afterConfirmed": 9,
+          "firstPageRank": 1
+        },
+        {
+          "afterConfirmed": 10,
+          "firstPageRank": 1
+        }
+      ]
+    },
+    {
+      "profile": "ifly-learning-v2",
+      "raw": "mohenglianqiao",
+      "target": "墨衡链桥",
+      "coinedHost": "墨衡链桥",
+      "selected": [
+        {
+          "target": "墨",
+          "page": 0,
+          "rect": [
+            690,
+            1932,
+            900,
+            2087
+          ]
+        },
+        {
+          "target": "衡",
+          "page": 0,
+          "rect": [
+            465,
+            2103,
+            675,
+            2258
+          ]
+        },
+        {
+          "target": "链",
+          "page": 1,
+          "rect": [
+            240,
+            1761,
+            450,
+            1916
+          ]
+        },
+        {
+          "target": "桥",
+          "page": 0,
+          "rect": [
+            15,
+            1590,
+            225,
+            1745
+          ]
+        }
+      ],
+      "observations": [
+        {
+          "afterConfirmed": 1,
+          "firstPageRank": 1
+        },
+        {
+          "afterConfirmed": 2,
+          "firstPageRank": 1
+        },
+        {
+          "afterConfirmed": 3,
+          "firstPageRank": 1
+        },
+        {
+          "afterConfirmed": 4,
+          "firstPageRank": 1
+        },
+        {
+          "afterConfirmed": 5,
+          "firstPageRank": 1
+        },
+        {
+          "afterConfirmed": 6,
+          "firstPageRank": 1
+        },
+        {
+          "afterConfirmed": 7,
+          "firstPageRank": 1
+        },
+        {
+          "afterConfirmed": 8,
+          "firstPageRank": 1
+        },
+        {
+          "afterConfirmed": 9,
+          "firstPageRank": 1
+        },
+        {
+          "afterConfirmed": 10,
+          "firstPageRank": 1
+        }
+      ]
+    }
+  ]
+}

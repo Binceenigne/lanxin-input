@@ -1,0 +1,1698 @@
+{
+  "syntheticOnly": true,
+  "purpose": "Observe actual candidate ordering; intent is a label, not a fabricated candidate or universal correct answer.",
+  "cases": [
+    {
+      "id": "0001",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "a",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0002",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "ai",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0003",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "an",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0004",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "ang",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0005",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "ao",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0006",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "ba",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0007",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "bai",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0008",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "ban",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0009",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "bao",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0010",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "bei",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0011",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "ben",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0012",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "bi",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0013",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "bian",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0014",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "chang",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0015",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "chi",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0016",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "de",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0017",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "e",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0018",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "en",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0019",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "ge",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0020",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "hao",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0021",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "ji",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0022",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "le",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0023",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "lv",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0024",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "ma",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0025",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "ni",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0026",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "nv",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0027",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "qi",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0028",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "shi",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0029",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "wo",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0030",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "xian",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0031",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "yue",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0032",
+      "category": "single-complete",
+      "mode": "ZH26",
+      "raw": "zhuang",
+      "intent": "",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 1
+    },
+    {
+      "id": "0033",
+      "category": "single-initial",
+      "mode": "ZH26",
+      "raw": "b",
+      "intent": "",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0034",
+      "category": "single-initial",
+      "mode": "ZH26",
+      "raw": "c",
+      "intent": "",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0035",
+      "category": "single-initial",
+      "mode": "ZH26",
+      "raw": "ch",
+      "intent": "",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0036",
+      "category": "single-initial",
+      "mode": "ZH26",
+      "raw": "d",
+      "intent": "",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0037",
+      "category": "single-initial",
+      "mode": "ZH26",
+      "raw": "j",
+      "intent": "",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0038",
+      "category": "single-initial",
+      "mode": "ZH26",
+      "raw": "l",
+      "intent": "",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0039",
+      "category": "single-initial",
+      "mode": "ZH26",
+      "raw": "n",
+      "intent": "",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0040",
+      "category": "single-initial",
+      "mode": "ZH26",
+      "raw": "q",
+      "intent": "",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0041",
+      "category": "single-initial",
+      "mode": "ZH26",
+      "raw": "s",
+      "intent": "",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0042",
+      "category": "single-initial",
+      "mode": "ZH26",
+      "raw": "sh",
+      "intent": "",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0043",
+      "category": "single-initial",
+      "mode": "ZH26",
+      "raw": "x",
+      "intent": "",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0044",
+      "category": "single-initial",
+      "mode": "ZH26",
+      "raw": "zh",
+      "intent": "",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0045",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "nihao",
+      "intent": "你好",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0046",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "gongzuo",
+      "intent": "工作",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0047",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "shengqi",
+      "intent": "生气",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0048",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "pengyou",
+      "intent": "朋友",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0049",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "beijing",
+      "intent": "北京",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0050",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "shichang",
+      "intent": "市场",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0051",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "kaishi",
+      "intent": "开始",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0052",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "zaijian",
+      "intent": "再见",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0053",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "anxin",
+      "intent": "安心",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0054",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "tongyi",
+      "intent": "同意",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0055",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "xinxi",
+      "intent": "信息",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0056",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "shuru",
+      "intent": "输入",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0057",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "xuexi",
+      "intent": "学习",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0058",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "fankui",
+      "intent": "反馈",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0059",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "kejian",
+      "intent": "可见",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0060",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "shishi",
+      "intent": "事实",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0061",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "bushi",
+      "intent": "不是",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0062",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "zhidao",
+      "intent": "知道",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0063",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "keyi",
+      "intent": "可以",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0064",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "xihuan",
+      "intent": "喜欢",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0065",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "xiexie",
+      "intent": "谢谢",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0066",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "kuaile",
+      "intent": "快乐",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0067",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "shuiping",
+      "intent": "水平",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0068",
+      "category": "common-two",
+      "mode": "ZH26",
+      "raw": "wenti",
+      "intent": "问题",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 2
+    },
+    {
+      "id": "0069",
+      "category": "common-three",
+      "mode": "ZH26",
+      "raw": "woaini",
+      "intent": "我爱你",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 3
+    },
+    {
+      "id": "0070",
+      "category": "common-three",
+      "mode": "ZH26",
+      "raw": "zenmele",
+      "intent": "怎么了",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 3
+    },
+    {
+      "id": "0071",
+      "category": "common-three",
+      "mode": "ZH26",
+      "raw": "jinjianceng",
+      "intent": "金渐层",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 3
+    },
+    {
+      "id": "0072",
+      "category": "common-three",
+      "mode": "ZH26",
+      "raw": "xiaoxizhuang",
+      "intent": "小西装",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 3
+    },
+    {
+      "id": "0073",
+      "category": "common-three",
+      "mode": "ZH26",
+      "raw": "xieyiduan",
+      "intent": "写一段",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 3
+    },
+    {
+      "id": "0074",
+      "category": "common-three",
+      "mode": "ZH26",
+      "raw": "shurufa",
+      "intent": "输入法",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 3
+    },
+    {
+      "id": "0075",
+      "category": "common-three",
+      "mode": "ZH26",
+      "raw": "gongzuori",
+      "intent": "工作日",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 3
+    },
+    {
+      "id": "0076",
+      "category": "common-three",
+      "mode": "ZH26",
+      "raw": "xinxiliu",
+      "intent": "信息流",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 3
+    },
+    {
+      "id": "0077",
+      "category": "common-three",
+      "mode": "ZH26",
+      "raw": "peizhiye",
+      "intent": "配置页",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 3
+    },
+    {
+      "id": "0078",
+      "category": "common-three",
+      "mode": "ZH26",
+      "raw": "yonghuci",
+      "intent": "用户词",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 3
+    },
+    {
+      "id": "0079",
+      "category": "common-three",
+      "mode": "ZH26",
+      "raw": "haopengyou",
+      "intent": "好朋友",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 3
+    },
+    {
+      "id": "0080",
+      "category": "common-three",
+      "mode": "ZH26",
+      "raw": "meiguanxi",
+      "intent": "没关系",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 3
+    },
+    {
+      "id": "0081",
+      "category": "common-three",
+      "mode": "ZH26",
+      "raw": "duibuqi",
+      "intent": "对不起",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 3
+    },
+    {
+      "id": "0082",
+      "category": "common-three",
+      "mode": "ZH26",
+      "raw": "zheyangzi",
+      "intent": "这样子",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 3
+    },
+    {
+      "id": "0083",
+      "category": "common-three",
+      "mode": "ZH26",
+      "raw": "haochide",
+      "intent": "好吃的",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 3
+    },
+    {
+      "id": "0084",
+      "category": "common-three",
+      "mode": "ZH26",
+      "raw": "xuexizhe",
+      "intent": "学习者",
+      "before": "",
+      "after": "",
+      "declaredSyllables": 3
+    },
+    {
+      "id": "0085",
+      "category": "long-phrase",
+      "mode": "ZH26",
+      "raw": "qianhouduanliantiao",
+      "intent": "前后端联调",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0086",
+      "category": "long-phrase",
+      "mode": "ZH26",
+      "raw": "fenbushishiwu",
+      "intent": "分布式事务",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0087",
+      "category": "long-phrase",
+      "mode": "ZH26",
+      "raw": "shenjingwangluo",
+      "intent": "神经网络",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0088",
+      "category": "long-phrase",
+      "mode": "ZH26",
+      "raw": "shujukushiwugeli",
+      "intent": "数据库事务隔离",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0089",
+      "category": "long-phrase",
+      "mode": "ZH26",
+      "raw": "yuyinshibie",
+      "intent": "语音识别",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0090",
+      "category": "long-phrase",
+      "mode": "ZH26",
+      "raw": "shouxieshurufa",
+      "intent": "手写输入法",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0091",
+      "category": "long-phrase",
+      "mode": "ZH26",
+      "raw": "chuangkouguanliqi",
+      "intent": "窗口管理器",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0092",
+      "category": "long-phrase",
+      "mode": "ZH26",
+      "raw": "jiekoujiance",
+      "intent": "接口检测",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0093",
+      "category": "long-phrase",
+      "mode": "ZH26",
+      "raw": "zidonghuaceshi",
+      "intent": "自动化测试",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0094",
+      "category": "long-phrase",
+      "mode": "ZH26",
+      "raw": "yonghuzidingyi",
+      "intent": "用户自定义",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0095",
+      "category": "long-phrase",
+      "mode": "ZH26",
+      "raw": "renjijiaohu",
+      "intent": "人机交互",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0096",
+      "category": "long-phrase",
+      "mode": "ZH26",
+      "raw": "genghaodeshurutiyan",
+      "intent": "更好的输入体验",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0097",
+      "category": "rare-or-specialized",
+      "mode": "ZH26",
+      "raw": "maodie",
+      "intent": "耄耋",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0098",
+      "category": "rare-or-specialized",
+      "mode": "ZH26",
+      "raw": "taotie",
+      "intent": "饕餮",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0099",
+      "category": "rare-or-specialized",
+      "mode": "ZH26",
+      "raw": "chichu",
+      "intent": "踟蹰",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0100",
+      "category": "rare-or-specialized",
+      "mode": "ZH26",
+      "raw": "juyu",
+      "intent": "龃龉",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0101",
+      "category": "rare-or-specialized",
+      "mode": "ZH26",
+      "raw": "tihu",
+      "intent": "醍醐",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0102",
+      "category": "rare-or-specialized",
+      "mode": "ZH26",
+      "raw": "kuilong",
+      "intent": "夔龙",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0103",
+      "category": "rare-or-specialized",
+      "mode": "ZH26",
+      "raw": "ciba",
+      "intent": "糍粑",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0104",
+      "category": "rare-or-specialized",
+      "mode": "ZH26",
+      "raw": "liegou",
+      "intent": "鬣狗",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0105",
+      "category": "rare-or-specialized",
+      "mode": "ZH26",
+      "raw": "sian'suan",
+      "intent": "丝氨酸",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0106",
+      "category": "rare-or-specialized",
+      "mode": "ZH26",
+      "raw": "qiaoanchun",
+      "intent": "鞘氨醇",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0107",
+      "category": "rare-or-specialized",
+      "mode": "ZH26",
+      "raw": "yingshanshi",
+      "intent": "硬山式",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0108",
+      "category": "rare-or-specialized",
+      "mode": "ZH26",
+      "raw": "tangciyou",
+      "intent": "搪瓷釉",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0109",
+      "category": "rare-or-specialized",
+      "mode": "ZH26",
+      "raw": "xianweisu",
+      "intent": "纤维素",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0110",
+      "category": "rare-or-specialized",
+      "mode": "ZH26",
+      "raw": "gongzhenqiang",
+      "intent": "共振腔",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0111",
+      "category": "rare-or-specialized",
+      "mode": "ZH26",
+      "raw": "zhenghelun",
+      "intent": "整合论",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0112",
+      "category": "rare-or-specialized",
+      "mode": "ZH26",
+      "raw": "dizhimao",
+      "intent": "地质锚",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0113",
+      "category": "proper-name",
+      "mode": "ZH26",
+      "raw": "shenyang",
+      "intent": "沈阳",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0114",
+      "category": "proper-name",
+      "mode": "ZH26",
+      "raw": "chongqing",
+      "intent": "重庆",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0115",
+      "category": "proper-name",
+      "mode": "ZH26",
+      "raw": "changsha",
+      "intent": "长沙",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0116",
+      "category": "proper-name",
+      "mode": "ZH26",
+      "raw": "danzhou",
+      "intent": "儋州",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0117",
+      "category": "proper-name",
+      "mode": "ZH26",
+      "raw": "xuyi",
+      "intent": "盱眙",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0118",
+      "category": "proper-name",
+      "mode": "ZH26",
+      "raw": "bengbu",
+      "intent": "蚌埠",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0119",
+      "category": "proper-name",
+      "mode": "ZH26",
+      "raw": "lueyang",
+      "intent": "略阳",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0120",
+      "category": "proper-name",
+      "mode": "ZH26",
+      "raw": "yuchi",
+      "intent": "尉迟",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0121",
+      "category": "proper-name",
+      "mode": "ZH26",
+      "raw": "ouyang",
+      "intent": "欧阳",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0122",
+      "category": "proper-name",
+      "mode": "ZH26",
+      "raw": "simaguang",
+      "intent": "司马光",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0123",
+      "category": "proper-name",
+      "mode": "ZH26",
+      "raw": "zhugeliang",
+      "intent": "诸葛亮",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0124",
+      "category": "proper-name",
+      "mode": "ZH26",
+      "raw": "leyue",
+      "intent": "乐悦",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0125",
+      "category": "constructed-phrase",
+      "mode": "ZH26",
+      "raw": "lanxuciqiao",
+      "intent": "岚序词桥",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0126",
+      "category": "constructed-phrase",
+      "mode": "ZH26",
+      "raw": "shutongmazhou",
+      "intent": "疏桐码舟",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0127",
+      "category": "constructed-phrase",
+      "mode": "ZH26",
+      "raw": "qingxiancizhan",
+      "intent": "青弦词栈",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0128",
+      "category": "constructed-phrase",
+      "mode": "ZH26",
+      "raw": "mohenglianqiao",
+      "intent": "墨衡链桥",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0129",
+      "category": "constructed-phrase",
+      "mode": "ZH26",
+      "raw": "chenluyinjian",
+      "intent": "晨露音笺",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0130",
+      "category": "constructed-phrase",
+      "mode": "ZH26",
+      "raw": "yunqiaomoxu",
+      "intent": "云桥墨序",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0131",
+      "category": "constructed-phrase",
+      "mode": "ZH26",
+      "raw": "lanxincizhou",
+      "intent": "蓝心词舟",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0132",
+      "category": "constructed-phrase",
+      "mode": "ZH26",
+      "raw": "jiyunxieyi",
+      "intent": "霁云协议",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0133",
+      "category": "abbreviated-or-mixed",
+      "mode": "ZH26",
+      "raw": "nh",
+      "intent": "你好",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0134",
+      "category": "abbreviated-or-mixed",
+      "mode": "ZH26",
+      "raw": "waini",
+      "intent": "我爱你",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0135",
+      "category": "abbreviated-or-mixed",
+      "mode": "ZH26",
+      "raw": "wan",
+      "intent": "我爱你",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0136",
+      "category": "abbreviated-or-mixed",
+      "mode": "ZH26",
+      "raw": "woni",
+      "intent": "我爱你",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0137",
+      "category": "abbreviated-or-mixed",
+      "mode": "ZH26",
+      "raw": "bj",
+      "intent": "北京",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0138",
+      "category": "abbreviated-or-mixed",
+      "mode": "ZH26",
+      "raw": "gz",
+      "intent": "工作",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0139",
+      "category": "abbreviated-or-mixed",
+      "mode": "ZH26",
+      "raw": "jjianceng",
+      "intent": "金渐层",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0140",
+      "category": "abbreviated-or-mixed",
+      "mode": "ZH26",
+      "raw": "jjc",
+      "intent": "金渐层",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0141",
+      "category": "abbreviated-or-mixed",
+      "mode": "ZH26",
+      "raw": "xxz",
+      "intent": "小西装",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0142",
+      "category": "abbreviated-or-mixed",
+      "mode": "ZH26",
+      "raw": "xiaoxz",
+      "intent": "小西装",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0143",
+      "category": "abbreviated-or-mixed",
+      "mode": "ZH26",
+      "raw": "qhdlt",
+      "intent": "前后端联调",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0144",
+      "category": "abbreviated-or-mixed",
+      "mode": "ZH26",
+      "raw": "shuruf",
+      "intent": "输入法",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0145",
+      "category": "explicit-boundary",
+      "mode": "ZH26",
+      "raw": "xi'an",
+      "intent": "西安",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0146",
+      "category": "explicit-boundary",
+      "mode": "ZH26",
+      "raw": "shi'chang",
+      "intent": "市场",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0147",
+      "category": "explicit-boundary",
+      "mode": "ZH26",
+      "raw": "wo'ai'ni",
+      "intent": "我爱你",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0148",
+      "category": "explicit-boundary",
+      "mode": "ZH26",
+      "raw": "w'o'a'i'n'i",
+      "intent": "",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0149",
+      "category": "explicit-boundary",
+      "mode": "ZH26",
+      "raw": "jin'jian'ceng",
+      "intent": "金渐层",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0150",
+      "category": "explicit-boundary",
+      "mode": "ZH26",
+      "raw": "xiao'xi'zhuang",
+      "intent": "小西装",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0151",
+      "category": "explicit-boundary",
+      "mode": "ZH26",
+      "raw": "qin'ai'de",
+      "intent": "亲爱的",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0152",
+      "category": "explicit-boundary",
+      "mode": "ZH26",
+      "raw": "qinai'de",
+      "intent": "亲爱的",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0153",
+      "category": "explicit-boundary",
+      "mode": "ZH26",
+      "raw": "shui'ping",
+      "intent": "水平",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0154",
+      "category": "explicit-boundary",
+      "mode": "ZH26",
+      "raw": "chang'an",
+      "intent": "长安",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0155",
+      "category": "explicit-boundary",
+      "mode": "ZH26",
+      "raw": "lan'xu'ci'qiao",
+      "intent": "岚序词桥",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0156",
+      "category": "explicit-boundary",
+      "mode": "ZH26",
+      "raw": "qing'xian'ci'zhan",
+      "intent": "青弦词栈",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0157",
+      "category": "typo-or-alternative",
+      "mode": "ZH26",
+      "raw": "shebgqi",
+      "intent": "生气",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0158",
+      "category": "typo-or-alternative",
+      "mode": "ZH26",
+      "raw": "shnegqi",
+      "intent": "生气",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0159",
+      "category": "typo-or-alternative",
+      "mode": "ZH26",
+      "raw": "znemele",
+      "intent": "怎么了",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0160",
+      "category": "typo-or-alternative",
+      "mode": "ZH26",
+      "raw": "zne'me'le",
+      "intent": "怎么了",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0161",
+      "category": "typo-or-alternative",
+      "mode": "ZH26",
+      "raw": "pengyuo",
+      "intent": "朋友",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0162",
+      "category": "typo-or-alternative",
+      "mode": "ZH26",
+      "raw": "gongzu",
+      "intent": "工作",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0163",
+      "category": "typo-or-alternative",
+      "mode": "ZH26",
+      "raw": "niha",
+      "intent": "你好",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0164",
+      "category": "typo-or-alternative",
+      "mode": "ZH26",
+      "raw": "chuangkkou",
+      "intent": "窗口",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0165",
+      "category": "typo-or-alternative",
+      "mode": "ZH26",
+      "raw": "shngqi",
+      "intent": "生气",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0166",
+      "category": "typo-or-alternative",
+      "mode": "ZH26",
+      "raw": "shengqii",
+      "intent": "生气",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0167",
+      "category": "typo-or-alternative",
+      "mode": "ZH26",
+      "raw": "ghuangkou",
+      "intent": "窗口",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0168",
+      "category": "typo-or-alternative",
+      "mode": "ZH26",
+      "raw": "xiaoxizhaug",
+      "intent": "小西装",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0169",
+      "category": "typo-or-alternative",
+      "mode": "ZH26",
+      "raw": "jinjiancneg",
+      "intent": "金渐层",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0170",
+      "category": "typo-or-alternative",
+      "mode": "ZH26",
+      "raw": "qianhouduanliantiao",
+      "intent": "前后端联调",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0171",
+      "category": "typo-or-alternative",
+      "mode": "ZH26",
+      "raw": "xinx",
+      "intent": "信息",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0172",
+      "category": "typo-or-alternative",
+      "mode": "ZH26",
+      "raw": "beijign",
+      "intent": "北京",
+      "before": "",
+      "after": ""
+    },
+    {
+      "id": "0173",
+      "category": "host-context",
+      "mode": "ZH26",
+      "raw": "shichang",
+      "before": "去逛一下",
+      "after": "买水果",
+      "intent": ""
+    },
+    {
+      "id": "0174",
+      "category": "host-context",
+      "mode": "ZH26",
+      "raw": "shichang",
+      "before": "会议的",
+      "after": "需要控制",
+      "intent": ""
+    },
+    {
+      "id": "0175",
+      "category": "host-context",
+      "mode": "ZH26",
+      "raw": "hedian",
+      "before": "天冷了，",
+      "after": "热水吧",
+      "intent": ""
+    },
+    {
+      "id": "0176",
+      "category": "host-context",
+      "mode": "ZH26",
+      "raw": "hedian",
+      "before": "反应堆涉及",
+      "after": "技术",
+      "intent": ""
+    },
+    {
+      "id": "0177",
+      "category": "host-context",
+      "mode": "ZH26",
+      "raw": "jinjianceng",
+      "before": "我家养了一只",
+      "after": "猫",
+      "intent": ""
+    },
+    {
+      "id": "0178",
+      "category": "host-context",
+      "mode": "ZH26",
+      "raw": "qianhouduanliantiao",
+      "before": "今天软件工程要做",
+      "after": "测试",
+      "intent": ""
+    },
+    {
+      "id": "0179",
+      "category": "host-context",
+      "mode": "ZH26",
+      "raw": "lanxuciqiao",
+      "before": "这个项目叫",
+      "after": "，请记住",
+      "intent": ""
+    },
+    {
+      "id": "0180",
+      "category": "host-context",
+      "mode": "ZH26",
+      "raw": "xiaoxizhuang",
+      "before": "买一件",
+      "after": "外套",
+      "intent": ""
+    }
+  ]
+}
