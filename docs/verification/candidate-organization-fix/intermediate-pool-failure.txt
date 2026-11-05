@@ -1,0 +1,56 @@
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+me.djyx.modularime.MeetingInteractionTest:
+INSTRUMENTATION_STATUS: test=twoPeripheralRequestsShareAnInFlightContinuationAndHonorTheLatestSelection
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=me.djyx.modularime.MeetingInteractionTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Latest peripheral request was discarded by the shared continuation
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.MeetingInteractionTest.waitFor(MeetingInteractionTest.kt:62)
+	at me.djyx.modularime.MeetingInteractionTest.waitFor$default(MeetingInteractionTest.kt:59)
+	at me.djyx.modularime.MeetingInteractionTest.twoPeripheralRequestsShareAnInFlightContinuationAndHonorTheLatestSelection$lambda$225(MeetingInteractionTest.kt:562)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$dKupvafmrkqC0JTTW0g1xxflghg(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda498.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.twoPeripheralRequestsShareAnInFlightContinuationAndHonorTheLatestSelection(MeetingInteractionTest.kt:552)
+
+INSTRUMENTATION_STATUS: stream=
+Error in twoPeripheralRequestsShareAnInFlightContinuationAndHonorTheLatestSelection(me.djyx.modularime.MeetingInteractionTest):
+java.lang.AssertionError: Latest peripheral request was discarded by the shared continuation
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.MeetingInteractionTest.waitFor(MeetingInteractionTest.kt:62)
+	at me.djyx.modularime.MeetingInteractionTest.waitFor$default(MeetingInteractionTest.kt:59)
+	at me.djyx.modularime.MeetingInteractionTest.twoPeripheralRequestsShareAnInFlightContinuationAndHonorTheLatestSelection$lambda$225(MeetingInteractionTest.kt:562)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$dKupvafmrkqC0JTTW0g1xxflghg(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda498.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.twoPeripheralRequestsShareAnInFlightContinuationAndHonorTheLatestSelection(MeetingInteractionTest.kt:552)
+
+INSTRUMENTATION_STATUS: test=twoPeripheralRequestsShareAnInFlightContinuationAndHonorTheLatestSelection
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 31.553
+There was 1 failure:
+1) twoPeripheralRequestsShareAnInFlightContinuationAndHonorTheLatestSelection(me.djyx.modularime.MeetingInteractionTest)
+java.lang.AssertionError: Latest peripheral request was discarded by the shared continuation
+	at org.junit.Assert.fail(Assert.java:89)
+	at me.djyx.modularime.MeetingInteractionTest.waitFor(MeetingInteractionTest.kt:62)
+	at me.djyx.modularime.MeetingInteractionTest.waitFor$default(MeetingInteractionTest.kt:59)
+	at me.djyx.modularime.MeetingInteractionTest.twoPeripheralRequestsShareAnInFlightContinuationAndHonorTheLatestSelection$lambda$225(MeetingInteractionTest.kt:562)
+	at me.djyx.modularime.MeetingInteractionTest.$r8$lambda$dKupvafmrkqC0JTTW0g1xxflghg(Unknown Source:0)
+	at me.djyx.modularime.MeetingInteractionTest$$ExternalSyntheticLambda498.invoke(D8$$SyntheticClass:0)
+	at me.djyx.modularime.MeetingInteractionTest.fixture(MeetingInteractionTest.kt:126)
+	at me.djyx.modularime.MeetingInteractionTest.twoPeripheralRequestsShareAnInFlightContinuationAndHonorTheLatestSelection(MeetingInteractionTest.kt:552)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

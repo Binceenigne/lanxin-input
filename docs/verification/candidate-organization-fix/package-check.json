@@ -1,0 +1,188 @@
+{
+  "sourceCommit": "d346834ed7b12f71a3ecb0b3c5a9dfe513624788",
+  "sourceDirty": true,
+  "versionName": "1.1.0-beta10",
+  "versionCode": 10110,
+  "artifact": "D:\\CodexRuntime\\lanxin-dist-20261031\\lanxin-ime-beta-1.1.0-beta10-debug.apk",
+  "bytes": 109747314,
+  "sha256": "602bf9f669d58805d8b8a59b864358455f030e6b003e6e445805fa10b4e7667e",
+  "baselineSha256": "1c9a291af62bbae66cc67d720ccbee9872ad95b132e0ee1eb50135a25f509224",
+  "native": [
+    {
+      "path": "lib/arm64-v8a/libdigitalink.so",
+      "bytes": 6891488,
+      "sha256": "8b451088d59ef1ed74e772370bf70823ecea94fc17396ebce895d871eb145e92",
+      "baselineSame": true,
+      "loadSegments": [
+        {
+          "offset": 0,
+          "vaddr": 0,
+          "alignment": 16384
+        },
+        {
+          "offset": 6651904,
+          "vaddr": 6651904,
+          "alignment": 16384
+        },
+        {
+          "offset": 6827088,
+          "vaddr": 6843472,
+          "alignment": 16384
+        }
+      ]
+    },
+    {
+      "path": "lib/arm64-v8a/libsherpa-onnx-jni.so",
+      "bytes": 24177488,
+      "sha256": "491b1b6e287fdfe5e0e1ffa918f5e5556299cb14bea7b7b8a0c19468f4156193",
+      "baselineSame": true,
+      "loadSegments": [
+        {
+          "offset": 0,
+          "vaddr": 0,
+          "alignment": 16384
+        },
+        {
+          "offset": 23789936,
+          "vaddr": 23806320,
+          "alignment": 16384
+        },
+        {
+          "offset": 24170960,
+          "vaddr": 24203728,
+          "alignment": 16384
+        }
+      ]
+    },
+    {
+      "path": "lib/x86_64/libdigitalink.so",
+      "bytes": 8771480,
+      "sha256": "d7b2873ff560e36f9b9b64daaa16c61e92f547113f9bceb89f290399a235e6de",
+      "baselineSame": true,
+      "loadSegments": [
+        {
+          "offset": 0,
+          "vaddr": 0,
+          "alignment": 16384
+        },
+        {
+          "offset": 8536064,
+          "vaddr": 8536064,
+          "alignment": 16384
+        },
+        {
+          "offset": 8706880,
+          "vaddr": 8723264,
+          "alignment": 16384
+        }
+      ]
+    },
+    {
+      "path": "lib/x86_64/libsherpa-onnx-jni.so",
+      "bytes": 27371968,
+      "sha256": "9cd971c6a7fc3ec3ea5c22c516ca346c7e395d665cde794e2319e596ec25719b",
+      "baselineSame": true,
+      "loadSegments": [
+        {
+          "offset": 0,
+          "vaddr": 0,
+          "alignment": 16384
+        },
+        {
+          "offset": 27010736,
+          "vaddr": 27027120,
+          "alignment": 16384
+        },
+        {
+          "offset": 27365280,
+          "vaddr": 27398048,
+          "alignment": 16384
+        }
+      ]
+    },
+    {
+      "path": "lib/arm64-v8a/libmodular_rime.so",
+      "bytes": 5942584,
+      "sha256": "ae7ea4eed0567268df93facca826ac32ff6d19adf2012d3e9a303a19f5b9bd80",
+      "baselineSame": false,
+      "loadSegments": [
+        {
+          "offset": 0,
+          "vaddr": 0,
+          "alignment": 16384
+        },
+        {
+          "offset": 5801440,
+          "vaddr": 5817824,
+          "alignment": 16384
+        },
+        {
+          "offset": 5936992,
+          "vaddr": 5969760,
+          "alignment": 16384
+        }
+      ]
+    },
+    {
+      "path": "lib/x86_64/libmodular_rime.so",
+      "bytes": 5982896,
+      "sha256": "3373344625bc0a8af0d132a2f87c27528ec7a1afebbae51e92d0b413c0ff4e59",
+      "baselineSame": false,
+      "loadSegments": [
+        {
+          "offset": 0,
+          "vaddr": 0,
+          "alignment": 16384
+        },
+        {
+          "offset": 5841648,
+          "vaddr": 5858032,
+          "alignment": 16384
+        },
+        {
+          "offset": 5977280,
+          "vaddr": 6010048,
+          "alignment": 16384
+        }
+      ]
+    }
+  ],
+  "jvm": {
+    "core": {
+      "tests": 272,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 242,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "lint": {
+    "Warning": 191
+  },
+  "staticAssertions": 338,
+  "runtimeScope": "Single local API35 x86_64 emulator; real dictionaries and grammar, fixed synthetic data; physical devices not certified",
+  "installedSha256": "602bf9f669d58805d8b8a59b864358455f030e6b003e6e445805fa10b4e7667e",
+  "verifiedOn": {
+    "serial": "emulator-5564",
+    "sdk": "35",
+    "abi": "x86_64"
+  },
+  "allBaselineAssetsIdentical": true,
+  "runtime": {
+    "fixedMatrix": 180,
+    "verifiedRawRoundTrips": 180,
+    "verifiedSharedPools": 180,
+    "verifiedPng": 540,
+    "nativeRegression": 147,
+    "nativeSkipped": 0,
+    "chromiumEditorScenarios": 4,
+    "independentColdProcesses": 3,
+    "burstRunsEachVersion": 12
+  },
+  "emulatorClosed": true
+}

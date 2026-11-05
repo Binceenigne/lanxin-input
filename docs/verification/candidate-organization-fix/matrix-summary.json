@@ -1,0 +1,310 @@
+{
+  "syntheticOnly": true,
+  "cases": 180,
+  "rawVerified": 180,
+  "imagesVerified": 540,
+  "sharedPoolVerified": 180,
+  "primaryChanges": [],
+  "groups": [
+    {
+      "category": "single-complete",
+      "cases": 32,
+      "before": {
+        "firstLiteralPrefix": {
+          "observed": 9,
+          "medianIfObserved": 30
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 9,
+          "medianIfObserved": 30
+        }
+      },
+      "after": {
+        "firstLiteralPrefix": {
+          "observed": 9,
+          "medianIfObserved": 25
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 9,
+          "medianIfObserved": 25
+        }
+      }
+    },
+    {
+      "category": "single-initial",
+      "cases": 12,
+      "before": {
+        "firstLiteralPrefix": {
+          "observed": 0,
+          "medianIfObserved": null
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 0,
+          "medianIfObserved": null
+        }
+      },
+      "after": {
+        "firstLiteralPrefix": {
+          "observed": 0,
+          "medianIfObserved": null
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 0,
+          "medianIfObserved": null
+        }
+      }
+    },
+    {
+      "category": "common-two",
+      "cases": 24,
+      "before": {
+        "firstLiteralPrefix": {
+          "observed": 24,
+          "medianIfObserved": 37.5
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 24,
+          "medianIfObserved": 45.0
+        }
+      },
+      "after": {
+        "firstLiteralPrefix": {
+          "observed": 24,
+          "medianIfObserved": 3.0
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 24,
+          "medianIfObserved": 4.0
+        }
+      }
+    },
+    {
+      "category": "common-three",
+      "cases": 16,
+      "before": {
+        "firstLiteralPrefix": {
+          "observed": 16,
+          "medianIfObserved": 4.0
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 16,
+          "medianIfObserved": 37.5
+        }
+      },
+      "after": {
+        "firstLiteralPrefix": {
+          "observed": 16,
+          "medianIfObserved": 2.0
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 16,
+          "medianIfObserved": 4.0
+        }
+      }
+    },
+    {
+      "category": "long-phrase",
+      "cases": 12,
+      "before": {
+        "firstLiteralPrefix": {
+          "observed": 12,
+          "medianIfObserved": 2.0
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 12,
+          "medianIfObserved": 33.0
+        }
+      },
+      "after": {
+        "firstLiteralPrefix": {
+          "observed": 12,
+          "medianIfObserved": 2.0
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 12,
+          "medianIfObserved": 5.5
+        }
+      }
+    },
+    {
+      "category": "rare-or-specialized",
+      "cases": 16,
+      "before": {
+        "firstLiteralPrefix": {
+          "observed": 16,
+          "medianIfObserved": 15.0
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 16,
+          "medianIfObserved": 25.5
+        }
+      },
+      "after": {
+        "firstLiteralPrefix": {
+          "observed": 16,
+          "medianIfObserved": 2.0
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 16,
+          "medianIfObserved": 3.5
+        }
+      }
+    },
+    {
+      "category": "proper-name",
+      "cases": 12,
+      "before": {
+        "firstLiteralPrefix": {
+          "observed": 12,
+          "medianIfObserved": 14.5
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 12,
+          "medianIfObserved": 23.5
+        }
+      },
+      "after": {
+        "firstLiteralPrefix": {
+          "observed": 12,
+          "medianIfObserved": 2.5
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 12,
+          "medianIfObserved": 4.0
+        }
+      }
+    },
+    {
+      "category": "constructed-phrase",
+      "cases": 8,
+      "before": {
+        "firstLiteralPrefix": {
+          "observed": 8,
+          "medianIfObserved": 3.0
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 8,
+          "medianIfObserved": 26.0
+        }
+      },
+      "after": {
+        "firstLiteralPrefix": {
+          "observed": 8,
+          "medianIfObserved": 2.0
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 8,
+          "medianIfObserved": 5.0
+        }
+      }
+    },
+    {
+      "category": "abbreviated-or-mixed",
+      "cases": 12,
+      "before": {
+        "firstLiteralPrefix": {
+          "observed": 9,
+          "medianIfObserved": 18
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 4,
+          "medianIfObserved": 14.0
+        }
+      },
+      "after": {
+        "firstLiteralPrefix": {
+          "observed": 9,
+          "medianIfObserved": 3
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 4,
+          "medianIfObserved": 3.0
+        }
+      }
+    },
+    {
+      "category": "explicit-boundary",
+      "cases": 12,
+      "before": {
+        "firstLiteralPrefix": {
+          "observed": 12,
+          "medianIfObserved": 2.0
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 12,
+          "medianIfObserved": 5.0
+        }
+      },
+      "after": {
+        "firstLiteralPrefix": {
+          "observed": 12,
+          "medianIfObserved": 2.0
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 12,
+          "medianIfObserved": 4.0
+        }
+      }
+    },
+    {
+      "category": "typo-or-alternative",
+      "cases": 16,
+      "before": {
+        "firstLiteralPrefix": {
+          "observed": 15,
+          "medianIfObserved": 10
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 14,
+          "medianIfObserved": 28.0
+        }
+      },
+      "after": {
+        "firstLiteralPrefix": {
+          "observed": 15,
+          "medianIfObserved": 4
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 14,
+          "medianIfObserved": 5.0
+        }
+      }
+    },
+    {
+      "category": "host-context",
+      "cases": 8,
+      "before": {
+        "firstLiteralPrefix": {
+          "observed": 8,
+          "medianIfObserved": 16.5
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 8,
+          "medianIfObserved": 57.5
+        }
+      },
+      "after": {
+        "firstLiteralPrefix": {
+          "observed": 8,
+          "medianIfObserved": 3.0
+        },
+        "firstLiteralSinglePrefix": {
+          "observed": 8,
+          "medianIfObserved": 8.0
+        }
+      }
+    }
+  ],
+  "beforeBudgets": {
+    "emojiCases": 71,
+    "emojiTotal": 191,
+    "englishCases": 66,
+    "englishTotal": 168
+  },
+  "afterBudgets": {
+    "emojiCases": 71,
+    "emojiTotal": 71,
+    "englishCases": 11,
+    "englishTotal": 11
+  }
+}

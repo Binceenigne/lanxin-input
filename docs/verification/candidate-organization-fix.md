@@ -17,7 +17,7 @@
 
 真实字典与语法模型下，`nihao / woaini / maodie / xiaoxizhuang / lanxuciqiao / xi'an` 的目标前缀分别在第 `3 / 4 / 3 / 5 / 11 / 7` 项。真实点选后上屏前缀，剩余原文逐字一致；`nh` 保留丰富的完整短语，原生第64项以后仍可继续选择。
 
-新增重叠外设分页用例在修复前稳定失败，修复后与真实前缀、后页上屏专项合计3项通过。早期宽回归暴露的读音注释遗漏、补充预算旧断言、测试夹具误用虚拟外设与异步存储清理均已记录并修正；最终完整结果见后续验收记录。
+新增重叠外设分页用例在首版共享池修改中稳定失败，修复后与真实前缀、后页上屏专项合计3项通过。早期宽回归暴露的读音注释遗漏、补充预算旧断言、测试夹具误用虚拟外设与异步存储清理均已记录并修正；最终完整结果见下文。
 
 ## 快输对照
 
@@ -36,6 +36,62 @@
 
 原始日志与新旧 APK 摘要位于 `D:/CodexRuntime/lanxin-candidate-organization-20261105/perf-*-final-*.json`；180组排序审计的稳定等待不作为性能测量。
 
-## 进行中的完整回放
+## 180组实屏回放
 
-完整180组、窗口续接、最终宽回归和安装包核验完成后，在此补充实际结果。当前还不能把这些项目标为通过。
+同一1080×2400 / 420dpi模拟器，使用研究阶段完全相同的180组／12类固定输入；网络关闭，清空仅此合成测试实例的旧原生用户词典后运行，未采纳中文候选。**180/180原文回读、180/180共享池前缀一致、540张原始PNG尺寸与CRC检查通过**，180组原生首选没有变化。所有原有可观测的未纠错单字前缀均继续可观测，没有一组位置变晚。
+
+下表为前192项真实原生候选中，首个未标纠错的单字前缀的中位位置，序号从1开始；不是中文识别准确率，也不是某个特定目标字的位置。
+
+| 类别 | 组数 | Beta9 | Beta10 |
+| --- | ---: | ---: | ---: |
+| 常用双音节 | 24 | 45 | 4 |
+| 常用三音节 | 16 | 37.5 | 4 |
+| 长短语 | 12 | 33 | 5.5 |
+| 生僻／专业词 | 16 | 25.5 | 3.5 |
+| 专名 | 12 | 23.5 | 4 |
+| 人工新造词 | 8 | 26 | 5 |
+| 显式分词 | 12 | 5 | 4 |
+| 输入框前后文 | 8 | 57.5 | 8 |
+
+单音节、纯声母、混拼和错拼也在同一矩阵中。纯声母 `nh` 的丰富完整短语与原生顺序保持；`niha` 保留“你哈”首选和“你好”漏字修正。它们不能用上述全拼前缀的中位数代替评价。
+
+`nihao` 的“你”从第50→3项，`maodie` 的“猫”36→3，`xiaoxizhuang` 的“小”60→5。`jinjianceng` 的首个单字前缀172→18，仍不是每组都能在最初横条中找到单字；“金渐层”首选保持。人工词 `lanxuciqiao` 的首个单字在第3项，而目标“岚”在第11项；未声称生造词在没有学习时自动成为正确首选。
+
+`nihao / woaini / maodie` 的前20项带纠错元数据数量从18／18／19降为0／0／0；这是组织顺序变化，不能据此宣称纠错准确率提高。71组有表情补充，合计191→71项；英文补充从66组／168项缩为11组／11个完整单词。
+
+实际原生画面：[常用词](candidate-organization-fix/images/0045-page-0.png)、[生僻词](candidate-organization-fix/images/0097-page-0.png)、[新造词](candidate-organization-fix/images/0125-page-0.png)、[简拼](candidate-organization-fix/images/0133-page-0.png)、[漏键](candidate-organization-fix/images/0163-strip.png)。没有替换或绘制候选内容。
+
+数据：[逐项CSV](candidate-organization-fix/cases.csv)、[分类统计](candidate-organization-fix/matrix-summary.json)、[540张图像摘要](candidate-organization-fix/image-manifest.json)、[四组快输原始测量](candidate-organization-fix/performance.json)。完整未修改的JSONL、原生候选与PNG在 `D:/CodexRuntime/lanxin-candidate-organization-20261105/captures/lanxin-organization-v1`。
+
+## 最终扩展回归与安装包
+
+生产实现提交 `d346834`。最终已实际完成：
+
+- Core272／App242项JVM测试、338项静态检查；真实Android主程序／测试APK与arm64-v8a、x86_64原生编译；最终lint 0错误／191警告。
+- [147项Android原生回归](candidate-organization-fix/native-regression.txt)，全部通过、无跳过。覆盖真实前缀与剩余原文、晚页选词、重叠分页、同文不同消费范围、个人词与表情学习、明确拼写偏好、邻键／漏键／重复键／颠倒纠错、候选绘制与AI修订门禁。可用性opt-in也开启，没有用默认跳过代替检查。
+- [真实Chromium输入窗口](candidate-organization-fix/browser-window.txt)中的textarea、contenteditable、URL字段及输入框内音节，共四个场景；分字选择后经过真实framework重连，剩余拼音与最终正文一致。这是模拟器WebView／Chromium协议实测，没有冒称实体Edge认证。
+- 三次独立instrumentation冷进程的[首键实屏重放](candidate-organization-fix/cold-window-1.txt)，另两次见同目录`cold-window-2/3.txt`。仅等待真实按键窗口布局，不主动等待引擎预热；对AVD虚拟QWERTY使用显式的`softwareWindow`测试选项请求真实屏幕键盘，生产启停规则不改。
+- [完整180组实屏排序](candidate-organization-fix/matrix-run.txt)及上文新旧各12轮快输；二者等待策略不同，不混作性能证据。
+
+早期失败与修正：第一轮宽回归的未附着服务夹具误把AVD当作外设，测试进程被系统窗口异常终止；夹具改为其本意的手机配置，专用外设与真实窗口仍使用实际表面。随后旧的多Emoji／英文前缀断言按新业务规则改写；真实前缀缺少读音注释的生产问题已修。首版共享池重叠请求及迟到辅助发布可丢掉目标分页，[中间版本稳定失败](candidate-organization-fix/intermediate-pool-failure.txt)，最终共用加载并保留进行中目标，[专项通过](candidate-organization-fix/pool-fixed.txt)。异步存储清理失败通过等待测试夹具自己的工作线程退出修正，没有为此改变生产数据保存。初版额外推进候选的性能代价和全部失败日志仍在本地证据目录，不计入最终通过数量。
+
+交付 [Beta10 APK](../../dist/lanxin-ime-beta-1.1.0-beta10-debug.apk)，109747314字节，SHA-256 `602bf9f669d58805d8b8a59b864358455f030e6b003e6e445805fa10b4e7667e`。签名与基线一致，实际已安装摘要一致，16KB ZIP／全部六个ELF通过；只有两个ABI的Rime库改变，四个手写／语音库以及所有原有assets逐字一致。[收据](candidate-organization-fix/package-check.json)、[签名](candidate-organization-fix/signature.txt)、[对齐](candidate-organization-fix/zipalign.txt)。
+
+只做本地模拟器验收，未新增实体手机、完整Edge、真实麦克风或手写笔认证；不宣称未知词首选质量全面提高或覆盖所有拼音组合。原有宣传编辑保留，main／旧标签未移动，也未推送远程。测试结束后已关闭唯一的测试模拟器，并停止本项目闲置编译进程。
+
+复现入口：
+
+```powershell
+. .\tools\dev.ps1
+python tools/audit_project.py
+python tools/gradle.py :core:test :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+# 独立AVD需先安装已校验的公开字典与语法模型；仅使用固定合成测试宿主。
+adb -s emulator-5564 shell am instrument -w -r `
+  -e class 'me.djyx.modularime.CandidateOrganizationAuditTest#collectFixedCandidateOrganization' `
+  -e candidateAudit true -e engine lanxin -e learning true -e profile organization-v1 -e pages 2 `
+  me.djyx.modularime.test/androidx.test.runner.AndroidJUnitRunner
+# 拉取仅此profile后，与研究阶段未采纳的Beta9 comparison.json比较：
+python tools/verify_candidate_organization.py --baseline <baseline-comparison.json> --current <pulled-profile> --output <comparison-output>
+```
+
+重点实体实测：快速连打／长按删除，常用与生僻词逐字续接，边触摸候选边横滑／展开，多轮换选后的个人词竞争，以及Edge输入框的后续音节。涉及本人历史词库与设备时，行为可能与本轮空个人库固定资料不同。

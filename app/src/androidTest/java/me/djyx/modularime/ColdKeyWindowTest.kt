@@ -61,6 +61,17 @@ class ColdKeyWindowTest {
     private fun readyWindow(expectedField:Int=android.R.id.edit){
         val end=SystemClock.uptimeMillis()+30000;var last=SystemClock.uptimeMillis()
         while(SystemClock.uptimeMillis()<end){
+            // Some headless AVDs expose a virtual QWERTY even with hw.keyboard=no.
+            // Explicitly request the real software surface when this diagnostic is
+            // opted in, without waiting for engine readiness or fabricating input.
+            if(InstrumentationRegistry.getArguments().getString("softwareWindow")=="true")main {
+                root()?.let {r->
+                    val s=r.context as ModularImeService
+                    if(s.currentInputEditorInfo?.fieldId==expectedField&&!field<Boolean>(s,"hardwareScreenRequested")){
+                        s.onShowInputRequested(android.view.inputmethod.InputMethod.SHOW_FORCED,false);s.showWindow(true)
+                    }
+                }
+            }
             if(main {root()?.let {r->
                 val position=IntArray(2).also(r::getLocationOnScreen)
                 // The initial attached layout is still at (0,0) before WindowManager
